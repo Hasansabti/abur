@@ -1,2122 +1,2397 @@
-<?php
-
-namespace App\Http\Controllers\Agency;
-
-// Controllers
-use App\Http\Controllers\Controller;
-
-// Models
-use App\Models\Agency;
-use App\Models\Booking;
-use App\Models\Vehicle;
-use App\Models\BookingSeat;
-use App\Models\Driver;
-use App\Models\Trip;
-use App\Models\AuditLog;
-use App\Models\TripRoom;
-use App\Models\Staff;
-use App\Models\AgencyBankAccount;
-use App\Models\AgencyRating;
-use App\Models\AgencyEmployee;
-
-use App\Models\BookingExtraCharge;
-use App\Models\AgencyTransaction;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Log;
-
-// Facades & Utilities
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
-use Carbon\Carbon;
-
-class AgencyController extends Controller
-{
-    /**
-     * جلب معرف الوكالة الحالي (من الجلسة أو الجارد المفعّل)
-     */
-    private function getAgencyId()
-    {
-        if (auth('agency')->check()) {
-            return auth('agency')->id();
-        }
-
-        if (auth('employee')->check()) {
-            return auth('employee')->user()->agency_id;
-        }
-
-        if (session()->has('agency_id')) {
-            return session('agency_id');
-        }
-
-        return null;
-    }
-
-    private function getOperatorName(): string
-    {
-        if (auth('employee')->check()) {
-            return auth('employee')->user()->name . ' (موظف)';
-        }
-
-        if (auth('agency')->check()) {
-            return auth('agency')->user()->name . ' (مالك الوكالة)';
-        }
-
-        if (session()->has('employee_name')) {
-            return session('employee_name') . ' (موظف)';
-        }
-
-        if (session()->has('agency_name')) {
-            return session('agency_name');
-        }
-
-        return 'نظام الوكالة الآلي';
-    }
-
-    // =========================================================================
-    // 1. AUTHENTICATION & DASHBOARD (إدارة الحسابات ولوحة التحكم)
-    // =========================================================================
-
-    public function register(Request $request)
-    {
-        $request->validate([
-            'name'           => ['required', 'string', 'max:255'],
-            'commercial_name' => ['required', 'string', 'max:200'],
-            'email'          => ['required', 'email', 'max:255', 'unique:agencies,email'],
-            'iconA'          => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-            'phone'          => ['required', 'regex:/^(05|01|9200|800)\d{7,8}$|^(?:\+966|00966)5\d{8}$/'],
-            'password'       => ['required', 'confirmed', 'min:8'],
-            'ibanA'          => ['required'],
-            'commercial_id'  => ['required', 'string', 'max:50'],
-            'cr_expiry_date' => ['required', 'date', 'after:today'],
-            'status'         => ['nullable', 'string', 'max:50'],
-        ]);
-
-        $iconAPath = null;
-        if ($request->hasFile('iconA')) {
-            $iconAPath = $request->file('iconA')->store('uploads/iconA', 'public');
-        }
-
-        $agency = Agency::create([
-            'name'           => $request->name,
-            'commercial_name' => $request->commercial_name,
-            'email'          => $request->email,
-            'iconA'          => $iconAPath,
-            'phone'          => $request->phone,
-            'password'       => Hash::make($request->password),
-            'ibanA'          => $request->ibanA,
-            'commercial_id'  => $request->commercial_id,
-            'cr_expiry_date' => $request->cr_expiry_date,
-            'status'         => 'pending',
-        ]);
-
-        auth()->guard('agency')->login($agency);
-
-        session([
-            'agency_logged_in' => true,
-            'agency_id'        => $agency->id,
-            'agency_name'      => $agency->name
-        ]);
-
-        $request->session()->regenerate();
-
-        return redirect()->route('agency.dashboard');
-    }
-    public function create(Request $request)
-    {
-        if ($request->expectsJson()) {
-            return response()->json(['success' => false, 'message' => 'يرجى استخدام بروتوكول POST لإنشاء الحساب الجديد.'], 405);
-        }
-        return view('agency.auth.register');
-    }
-
-
-    public function showLoginForm(Request $request)
-    {
-        if ($request->expectsJson()) {
-            return response()->json(['success' => false, 'message' => 'يرجى استخدام بروتوكول POST لتسجيل الدخول.'], 405);
-        }
-        return view('agency.auth.login');
-    }
-
-    public function authenticate(Request $request)
-    {
-        $credentials = $request->validate([
-            'email'    => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-
-        $throttleKey = Str::transliterate(Str::lower($request->input('email')) . '|' . $request->ip());
-
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
-            return back()->withErrors([
-                'email' => "تجاوزت عدد محاولات الدخول المسموح بها. يرجى الانتظار {$seconds} ثانية قبل المحاولة مجدداً.",
-            ])->onlyInput('email');
-        }
-
-        $agency = Agency::where('email', $credentials['email'])->first();
-
-        if ($agency && Hash::check($credentials['password'], $agency->password)) {
-
-            if ($agency->status !== 'active') {
-                return back()->withErrors([
-                    'email' => 'عذراً، حساب الوكالة هذا قيد المراجعة حالياً أو تم تجميده من قبل الإدارة.',
-                ])->onlyInput('email');
-            }
-
-            RateLimiter::clear($throttleKey);
-            auth()->guard('agency')->login($agency, $request->has('remember'));
-
-            session([
-                'agency_logged_in' => true,
-                'agency_id'        => $agency->id,
-                'agency_name'      => $agency->name,
-                'user_type'        => 'owner',
-            ]);
-
-            $request->session()->regenerate();
-
-            return redirect()->route('agency.dashboard');
-        }
-
-        $employee = AgencyEmployee::with('agency')->where('email', $credentials['email'])->first();
-
-        if ($employee && Hash::check($credentials['password'], $employee->password)) {
-
-            if (!$employee->is_active) {
-                return back()->withErrors([
-                    'email' => 'عذراً، حساب الموظف هذا معطل حالياً من قبل إدارة الوكالة.',
-                ])->onlyInput('email');
-            }
-
-            if (!$employee->agency || $employee->agency->status !== 'active') {
-                return back()->withErrors([
-                    'email' => 'عذراً، حساب الوكالة التابع لها قيد المراجعة أو معطل حالياً.',
-                ])->onlyInput('email');
-            }
-
-            RateLimiter::clear($throttleKey);
-            auth()->guard('employee')->login($employee, $request->has('remember'));
-
-            session([
-                'employee_logged_in' => true,
-                'employee_id'        => $employee->id,
-                'employee_name'      => $employee->name,
-                'employee_role'      => $employee->role,
-                'agency_id'          => $employee->agency_id,
-                'agency_name'        => $employee->agency->name,
-                'user_type'          => 'employee',
-            ]);
-
-            $request->session()->regenerate();
-
-            return redirect()->route('agency.dashboard');
-        }
-
-        RateLimiter::hit($throttleKey, 60);
-
-        return back()->withErrors([
-            'email' => 'بيانات الدخول غير صحيحة.',
-        ])->onlyInput('email');
-    }
-
-
-
-    public function logout(Request $request)
-    {
-        if (auth('agency')->check()) {
-            auth('agency')->logout();
-        } elseif (auth('employee')->check()) {
-            auth('employee')->logout();
-        }
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return redirect('/agency/login');
-    }
-
-    public function sendResetLinkEmail(Request $request)
-    {
-        $request->validate(['email' => 'required|email']);
-
-        // لإعادة تعيين كلمة المرور
-        $throttleKey = 'password-reset|' . $request->ip();
-        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
-            return redirect()->back()->withErrors(['email' => "يرجى الانتظار {$seconds} ثانية قبل إعادة طلب رابط إعادة التعيين."]);
-        }
-        RateLimiter::hit($throttleKey, 60);
-
-        $status = Password::broker('agencies')->sendResetLink(
-            $request->only('email')
-        );
-
-        if ($status === Password::RESET_LINK_SENT) {
-            return redirect()->back()->with('status', __($status));
-        }
-
-        return redirect()->back()->withErrors(['email' => __($status)]);
-    }
-
-    public function agencyDashboard()
-    {
-        $agencyId = $this->getAgencyId();
-        if (!$agencyId) {
-            return redirect()->route('client.auth.login')->with('error', 'يرجى تسجيل الدخول أولاً.');
-        }
-
-        $agency = Agency::findOrFail($agencyId);
-
-        // 🟢 حساب الأرصدة والأرباح للوكالة
-        $availableBalance = $agency->available_balance ?? 0;
-        $pendingBalance   = $agency->pending_balance ?? 0;
-
-        $totalApprovedPayouts = $agency->payoutRequests()
-            ->whereIn('status', ['approved', 'completed'])
-            ->sum('requested_amount');
-
-        // إجمالي الأرباح الصافية التاريخية
-        $totalEarnings = $totalApprovedPayouts;
-
-        // جلب جميع رحلات الوكالة (مع إضافة حقل vehicle_model للاستفادة منه في الحسابات)
-        $trips = Trip::where('agency_id', $agencyId)
-            ->select('id', 'title', 'from_city', 'to_city', 'transport_type', 'status', 'price', 'total_seats', 'available_seats', 'departure_at', 'vehicle_model')
-            ->latest()
-            ->get();
-
-        // جلب القوائم المساعدة
-        $drivers  = Driver::where('agency_id', $agencyId)->latest()->get();
-        $vehicles = Vehicle::where('agency_id', $agencyId)->latest()->get();
-        $banks    = AgencyBankAccount::where('agency_id', $agencyId)->latest()->get();
-
-        // ⚡ تحسين الأداء: حساب الإحصائيات مباشرة من الذاكرة (Collection) لتقليل الاستعلامات على قاعدة البيانات
-        $busesCount = $trips->pluck('vehicle_model')->filter()->unique()->count();
-
-        $activeTripsCount = $trips->filter(function ($trip) {
-            return in_array(trim($trip->status), ['active', 'on_way', 'نشطة']);
-        })->count();
-
-        $totalAvailableSeats = $trips->where('status', '!=', 'completed')->sum('available_seats');
-
-        return view('agency.dashboard', compact(
-            'trips',
-            'drivers',
-            'vehicles',
-            'banks',
-            'busesCount',
-            'activeTripsCount',
-            'totalAvailableSeats',
-            'agency',
-            'totalEarnings',
-            'availableBalance',
-            'pendingBalance'
-        ));
-    }
-    /**
-     * تحديث إعدادات الوكالة وتقديم طلب تحديث السجل التجاري
-     */
-    public function updateSettings(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
-
-        if (!$agencyId) {
-            return redirect()->back()->with('error', 'تعذر العثور على حساب الوكالة الخاص بك.');
-        }
-
-        $agency = Agency::findOrFail($agencyId);
-
-        $validated = $request->validate([
-            'name'            => 'required|string|max:255',
-            'commercial_name' => 'nullable|string|max:255',
-            'email'           => 'required|email|max:255|unique:agencies,email,' . $agency->id,
-            'phone'           => 'nullable|string|max:20',
-            'commercial_id'   => 'required|string|max:50',
-            'cr_expiry_date'  => 'required|date',
-            'cr_document'     => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
-        ]);
-
-        $dataToUpdate = [
-            // البيانات العادية تتحدث فوراً
-            'name'            => $validated['name'],
-            'commercial_name' => $validated['commercial_name'],
-            'email'           => $validated['email'],
-            'phone'           => $validated['phone'],
-        ];
-
-        // التحقق هل تم إدخال رقم سجل جديد أو تاريخ جديد أو إرفاق ملف جديد
-        $hasCrChanges = $validated['commercial_id'] !== $agency->commercial_id
-            || $validated['cr_expiry_date'] !== $agency->cr_expiry_date
-            || $request->hasFile('cr_document');
-
-        if ($hasCrChanges) {
-            if ($request->hasFile('cr_document')) {
-                // حذف أي ملف سابق كان معلقاً ولم يُعتمد بعد
-                if ($agency->pending_cr_document_path) {
-                    Storage::disk('public')->delete($agency->pending_cr_document_path);
-                }
-                $dataToUpdate['pending_cr_document_path'] = $request->file('cr_document')->store('agency_documents/pending', 'public');
-            } else {
-                $dataToUpdate['pending_cr_document_path'] = $agency->pending_cr_document_path ?? $agency->cr_document_path;
-            }
-
-            // حفظ بيانات السجل في حقول "قيد المراجعة"
-            $dataToUpdate['pending_commercial_id']  = $validated['commercial_id'];
-            $dataToUpdate['pending_cr_expiry_date'] = $validated['cr_expiry_date'];
-            $dataToUpdate['cr_status']              = 'pending';
-        }
-
-        $agency->update($dataToUpdate);
-
-        $message = $hasCrChanges
-            ? 'تم حفظ البيانات الأساسية، وإرسال طلب تحديث السجل التجاري للإدارة للمراجعة والاعتماد.'
-            : 'تم تحديث بيانات الوكالة بنجاح.';
-
-        return redirect()->back()->with('success', $message);
-    }
-
-    // =========================================================================
-    // 2. BOOKING MANAGEMENT (إدارة الحجوزات والتذاكر للوكالة)
-    // =========================================================================
-
-    public function indexBooking(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
-        $trips = Trip::where('agency_id', $agencyId)->latest()->get();
-
-        $bookingsQuery = Booking::query()
-            ->whereHas('trip', function ($query) use ($agencyId) {
-                $query->where('agency_id', $agencyId);
-            })
-            ->with(['trip', 'bookingSeats.room', 'extraCharges', 'invoices', 'user', 'customServices']);
-
-        $search = trim($request->input('x_search', $request->input('search')));
-
-        if (!empty($search)) {
-            $bookingsQuery->where(function ($q) use ($search) {
-                $q->where('id', 'LIKE', "%{$search}%")
-                    ->orWhere('customer_name', 'LIKE', "%{$search}%")
-                    ->orWhere('customer_phone', 'LIKE', "%{$search}%")
-                    ->orWhereHas('bookingSeats', function ($sq) use ($search) {
-                        $sq->where('passenger_name', 'LIKE', "%{$search}%")
-                            ->orWhere('passenger_national_id', 'LIKE', "%{$search}%");
-
-                        if (is_numeric($search)) {
-                            $sq->orWhereJsonContains('seat_number', (int)$search)
-                                ->orWhereJsonContains('seat_number', (string)$search);
+@extends('layouts.agency')
+
+@section('content')
+    {{-- ملاحظة: كل حالة الصفحة موجودة الآن داخل مكوّن Alpine واحد (bookingManager) لتفادي مشاكل النطاقات المتداخلة --}}
+    <div x-data="bookingManager" x-cloak>
+
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-50 p-4 md:p-8" dir="rtl">
+            <div class="max-w-7xl mx-auto space-y-6">
+
+                {{-- رأس الصفحة --}}
+                <div
+                    class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
+                    <div>
+                        <h3 class="text-2xl font-black text-slate-800 flex items-center gap-2">
+                            <span>🚍</span> إدارة وحجز رحلات المسافرين
+                        </h3>
+                        <p class="text-slate-400 text-xs font-bold mt-1">
+                            لوحة مخصصة للوكالة لتتبع الرحلات، حجز المقاعد، تخصيص الغرف للركاب وإصدار التذاكر.
+                        </p>
+                    </div>
+                    <a href="{{ route('agency.trips.create') }}"
+                        class="px-5 py-3 bg-blue-600 text-white rounded-2xl font-bold text-sm shadow-md shadow-blue-200 hover:bg-blue-700 transition-all active:scale-95 flex items-center gap-2">
+                        <span>➕</span> إضافة رحلة جديدة
+                    </a>
+                </div>
+
+                <!-- مكتبة SweetAlert2 -->
+                <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+                @if (session('success'))
+                    <script>
+                        document.addEventListener("DOMContentLoaded", function() {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'تم بنجاح!',
+                                text: @json(session('success')),
+                                confirmButtonText: 'حسناً',
+                                confirmButtonColor: '#28a745',
+                                target: 'body'
+                            });
+                        });
+                    </script>
+                @endif
+
+                @if (session('error'))
+                    <script>
+                        document.addEventListener("DOMContentLoaded", function() {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'خطأ!',
+                                text: @json(session('error')),
+                                confirmButtonText: 'موافق',
+                                confirmButtonColor: '#dc3545',
+                                target: 'body'
+                            });
+                        });
+                    </script>
+                @endif
+
+                {{-- شريط البحث والفلترة --}}
+                <div class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm">
+                    <form action="{{ route('agency.bookings.index') }}" method="GET"
+                        class="flex flex-col md:flex-row gap-3 items-center justify-between">
+                        @if (request('selected_trip_id'))
+                            <input type="hidden" name="selected_trip_id" value="{{ request('selected_trip_id') }}">
+                        @endif
+
+                        <div class="relative w-full md:w-96">
+                            <input type="text" name="search" value="{{ request('search') }}"
+                                placeholder="ابحث عن رحلة باسمها أو رقم التعريف (#)..."
+                                class="w-full pr-10 pl-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500 transition-all">
+                            <span class="absolute right-3.5 top-2.5 text-slate-400 text-sm">🔍</span>
+                        </div>
+
+                        <div class="flex items-center gap-2 w-full md:w-auto">
+                            <button type="submit"
+                                class="px-5 py-2.5 bg-blue-600 text-white font-bold text-xs rounded-2xl hover:bg-blue-700 transition-all shadow-sm active:scale-95">
+                                بحث
+                            </button>
+                            @if (request('search'))
+                                <a href="{{ route('agency.trips.index', request()->only('selected_trip_id')) }}"
+                                    class="px-4 py-2.5 bg-slate-100 text-slate-600 font-bold text-xs rounded-2xl hover:bg-slate-200 transition-all">
+                                    إلغاء البحث ✖
+                                </a>
+                            @endif
+                        </div>
+                    </form>
+                </div>
+
+                {{-- عرض الرحلات --}}
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    @forelse($trips as $t)
+                        @php
+                            $percentage =
+                                $t->total_seats > 0
+                                    ? (($t->total_seats - $t->available_seats) / $t->total_seats) * 100
+                                    : 0;
+                            $bookedSeatsCount = $t->total_seats - $t->available_seats;
+                        @endphp
+                        <div
+                            class="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition-all p-6 flex flex-col justify-between space-y-5 relative overflow-hidden">
+
+                            {{-- الشريط العلوي للبطاقة --}}
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                                <div class="flex items-center gap-2">
+                                    <span
+                                        class="text-xs font-mono font-black text-slate-400 bg-slate-100 px-2.5 py-1 rounded-xl">#{{ $t->id }}</span>
+                                    @if ($t->transport_type === 'flight')
+                                        <span
+                                            class="inline-flex items-center gap-1 px-3 py-1 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-full text-[11px] font-black">
+                                            ✈️ طيران
+                                        </span>
+                                    @else
+                                        <span
+                                            class="inline-flex items-center gap-1 px-3 py-1 bg-amber-50 border border-amber-100 text-amber-600 rounded-full text-[11px] font-black">
+                                            🚌 حافلة برية
+                                        </span>
+                                    @endif
+                                </div>
+
+                                {{-- شارة حالة الرحلة --}}
+                                @if ($t->status === 'completed' || $t->status === 'تمت الرحلة')
+                                    <span
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-blue-50 text-blue-600 border border-blue-100">● تمت الرحلة</span>
+                                @elseif ($t->status === 'active')
+                                    <span
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 border border-emerald-100">● في الطريق</span>
+                                @elseif ($t->status === 'approved')
+                                    <span
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 border border-emerald-100">● معتمدة</span>
+                                @elseif($t->status === 'pending' || $t->status === 'published')
+                                    <span
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-50 text-amber-600 border border-amber-100">● قيد المراجعة</span>
+                                @elseif($t->status === 'draft')
+                                    <span
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">● مسودة</span>
+                                @elseif($t->status === 'cancellation_requested')
+                                    <span
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-orange-50 text-orange-600 border border-orange-100">● تم طلب إلغاء الرحلة</span>
+                                @elseif($t->status === 'cancelled')
+                                    <span
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-50 text-rose-600 border border-rose-100">● ملغاة</span>
+                                @else
+                                    <span
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-50 text-rose-600 border border-rose-100">● مرفوضة</span>
+                                @endif
+                            </div>
+
+                            {{-- تفاصيل الرحلة المسار والاسم --}}
+                            <div class="space-y-2">
+                                <h4 class="text-base font-black text-slate-800 leading-snug">{{ $t->title }}</h4>
+                                <div
+                                    class="flex items-center justify-between bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs text-slate-600 font-bold">
+                                    <div class="flex items-center gap-1">
+                                        <span class="text-blue-500">📍</span>
+                                        <span>{{ $t->from_city ?? 'الإنطلاق' }}</span>
+                                    </div>
+                                    <span class="text-slate-300">⬅️</span>
+                                    <div class="flex items-center gap-1">
+                                        <span class="text-emerald-500">🏁</span>
+                                        <span>{{ $t->to_city ?? 'الوجهة' }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- تفاصيل الوقت والمدة --}}
+                            <div
+                                class="grid grid-cols-2 gap-2 text-xs font-bold text-slate-600 bg-slate-50/50 p-3 rounded-2xl">
+                                <div>
+                                    <span class="text-[10px] text-slate-400 block mb-0.5">تاريخ المغادرة</span>
+                                    <span>📅 {{ $t->date }}</span>
+                                    <span
+                                        class="text-[10px] text-slate-400 block font-mono font-normal mt-0.5">{{ $t->departure_at }}</span>
+                                </div>
+                                <div class="border-r border-slate-200/60 pr-2">
+                                    <span class="text-[10px] text-slate-400 block mb-0.5">المدة / السعر</span>
+                                    <span>⏱️ {{ $t->days }} أيام</span>
+                                    <span
+                                        class="text-[11px] text-emerald-600 font-black block mt-0.5">{{ number_format($t->price, 2) }}
+                                        ⃁</span>
+                                </div>
+                            </div>
+
+                            {{-- نسبة المقاعد المباعة --}}
+                            <div class="space-y-1.5">
+                                <div class="flex justify-between items-center text-xs font-bold">
+                                    <span class="text-slate-400">المقاعد المحجوزة:</span>
+                                    <span class="text-slate-800 font-black font-mono">{{ $bookedSeatsCount }} /
+                                        {{ $t->total_seats }}</span>
+                                </div>
+                                <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                                    <div class="bg-blue-600 h-full rounded-full transition-all duration-300"
+                                        style="width: {{ $percentage }}%"></div>
+                                </div>
+                            </div>
+
+                            {{-- زر الإجراء المخصص للوكالة --}}
+                            <div class="pt-2">
+                                @if ($t->transport_type == 'bus' || $t->transport_type == 'flight')
+                                    <a href="{{ route('agency.addbookings', array_merge(request()->query(), ['selected_trip_id' => $t->id])) }}"
+                                        class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-black text-xs transition-all shadow-md shadow-blue-100 flex items-center justify-center gap-2 active:scale-95">
+                                        <span>🎫</span> إدارة وحجز المسافرين
+                                    </a>
+                                @endif
+                            </div>
+
+                        </div>
+                    @empty
+                        <div
+                            class="col-span-full bg-white rounded-3xl p-12 text-center text-slate-400 font-bold border border-slate-100">
+                            <div class="text-4xl mb-3">📭</div>
+                            <p class="text-sm">لا توجد أي رحلات مسجلة مطابقة للبحث حالياً.</p>
+                        </div>
+                    @endforelse
+                </div>
+
+                {{-- الترقيم (Pagination) --}}
+                @if ($trips->hasPages())
+                    <div
+                        class="bg-white p-4 rounded-3xl border border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4">
+                        <div class="text-xs text-slate-500 font-bold">
+                            عرض من {{ $trips->firstItem() ?? 0 }} إلى {{ $trips->lastItem() ?? 0 }} من إجمالي
+                            {{ $trips->total() }} رحلة
+                        </div>
+                        <div>
+                            {{ $trips->links() }}
+                        </div>
+                    </div>
+                @endif
+
+            </div>
+        </main>
+
+
+        @if (isset($trip) && ($trip->transport_type == 'bus' || $trip->transport_type == 'flight'))
+            @php
+                $isFlight = ($trip->transport_type ?? null) === 'flight';
+                $bookedSeatsMap = array_flip($booked_seats ?? []);
+                $seatCounter = 1;
+
+                $totalSeats = isset($trip->total_seats) ? (int) $trip->total_seats : ($isFlight ? 60 : 49);
+
+                // مخطط المقاعد
+                if ($isFlight) {
+                    $layout_config = [];
+                    $seatsRemaining = $totalSeats;
+                    while ($seatsRemaining > 0) {
+                        if ($seatsRemaining >= 6) {
+                            $layout_config[] = 'SSS.SSS';
+                            $seatsRemaining -= 6;
+                        } else {
+                            $rowStr = '';
+                            for ($c = 0; $c < $seatsRemaining; $c++) {
+                                if ($c == 3) {
+                                    $rowStr .= '.';
+                                }
+                                $rowStr .= 'S';
+                            }
+                            $layout_config[] = $rowStr;
+                            $seatsRemaining = 0;
                         }
-                    });
-            });
-        }
-
-        if ($request->filled('trip_id')) {
-            $bookingsQuery->where('trip_id', $request->input('trip_id'));
-        }
-
-        $confirmedCount = (clone $bookingsQuery)->where('status', 'confirmed')->count();
-        $pendingCount   = (clone $bookingsQuery)->where('status', 'pending')->count();
-
-        $bookings = $bookingsQuery->latest()->paginate(10)->withQueryString();
-
-        // توحيد مصفوفة room_type لجميع المقاعد ليفهمها Alpine.js كـ "shared"
-        $bookings->getCollection()->transform(function ($booking) {
-            $booking->bookingSeats->transform(function ($seat) {
-                if (\Illuminate\Support\Str::contains($seat->room_type, ['مشتركة', 'shared']) || !is_null($seat->trip_room_id)) {
-                    $seat->normalized_room_type = 'shared';
+                    }
                 } else {
-                    $seat->normalized_room_type = strtolower(trim($seat->room_type));
-                }
-                return $seat;
-            });
-            return $booking;
-        });
-
-        return view("agency.bookings.index", compact('bookings', 'trips', 'confirmedCount', 'pendingCount'));
-    }
-
-    public function storeExtraCharge(Request $request, Booking $booking)
-    {
-        $agencyId = $this->getAgencyId();
-        $tripAgencyId = $booking->trip?->agency_id ?? $booking->trip()->withoutGlobalScopes()->value('agency_id');
-
-        abort_unless($agencyId && $tripAgencyId == $agencyId, 403);
-
-        if ($booking->payment_status !== 'paid' || in_array($booking->status, ['cancelled', 'requestC'])) {
-            return back()->with('error', 'لا يمكن إنشاء فاتورة إضافية لهذا الحجز.');
-        }
-
-        $data = $request->validate([
-            'amount'      => 'required|numeric|min:1',
-            'description' => 'required|string|max:255',
-        ]);
-
-        // الدفع يتم في صفحة الدفع الموحدة عندنا، فما نحتاج فاتورة من ميسر
-        $charge = BookingExtraCharge::create([
-            'booking_id'  => $booking->id,
-            'agency_id'   => $agencyId,
-            'amount'      => $data['amount'],
-            'description' => $data['description'],
-            'token'       => Str::random(40),
-            'status'      => 'pending',
-            'created_by' => $this->getOperatorName(),
-        ]);
-
-        if ($booking->agency_note_status === 'pending') {
-            $booking->update(['agency_note_status' => 'answered']);
-        }
-
-        $emailSent = false;
-        $email = $booking->customer_email;
-
-        if (!empty($email) && filter_var($email, FILTER_VALIDATE_EMAIL) && $email !== 'agency-guest@abur.com') {
-            try {
-                Mail::to($email)->send(new \App\Mail\ExtraChargeMail($booking, $charge));
-                $emailSent = true;
-            } catch (\Throwable $e) {
-                Log::error("فشل إرسال إيميل الفاتورة الإضافية للحجز #{$booking->id}: " . $e->getMessage());
-            }
-        }
-
-        return back()->with(
-            'success',
-            $emailSent
-                ? 'تم إنشاء رابط الدفع وإرساله للمسافر بالإيميل.'
-                : 'تم إنشاء رابط الدفع، لكن تعذر إرساله بالإيميل. سيظهر للمسافر في صفحة حسابه.'
-        );
-    }
-
-    public function cancelExtraCharge(BookingExtraCharge $charge)
-    {
-        abort_unless($charge->agency_id == $this->getAgencyId(), 403);
-        if ($charge->status === 'pending') {
-            $charge->update(['status' => 'cancelled']);
-        }
-        return back()->with('success', 'تم إلغاء طلب الدفع.');
-    }
-
-    public function noteHandled(Booking $booking)
-    {
-        $agencyId = $this->getAgencyId();
-        $tripAgencyId = $booking->trip?->agency_id ?? $booking->trip()->withoutGlobalScopes()->value('agency_id');
-
-        abort_unless($agencyId && $tripAgencyId == $agencyId, 403);
-        $booking->update(['agency_note_status' => 'answered']);
-        return back()->with('success', 'تم إغلاق الملاحظة.');
-    }
-
-    public function dismissNote($id)
-    {
-        $agencyId = $this->getAgencyId();
-
-        Booking::where('id', $id)
-            ->whereHas('trip', fn($q) => $q->where('agency_id', $agencyId))
-            ->firstOrFail()
-            ->update(['agency_note_status' => 'dismissed']);
-
-        return back()->with('success', 'تم إغلاق الملاحظة.');
-    }
-
-    public function updateBooking(Request $request, $id)
-    {
-        $request->validate([
-            'customer_name'                         => 'required|string|max:255',
-            'customer_phone'                        => 'nullable|string|max:20',
-            'status'                                => 'required|in:pending,confirmed,cancelled,completed,requestC',
-            'payment_status'                        => 'required|in:pending,unpaid,paid,paidof,failed,refunded',
-            'cash_paid'                             => 'nullable|numeric|min:0',
-            'seats'                                 => 'nullable|array',
-            'seats.*.room_type'                     => 'required|string',
-            'seats.*.room_package'                  => 'nullable|string',
-            'seats.*.is_room_shared'                => 'nullable|boolean',
-            'seats.*.meal_package'                  => 'nullable|string',
-            'seats.*.bf'                            => 'nullable|boolean',
-            'seats.*.ln'                            => 'nullable|boolean',
-            'seats.*.dn'                            => 'nullable|boolean',
-            'seats.*.extra_services'                => 'nullable|array',
-            'seats.*.extra_services.*.selected'     => 'nullable|boolean',
-            'seats.*.extra_services.*.name'         => 'nullable|string',
-            'seats.*.extra_services.*.price'        => 'nullable|numeric',
-        ]);
-
-        DB::transaction(function () use ($request, $id) {
-            $booking = Booking::with(['trip', 'bookingSeats'])->findOrFail($id);
-
-            $oldTotalAmount   = $booking->total_amount;
-            $oldStatus        = $booking->status;
-            $oldPaymentStatus = $booking->payment_status;
-            $oldCustomerName  = $booking->customer_name;
-
-            $booking->customer_name  = $request->customer_name;
-            $booking->customer_phone = $request->customer_phone;
-            $booking->status         = $request->status;
-            $booking->payment_status = $request->payment_status;
-
-            // حفظ قيمة الخصم إن وجد في الحقل المخصص في الجدول
-            if ($request->has('cash_paid')) {
-                $booking->cash_paid = (float)$request->cash_paid;
-            }
-
-            $trip = $booking->trip;
-            $tripRoomOptions = is_array($trip?->room_options) ? $trip->room_options : json_decode($trip?->room_options ?? '[]', true);
-            $tripMealOptions = is_array($trip?->meal_options) ? $trip->meal_options : json_decode($trip?->meal_options ?? '[]', true);
-
-            $tripRoomOptions = array_filter($tripRoomOptions, function ($opt) {
-                return isset($opt['price']) && (float)$opt['price'] > 0;
-            });
-
-            $mealPackages    = $tripMealOptions['packages'] ?? [];
-            $individualMeals = $tripMealOptions['individual'] ?? [];
-
-            $capacities = [
-                'single'     => 1,
-                'double'     => 2,
-                'triple'     => 3,
-                'quad'       => 4,
-                'shared'     => 1,
-                'additional' => 1,
-            ];
-
-            $roomCounts = [];
-            $totalPackageAndMealCost = 0;
-            $updatedRoomTypes = [];
-            $seatsChangedCount = 0;
-            $roomChangesDetails = [];
-
-            if ($request->has('seats')) {
-                foreach ($request->seats as $seatId => $seatData) {
-                    $seat = $booking->bookingSeats->firstWhere('id', $seatId);
-
-                    if ($seat) {
-                        $mealCost = 0;
-                        $includedMealsInPackage = ['breakfast' => false, 'lunch' => false, 'dinner' => false];
-
-                        $oldRoomType = $seat->room_type;
-                        $newRoomType = strtolower(trim($seatData['room_type'] ?? ''));
-                        $roomPackage = trim($seatData['room_package'] ?? '');
-
-                        $isRoomShared = ($newRoomType === 'shared') || (!empty($seatData['is_room_shared']) && ($seatData['is_room_shared'] == '1' || $seatData['is_room_shared'] == 'true'));
-
-
-                        // تحسين التعرف على الغرفة المشتركة القديمة والجديدة
-                        $isOldShared = \Illuminate\Support\Str::contains($oldRoomType, ['مشتركة', 'shared']) || !is_null($seat->trip_room_id);
-                        $isNewShared = ($newRoomType === 'shared') || (!empty($seatData['is_room_shared']) && ($seatData['is_room_shared'] == '1' || $seatData['is_room_shared'] == 'true'));
-
-                        // يتحقق من تغيير نوع الغرفة فقط إذا انتقل من مشتركة إلى خاصة أو العكس
-                        $roomTypeChanged = false;
-                        if ($isOldShared && !$isNewShared) {
-                            $roomTypeChanged = true;
-                        } elseif (!$isOldShared && $newRoomType !== strtolower(trim($oldRoomType))) {
-                            $roomTypeChanged = true;
-                        }
-
-                        if ($roomTypeChanged) {
-                            $seatsChangedCount++;
-                            $seatIdentifier = is_array($seat->seat_number) ? implode(', ', $seat->seat_number) : ($seat->seat_number ?? $seat->id);
-                            $roomChangesDetails[] = "مقعد {$seatIdentifier}: [{$oldRoomType} -> {$newRoomType}]";
-
-                            // تصفير الغرفة المشتركة فقط عند التحول إلى غرفة غير مشتركة
-                            $seat->trip_room_id = null;
-                        }
-
-                        // توحيد القيمة للغرفة المشتركة
-                        $seat->room_type = $isNewShared ? 'shared' : $newRoomType;
-                        $updatedRoomTypes[] = $seat->room_type;
-
-                        if ($isRoomShared || $newRoomType === 'shared' || $newRoomType === 'additional') {
-                            $baseTripPrice = (float)($trip->price ?? 0);
-                            $totalPackageAndMealCost += $baseTripPrice;
-                        } else if (!empty($newRoomType)) {
-                            $roomCounts[$newRoomType] = ($roomCounts[$newRoomType] ?? 0) + 1;
-                        }
-
-                        $matchedRoomDetails = null;
-                        if (is_array($tripRoomOptions)) {
-                            foreach ($tripRoomOptions as $key => $details) {
-                                if (strtolower(trim($key)) === $newRoomType) {
-                                    $matchedRoomDetails = $details;
-                                    break;
-                                }
-                            }
-                        }
-
-                        $packagePrice = 0;
-                        if (!empty($roomPackage) && !empty($matchedRoomDetails['packages'])) {
-                            foreach ($matchedRoomDetails['packages'] as $pkg) {
-                                if (trim($pkg['name']) === $roomPackage) {
-                                    $packagePrice = (float)($pkg['price'] ?? 0);
-                                    $includedMealsInPackage = $pkg['meals'] ?? $includedMealsInPackage;
-                                    break;
-                                }
-                            }
-                        }
-
-                        $seat->room_options = [
-                            'package_name'   => $roomPackage,
-                            'price'          => $packagePrice,
-                            'included_meals' => $includedMealsInPackage,
-                            'is_shared'      => $isRoomShared,
-                        ];
-
-                        $mealPackage = $seatData['meal_package'] ?? null;
-
-                        if (!empty($mealPackage)) {
-                            $packagePriceMeal = (float)($mealPackages[$mealPackage] ?? 0);
-                            $mealCost = $packagePriceMeal;
-
-                            $seat->with_breakfast = in_array($mealPackage, ['all', 'bf_ln', 'bf_dn', 'full']);
-                            $seat->with_lunch     = in_array($mealPackage, ['all', 'bf_ln', 'ln_dn', 'full']);
-                            $seat->with_dinner    = in_array($mealPackage, ['all', 'ln_dn', 'bf_dn', 'full']);
-
-                            $seat->breakfast_price = 0;
-                            $seat->lunch_price     = 0;
-                            $seat->dinner_price    = 0;
-
-                            $seat->meal_options = [
-                                'type'          => 'package',
-                                'package_key'   => $mealPackage,
-                                'package_price' => $packagePriceMeal
-                            ];
-                        } else {
-                            // مطابقة مع حقول الفرونت إند [bf], [ln], [dn]
-                            $seat->with_breakfast = (isset($seatData['bf']) && $seatData['bf'] == '1') || ($includedMealsInPackage['breakfast'] ?? false);
-                            $seat->with_lunch     = (isset($seatData['ln']) && $seatData['ln'] == '1') || ($includedMealsInPackage['lunch'] ?? false);
-                            $seat->with_dinner    = (isset($seatData['dn']) && $seatData['dn'] == '1') || ($includedMealsInPackage['dinner'] ?? false);
-
-                            $seat->breakfast_price = ($seat->with_breakfast && !($includedMealsInPackage['breakfast'] ?? false)) ? (float)($individualMeals['breakfast']['price'] ?? 0) : 0;
-                            $seat->lunch_price     = ($seat->with_lunch && !($includedMealsInPackage['lunch'] ?? false)) ? (float)($individualMeals['lunch']['price'] ?? 0) : 0;
-                            $seat->dinner_price    = ($seat->with_dinner && !($includedMealsInPackage['dinner'] ?? false)) ? (float)($individualMeals['dinner']['price'] ?? 0) : 0;
-
-                            $mealCost = $seat->breakfast_price + $seat->lunch_price + $seat->dinner_price;
-
-                            $seat->meal_options = [
-                                'type'        => 'individual',
-                                'package_key' => null
-                            ];
-                        }
-
-                        // معالجة الخدمات الإضافية المعدلة
-                        $extraServicesCost = 0;
-                        $savedExtraServices = [];
-
-                        if (!empty($seatData['extra_services']) && is_array($seatData['extra_services'])) {
-                            foreach ($seatData['extra_services'] as $srv) {
-                                if (isset($srv['selected']) && ($srv['selected'] == '1' || $srv['selected'] == 'true')) {
-                                    $srvPrice = (float)($srv['price'] ?? 0);
-                                    $extraServicesCost += $srvPrice;
-
-                                    $savedExtraServices[] = [
-                                        'name'        => $srv['name'] ?? '',
-                                        'price'       => $srvPrice,
-                                        'description' => $srv['description'] ?? '',
-                                    ];
-                                }
-                            }
-                        }
-
-                        $seat->extra_services = !empty($savedExtraServices) ? $savedExtraServices : null;
-                        $seat->save();
-
-                        if ($seat->trip_room_id) {
-                            $cap = $capacities[$newRoomType] ?? 1;
-                            $seatNumStr = is_array($seat->seat_number) ? implode('-', $seat->seat_number) : $seat->seat_number;
-
-                            TripRoom::where('id', $seat->trip_room_id)->update([
-                                'room_type' => $newRoomType,
-                                'room_uid'  => "room_{$cap}_" . $seatNumStr
-                            ]);
-                        }
-
-                        $totalPackageAndMealCost += ($packagePrice + $mealCost + $extraServicesCost);
-                    }
-                }
-            }
-
-            $totalRoomsCost = 0;
-            foreach ($roomCounts as $rType => $passengerCount) {
-                $cap = $capacities[$rType] ?? 1;
-                $roomsNeeded = (int) ceil($passengerCount / $cap);
-
-                $rPrice = 0;
-                if (is_array($tripRoomOptions)) {
-                    foreach ($tripRoomOptions as $key => $details) {
-                        if (strtolower(trim($key)) === $rType) {
-                            $rPrice = (float)($details['price'] ?? 0);
-                            break;
-                        }
-                    }
-                }
-                $totalRoomsCost += ($roomsNeeded * $rPrice);
-            }
-
-            $discount = (float)($request->cash_paid ?? 0);
-            $calculatedTotal = $totalRoomsCost + $totalPackageAndMealCost;
-            $newTotalAmount = max(0, $calculatedTotal - $discount);
-
-            if (!empty($updatedRoomTypes)) {
-                $booking->room_type = implode(', ', array_unique($updatedRoomTypes));
-            }
-
-            $booking->total_amount = $newTotalAmount;
-            $booking->save();
-
-            $amountDifference = $newTotalAmount - $oldTotalAmount;
-
-            $logDescription = "تم تحديث الحجز رقم #{$booking->id} | " .
-                "العميل: [{$oldCustomerName} -> {$booking->customer_name}] | " .
-                "حالة الحجز: [{$oldStatus} -> {$booking->status}] | " .
-                "حالة الدفع: [{$oldPaymentStatus} -> {$booking->payment_status}] | " .
-                "المبلغ الإجمالي: [{$oldTotalAmount} -> {$newTotalAmount}] (الفرق: {$amountDifference})";
-
-            if (!empty($roomChangesDetails)) {
-                $logDescription .= " | تغييرات الغرف: (" . implode('، ', $roomChangesDetails) . ")";
-            }
-
-            $agencyId = $booking->agency_id ?? $trip?->agency_id ?? $this->getAgencyId();
-
-            AuditLog::create([
-                'agency_id'      => $agencyId,
-                'trip_id'        => $booking->trip_id,
-                'action_type'    => 'update',
-                'category'       => 'booking',
-                'amount_changed' => $amountDifference,
-                'seats_changed'  => 0,
-                'description'    => $logDescription,
-                'operator_name'  => $this->getOperatorName(),
-            ]);
-
-            app(\App\Services\BookingChangeLogger::class)->log(
-                $booking,
-                'booking_updated',
-                [
-                    'customer_name' => $oldCustomerName,
-                    'status' => $oldStatus,
-                    'payment_status' => $oldPaymentStatus,
-                    'total_amount' => $oldTotalAmount,
-                ],
-                [
-                    'customer_name' => $booking->customer_name,
-                    'status' => $booking->status,
-                    'payment_status' => $booking->payment_status,
-                    'total_amount' => $newTotalAmount,
-                    'room_changes' => $roomChangesDetails,
-                ],
-                ['source' => 'agency']
-            );
-        });
-
-        return redirect()->back()->with('success', 'تم تحديث الحجز بنجاح.');
-    }
-
-    public function updateBookingStatus(Request $request, $id, \App\Services\BookingSettlement $settlement)
-    {
-        $request->validate([
-            'status'         => 'required|in:pending,confirmed,cancelled,completed',
-            'payment_status' => 'required|in:unpaid,paid,failed,refunded',
-        ]);
-
-        $agencyId = $this->getAgencyId();
-        $booking = Booking::where('id', $id)
-            ->whereHas('trip', function ($query) use ($agencyId) {
-                $query->where('agency_id', $agencyId);
-            })
-            ->firstOrFail();
-
-        $oldPaymentStatus = $booking->payment_status;
-        $newPaymentStatus = $request->payment_status;
-
-        DB::transaction(function () use ($booking, $request, $settlement, $oldPaymentStatus, $newPaymentStatus) {
-            $booking->update([
-                'status'         => $request->status,
-                'payment_status' => $newPaymentStatus,
-            ]);
-
-            if ($newPaymentStatus === 'paid' && $oldPaymentStatus !== 'paid' && !$booking->booked_by_agency) {
-                // حجز عميل تأكد دفعه (تحويل بنكي): تسوية العمولة وإضافة المستحق للمحفظة
-                $settlement->settle($booking);
-            } elseif ($oldPaymentStatus === 'paid' && in_array($newPaymentStatus, ['unpaid', 'failed', 'refunded'], true)) {
-                // تراجع عن الدفع أو استرداد: عكس الحركة والعمولة
-                $settlement->reverse($booking);
-            }
-        });
-
-        $desc = "تحديث حالة الحجز رقم (#{$booking->id}) إلى [{$request->status}] وحالة الدفع إلى [{$newPaymentStatus}].";
-        $actionType = 'update';
-        $category = 'booking';
-        $amountChanged = 0;
-
-        if ($newPaymentStatus === 'refunded') {
-            $actionType = 'decrease';
-            $category = 'money';
-            $amountChanged = -$booking->total_amount;
-            $desc = "تم رد وإرجاع المبلغ المالي بالكامل بقيمة ({$booking->total_amount}) للحجز رقم (#{$booking->id}) نظير إلغاء أو تسوية الطلب.";
-        } elseif ($newPaymentStatus === 'paid') {
-            $actionType = 'increase';
-            $category = 'money';
-            $amountChanged = $booking->total_amount;
-        }
-
-        AuditLog::create([
-            'agency_id'      => $agencyId,
-            'trip_id'        => $booking->trip_id,
-            'action_type'    => $actionType,
-            'category'       => $category,
-            'amount_changed' => $amountChanged ?: 0,
-            'seats_changed'  => 0,
-            'description'    => $desc,
-            'operator_name'  => $this->getOperatorName(),
-        ]);
-
-        return redirect()->back()->with('success', 'تم تحديث حالة الحجز بنجاح! 🎉');
-    }
-
-    public function editBooking($id)
-    {
-        $agencyId = $this->getAgencyId();
-
-        $booking = Booking::where('id', $id)
-            ->whereHas('trip', function ($query) use ($agencyId) {
-                $query->where('agency_id', $agencyId);
-            })
-            ->with(['trip', 'bookingSeats'])
-            ->firstOrFail();
-
-        return view('agency.bookings.edit', compact('booking'));
-    }
-
-    public function cancel(Request $request, $id)
-    {
-        $agencyId = $this->getAgencyId();
-
-        // 1. البحث عن الحجز المراد إلغاؤه
-        $booking = Booking::where('id', $id)
-            ->where(function ($query) use ($agencyId) {
-                $query->where('agency_id', $agencyId)
-                    ->orWhereHas('trip', function ($q) use ($agencyId) {
-                        $q->where('agency_id', $agencyId);
-                    });
-            })
-            ->with(['seats', 'bookingSeats', 'trip'])
-            ->first();
-
-        if (!$booking) {
-            return redirect()->back()->with('error', 'عذراً، لم يتم العثور على الحجز أو لا تملك صلاحية إلغائه.');
-        }
-
-        if ($booking->status === 'cancelled') {
-            return redirect()->back()->with('error', 'هذا الحجز ملغى بالفعل مسبقاً.');
-        }
-
-        DB::beginTransaction();
-
-        try {
-            $trip = $booking->trip;
-            $seatsCollection = $booking->seats ?? $booking->bookingSeats;
-            $seatsCount = $seatsCollection ? $seatsCollection->count() : 0;
-
-            $originalAmount = floatval($booking->total_amount ?? $booking->total_price ?? $booking->amount ?? 0);
-            $deductedAmount = -abs($originalAmount);
-            $moyasarPaymentId = $booking->moyasar_payment_id ?? $booking->payment_id ?? null;
-
-            $paymentStatus = 'cancelled';
-            $refundLogNote = '';
-
-            // 2. إلغاء المعاملات السابقة المرتبطة بالحجز أولاً
-            app(\App\Services\BookingSettlement::class)->reverse($booking);
-
-            // 3. معالجة إعادة المبلغ حسب طريقة الدفع
-            if ($booking->payment_status === 'paid' && $originalAmount > 0) {
-                if (!empty($moyasarPaymentId)) {
-                    $refundResult = $this->refundMoyasarPayment($moyasarPaymentId, $originalAmount);
-                    if ($refundResult['success']) {
-                        $paymentStatus = 'refunded';
-                        $refundLogNote = " وتم استرداد مبلغ ({$originalAmount}) ريال للبطاقة عبر ميسر.";
-                    } else {
-                        $paymentStatus = 'refund_failed';
-                        $refundLogNote = " وتأجل الإرجاع التلقائي لتعثره: " . ($refundResult['message'] ?? '');
-                    }
-                } elseif ($booking->payment_method === 'balance') {
-                    // نرجع بالضبط المبلغ اللي انخصم فعلاً من الرصيد وقت الحجز
-                    $debited = abs((float) \App\Models\AgencyTransaction::where('booking_id', $booking->id)
-                        ->where('type', 'booking_debit')
-                        ->sum('amount'));
-
-                    if ($debited > 0) {
-                        \App\Models\AgencyTransaction::create([
-                            'agency_id'   => $booking->agency_id ?? $agencyId,
-                            'booking_id'  => $booking->id,
-                            'type'        => 'refund',
-                            'amount'      => $debited,
-                            'status'      => 'available',
-                            'description' => "إعادة مبلغ الحجز الملغى رقم (#{$booking->id}) لرصيد الوكالة",
-                        ]);
-
-                        $paymentStatus = 'refunded';
-                        $refundLogNote = " وتمت إعادة مبلغ ({$debited}) ريال إلى رصيد الوكالة المتاح.";
-                    }
-                } elseif ($booking->payment_method === 'bank') {
-                    $paymentStatus = 'refund_failed';
-                    $refundLogNote = " والمبلغ ({$originalAmount}) ريال يحتاج استرداداً يدوياً للعميل.";
-                }
-            }
-            // 3.5 استرداد الفواتير الإضافية (دفعات مستقلة في ميسر)
-            $extraResult = app(\App\Services\ExtraChargeRefunder::class)->refundAll($booking);
-            $refundLogNote .= $extraResult['note'];
-
-            // 4. إعادة الغرف والمقاعد للمخزون
-            if ($trip) {
-                $roomOptions = is_array($trip->room_options)
-                    ? $trip->room_options
-                    : (json_decode($trip->room_options, true) ?? []);
-
-                $bookingRoomType = $booking->room_type;
-                $roomsToRestore = $booking->room_count ?? $booking->rooms_count ?? 1;
-
-                if (!empty($bookingRoomType) && isset($roomOptions[$bookingRoomType])) {
-                    $roomOptions[$bookingRoomType]['count'] += $roomsToRestore;
-                }
-
-                $trip->room_options = $roomOptions;
-
-                if ($seatsCount > 0) {
-                    $trip->available_seats += $seatsCount;
-                }
-
-                $trip->save();
-            }
-
-            app(\App\Services\LoyaltyService::class)->refund($booking, $this->getOperatorName());
-            app(\App\Services\BookingChangeLogger::class)->log(
-                $booking,
-                'booking_cancelled',
-                ['status' => $booking->status, 'payment_status' => $booking->payment_status],
-                ['status' => 'cancelled', 'payment_status' => $paymentStatus],
-                ['force' => true, 'source' => 'agency']
-            );
-
-            // 5. تحديث حالة الحجز وتصفير القيم
-            $booking->update([
-                'status'              => 'cancelled',
-                'payment_status'      => $paymentStatus,
-                'platform_commission' => 0,
-                'agency_amount'       => 0,
-            ]);
-
-            // 6. حذف المقاعد المحجوزة
-            if (method_exists($booking, 'seats') && $booking->seats()) {
-                $booking->seats()->delete();
-            } elseif (method_exists($booking, 'bookingSeats') && $booking->bookingSeats()) {
-                $booking->bookingSeats()->delete();
-            }
-
-            // 7. تسجيل الحدث في السجلات
-            AuditLog::create([
-                'agency_id'      => $agencyId,
-                'trip_id'        => $booking->trip_id,
-                'action_type'    => 'cancel_booking',
-                'category'       => 'booking',
-                'amount_changed' => $deductedAmount,
-                'seats_changed'  => -$seatsCount,
-                'description'    => "تم إلغاء الحجز رقم (#{$booking->id}) بواسطة الوكالة{$refundLogNote}.",
-                'operator_name'  => $this->getOperatorName(),
-            ]);
-
-            DB::commit();
-
-            $successMessage = 'تم إلغاء الحجز وإعادة الرصيد والمقاعد بنجاح.' . $refundLogNote;
-
-            if ($request->expectsJson()) {
-                return response()->json(['success' => true, 'message' => $successMessage], 200, [], JSON_UNESCAPED_UNICODE);
-            }
-
-            return redirect()->back()->with('success', $successMessage);
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            if ($request->expectsJson()) {
-                return response()->json(['success' => false, 'message' => 'حدث خطأ أثناء إلغاء الحجز: ' . $e->getMessage()], 500, [], JSON_UNESCAPED_UNICODE);
-            }
-
-            return redirect()->back()->with('error', 'حدث خطأ أثناء إلغاء الحجز: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * دالة مساعدة للاسترداد التلقائي عبر API ميسر
-     */
-    private function refundMoyasarPayment($paymentId, $amountInRiyal)
-    {
-        try {
-            $amountInHalalas = (int) round($amountInRiyal * 100);
-
-            $response = \Illuminate\Support\Facades\Http::withBasicAuth(config('services.moyasar.secret_key'), '')
-                ->post("https://api.moyasar.com/v1/payments/{$paymentId}/refund", [
-                    'amount' => $amountInHalalas,
-                ]);
-
-            if ($response->successful()) {
-                return [
-                    'success' => true,
-                    'data'    => $response->json(),
-                ];
-            }
-
-            \Illuminate\Support\Facades\Log::error('Moyasar Refund Error: ' . $response->body());
-            return [
-                'success' => false,
-                'message' => $response->json('message') ?? 'فشلت عملية الاسترداد من ميسر',
-            ];
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Moyasar Exception: ' . $e->getMessage());
-            return [
-                'success' => false,
-                'message' => $e->getMessage(),
-            ];
-        }
-    }
-
-    public function confirmEdit($id)
-    {
-        $booking = Booking::findOrFail($id);
-
-        $booking->update([
-            'edit_notes' => 'done',
-        ]);
-
-        return back()->with('success', 'تم تأكيد وإغلاق طلب التعديل بنجاح.');
-    }
-
-    public function storeAgencyBooking(Request $request)
-    {
-        if ($request->has('seats') && !$request->has('selected_seats')) {
-            $request->merge(['selected_seats' => $request->input('seats')]);
-        } elseif ($request->has('selected_seats') && !$request->has('seats')) {
-            $request->merge(['seats' => $request->input('selected_seats')]);
-        }
-
-        if (!$request->has('room_quantities') && $request->has('room_quantities_json')) {
-            $request->merge(['room_quantities' => $request->input('room_quantities_json')]);
-        }
-        if (!$request->has('room_assignments') && $request->has('room_assignments_json')) {
-            $request->merge(['room_assignments' => $request->input('room_assignments_json')]);
-        }
-        if (!$request->has('passenger_meals') && $request->has('passenger_meals_json')) {
-            $request->merge(['passenger_meals' => $request->input('passenger_meals_json')]);
-        }
-
-        $request->validate([
-            'trip_id'           => 'required|exists:trips,id',
-            'room_quantities'   => 'nullable',
-            'room_assignments'  => 'nullable',
-            'selected_seats'    => 'required|string',
-            'passenger_names'   => 'required|string',
-            'passenger_ids'     => 'required|string',
-            'passenger_genders' => 'required|string',
-            'passenger_meals'   => 'nullable',
-            'customer_phone'    => 'required|string',
-            'customer_email'    => 'nullable|email',
-            'payment_method'    => 'nullable|in:balance,card,bank,cash,pos',
-            'card_name'         => 'nullable|required_if:payment_method,card|string|max:255',
-            'bank_receipt'      => 'nullable|required_if:payment_method,bank|image|mimes:jpeg,png,jpg,webp|max:4096',
-            'is_locked'         => 'nullable|boolean',
-        ], [
-            'bank_receipt.required_if' => 'يرجى إرفاق صورة إيصال التحويل البنكي لاعتماد الحجز.',
-            'card_name.required_if'    => 'يرجى كتابة اسم صاحب البطاقة البنكية.',
-            'customer_phone.required'  => 'رقم هاتف العميل أساسي للتواصل وإرسال التذاكر.',
-        ]);
-
-        $parseIncomingData = function ($source) {
-            if (empty($source)) return [];
-            if (is_array($source)) return $source;
-            $decoded = json_decode($source, true);
-            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
-                return $decoded;
-            }
-            return collect(explode(',', $source))
-                ->map(fn($item) => trim($item))
-                ->filter(fn($val) => $val !== '')
-                ->values()
-                ->all();
-        };
-
-        $seatsArray            = $parseIncomingData($request->input('selected_seats'));
-        $passengerNamesArray   = $parseIncomingData($request->input('passenger_names'));
-        $passengerIdsArray     = array_filter($parseIncomingData($request->input('passenger_ids')));
-        $passengerGendersArray = $parseIncomingData($request->input('passenger_genders'));
-
-        if (count($seatsArray) !== count($passengerGendersArray) || count($seatsArray) !== count($passengerNamesArray)) {
-            return redirect()->back()->withInput()->with('error', 'عذراً، حدث خطأ في مطابقة بيانات الركاب مع المقاعد المختارة بالجدول الهندسي.');
-        }
-
-        $agentId = $this->getAgencyId();
-
-        $roomQuantities  = is_array($request->input('room_quantities')) ? $request->input('room_quantities') : (json_decode($request->input('room_quantities'), true) ?? []);
-        $roomAssignments = is_array($request->input('room_assignments')) ? $request->input('room_assignments') : (json_decode($request->input('room_assignments'), true) ?? []);
-        $passengerMeals  = is_array($request->input('passenger_meals')) ? $request->input('passenger_meals') : (json_decode($request->input('passenger_meals'), true) ?? []);
-
-        $roomCount       = array_sum($roomQuantities);
-        $chosenRoomTypes = array_keys(array_filter($roomQuantities, fn($qty) => $qty > 0));
-        $finalRoomType   = !empty($chosenRoomTypes) ? implode(', ', $chosenRoomTypes) : 'shared';
-
-        try {
-            $booking = DB::transaction(function () use ($request, $seatsArray, $passengerNamesArray, $passengerIdsArray, $passengerGendersArray, $agentId, $roomCount, $roomQuantities, $finalRoomType, $roomAssignments, $passengerMeals) {
-
-                $trip = Trip::lockForUpdate()->findOrFail($request->trip_id);
-
-                if (!empty($passengerIdsArray)) {
-                    $isAnyPassengerAlreadyRegistered = BookingSeat::where('trip_id', $trip->id)
-                        ->whereIn('passenger_national_id', $passengerIdsArray)
-                        ->exists();
-
-                    if ($isAnyPassengerAlreadyRegistered) {
-                        throw new \Exception('🛑 تنبيه: أحد المسافرين مسجل بالفعل في كشوفات هذه الرحلة مسبقاً.');
-                    }
-                }
-
-                if (count($seatsArray) > $trip->available_seats) {
-                    throw new \Exception('عذراً، عدد المقاعد المطلوبة أكبر من المقاعد المتاحة بالحافلة حالياً.');
-                }
-
-                $alreadyBooked = BookingSeat::where('trip_id', $trip->id)
-                    ->whereIn('seat_number', $seatsArray)
-                    ->exists();
-
-                if ($alreadyBooked) {
-                    throw new \Exception('المقاعد المحددة تم حجزها للتو من نافذة أخرى. يرجى تحديث المخطط.');
-                }
-
-                $roomOptions = is_array($trip->room_options) ? $trip->room_options : (json_decode($trip->room_options, true) ?: []);
-                $mealOptions = is_array($trip->meal_options) ? $trip->meal_options : (json_decode($trip->meal_options, true) ?: []);
-
-                foreach ($roomQuantities as $type => $qty) {
-                    $qty = intval($qty);
-                    if ($qty > 0) {
-                        $availableCount = isset($roomOptions[$type]['count']) ? intval($roomOptions[$type]['count']) : 0;
-                        if ($qty > $availableCount) {
-                            throw new \Exception("عذراً، الغرف من النوع المختار لم تعد كافية بالمخزون الحالي.");
-                        }
-                        // الخصم الصحيح من مخزون الغرف المتاحة
-                        $roomOptions[$type]['count'] = $availableCount - $qty;
-                    }
-                }
-
-                $room_prices = [
-                    'single' => floatval($roomOptions['single']['price'] ?? ($trip->price_single ?? 0)),
-                    'double' => floatval($roomOptions['double']['price'] ?? ($trip->price_double ?? 0)),
-                    'triple' => floatval($roomOptions['triple']['price'] ?? ($trip->price_triple ?? 0)),
-                    'quad'   => floatval($roomOptions['quad']['price']   ?? ($trip->price_quad   ?? 0)),
-                ];
-
-                $totalRoomCost = 0;
-                foreach ($roomQuantities as $type => $qty) {
-                    $totalRoomCost += (intval($qty) * ($room_prices[$type] ?? 0));
-                }
-
-                $seatBasePrice  = floatval($trip->price ?? 0);
-                $totalSeatsCost = 0;
-                $roomCapacities = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
-
-                $availableFreeSlots = [];
-                foreach ($roomQuantities as $type => $qty) {
-                    if ($qty > 0) {
-                        $availableFreeSlots[$type] = intval($qty) * ($roomCapacities[$type] ?? 0);
-                    }
-                }
-
-                foreach ($seatsArray as $seatNum) {
-                    $assignment = $roomAssignments[$seatNum] ?? 'shared';
-                    if ($assignment === 'shared') {
-                        $totalSeatsCost += $seatBasePrice;
-                    } else {
-                        $roomType = explode('_', $assignment)[0];
-                        if (isset($availableFreeSlots[$roomType]) && $availableFreeSlots[$roomType] > 0) {
-                            $availableFreeSlots[$roomType]--;
-                        } else {
-                            $totalSeatsCost += $seatBasePrice;
-                        }
-                    }
-                }
-
-                $defaultMealPrices = [
-                    'breakfast' => (!empty($mealOptions['individual']['breakfast']['active'])) ? floatval($mealOptions['individual']['breakfast']['price'] ?? 0) : 0,
-                    'lunch'     => (!empty($mealOptions['individual']['lunch']['active'])) ? floatval($mealOptions['individual']['lunch']['price'] ?? 0) : 0,
-                    'dinner'    => (!empty($mealOptions['individual']['dinner']['active'])) ? floatval($mealOptions['individual']['dinner']['price'] ?? 0) : 0,
-                ];
-
-                $totalMealsCost    = 0;
-                $totalPackagesCost = 0;
-                $seatMealsDetails  = [];
-
-                foreach ($seatsArray as $seatNum) {
-                    $assignment  = $roomAssignments[$seatNum] ?? 'shared';
-                    $roomType    = $assignment !== 'shared' ? explode('_', $assignment)[0] : 'shared';
-
-                    $roomPackage = null;
-                    if ($roomType !== 'shared' && isset($roomOptions[$roomType]['packages'])) {
-                        $packagesList = $roomOptions[$roomType]['packages'];
-                        $roomPackage  = $packagesList[0] ?? null;
-                    }
-
-                    $hasBf = !empty($passengerMeals[$seatNum]['breakfast']) || ($roomPackage && !empty($roomPackage['meals']['breakfast']));
-                    $hasLn = !empty($passengerMeals[$seatNum]['lunch']) || ($roomPackage && !empty($roomPackage['meals']['lunch']));
-                    $hasDn = !empty($passengerMeals[$seatNum]['dinner']) || ($roomPackage && !empty($roomPackage['meals']['dinner']));
-
-                    $calculatedBf = $hasBf ? (($roomPackage && !empty($roomPackage['meals']['breakfast'])) ? 0 : $defaultMealPrices['breakfast']) : 0;
-                    $calculatedLn = $hasLn ? (($roomPackage && !empty($roomPackage['meals']['lunch'])) ? 0 : $defaultMealPrices['lunch']) : 0;
-                    $calculatedDn = $hasDn ? (($roomPackage && !empty($roomPackage['meals']['dinner'])) ? 0 : $defaultMealPrices['dinner']) : 0;
-
-                    $totalMealsCost += ($calculatedBf + $calculatedLn + $calculatedDn);
-
-                    $packagePrice = 0;
-                    if ($roomPackage) {
-                        $packagePrice = floatval($roomPackage['price'] ?? ($roomPackage['package_price'] ?? 0));
-                        $totalPackagesCost += $packagePrice;
-                    }
-
-                    $packageName = $passengerMeals[$seatNum]['package_name'] ?? null;
-                    if (!$packageName) {
-                        if ($roomPackage && !empty($roomPackage['name'])) {
-                            $packageName = $roomPackage['name'];
-                        } elseif ($hasBf || $hasLn || $hasDn) {
-                            $packageName = 'وجبات اختيارية';
-                        } else {
-                            $packageName = 'الباقة الأساسية';
-                        }
-                    }
-
-                    $seatMealsDetails[$seatNum] = [
-                        'bf'            => $calculatedBf,
-                        'ln'            => $calculatedLn,
-                        'dn'            => $calculatedDn,
-                        'hasBf'         => $hasBf ? 1 : 0,
-                        'hasLn'         => $hasLn ? 1 : 0,
-                        'hasDn'         => $hasDn ? 1 : 0,
-                        'package_name'  => $packageName,
-                        'package_price' => $packagePrice
+                    $layout_config = [
+                        '...SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS',
+                        'SS...', 'SS...', 'SS...', 'SS.SS', 'SS.SS', 'SS.SS', 'SSSSS',
                     ];
                 }
 
-                $totalAmount = $totalRoomCost + $totalSeatsCost + $totalMealsCost + $totalPackagesCost;
-                $isLocked = $request->boolean('is_locked', false);
+                $halfSeats = isset($trip->split_boundary) && $trip->split_boundary > 0 ? (int) $trip->split_boundary : 28;
+                $isAutoSplit = isset($trip->auto_split) && $trip->auto_split == 1;
 
-                if ($isLocked) {
-                    $bookingStatus = 'locked';
-                    $paymentStatus = 'unpaid';
-                } else {
-                    $isDirectPayment = in_array($request->payment_method, ['balance', 'card', 'cash', 'pos']);
-                    $bookingStatus   = $isDirectPayment ? 'confirmed' : 'pending';
-                    $paymentStatus   = $isDirectPayment ? 'paid' : 'pending';
-                }
-
-                $leadPassengerName = $passengerNamesArray[0] ?? 'عميل محجوز بواسطة الوكالة';
-                $leadPassengerId   = $passengerIdsArray[0] ?? null;
-
-                $booking = Booking::create([
-                    'agency_id'            => $agentId,
-                    'user_id'              => null,
-                    'trip_id'              => $trip->id,
-                    'customer_name'        => $leadPassengerName,
-                    'customer_email'       => $request->input('customer_email') ?? 'agency-guest@abur.com',
-                    'customer_phone'       => $request->input('customer_phone'),
-                    'customer_national_id' => $leadPassengerId,
-                    'room_type'            => $finalRoomType,
-                    'room_count'           => $roomCount,
-                    'payment_method'       => $request->payment_method,
-                    'card_name'            => ($request->payment_method === 'card') ? $request->input('card_name') : null,
-                    'status'               => $bookingStatus,
-                    'payment_status'       => $paymentStatus,
-                    'total_amount'         => $totalAmount,
-                    'booked_by_agency'     => true,
-                    'is_locked'            => $isLocked,
-                    'room_quantities'      => is_array($roomQuantities) ? json_encode($roomQuantities, JSON_UNESCAPED_UNICODE) : $roomQuantities,
-                    'room_assignments'     => is_array($roomAssignments) ? json_encode($roomAssignments, JSON_UNESCAPED_UNICODE) : $roomAssignments,
-                    'passenger_meals'      => is_array($passengerMeals) ? json_encode($passengerMeals, JSON_UNESCAPED_UNICODE) : $passengerMeals,
-                ]);
-
-                $agency = Agency::lockForUpdate()->find($agentId);
-
-                // التحقق والخصم في حال كانت طريقة الدفع عن طريق المحفظة (balance)
-                if ($request->payment_method === 'balance' && !$isLocked && $agency) {
-                    // 1. التحقق من أن الرصيد المتاح كافٍ لإتمام العملية
-                    if ($agency->available_balance < $totalAmount) {
-                        throw new \Exception('عذراً، الرصيد المتاح في المحفظة غير كافٍ لإتمام الحجز. الرصيد المتاح: ' . number_format($agency->available_balance, 2) . ' ر.س');
-                    }
-
-                    // 2. حساب عمولة الوكالة بناءً على نظام العمولة الجديد (لكل مسافر + الحدود)
-                    $passengersCount = count($seatsArray);
-                    $calculatedCommission = $agency->calculateBookingCommission($passengersCount);
-
-                    // 3. تسجيل عملية الخصم بقيمة سالبة
-                    $agency->transactions()->create([
-                        'booking_id'  => $booking->id,
-                        'type'        => 'booking_debit',
-                        'amount'      => -$totalAmount, // قيمة سالبة للخصم من المحفظة
-                        'description' => "خصم قيمة حجز من رصيد المحفظة - رحلة: ({$trip->title}) - حجز #{$booking->id} (عدد المسافرين: {$passengersCount})",
-                        'status'      => 'completed',
-                    ]);
-                }
-
-                if ($request->hasFile('bank_receipt') && $request->payment_method === 'bank' && !$isLocked) {
-                    $path = $request->file('bank_receipt')->store('bank_receipts', 'public');
-                    $booking->update(['bank_receipt' => $path]);
-                }
-
-                foreach ($seatsArray as $index => $seatNum) {
-                    $pName   = $passengerNamesArray[$index] ?? $leadPassengerName;
-                    $pId     = $passengerIdsArray[$index] ?? $leadPassengerId;
-                    $pGender = $passengerGendersArray[$index] ?? 'male';
-                    $rType   = $roomAssignments[$seatNum] ?? 'shared';
-                    $md      = $seatMealsDetails[$seatNum];
-
-                    $bookedSeat = $booking->bookingSeats()->create([
-                        'trip_id'               => $trip->id,
-                        'seat_number'           => $seatNum,
-                        'passenger_name'        => $pName,
-                        'gender'                => $pGender,
-                        'passenger_national_id' => $pId,
-                        'room_type'             => $rType,
-                        'with_breakfast'        => $md['hasBf'],
-                        'with_lunch'            => $md['hasLn'],
-                        'with_dinner'           => $md['hasDn'],
-                        'breakfast_price'       => $md['bf'],
-                        'lunch_price'           => $md['ln'],
-                        'dinner_price'          => $md['dn'],
-                        'trip_room_id'          => null,
-                        'meal_options'          => [
-                            'package_name'  => $md['package_name'],
-                            'package_price' => $md['package_price']
-                        ],
-                    ]);
-
-                    $qrPayload = [
-                        'ticket_no'  => 'TKT-' . $bookedSeat->id,
-                        'booking_no' => 'BK-' . $booking->id,
-                        'trip'       => $trip->title ?? $trip->id,
-                        'seat'       => $seatNum,
-                        'passenger'  => $pName,
-                        'id_number'  => $pId,
-                        'date'       => $trip->departure_at ? \Carbon\Carbon::parse($trip->departure_at)->format('Y-m-d') : now()->format('Y-m-d'),
-                    ];
-
-                    $image    = QrCode::format('svg')->encoding('UTF-8')->size(300)->generate(json_encode($qrPayload, JSON_UNESCAPED_UNICODE));
-                    $fullPath = 'qrcodes/bookings/' . $booking->id . '/ticket_' . $bookedSeat->id . '.svg';
-
-                    Storage::disk('public')->put($fullPath, $image);
-                    $bookedSeat->update(['qr_code_path' => $fullPath]);
-                }
-
-                $trip->room_options     = $roomOptions;
-                $trip->available_seats -= count($seatsArray);
-                $trip->save();
-
-                AuditLog::create([
-                    'agency_id'      => $agentId,
-                    'trip_id'        => $trip->id,
-                    'action_type'    => $booking->is_locked ? 'lock' : 'create',
-                    'category'       => 'booking',
-                    'amount_changed' => $totalAmount,
-                    'seats_changed'  => count($seatsArray),
-                    'description'    => $booking->is_locked
-                        ? "قفل مقاعد للرحلة: ({$trip->title}) برقم حجز #{$booking->id}."
-                        : "إضافة حجز جديد للرحلة: ({$trip->title}) برقم حجز #{$booking->id}.",
-                    'operator_name'  => $this->getOperatorName(),
-                ]);
-
-                return $booking;
-            });
-
-            $message = $booking->is_locked
-                ? '🔒 تم قفل المقاعد المحددة للرحلة بنجاح عبر لوحة التحكم!'
-                : '✨ تم تسجيل وتأكيد الحجز بنجاح عبر لوحة تحكم الوكالة! رقم السجل الداخلي: #' . $booking->id;
-
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'status'       => 'success',
-                    'message'      => $message,
-                    'redirect_url' => route('agency.trips.index')
-                ]);
-            }
-
-            return redirect()->route('agency.trips.index')->with('success', $message);
-        } catch (\Exception $e) {
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'status'  => 'error',
-                    'message' => $e->getMessage()
-                ], 422);
-            }
-
-            return redirect()->back()->withInput()->with('error', $e->getMessage());
-        }
-    }
-
-    public function releaseLockedBooking($bookingId)
-    {
-        try {
-            DB::transaction(function () use ($bookingId) {
-                // 1. البحث عن الحجز برقم الحجز المباشر
-                $booking = Booking::where('id', $bookingId)->first();
-
-                // 2. إذا لم يجد الحجز، يبحث عنه عن طريق معرف المقعد أو رقم المقعد في جدول BookingSeat
-                if (!$booking) {
-                    $seat = \App\Models\BookingSeat::where('id', $bookingId)
-                        ->orWhere('seat_number', $bookingId)
-                        ->first();
-
-                    if ($seat) {
-                        $booking = $seat->booking;
-                    }
-                }
-
-                // 3. إذا تعذر العثور على الحجز بأي طريقة
-                if (!$booking) {
-                    throw new \Exception("لم يتم العثور على أي حجز مرتبك بالرقم المُرسل (#{$bookingId}).");
-                }
-
-                $trip = Trip::lockForUpdate()->findOrFail($booking->trip_id);
-
-                $roomQuantities = json_decode($booking->room_quantities, true) ?: [];
-                $roomOptions    = is_array($trip->room_options) ? $trip->room_options : (json_decode($trip->room_options, true) ?: []);
-
-                foreach ($roomQuantities as $type => $qty) {
-                    $qty = intval($qty);
-                    if ($qty > 0 && isset($roomOptions[$type])) {
-                        $roomOptions[$type]['count'] = (isset($roomOptions[$type]['count']) ? intval($roomOptions[$type]['count']) : 0) + $qty;
-                    }
-                }
-                $trip->room_options = $roomOptions;
-
-                $seatsCount = $booking->bookingSeats()->count();
-                $trip->available_seats += $seatsCount;
-                $trip->save();
-
-                foreach ($booking->bookingSeats as $seatItem) {
-                    if ($seatItem->qr_code_path && Storage::disk('public')->exists($seatItem->qr_code_path)) {
-                        Storage::disk('public')->delete($seatItem->qr_code_path);
-                    }
-                }
-
-                $booking->bookingSeats()->delete();
-                $booking->delete();
-
-                AuditLog::create([
-                    'agency_id'      => $this->getAgencyId(),
-                    'trip_id'        => $trip->id,
-                    'action_type'    => 'unlock',
-                    'category'       => 'booking',
-                    'amount_changed' => 0,
-                    'seats_changed'  => -$seatsCount,
-                    'description'    => "إلغاء قفل المقاعد وإعادتها للرحلة: ({$trip->title}) للحجز رقم #{$booking->id}.",
-                    'operator_name'  => $this->getOperatorName(),
-                ]);
-            });
-
-            return redirect()->back()->with('success', '🔓 تم إلغاء قفل المقاعد بنجاح وإعادتها للرحلة لتكون متاحة للجميع.');
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'حدث خطأ أثناء فك قفل المقاعد: ' . $e->getMessage());
-        }
-    }
-
-    public function deletebooking($id)
-    {
-        $agencyId = $this->getAgencyId();
-        $bookingSeat = BookingSeat::with('booking.trip')->find($id);
-
-        if (!$bookingSeat) {
-            return redirect()->back()->with('error', 'عذراً، حجز هذا المقعد غير موجود في النظام! ⚠️');
-        }
-
-        if ($agencyId && (!isset($bookingSeat->booking->trip) || $bookingSeat->booking->trip->agency_id != $agencyId)) {
-            return redirect()->back()->with('error', 'غير مصرح لك بإلغاء حجز هذا المقعد! ❌');
-        }
-
-        DB::transaction(function () use ($bookingSeat, $agencyId) {
-            $booking = $bookingSeat->booking;
-            $trip = $booking->trip;
-
-            $trip->increment('available_seats');
-
-            $totalSeatsInBooking = max(1, $booking->bookingSeats()->count());
-            $estimatedSeatPrice = floatval($booking->total_amount / $totalSeatsInBooking);
-
-            $newTotalAmount = max(0, $booking->total_amount - $estimatedSeatPrice);
-
-            AuditLog::create([
-                'agency_id'      => $agencyId,
-                'trip_id'        => $trip->id,
-                'action_type'    => 'delete',
-                'category'       => 'booking',
-                'amount_changed' => -$estimatedSeatPrice,
-                'seats_changed'  => -1,
-                'description'    => "إلغاء حجز المقعد رقم ({$bookingSeat->seat_number}) للمسافر ({$bookingSeat->passenger_name}) في الرحلة: ({$trip->title}).",
-                'operator_name'  => $this->getOperatorName(),
-            ]);
-
-            $bookingSeat->delete();
-
-            if ($totalSeatsInBooking <= 1) {
-                $booking->delete();
-            } else {
-                $booking->update([
-                    'total_amount' => $newTotalAmount
-                ]);
-            }
-        });
-
-        return redirect()->back()->with('success', 'تم إلغاء حجز المقعد بنجاح، وتحديث المبلغ الإجمالي للحجز. 🗑️');
-    }
-
-    public function updateSeat(Request $request, $id)
-    {
-        $agencyId = $this->getAgencyId();
-        $bookingSeat = BookingSeat::find($id);
-
-        if (!$bookingSeat) {
-            return redirect()->back()->with('error', 'عذراً، حجز هذا المقعد غير موجود! ⚠️');
-        }
-
-        if ($agencyId && $bookingSeat->booking->trip->agency_id != $agencyId) {
-            return redirect()->back()->with('error', 'غير مصرح لك بتعديل هذا الحجز! ❌');
-        }
-
-        $request->validate([
-            'new_seat_number' => 'required|integer|min:1',
-        ]);
-
-        $newSeatNumber = $request->input('new_seat_number');
-        $tripId = $bookingSeat->booking->trip_id;
-
-        $isSeatTaken = BookingSeat::where('seat_number', $newSeatNumber)
-            ->whereHas('booking', function ($query) use ($tripId) {
-                $query->where('trip_id', $tripId);
-            })
-            ->where('id', '!=', $id)
-            ->exists();
-
-        if ($isSeatTaken) {
-            return redirect()->back()->with('error', 'عذراً، المقعد الجديد رقم (' . $newSeatNumber . ') محجوز بالفعل لمسافر آخر في هذه الرحلة! ⚠️');
-        }
-
-        $bookingSeat->update([
-            'seat_number' => $newSeatNumber
-        ]);
-
-        return redirect()->back()->with('success', 'تم تغيير رقم مقعد المسافر بنجاح إلى المقعد (' . $newSeatNumber . ') 💺');
-    }
-
-    public function printInvoice($id)
-    {
-        $agencyId = $this->getAgencyId();
-
-        $booking = Booking::where('id', $id)
-            ->whereHas('trip', function ($query) use ($agencyId) {
-                $query->where('agency_id', $agencyId);
-            })
-            ->with(['trip', 'bookingSeats'])
-            ->firstOrFail();
-
-        return view('agency.bookings.invoice', compact('booking'));
-    }
-
-    // =========================================================================
-    // 4. ROOMS & PASSENGER DISTRIBUTION (التسكين وتوزيع الغرف المشتركة)
-    // =========================================================================
-
-    public function showshared(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
-        $trips = Trip::where('agency_id', $agencyId)->latest()->get();
-        $selectedTripId = $request->input('trip_id');
-
-        $unassignedMales = collect();
-        $unassignedFemales = collect();
-        $allpeopleintrip = collect();
-        $roomsList = [];
-
-        $totalRooms = 0;
-        $totalBeds = 0;
-        $occupiedBeds = 0;
-        $availableBeds = 0;
-
-        if (!empty($selectedTripId)) {
-            $trip = Trip::where('id', $selectedTripId)
-                ->where('agency_id', $agencyId)
-                ->first();
-
-            if ($trip) {
-                $allpeopleintrip = BookingSeat::with('room')
-                    ->where('trip_id', $trip->id)
-                    ->get();
-
-                $allTripRooms = TripRoom::where('trip_id', $trip->id)->get();
-                $roomsByUid = $allTripRooms->keyBy('room_uid');
-
-                $typeToCapacity = [
-                    'single' => 1,
-                    'double' => 2,
-                    'triple' => 3,
-                    'quad'   => 4,
-                ];
+                $busUrlImage = match ((int) $totalSeats) {
+                    49 => asset('images/BD.jpeg'),
+                    30 => asset('images/bus_30.jpeg'),
+                    15 => asset('images/van_15.jpeg'),
+                    7 => asset('images/suv_7.jpeg'),
+                    4 => asset('images/sedan_4.jpeg'),
+                    default => asset('images/BD.jpeg'),
+                };
 
                 $roomOptions = is_array($trip->room_options)
                     ? $trip->room_options
                     : (json_decode($trip->room_options, true) ?: []);
+                $mealOptions = is_array($trip->meal_options)
+                    ? $trip->meal_options
+                    : (json_decode($trip->meal_options, true) ?: []);
+                $extraServicesData = is_array($trip->extra_services)
+                    ? $trip->extra_services
+                    : (json_decode($trip->extra_services, true) ?: []);
+                $extraServicesData = array_values($extraServicesData);
 
-                foreach ($typeToCapacity as $type => $capacity) {
-                    $expectedCount = $roomOptions[$type]['count'] ?? 0;
-
-                    for ($i = 1; $i <= $expectedCount; $i++) {
-                        $roomUid = "room_{$capacity}_{$i}";
-                        $roomObj = $roomsByUid->get($roomUid);
-
-                        $seatsInRoom = $allpeopleintrip->filter(function ($seat) use ($roomUid, $roomObj) {
-                            if ($seat->trip_room_id == $roomUid) {
-                                return true;
-                            }
-                            if ($roomObj && $seat->trip_room_id == $roomObj->id) {
-                                return true;
-                            }
-                            return false;
-                        })->values();
-
-                        $roomGender = $seatsInRoom->first()->gender ?? 'none';
-                        $displayRoomNumber = $roomObj?->room_number ?? $i;
-                        $notes = $roomObj?->notes ?? '';
-
-                        $actualType = $roomObj?->room_type ?? $type;
-                        $actualCapacity = $typeToCapacity[$actualType] ?? $capacity;
-                        $occupiedCount = $seatsInRoom->filter(fn($seat) => $seat->isActualGuest())->count();
-                        $isFull = ($occupiedCount >= $actualCapacity);
-
-                        $bookingIds = $seatsInRoom->pluck('booking_id')->filter()->unique();
-                        $isSameBooking = ($isFull && $bookingIds->count() === 1);
-
-                        $roomsList[] = (object)[
-                            'id'              => $roomObj?->id,
-                            'room_uid'        => $roomUid,
-                            'room_type'       => $actualType,
-                            'capacity'        => $actualCapacity,
-                            'occupied_count'  => $occupiedCount,
-                            'room_number'     => $displayRoomNumber,
-                            'notes'           => $notes,
-                            'gender_type'     => $roomGender,
-                            'seats'           => $seatsInRoom,
-                            'room_obj'        => $roomObj,
-                            'is_full'         => $isFull,
-                            'is_same_booking' => $isSameBooking
+                // أسعار الغرف: نفس مصدر الباك إند (room_options[type][price])
+                $roomPricesJs = [];
+                $roomPackagesJs = [];
+                $roomTypesMeta = [
+                    'single' => ['name' => 'غرفة مفردة', 'icon' => '🛌', 'label' => 'فردية'],
+                    'double' => ['name' => 'غرفة ثنائية', 'icon' => '👥', 'label' => 'ثنائية'],
+                    'triple' => ['name' => 'غرفة ثلاثية', 'icon' => '👑', 'label' => 'ثلاثية'],
+                    'quad' => ['name' => 'غرفة رباعية', 'icon' => '🏰', 'label' => 'رباعية'],
+                ];
+                foreach ($roomTypesMeta as $rk => $rm) {
+                    $roomPricesJs[$rk] = (float) ($roomOptions[$rk]['price'] ?? 0);
+                    $pkg = $roomOptions[$rk]['packages'][0] ?? null;
+                    if ($pkg) {
+                        $roomPackagesJs[$rk] = [
+                            'name' => $pkg['name'] ?? $rm['label'],
+                            'price' => (float) ($pkg['price'] ?? ($pkg['package_price'] ?? 0)),
+                            'meals' => [
+                                'breakfast' => !empty($pkg['meals']['breakfast']),
+                                'lunch' => !empty($pkg['meals']['lunch']),
+                                'dinner' => !empty($pkg['meals']['dinner']),
+                            ],
                         ];
                     }
                 }
 
-                $roomsList = collect($roomsList)->sortBy([
-                    ['is_full', 'asc'],
-                    ['occupied_count', 'desc'],
-                    ['capacity', 'asc'],
-                    ['room_number', 'asc'],
-                ])->values()->all();
+                // أسعار الوجبات (صفر إذا كانت الوجبة غير مفعلة، مثل الباك إند)
+                $mealPricesJs = [];
+                foreach (['breakfast', 'lunch', 'dinner'] as $mk) {
+                    $mealPricesJs[$mk] = !empty($mealOptions['individual'][$mk]['active'])
+                        ? (float) ($mealOptions['individual'][$mk]['price'] ?? 0)
+                        : 0;
+                }
 
-                $totalRooms = count($roomsList);
-                $totalBeds  = array_sum(array_column($roomsList, 'capacity'));
-
-                // تم التعديل هنا: جلب المسافرين الـ shared فقط
-                $unassignedMales = $allpeopleintrip
-                    ->whereNull('trip_room_id')
-                    ->where('gender', 'male')
-                    ->where('room_type', 'shared')
-                    ->filter(function ($seat) {
-                        return $seat->room_type !== 'blocked' && !str_contains($seat->passenger_name ?? '', 'مغلق');
-                    })
-                    ->values();
-
-                // تم التعديل هنا: جلب المسافرات الـ shared فقط
-                $unassignedFemales = $allpeopleintrip
-                    ->whereNull('trip_room_id')
-                    ->where('gender', 'female')
-                    ->where('room_type', 'shared')
-                    ->filter(function ($seat) {
-                        return $seat->room_type !== 'blocked' && !str_contains($seat->passenger_name ?? '', 'مغلق');
-                    })
-                    ->values();
-
-                $occupiedBeds  = $allpeopleintrip->whereNotNull('trip_room_id')->count();
-                $availableBeds = max(0, $totalBeds - $occupiedBeds);
-            }
-        }
-
-        $nonSharedMales = $allpeopleintrip->where('gender', 'male')->where('room_type', '!=', 'shared')->count();
-        $nonSharedFemales = $allpeopleintrip->where('gender', 'female')->where('room_type', '!=', 'shared')->count();
-
-        return view("agency.bookings.rooms", compact(
-            'trips',
-            'selectedTripId',
-            'unassignedMales',
-            'unassignedFemales',
-            'nonSharedMales',
-            'nonSharedFemales',
-            'allpeopleintrip',
-            'roomsList',
-            'totalRooms',
-            'totalBeds',
-            'occupiedBeds',
-            'availableBeds'
-        ));
-    }
-
-    public function assignPassenger(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
-        $seatId = $request->input('booking_seat_id');
-        $tripRoomUid = $request->input('trip_room_id');
-        $tripId = $request->input('trip_id');
-
-        $trip = Trip::where('id', $tripId)->where('agency_id', $agencyId)->firstOrFail();
-
-        $seat = BookingSeat::where('id', $seatId)
-            ->where('trip_id', $trip->id)
-            ->whereNull('trip_room_id')
-            ->firstOrFail();
-
-        if (is_numeric($tripRoomUid)) {
-            $room = TripRoom::where('id', $tripRoomUid)
-                ->where('trip_id', $trip->id)
-                ->firstOrFail();
-        } else {
-            if (preg_match('/^room_(\d+)_(\d+)$/', $tripRoomUid, $matches)) {
-                $capacityNum = intval($matches[1]);
-                $roomNumber = intval($matches[2]);
-
-                $typeMapping = [
-                    1 => 'single',
-                    2 => 'double',
-                    3 => 'triple',
-                    4 => 'quad'
+                $mealsMeta = [
+                    'breakfast' => ['icon' => '🍳', 'label' => 'وجبة إفطار'],
+                    'lunch' => ['icon' => '🍗', 'label' => 'وجبة غداء'],
+                    'dinner' => ['icon' => '🍔', 'label' => 'وجبة عشاء'],
                 ];
-                $roomType = $typeMapping[$capacityNum] ?? 'single';
-            } else {
-                return redirect()->back()->with('error', 'معرف الغرفة غير صالح برمجياً.');
-            }
 
-            $room = TripRoom::firstOrCreate(
-                [
-                    'trip_id'  => $trip->id,
-                    'room_uid' => $tripRoomUid,
-                ],
-                [
-                    'room_type'   => $roomType,
-                    'room_number' => $roomNumber,
-                ]
-            );
-        }
+                $hasVisibleRooms = collect($roomPricesJs)->contains(fn($p) => $p > 0);
+            @endphp
 
-        $typeCapacityMap = [
-            'single' => 1,
-            'double' => 2,
-            'triple' => 3,
-            'quad'   => 4,
-        ];
-        $roomCapacity = $typeCapacityMap[$room->room_type] ?? 1;
+            <script>
+                document.addEventListener('alpine:init', () => {
 
-        $currentAllocated = BookingSeat::where('trip_id', $trip->id)
-            ->where('trip_room_id', $room->id)
-            ->get();
+                    Alpine.data('bookingManager', () => ({
 
-        if ($currentAllocated->count() >= $roomCapacity) {
-            return redirect()->back()->with('error', 'عذراً، هذه الغرفة ممتلئة بالكامل ولن تستوعب أسرة إضافية!');
-        }
+                        // ===== حالة الواجهة =====
+                        openBusModal: new URLSearchParams(window.location.search).has('selected_trip_id'),
+                        activeSeatZone: 'any',
+                        openPassengerModal: false,
+                        activeModalSeat: null,
+                        openBookedTicketModal: false,
+                        activeBookedSeat: null,
+                        openChangeSeatModal: false,
+                        seatToMove: {
+                            id: null,
+                            currentNum: null
+                        },
+                        targetSeatNumber: '',
+                        isSubmitting: false,
+                        isBooking: false,
 
-        // if ($currentAllocated->isNotEmpty()) {
-        //     $roomGender = $currentAllocated->first()->gender;
-        //     if ($roomGender !== $seat->gender) {
-        //         return redirect()->back()->with('error', 'نظام الأمان اللوجستي: لا يمكن تسكين الرجال والنساء معاً في غرف المشاع الموحدة.');
-        //     }
-        // }
+                        // ===== بيانات الرحلة =====
+                        tripId: {{ (int) $trip->id }},
+                        lookupUrl: @json(route('agency.passengers.lookup')),
+                        companionStoreUrl: @json(route('agency.companions.store')),
+                        discountUrl: @json(route('agency.discount.preview')),
+                        extraServices: @json($extraServicesData),
+                        allSeatsArray: Array.from({
+                            length: {{ (int) ($trip->total_seats ?? 45) }}
+                        }, (_, i) => i + 1),
+                        bookedSeatsDetails: @json((object) ($booked_seats_details ?? [])),
+                        allowsSharedRooms: @json((bool) $trip->allows_shared_rooms),
+                        roomOptionsData: @json($roomOptions),
+                        roomKeys: ['single', 'double', 'triple', 'quad'],
+                        roomCapacities: {
+                            single: 1,
+                            double: 2,
+                            triple: 3,
+                            quad: 4
+                        },
+                        prices: {
+                            seat: {{ (float) ($trip->price ?? 0) }},
+                            rooms: @json($roomPricesJs),
+                            meals: @json($mealPricesJs)
+                        },
+                        roomPackages: @json((object) $roomPackagesJs),
+                        nationalityList: @json($nationalities ?? []),
+                        extraBedPrice: Number({{ (float) ($extra_bed_price ?? 0) }}) || 0,
+                        maxExtraBeds: Number({{ (int) ($max_extra_beds ?? 1) }}) || 1,
 
-        $seat->trip_room_id = $room->id;
-        $seat->save();
+                        // ===== بيانات الحجز =====
+                        customerPhone: '',
+                        customerEmail: '',
+                        payments: [{
+                            method: 'cash',
+                            amount: 0,
+                            reference: ''
+                        }],
+                        selectedSeats: [],
+                        passengerExtraSeats: {},
+                        passengerData: {},
+                        passengerServices: {},
+                        passengerMeals: {},
+                        passengerNames: {},
+                        passengerIds: {},
+                        passengerGenders: {},
+                        passengerNationalities: {},
+                        passengerIdentityVersions: {},
+                        passengerIssuePlaces: {},
+                        passengerExpiryDates: {},
+                        passengerBirthDates: {},
+                        passengerCompanionIds: {},
+                        passengerBedTypes: {},
+                        passengerExtraBeds: {},
+                        seatRoomAssignments: {},
+                        seatPackageSelection: {},
+                        sharedRoomTypes: {},
+                        roomQuantities: {
+                            single: 0,
+                            double: 0,
+                            triple: 0,
+                            quad: 0
+                        },
+                        customServices: [],
+                        confirmPartial: false,
 
-        return redirect()->back()->with('success', "تمت عملية تسكين المسافر ({$seat->passenger_name}) بنجاح وتحديث المخطط الفندقي للرحلة.");
-    }
+                        // ===== البحث عن عميل مسجل / التابعون =====
+                        lookupLoading: false,
+                        lookupMessage: '',
+                        lookupOk: null,
+                        nationalityQuery: '',
+                        companionList: [],
+                        companionOpen: false,
+                        ownerUserId: null,
+                        ownerNationalId: null,
+                        newCompanion: {
+                            name: '',
+                            national_id: '',
+                            gender: 'male',
+                            birth_date: '',
+                            relationship: ''
+                        },
 
-    public function removePassenger(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
-        $seatId = $request->input('booking_seat_id');
+                        // ===== الخصم =====
+                        discountCode: '',
+                        discountAmount: 0,
+                        discountMessage: '',
+                        discountApplying: false,
+                        _discountTimer: null,
 
-        $seat = BookingSeat::findOrFail($seatId);
+                        init() {
+                            for (let seat in this.bookedSeatsDetails) {
+                                if (['canceled', 'cancelled'].includes(this.bookedSeatsDetails[seat].status)) {
+                                    delete this.bookedSeatsDetails[seat];
+                                }
+                            }
+                            this.$watch('roomQuantities', () => this.reconcileRoomAssignments());
 
-        Trip::where('id', $seat->trip_id)->where('agency_id', $agencyId)->firstOrFail();
+                            // إذا تغيّر المبلغ بعد تطبيق الخصم نعيد حسابه تلقائياً (الباك إند يحسبه على المجموع الفعلي)
+                            this.$watch('grossTotal()', () => {
+                                if (this.discountAmount > 0 && this.discountCode) {
+                                    clearTimeout(this._discountTimer);
+                                    this._discountTimer = setTimeout(() => this.applyDiscount(), 500);
+                                }
+                            });
 
-        $seat->trip_room_id = null;
-        $seat->save();
+                            window.addEventListener('pageshow', () => {
+                                this.isBooking = false;
+                            });
+                        },
 
-        return redirect()->back()->with('success', 'تم إخراج المسافر من الغرفة وإعادته لقائمة الانتظار.');
-    }
+                        csrf() {
+                            return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                        },
 
-    // =========================================================================
-    // 5. AGENCY RESOURCES (إدارة السائقين، المركبات، والحسابات البنكية)
-    // =========================================================================
+                        // ================= الدفعات =================
+                        addPayment() {
+                            this.payments.push({
+                                method: 'cash',
+                                amount: 0,
+                                reference: ''
+                            });
+                        },
+                        removePayment(index) {
+                            if (this.payments.length > 1) this.payments.splice(index, 1);
+                        },
+                        calculateTotalPaid() {
+                            return this.payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+                        },
 
-    public function storeDriver(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
+                        // ================= الأسعار =================
+                        isPrivateRoomKey(v) {
+                            return this.roomKeys.includes(v);
+                        },
+                        getRoomPrice(type) {
+                            return parseFloat(this.prices.rooms?.[type]) || 0;
+                        },
+                        getSharedPrice(type) {
+                            return this.getRoomPrice(type);
+                        },
+                        getMealPrice(seatId, mealType) {
+                            return this.prices.meals[mealType] || 0;
+                        },
+                        getAvailableSharedRoomTypes() {
+                            const names = {
+                                single: 'مفردة',
+                                double: 'ثنائية',
+                                triple: 'ثلاثية',
+                                quad: 'رباعية'
+                            };
+                            return Object.keys(names)
+                                .map(k => ({
+                                    id: k,
+                                    name: names[k],
+                                    price: this.getSharedPrice(k)
+                                }))
+                                .filter(t => t.price > 0);
+                        },
 
-        $validated = $request->validate([
-            'name'                => 'required|string|max:255',
-            'phone'               => 'required|string|max:20',
-            'national_id'         => 'required|string|unique:drivers,national_id|max:20',
-            'license_number'      => 'required|string|max:30',
-            'license_expiry_date' => 'required|date',
-        ]);
+                        // تكلفة الغرف المحجوزة: (عدد الغرف × سعر الغرفة) مرة واحدة لكل غرفة
+                        roomsTotal() {
+                            return this.roomKeys.reduce((s, k) =>
+                                s + (parseInt(this.roomQuantities[k]) || 0) * this.getRoomPrice(k), 0);
+                        },
 
-        Driver::create([
-            'agency_id'           => $agencyId,
-            'name'                => $validated['name'],
-            'phone'               => $validated['phone'],
-            'national_id'         => $validated['national_id'],
-            'license_number'      => $validated['license_number'],
-            'license_expiry_date' => $validated['license_expiry_date'],
-            'status'              => 'available',
-        ]);
+                        // تكلفة المقاعد: المشاركة تدفع سعر الغرفة المشتركة، الإضافية سعر المقعد، وركاب الغرف الخاصة 0
+                        // (سعر غرفتهم محسوب في roomsTotal) + الباقات/الوجبات/الخدمات لكل راكب
+                        seatsTotal() {
+                            let total = 0;
+                            this.selectedSeats.forEach(seat => {
+                                const a = this.seatRoomAssignments[seat];
 
-        return redirect()->back()->with('success', 'تم تسجيل الكابتن الجديد بنجاح وانضمامه لطاقم القيادة! 🎉');
-    }
+                                if (a === 'additional') {
+                                    total += this.prices.seat || 0;
+                                    return;
+                                }
 
-    public function storeVehicle(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
+                                if (a === 'shared') {
+                                    const t = this.sharedRoomTypes[seat];
+                                    total += t ? this.getSharedPrice(t) : 0;
+                                }
 
-        $validated = $request->validate([
-            'type'          => 'required|in:bus,flight',
-            'plate_number'  => 'required|string|unique:vehicles,plate_number|max:30',
-            'total_seats'   => 'required|integer|min:1',
-            'vehicle_model' => 'required|string|max:255',
-            'check_date'    => 'nullable|date',
-        ]);
+                                if (this.isPrivateRoomKey(a) && this.seatPackageSelection[seat] === 'package' && this.roomPackages[a]) {
+                                    total += this.roomPackages[a].price || 0;
+                                } else if (this.passengerMeals[seat]) {
+                                    ['breakfast', 'lunch', 'dinner'].forEach(m => {
+                                        if (this.passengerMeals[seat][m]) total += this.getMealPrice(seat, m);
+                                    });
+                                }
 
-        Vehicle::create([
-            'agency_id'     => $agencyId,
-            'type'          => $validated['type'],
-            'plate_number'  => $validated['plate_number'],
-            'total_seats'   => $validated['total_seats'],
-            'vehicle_model' => $validated['vehicle_model'],
-            'check_date'    => $validated['check_date'],
-            'status'        => 'active',
-        ]);
+                                if (this.passengerServices[seat]) {
+                                    this.extraServices.forEach((srv, idx) => {
+                                        if (this.passengerServices[seat][idx]) total += parseFloat(srv.price) || 0;
+                                    });
+                                }
+                            });
+                            return total;
+                        },
+                        calculateBaseTotal() {
+                            return this.roomsTotal() + this.seatsTotal();
+                        },
+                        validCustomServices() {
+                            return this.customServices.filter(x => (x.name || '').trim() !== '');
+                        },
+                        customServicesTotal() {
+                            return this.validCustomServices().reduce((s, x) =>
+                                s + (Number(x.quantity) || 0) * (Number(x.unit_price) || 0), 0);
+                        },
+                        extraBedsTotal() {
+                            return this.selectedSeats.reduce((s, seat) => {
+                                if (!this.isPrivateRoomKey(this.seatRoomAssignments[seat])) return s;
+                                const q = Math.min(Number(this.passengerExtraBeds[seat]) || 0, this.maxExtraBeds);
+                                return s + q * this.extraBedPrice;
+                            }, 0);
+                        },
+                        grossTotal() {
+                            return Number(this.calculateBaseTotal()) + this.customServicesTotal() + this.extraBedsTotal();
+                        },
+                        netTotal() {
+                            return Math.max(0, this.grossTotal() - (Number(this.discountAmount) || 0));
+                        },
+                        calculateTotal() {
+                            return this.netTotal();
+                        },
+                        paymentState() {
+                            const due = this.netTotal();
+                            const paid = Number(this.calculateTotalPaid()) || 0;
+                            if (paid <= 0) return {
+                                label: 'غير مدفوع',
+                                remaining: due,
+                                over: 0
+                            };
+                            if (paid + 0.009 < due) return {
+                                label: 'مدفوع جزئياً',
+                                remaining: due - paid,
+                                over: 0
+                            };
+                            if (paid > due + 0.009) return {
+                                label: 'مبلغ زائد يحتاج معالجة',
+                                remaining: 0,
+                                over: paid - due
+                            };
+                            return {
+                                label: 'مدفوع بالكامل',
+                                remaining: 0,
+                                over: 0
+                            };
+                        },
 
-        return redirect()->back()->with('success', 'تم إضافة المركبة الجديدة وتثبيتها في أسطول المنصة بنجاح! 🚀');
-    }
+                        // ================= الخصم =================
+                        async applyDiscount() {
+                            if (!this.discountCode.trim()) {
+                                this.discountMessage = 'أدخل كود الخصم أولاً.';
+                                return;
+                            }
+                            const gross = this.grossTotal();
+                            if (gross <= 0) {
+                                this.discountAmount = 0;
+                                this.discountMessage = 'اختر المقاعد والغرف أولاً ثم طبّق الكود.';
+                                return;
+                            }
+                            this.discountApplying = true;
+                            this.discountMessage = '';
+                            try {
+                                const res = await fetch(this.discountUrl, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'Accept': 'application/json',
+                                        'X-CSRF-TOKEN': this.csrf()
+                                    },
+                                    body: JSON.stringify({
+                                        code: this.discountCode,
+                                        amount: gross,
+                                        trip_id: this.tripId,
+                                        customer_phone: this.customerPhone
+                                    })
+                                });
+                                const data = await res.json();
+                                if (!data.ok) {
+                                    this.discountAmount = 0;
+                                    this.discountMessage = data.message || 'تعذر تطبيق الكود';
+                                } else {
+                                    this.discountAmount = Number(data.amount) || 0;
+                                    this.discountMessage = data.message;
+                                }
+                            } catch (e) {
+                                this.discountAmount = 0;
+                                this.discountMessage = 'تعذر الاتصال بالخادم';
+                            } finally {
+                                this.discountApplying = false;
+                            }
+                        },
+                        clearDiscount() {
+                            this.discountCode = '';
+                            this.discountAmount = 0;
+                            this.discountMessage = '';
+                        },
 
-    public function storeBank(Request $request)
-    {
-        $request->validate([
-            'bank_name'      => 'required|string|max:255',
-            'account_number' => 'nullable|string|max:35',
-            'iban'           => 'required|string|max:35',
-            'qr_code'        => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
-        ]);
+                        // ================= الغرف والتسكين =================
+                        hasInvalidAssignments() {
+                            return this.selectedSeats.some(s => {
+                                const v = this.seatRoomAssignments[s];
+                                if (v === 'additional') return false;
+                                if (v === 'shared') return !this.sharedRoomTypes[s];
+                                return !this.isPrivateRoomKey(v);
+                            });
+                        },
+                        resetMeals(seat) {
+                            this.passengerMeals[seat] = {
+                                breakfast: false,
+                                lunch: false,
+                                dinner: false
+                            };
+                        },
+                        setAssignment(seat, value) {
+                            const prev = this.seatRoomAssignments[seat];
+                            this.seatRoomAssignments[seat] = value;
+                            if (value !== 'shared') delete this.sharedRoomTypes[seat];
+                            // تغيّر نوع السكن يلغي باقة الغرفة السابقة ووجباتها
+                            if (prev !== value && this.seatPackageSelection[seat] === 'package') {
+                                this.seatPackageSelection[seat] = 'custom';
+                                this.resetMeals(seat);
+                            }
+                        },
+                        startPrivateRoom() {
+                            const cur = this.seatRoomAssignments[this.activeModalSeat];
+                            if (cur === 'shared' || cur === 'blocked') this.setAssignment(this.activeModalSeat, '');
+                        },
+                        togglePackage(seat) {
+                            const a = this.seatRoomAssignments[seat];
+                            const pkg = this.roomPackages[a];
+                            if (!pkg) return;
+                            if (this.seatPackageSelection[seat] === 'package') {
+                                this.seatPackageSelection[seat] = 'custom';
+                                this.resetMeals(seat);
+                            } else {
+                                this.seatPackageSelection[seat] = 'package';
+                                this.passengerMeals[seat] = {
+                                    ...pkg.meals
+                                };
+                            }
+                        },
+                        reconcileRoomAssignments() {
+                            this.roomKeys.forEach(key => {
+                                const cap = (this.roomCapacities[key] || 1) * (parseInt(this.roomQuantities[key]) || 0);
+                                Object.keys(this.seatRoomAssignments)
+                                    .filter(s => this.seatRoomAssignments[s] === key)
+                                    .slice(cap)
+                                    .forEach(s => this.setAssignment(s, this.allowsSharedRooms ? 'shared' : ''));
+                            });
+                        },
+                        getAssignedCount(roomKey) {
+                            return this.selectedSeats.filter(s => this.seatRoomAssignments[s] === roomKey).length;
+                        },
+                        getRoomMaxCapacity(roomKey, roomCount) {
+                            return (parseInt(roomCount) || 0) * (this.roomCapacities[roomKey] || 1);
+                        },
+                        isRoomFull(roomKey, roomCount, currentSeat) {
+                            const max = this.getRoomMaxCapacity(roomKey, roomCount);
+                            let assigned = this.getAssignedCount(roomKey);
+                            if (this.seatRoomAssignments[currentSeat] === roomKey) assigned -= 1;
+                            return assigned >= max;
+                        },
+                        getSelectedRoomsList() {
+                            const meta = {
+                                single: 'غرفة مفردة 🛌',
+                                double: 'غرفة ثنائية 👥',
+                                triple: 'غرفة ثلاثية 👑',
+                                quad: 'غرفة رباعية 🏰'
+                            };
+                            return this.roomKeys
+                                .filter(k => parseInt(this.roomQuantities[k]) > 0)
+                                .map(k => ({
+                                    key: k,
+                                    name: meta[k],
+                                    count: this.roomQuantities[k]
+                                }));
+                        },
 
-        $imagePath = null;
-        if ($request->hasFile('qr_code')) {
-            $imagePath = $request->file('qr_code')->store('banks_qr', 'public');
-        }
+                        // ================= المقاعد =================
+                        initModalSeat(seatId) {
+                            if (!this.passengerMeals[seatId]) this.resetMeals(seatId);
+                            if (typeof this.passengerNames[seatId] === 'undefined') this.passengerNames[seatId] = '';
+                            if (typeof this.passengerIds[seatId] === 'undefined') this.passengerIds[seatId] = '';
+                            if (!this.passengerGenders[seatId]) this.passengerGenders[seatId] = 'male';
+                            if (typeof this.seatRoomAssignments[seatId] === 'undefined' || this.seatRoomAssignments[seatId] === null) {
+                                this.seatRoomAssignments[seatId] = this.allowsSharedRooms ? 'shared' : '';
+                            }
+                            if (!this.seatPackageSelection[seatId]) this.seatPackageSelection[seatId] = 'custom';
+                            if (!this.passengerServices[seatId]) this.passengerServices[seatId] = {};
+                            if (!this.passengerExtraSeats[seatId]) this.passengerExtraSeats[seatId] = [];
+                            if (typeof this.passengerNationalities[seatId] === 'undefined') this.passengerNationalities[seatId] = 'SA';
+                            if (typeof this.passengerIdentityVersions[seatId] === 'undefined') this.passengerIdentityVersions[seatId] = '';
+                            if (typeof this.passengerIssuePlaces[seatId] === 'undefined') this.passengerIssuePlaces[seatId] = '';
+                            if (typeof this.passengerExpiryDates[seatId] === 'undefined') this.passengerExpiryDates[seatId] = '';
+                            if (typeof this.passengerBirthDates[seatId] === 'undefined') this.passengerBirthDates[seatId] = '';
+                            if (typeof this.passengerCompanionIds[seatId] === 'undefined') this.passengerCompanionIds[seatId] = '';
+                            if (typeof this.passengerBedTypes[seatId] === 'undefined') this.passengerBedTypes[seatId] = '';
+                            if (typeof this.passengerExtraBeds[seatId] === 'undefined') this.passengerExtraBeds[seatId] = 0;
+                        },
 
-        AgencyBankAccount::create([
-            'agency_id'      => $this->getAgencyId(),
-            'bank_name'      => $request->bank_name,
-            'account_number' => $request->account_number,
-            'iban'           => $request->iban,
-            'qr_code'        => $imagePath,
-            'is_active'      => true,
-        ]);
+                        // حذف كل بيانات مقعد واحد (راكب + سكن + وجبات + خدمات ...)
+                        clearSeatData(seat) {
+                            [
+                                this.passengerMeals, this.passengerServices, this.seatRoomAssignments,
+                                this.seatPackageSelection, this.passengerNames, this.passengerIds,
+                                this.passengerGenders, this.passengerNationalities, this.passengerIdentityVersions,
+                                this.passengerIssuePlaces, this.passengerExpiryDates, this.passengerBirthDates,
+                                this.passengerCompanionIds, this.passengerBedTypes, this.passengerExtraBeds,
+                                this.sharedRoomTypes, this.passengerData, this.passengerExtraSeats
+                            ].forEach(map => {
+                                delete map[seat];
+                            });
+                        },
 
-        return redirect()->back()->with('success', 'تم إضافة الحساب البنكي بنجاح ✅');
-    }
+                        // مسح بيانات الراكب فقط (مع إبقاء المقعد محدداً)
+                        resetPassenger(seat) {
+                            this.passengerNames[seat] = '';
+                            this.passengerIds[seat] = '';
+                            this.passengerGenders[seat] = this.activeSeatZone === 'female' ? 'female' : 'male';
+                            this.passengerNationalities[seat] = 'SA';
+                            this.passengerIdentityVersions[seat] = '';
+                            this.passengerIssuePlaces[seat] = '';
+                            this.passengerExpiryDates[seat] = '';
+                            this.passengerBirthDates[seat] = '';
+                            this.passengerCompanionIds[seat] = '';
+                            this.lookupMessage = '';
+                            this.lookupOk = null;
+                            this.companionOpen = false;
+                        },
 
-    // =========================================================================
-    // 6. REPORTS & LOGS (التقارير المالية والتدقيق الحسابي)
-    // =========================================================================
+                        // فتح نافذة بيانات الراكب لمقعد
+                        openSeat(seatId, zone) {
+                            const n = Number(seatId);
+                            if (!this.isSelected(n)) this.toggleSeat(n);
+                            this.activeModalSeat = n;
+                            this.initModalSeat(n);
+                            this.activeSeatZone = zone || 'any';
+                            if (zone === 'female' || zone === 'male') this.passengerGenders[n] = zone;
+                            this.lookupMessage = '';
+                            this.lookupOk = null;
+                            this.companionOpen = false;
+                            this.openPassengerModal = true;
+                        },
 
-    public function reports(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
-        $range = $request->get('range', 'month');
+                        isSelected(seatId) {
+                            return this.selectedSeats.some(id => Number(id) === Number(seatId));
+                        },
 
-        // ================= 1. استعلام الحجوزات حسب الفترة =================
-        $dateQuery = Booking::whereHas('trip', function ($q) use ($agencyId) {
-            $q->where('agency_id', $agencyId);
-        });
+                        toggleSeat(seatId) {
+                            const seatNum = Number(seatId);
 
-        if ($range == 'week') {
-            $dateQuery->where('created_at', '>=', now()->subDays(7));
-        } elseif ($range == 'month') {
-            $dateQuery->where('created_at', '>=', now()->subDays(30));
-        }
+                            if (this.isSelected(seatNum)) {
+                                // إلغاء المقعد مع مقاعده الإضافية
+                                (this.passengerExtraSeats[seatNum] || []).forEach(extra => {
+                                    const extraNum = Number(extra);
+                                    this.selectedSeats = this.selectedSeats.filter(s => Number(s) !== extraNum);
+                                    this.clearSeatData(extraNum);
+                                });
 
-        // ================= 2. استعلام التقييمات حسب الفترة =================
-        $agencyRatingQuery = AgencyRating::where('agency_id', $agencyId);
-        if ($range == 'week') {
-            $agencyRatingQuery->where('created_at', '>=', now()->subDays(7));
-        } elseif ($range == 'month') {
-            $agencyRatingQuery->where('created_at', '>=', now()->subDays(30));
-        }
+                                this.selectedSeats = this.selectedSeats.filter(id => Number(id) !== seatNum);
 
-        // حساب متوسط التقييم العام للفترة مع إهمال الحقول الخالية NULL
-        $ratingsList = $agencyRatingQuery->get();
-        $avgRating = $ratingsList->avg(function ($rating) {
-            $scores = array_filter([
-                $rating->transport_rating,
-                $rating->staff_rating,
-                $rating->organization_rating,
-                $rating->price_value_rating,
-                $rating->services_rating,
-                $rating->accommodation_rating,
-                $rating->meals_rating,
-            ], fn($val) => !is_null($val) && $val > 0);
+                                // إن كان مقعداً إضافياً لراكب آخر نزيله من قائمة مقاعد أبيه
+                                for (let parentSeat in this.passengerExtraSeats) {
+                                    if (Array.isArray(this.passengerExtraSeats[parentSeat])) {
+                                        this.passengerExtraSeats[parentSeat] = this.passengerExtraSeats[parentSeat]
+                                            .map(Number)
+                                            .filter(id => id !== seatNum);
+                                    }
+                                }
 
-            return count($scores) > 0 ? array_sum($scores) / count($scores) : null;
-        });
+                                this.clearSeatData(seatNum);
+                            } else {
+                                this.selectedSeats.push(seatNum);
+                                this.initModalSeat(seatNum);
+                            }
+                        },
 
-        // ================= 3. جلب السائقين والمركبات والكادر =================
-        $drivers  = Driver::where('agency_id', $agencyId)->get();
-        $vehicles = Vehicle::where('agency_id', $agencyId)->get();
-        // جلب الكادر التابع للوكالة
-        $staffMembers = Staff::where('agency_id', $agencyId)->get();
-        // ================= 4. تجميع الإحصائيات الشاملة =================
-        $stats = (object)[
-            'total_revenue'       => (clone $dateQuery)->where('status', 'confirmed')->sum('total_amount'),
-            'net_revenue'         => (clone $dateQuery)->whereIn('status', ['approved', 'confirmed'])->sum('agency_amount'),
-            'total_bookings'      => (clone $dateQuery)->where('status', 'confirmed')->withCount('bookingSeats')->get()->sum('booking_seats_count'),
-            'pending_amount'      => (clone $dateQuery)->where('status', 'pending')->sum('total_amount'),
-            'compliance_rate'     => 100,
-            'average_rating'      => number_format($avgRating ?? 0, 1),
+                        cancelSeat(seat) {
+                            const n = Number(seat);
+                            if (!seat || !this.isSelected(n)) {
+                                this.openPassengerModal = false;
+                                return;
+                            }
+                            this.toggleSeat(n);
+                            this.openPassengerModal = false;
+                            this.activeModalSeat = null;
+                        },
 
-            // إحصائيات السائقين والمركبات
-            'total_drivers'       => $drivers->count(),
-            'active_drivers'      => $drivers->where('status', 'active')->count(),
-            'total_vehicles'      => $vehicles->count(),
-            'active_vehicles'     => $vehicles->where('status', 'active')->count(),
-            'total_vehicle_seats' => $vehicles->sum('total_seats'),
-        ];
+                        getAvailableExtraSeats() {
+                            const activeId = Number(this.activeModalSeat);
+                            const bookedSeatNumbers = Object.keys(this.bookedSeatsDetails || {}).map(Number);
+                            const currentExtras = (this.passengerExtraSeats[activeId] || []).map(Number);
 
-        // ================= 5. جلب الرحلات الأخيرة وتقييماتها ومواردها =================
-        // تم إضافة (driver, vehicle, staff) لتقليل عدد الاستعلامات داخل العرض
-        $tripsQuery = Trip::where('agency_id', $agencyId)
-            ->with(['ratings.user', 'bookings', 'driver', 'vehicle', 'staff']);
+                            return this.allSeatsArray.filter(seat => {
+                                const seatNum = Number(seat);
+                                if (seatNum === activeId) return false;
+                                if (bookedSeatNumbers.includes(seatNum)) return false;
+                                if (currentExtras.includes(seatNum)) return true;
+                                return !this.selectedSeats.some(s => Number(s) === seatNum);
+                            });
+                        },
 
-        if ($range == 'week') {
-            $tripsQuery->where('created_at', '>=', now()->subDays(7));
-        } elseif ($range == 'month') {
-            $tripsQuery->where('created_at', '>=', now()->subDays(30));
-        }
+                        toggleExtraSeat(seat) {
+                            const seatNum = Number(seat);
+                            const activeId = Number(this.activeModalSeat);
 
-        $recent_transactions = $tripsQuery->latest()->take(10)->get()->map(function ($trip) {
-            $ratings = $trip->ratings;
+                            if (!this.passengerExtraSeats[activeId]) this.passengerExtraSeats[activeId] = [];
+                            const currentExtras = this.passengerExtraSeats[activeId].map(Number);
 
-            // حساب صافي المستحق للوكالة المباشر من الحجوزات المقبولة/المؤكدة
-            $agencyAmountSum = $trip->bookings
-                ->whereIn('status', ['approved', 'confirmed'])
-                ->sum('agency_amount');
+                            if (currentExtras.includes(seatNum)) {
+                                this.passengerExtraSeats[activeId] = currentExtras.filter(s => s !== seatNum);
+                                this.selectedSeats = this.selectedSeats.filter(s => Number(s) !== seatNum);
+                                this.clearSeatData(seatNum);
+                            } else {
+                                this.passengerExtraSeats[activeId] = [...currentExtras, seatNum];
+                                if (!this.isSelected(seatNum)) {
+                                    this.selectedSeats = [...this.selectedSeats.map(Number), seatNum];
+                                }
+                                this.seatRoomAssignments[seatNum] = 'additional';
+                                this.seatPackageSelection[seatNum] = 'custom';
+                                this.passengerData[seatNum] = {
+                                    is_extra: true,
+                                    parent_seat: activeId,
+                                    meal_id: null,
+                                    services: []
+                                };
+                            }
+                        },
 
-            $avgRating = $ratings->avg(function ($r) {
-                $scores = array_filter([
-                    $r->transport_rating,
-                    $r->staff_rating,
-                    $r->organization_rating,
-                    $r->price_value_rating,
-                    $r->services_rating,
-                    $r->accommodation_rating,
-                    $r->meals_rating
-                ], fn($val) => !is_null($val) && $val > 0);
+                        disableExtraSeatsFor(seat) {
+                            (this.passengerExtraSeats[seat] || []).forEach(extra => {
+                                const extraNum = Number(extra);
+                                this.selectedSeats = this.selectedSeats.filter(s => Number(s) !== extraNum);
+                                this.clearSeatData(extraNum);
+                            });
+                            this.passengerExtraSeats[seat] = [];
+                        },
 
-                return count($scores) > 0 ? array_sum($scores) / count($scores) : null;
-            });
+                        // ================= العميل المسجل / التابعون =================
+                        setLookup(msg, ok) {
+                            this.lookupMessage = msg;
+                            this.lookupOk = ok;
+                        },
 
-            return [
-                'id'             => $trip->id,
-                'type'           => $trip->title ?? 'رحلة نقل',
-                'departure_at'   => $trip->departure_at ? $trip->departure_at->format('Y-m-d') : $trip->created_at->format('Y-m-d'),
-                'amount'         => $trip->bookings->sum('total_amount'),
-                'agency_amount'  => $agencyAmountSum,
-                'ratings_count'  => $ratings->count(),
-                'average_rating' => round($avgRating ?? 0, 1),
-                'ratings'        => $ratings,
-                'driver'         => $trip->driver,
-                'vehicle'        => $trip->vehicle,
-                'staff'          => $trip->staff,
-                'raw_trip'       => $trip,
-            ];
-        });
+                        filteredNationalities() {
+                            const list = Array.isArray(this.nationalityList) ?
+                                this.nationalityList :
+                                Object.values(this.nationalityList || {});
+                            const q = (this.nationalityQuery || '').toLowerCase();
+                            const current = this.passengerNationalities[this.activeModalSeat];
+                            return list.filter(n => n.code === current ||
+                                !q || ((n.name_ar || '') + (n.name_en || '') + (n.code || '')).toLowerCase().includes(q));
+                        },
+                        isIdentityExpired(seat) {
+                            const d = this.passengerExpiryDates[seat];
+                            return d && new Date(d) < new Date(new Date().toDateString());
+                        },
 
-        // ================= 6. بيانات الرسم البياني =================
-        $chartTrips = Trip::where('agency_id', $agencyId)->latest()->take(6)->get();
-        $chartLabels = $chartTrips->pluck('title')->toArray();
-        $chartSoldData = [];
-        $chartTotalData = [];
+                        async lookupCurrentPassenger(manual = false) {
+                            const seat = this.activeModalSeat;
+                            if (!seat) return;
 
-        foreach ($chartTrips as $trip) {
-            $sold = Booking::where('trip_id', $trip->id)->where('status', 'confirmed')
-                ->withCount('bookingSeats')->get()->sum('booking_seats_count');
-            $chartSoldData[] = $sold ?: 0;
-            $chartTotalData[] = $trip->bus_seats ?? 50;
-        }
+                            const id = String(this.passengerIds[seat] || '').replace(/\D/g, '');
+                            if (id.length < 8) {
+                                if (manual) this.setLookup('اكتب رقم الهوية أولاً (8 أرقام على الأقل) ثم اضغط «تعبئة من عميل مسجل».', false);
+                                return;
+                            }
 
-        // ================= 7. إرجاع العرض ومشاركة المتغيرات =================
-        return view('agency.trips.reports', compact(
-            'stats',
-            'recent_transactions',
-            'chartLabels',
-            'chartSoldData',
-            'chartTotalData',
-            'range',
-            'drivers',
-            'vehicles',
-            'staffMembers'
+                            // الاستعلام التلقائي (عند مغادرة الحقل) لا يكتب فوق اسم أدخله المستخدم
+                            if (!manual && (this.passengerNames[seat] || '').trim() !== '') return;
 
-        ));
-    }
+                            this.lookupLoading = true;
+                            if (manual) this.setLookup('جاري البحث...', null);
+                            try {
+                                const res = await fetch(`${this.lookupUrl}?national_id=${encodeURIComponent(id)}`, {
+                                    headers: {
+                                        'Accept': 'application/json'
+                                    }
+                                });
+                                if (!res.ok) throw new Error('HTTP ' + res.status);
+                                const data = await res.json();
 
-    public function auditLogsIndex(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
-        $query = AuditLog::where('agency_id', $agencyId)->with('trip');
+                                this.companionList = data.companions || [];
+                                this.ownerUserId = data.user?.id || data.companion?.user_id || null;
+                                this.ownerNationalId = data.user?.national_id || null;
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('description', 'like', "%{$search}%")
-                    ->orWhere('operator_name', 'like', "%{$search}%");
-            });
-        }
+                                const src = data.user || data.companion;
+                                if (!src) {
+                                    this.setLookup('لا يوجد عميل مسجل بهذه الهوية. أكمل البيانات يدوياً.', false);
+                                    return;
+                                }
+                                if (this.applyPersonToSeat(seat, src, data.user?.id ? null : src.id)) {
+                                    this.setLookup('تمت تعبئة البيانات من: ' + (src.name || 'العميل المسجل'), true);
+                                }
+                            } catch (e) {
+                                this.setLookup('تعذر الاتصال بالخادم للبحث عن العميل.', false);
+                            } finally {
+                                this.lookupLoading = false;
+                            }
+                        },
 
-        if ($request->filled('category')) {
-            $query->where('category', $request->category);
-        }
+                        applyPersonToSeat(seat, person, companionId = null) {
+                            const zone = this.activeSeatZone;
+                            if (zone !== 'any' && person.gender && person.gender !== zone) {
+                                this.setLookup('جنس هذا العميل لا يطابق قسم المقعد (' + (zone === 'female' ? 'نساء' : 'رجال') + '). اختر مقعداً في القسم المناسب.', false);
+                                return false;
+                            }
+                            this.passengerNames[seat] = person.name || this.passengerNames[seat];
+                            this.passengerIds[seat] = person.national_id || this.passengerIds[seat];
+                            this.passengerGenders[seat] = person.gender || this.passengerGenders[seat];
+                            if (person.birth_date) this.passengerBirthDates[seat] = person.birth_date;
+                            if (person.nationality_code) this.passengerNationalities[seat] = person.nationality_code;
+                            if (person.identity_version) this.passengerIdentityVersions[seat] = person.identity_version;
+                            if (person.identity_issue_place) this.passengerIssuePlaces[seat] = person.identity_issue_place;
+                            if (person.identity_expiry_date) this.passengerExpiryDates[seat] = person.identity_expiry_date;
+                            this.passengerCompanionIds[seat] = companionId || '';
+                            return true;
+                        },
 
-        if ($request->filled('action_type')) {
-            $query->where('action_type', $request->action_type);
-        }
+                        companionAlreadyUsed(id, exceptSeat = null) {
+                            return Object.entries(this.passengerCompanionIds).some(([s, v]) =>
+                                String(v) === String(id) && String(v) !== '' && Number(s) !== Number(exceptSeat) && this.isSelected(s));
+                        },
 
-        if ($request->filled('trip_id')) {
-            $query->where('trip_id', $request->trip_id);
-        }
+                        applyCompanion(c) {
+                            if (this.companionAlreadyUsed(c.id, this.activeModalSeat)) {
+                                alert('هذا التابع مضاف بالفعل إلى الحجز.');
+                                return;
+                            }
+                            if (this.applyPersonToSeat(this.activeModalSeat, c, c.id)) {
+                                this.setLookup('تمت تعبئة بيانات التابع: ' + c.name, true);
+                                this.companionOpen = false;
+                            }
+                        },
 
-        $totalMoneyFlow = (clone $query)->sum('amount_changed');
-        $totalSeatsFlow = (clone $query)->sum('seats_changed');
+                        async openCompanions() {
+                            this.companionOpen = !this.companionOpen;
+                            if (this.companionOpen && (!this.companionList.length || !this.ownerUserId)) {
+                                await this.lookupCurrentPassenger(true);
+                            }
+                        },
 
-        $logs = $query->latest()->paginate(15);
+                        async createCompanion() {
+                            if (!this.newCompanion.name || !this.newCompanion.national_id) {
+                                alert('أدخل اسم التابع ورقم الهوية.');
+                                return;
+                            }
+                            if (!this.ownerUserId) {
+                                alert('ابحث عن العميل المسجل أولاً: اكتب هويته في خانة الهوية ثم اضغط «تعبئة من عميل مسجل»، بعدها أنشئ التابع.');
+                                return;
+                            }
+                            try {
+                                const res = await fetch(this.companionStoreUrl, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'Accept': 'application/json',
+                                        'X-CSRF-TOKEN': this.csrf()
+                                    },
+                                    body: JSON.stringify({
+                                        user_id: this.ownerUserId,
+                                        national_id_owner: this.ownerNationalId,
+                                        ...this.newCompanion
+                                    })
+                                });
+                                const data = await res.json();
+                                if (!res.ok) {
+                                    alert(data.message || 'تعذر إنشاء التابع');
+                                    return;
+                                }
+                                this.companionList.push(data.companion);
+                                this.applyCompanion(data.companion);
+                                this.newCompanion = {
+                                    name: '',
+                                    national_id: '',
+                                    gender: 'male',
+                                    birth_date: '',
+                                    relationship: ''
+                                };
+                            } catch (e) {
+                                alert('تعذر إنشاء التابع');
+                            }
+                        },
 
-        $trips = Trip::where('agency_id', $agencyId)
-            ->select('id', 'title')
-            ->latest()
-            ->get();
+                        // ================= الخدمات المخصصة =================
+                        addCustomService() {
+                            this.customServices.push({
+                                name: '',
+                                description: '',
+                                quantity: 1,
+                                unit_price: 0
+                            });
+                        },
+                        removeCustomService(i) {
+                            this.customServices.splice(i, 1);
+                        },
 
-        return view('agency.reports.audit', compact('logs', 'totalMoneyFlow', 'totalSeatsFlow', 'trips'));
-    }
-}
+                        // ================= الملخصات =================
+                        getServicesSummary() {
+                            const summary = [];
+                            this.selectedSeats.forEach(s => {
+                                if (this.passengerServices[s]) {
+                                    this.extraServices.forEach((srv, idx) => {
+                                        if (this.passengerServices[s][idx]) summary.push(srv.name + ' (مـ' + s + ')');
+                                    });
+                                }
+                            });
+                            return summary.length ? summary.join(' - ') : 'لا يوجد خدمات إضافية';
+                        },
+                        getMealsSummary() {
+                            const summary = [];
+                            this.selectedSeats.forEach(s => {
+                                const rType = this.seatRoomAssignments[s];
+                                if (this.isPrivateRoomKey(rType) && this.seatPackageSelection[s] === 'package') {
+                                    summary.push('باقة ' + (this.roomPackages[rType]?.name || rType) + ' (مـ' + s + ')');
+                                } else if (this.passengerMeals[s]) {
+                                    if (this.passengerMeals[s].breakfast) summary.push('فطور (مـ' + s + ')');
+                                    if (this.passengerMeals[s].lunch) summary.push('غداء (مـ' + s + ')');
+                                    if (this.passengerMeals[s].dinner) summary.push('عشاء (مـ' + s + ')');
+                                }
+                            });
+                            return summary.length ? summary.join(' - ') : 'لا يوجد وجبات محددة';
+                        },
+
+                        // ================= تذاكر المقاعد المحجوزة =================
+                        get activeSeat() {
+                            return this.activeBookedSeat ? (this.bookedSeatsDetails[this.activeBookedSeat] || null) : null;
+                        },
+                        isBlockedSeat(s) {
+                            return !!s && (['blocked', 'closed'].includes(s.assignment) || String(s.name || '').includes('مغلق'));
+                        },
+                        seatRoomLabel(s) {
+                            if (!s) return 'غير محدد';
+                            const names = {
+                                single: 'مفردة',
+                                double: 'ثنائية',
+                                triple: 'ثلاثية',
+                                quad: 'رباعية'
+                            };
+                            const rt = String(s.room_type || '');
+                            if (s.assignment === 'additional') return 'مقعد إضافي';
+                            if (s.assignment === 'shared' || rt === 'shared' || rt.includes('مشترك') || rt.includes('مشاركة')) {
+                                return 'مشارك' + (s.shared_room_type ? ' (' + (names[s.shared_room_type] || s.shared_room_type) + ')' : '');
+                            }
+                            return names[rt] || rt || 'غير محدد';
+                        },
+                        seatStatusLabel(s) {
+                            const map = {
+                                confirmed: 'مؤكد',
+                                pending: 'قيد الانتظار',
+                                locked: 'مقفل',
+                                completed: 'مكتمل'
+                            };
+                            return map[s?.status] || s?.status || 'مؤكد';
+                        },
+                        showTicket(seatNumber) {
+                            this.activeBookedSeat = seatNumber;
+                            this.openBookedTicketModal = true;
+                        },
+
+                        changeSeatNumber(seatKey = null) {
+                            const rawSeat = seatKey || this.activeBookedSeat;
+                            if (!rawSeat) return;
+
+                            const cleanKey = String(rawSeat).replace(/"/g, '').trim();
+                            const seatObj = this.bookedSeatsDetails[rawSeat] || this.bookedSeatsDetails[cleanKey];
+
+                            if (!seatObj) {
+                                alert('عذراً، لم يتم العثور على بيانات هذا المقعد.');
+                                return;
+                            }
+
+                            this.seatToMove = {
+                                id: seatObj.id,
+                                currentNum: cleanKey
+                            };
+                            this.targetSeatNumber = '';
+                            this.openBookedTicketModal = false;
+                            this.openChangeSeatModal = true;
+                        },
+
+                        async submitChangeSeat() {
+                            if (!this.targetSeatNumber || this.isSubmitting) return;
+                            this.isSubmitting = true;
+                            try {
+                                const response = await fetch('/agency/seats/change-number', {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'Accept': 'application/json',
+                                        'X-CSRF-TOKEN': this.csrf()
+                                    },
+                                    body: JSON.stringify({
+                                        seat_id: this.seatToMove.id,
+                                        new_seat_number: this.targetSeatNumber
+                                    })
+                                });
+                                const data = await response.json();
+                                if (data.success) {
+                                    alert(data.message);
+                                    window.location.reload();
+                                } else {
+                                    alert(data.message || 'حدث خطأ أثناء تغيير المقعد');
+                                }
+                            } catch (e) {
+                                alert('حدث خطأ بالاتصال بالسيرفر');
+                            } finally {
+                                this.isSubmitting = false;
+                            }
+                        },
+
+                        async deleteBookedSeat(seatId, seatNumber) {
+                            if (!confirm(`هل أنت متأكد من حذف المقعد رقم (${seatNumber})؟ سيتم خصم قيمته من الحجز.`)) return;
+                            try {
+                                const response = await fetch(`/agency/seats/${seatId}`, {
+                                    method: 'DELETE',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'Accept': 'application/json',
+                                        'X-CSRF-TOKEN': this.csrf()
+                                    }
+                                });
+                                const data = await response.json();
+                                if (data.success) {
+                                    alert(data.message);
+                                    window.location.reload();
+                                } else {
+                                    alert(data.message || 'فشل حذف المقعد');
+                                }
+                            } catch (e) {
+                                alert('حدث خطأ أثناء تنفيذ الطلب');
+                            }
+                        },
+
+                        async unlockSeat(bookingId, seatId = null) {
+                            const targetId = bookingId || seatId;
+                            if (!targetId) {
+                                alert('تعذر العثور على رقم الحجز.');
+                                return;
+                            }
+                            if (!confirm('هل أنت متأكد من إلغاء قفل هذا المقعد وإعادة إتاحته للجميع؟')) return;
+                            try {
+                                const response = await fetch(`/agency/bookings/release-locked/${targetId}`, {
+                                    method: 'POST',
+                                    headers: {
+                                        'X-CSRF-TOKEN': this.csrf(),
+                                        'Content-Type': 'application/json',
+                                        'Accept': 'application/json'
+                                    },
+                                    body: JSON.stringify({
+                                        seat_id: seatId,
+                                        trip_id: this.tripId
+                                    })
+                                });
+                                if (response.ok || response.redirected) {
+                                    window.location.reload();
+                                } else {
+                                    alert('حدث خطأ أثناء فك قفل المقعد.');
+                                }
+                            } catch (error) {
+                                alert('تعذر الاتصال بالسيرفر.');
+                            }
+                        },
+
+                        // ================= إرسال الحجز =================
+                        prepareAndSubmit(e) {
+                            const fail = (msg, seat = null) => {
+                                e.preventDefault();
+                                alert(msg);
+                                if (seat !== null) this.openSeat(seat, this.activeSeatZone);
+                                return false;
+                            };
+
+                            if (this.isBooking) {
+                                e.preventDefault();
+                                return false;
+                            }
+                            if (this.selectedSeats.length === 0) return fail('اختر مقعداً واحداً على الأقل.');
+                            if (!/^[0-9]{10}$/.test(this.customerPhone)) return fail('أدخل رقم هاتف العميل (10 أرقام).');
+
+                            const selectedSeatsNums = this.selectedSeats.map(Number).sort((a, b) => a - b);
+
+                            // المقاعد الإضافية
+                            const cleanExtraSeatsMap = {};
+                            const allExtraSeats = [];
+                            for (const mainSeat in this.passengerExtraSeats) {
+                                const mainSeatNum = Number(mainSeat);
+                                if (selectedSeatsNums.includes(mainSeatNum) && Array.isArray(this.passengerExtraSeats[mainSeat])) {
+                                    const validExtras = this.passengerExtraSeats[mainSeat].map(Number)
+                                        .filter(n => selectedSeatsNums.includes(n));
+                                    if (validExtras.length > 0) {
+                                        cleanExtraSeatsMap[mainSeatNum] = validExtras;
+                                        allExtraSeats.push(...validExtras);
+                                    }
+                                }
+                            }
+                            const mainSeatsOnly = selectedSeatsNums.filter(s => !allExtraSeats.includes(s));
+
+                            // التحقق من بيانات كل راكب وسكنه
+                            const seenIds = new Set();
+                            for (const s of mainSeatsOnly) {
+                                const name = String(this.passengerNames[s] || '').trim();
+                                const nid = String(this.passengerIds[s] || '');
+                                if (!name) return fail('أدخل اسم راكب المقعد رقم ' + s, s);
+                                if (!/^[0-9]{10}$/.test(nid)) return fail('رقم هوية راكب المقعد رقم ' + s + ' يجب أن يكون 10 أرقام.', s);
+                                if (seenIds.has(nid)) return fail('رقم الهوية مكرر بين راكبين (المقعد ' + s + ').', s);
+                                seenIds.add(nid);
+
+                                const v = this.seatRoomAssignments[s];
+                                if (v === 'shared') {
+                                    if (!this.sharedRoomTypes[s]) return fail('حدد نوع الغرفة المشتركة للمقعد رقم ' + s, s);
+                                } else if (!this.isPrivateRoomKey(v)) {
+                                    return fail('حدد السكن (غرفة أو مشترك) للمقعد رقم ' + s, s);
+                                }
+                            }
+
+                            // الخدمات المخصصة
+                            for (const svc of this.customServices) {
+                                const hasName = (svc.name || '').trim() !== '';
+                                if (!hasName && (Number(svc.unit_price) || 0) > 0) return fail('أدخل اسم الخدمة المخصصة التي لها سعر.');
+                                if (hasName && ((Number(svc.quantity) || 0) <= 0 || (Number(svc.unit_price) || 0) < 0)) {
+                                    return fail('الخدمة المخصصة «' + svc.name + '»: الكمية والسعر يجب أن يكونا موجبين.');
+                                }
+                            }
+
+                            // كود خصم مكتوب ولم يُطبق
+                            if (this.discountCode.trim() && this.discountAmount <= 0) {
+                                if (!confirm('كود الخصم لم يُطبَّق. هل تريد المتابعة بدون خصم؟')) {
+                                    e.preventDefault();
+                                    return false;
+                                }
+                            }
+
+                            const pick = (obj, seats = selectedSeatsNums) => {
+                                const out = {};
+                                seats.forEach(s => {
+                                    if (typeof obj[s] !== 'undefined') out[s] = obj[s];
+                                });
+                                return out;
+                            };
+
+                            // أنواع الغرف المشتركة
+                            const sharedOut = {};
+                            selectedSeatsNums.forEach(s => {
+                                if (this.seatRoomAssignments[s] === 'shared') sharedOut[s] = this.sharedRoomTypes[s];
+                            });
+                            this.$refs.inputSharedRoomTypes.value = JSON.stringify(sharedOut);
+
+                            // بيانات الركاب (الفاصلة تُستبدل حتى لا تكسر التقسيم في الباك إند)
+                            this.$refs.inputPassengerNames.value = mainSeatsOnly.map(s => String(this.passengerNames[s]).trim().replace(/,/g, ' ')).join(',');
+                            this.$refs.inputPassengerIds.value = mainSeatsOnly.map(s => this.passengerIds[s]).join(',');
+                            this.$refs.inputPassengerGenders.value = mainSeatsOnly.map(s => this.passengerGenders[s] || 'male').join(',');
+
+                            this.$refs.inputRoomQuantities.value = JSON.stringify(this.roomQuantities);
+                            this.$refs.inputRoomAssignments.value = JSON.stringify(pick(this.seatRoomAssignments));
+                            this.$refs.inputPassengerMeals.value = JSON.stringify(pick(this.passengerMeals));
+                            this.$refs.inputPackageSelections.value = JSON.stringify(pick(this.seatPackageSelection));
+
+                            // الخدمات: قائمة فهارس الخدمات المختارة لكل مقعد (صيغة يفهمها الباك إند بدقة)
+                            const servicesOut = {};
+                            mainSeatsOnly.forEach(s => {
+                                const chosen = [];
+                                this.extraServices.forEach((srv, idx) => {
+                                    if (this.passengerServices[s] && this.passengerServices[s][idx]) chosen.push(idx);
+                                });
+                                if (chosen.length) servicesOut[s] = chosen;
+                            });
+                            this.$refs.inputPassengerServices.value = JSON.stringify(servicesOut);
+
+                            this.$refs.inputParentSeats.value = JSON.stringify(cleanExtraSeatsMap);
+                            this.$refs.inputPayments.value = JSON.stringify(this.payments);
+
+                            // ملفات الركاب والأسرّة (الأسرّة الإضافية تُرسل فقط لركاب الغرف الخاصة)
+                            const profiles = {};
+                            const beds = {};
+                            const extraBeds = {};
+                            for (const seat of mainSeatsOnly) {
+                                const isPrivate = this.isPrivateRoomKey(this.seatRoomAssignments[seat]);
+                                const qty = isPrivate ? Math.min(Number(this.passengerExtraBeds[seat]) || 0, this.maxExtraBeds) : 0;
+                                profiles[seat] = {
+                                    name: String(this.passengerNames[seat]).trim(),
+                                    national_id: this.passengerIds[seat],
+                                    gender: this.passengerGenders[seat] || 'male',
+                                    nationality_code: this.passengerNationalities[seat] || '',
+                                    identity_version: this.passengerIdentityVersions[seat] || '',
+                                    identity_issue_place: this.passengerIssuePlaces[seat] || '',
+                                    identity_expiry_date: this.passengerExpiryDates[seat] || '',
+                                    date_of_birth: this.passengerBirthDates[seat] || '',
+                                    companion_id: this.passengerCompanionIds[seat] || null,
+                                    bed_type: isPrivate ? (this.passengerBedTypes[seat] || '') : '',
+                                    extra_bed_quantity: qty,
+                                };
+                                beds[seat] = isPrivate ? (this.passengerBedTypes[seat] || '') : '';
+                                extraBeds[seat] = qty;
+                            }
+                            this.$refs.inputPassengerProfiles.value = JSON.stringify(profiles);
+                            this.$refs.inputBedTypes.value = JSON.stringify(beds);
+                            this.$refs.inputExtraBeds.value = JSON.stringify(extraBeds);
+                            this.$refs.inputCustomServices.value = JSON.stringify(this.validCustomServices());
+
+                            // الكود يُرسل فقط إذا طُبّق فعلاً (لا نترك كوداً غير صالح يفشل الحجز)
+                            this.$refs.inputDiscountCode.value = this.discountAmount > 0 ? (this.discountCode || '') : '';
+
+                            const payState = this.paymentState();
+                            if (payState.remaining > 0 && !this.confirmPartial) {
+                                if (!confirm('يوجد مبلغ متبقٍ ' + payState.remaining.toLocaleString() + ' ر.س. هل تعتمد الحجز غير مكتمل الدفع؟')) {
+                                    e.preventDefault();
+                                    return false;
+                                }
+                                this.confirmPartial = true;
+                            }
+                            this.$refs.inputConfirmPartial.value = this.confirmPartial ? '1' : '0';
+
+                            this.isBooking = true;
+                            return true;
+                        }
+                    }));
+                });
+            </script>
+
+            {{-- ================= 1. لوحة الحجز ================= --}}
+            <div dir="rtl" class="relative z-[80]">
+                <div x-show="openBusModal"
+                    class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+                    x-cloak>
+
+                    <div class="bg-white border border-slate-100 shadow-2xl rounded-[2.5rem] p-6 max-w-4xl w-full max-h-[92vh] flex flex-col relative text-right"
+                        @click.stop>
+
+                        {{-- رأس النافذة --}}
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-4 flex-shrink-0">
+                            <div>
+                                <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">🎫 لوحة حجز وإصدار
+                                    تذاكر الرحلة</h3>
+                                @if ($errors->any())
+                                    <div class="p-4 mb-4 text-sm text-red-800 rounded-lg bg-red-50 text-right" role="alert">
+                                        <ul class="list-disc list-inside">
+                                            @foreach ($errors->all() as $error)
+                                                <li>{{ $error }}</li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @endif
+
+                                @if (session('error'))
+                                    <div class="p-4 mb-4 text-sm text-red-800 rounded-lg bg-red-50 text-right">
+                                        {{ session('error') }}
+                                    </div>
+                                @endif
+                                <p class="text-slate-400 text-[11px] font-bold mt-0.5"> الرحلة: <span
+                                        class="text-blue-600 font-black">{{ $trip->title }}</span> | سعر المقعد الأساسي:
+                                    <span class="text-emerald-600 font-black">{{ number_format($trip->price, 2) }} ⃁</span>
+                                </p>
+                            </div>
+                            <button @click="openBusModal = false" type="button"
+                                class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400 hover:bg-slate-100 font-bold transition-colors">✕</button>
+                        </div>
+
+                        {{-- الفورم --}}
+                        <form action="{{ route('agency.trips.addstoreBooking') }}" method="POST"
+                            enctype="multipart/form-data" @submit="prepareAndSubmit($event)"
+                            class="flex-1 flex flex-col md:flex-row gap-6 overflow-hidden min-h-0">
+                            @csrf
+                            <input type="hidden" name="trip_id" value="{{ $trip->id }}">
+
+                            <template x-for="seat in [...selectedSeats].sort((a,b)=>a-b)" :key="'s' + seat">
+                                <input type="hidden" name="selected_seats[]" :value="seat">
+                            </template>
+
+                            <input type="hidden" x-ref="inputPassengerNames" name="passenger_names">
+                            <input type="hidden" x-ref="inputPassengerIds" name="passenger_ids">
+                            <input type="hidden" x-ref="inputPassengerGenders" name="passenger_genders">
+                            <input type="hidden" x-ref="inputRoomQuantities" name="room_quantities">
+                            <input type="hidden" x-ref="inputRoomAssignments" name="room_assignments">
+                            <input type="hidden" x-ref="inputPassengerMeals" name="passenger_meals">
+                            {{-- الاسم الصحيح الذي يقرأه الباك إند: seat_package_selection --}}
+                            <input type="hidden" x-ref="inputPackageSelections" name="seat_package_selection">
+                            <input type="hidden" x-ref="inputPassengerServices" name="passenger_services">
+                            <input type="hidden" x-ref="inputParentSeats" name="parent_seats">
+                            <input type="hidden" x-ref="inputPayments" name="payments_data">
+                            <input type="hidden" x-ref="inputSharedRoomTypes" name="shared_room_types">
+                            <input type="hidden" x-ref="inputPassengerProfiles" name="passenger_profiles">
+                            <input type="hidden" x-ref="inputBedTypes" name="passenger_bed_types">
+                            <input type="hidden" x-ref="inputExtraBeds" name="passenger_extra_beds">
+                            <input type="hidden" x-ref="inputCustomServices" name="custom_services">
+                            <input type="hidden" x-ref="inputDiscountCode" name="discount_code">
+                            <input type="hidden" x-ref="inputConfirmPartial" name="confirm_partial_payment" value="0">
+
+                            {{-- الشق الأيمن --}}
+                            <div class="flex-1 overflow-y-auto space-y-4 pr-1 pl-3" style="scrollbar-width: thin;">
+
+                                {{-- بيانات العميل والدفع --}}
+                                <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-100 space-y-3.5">
+                                    <h4
+                                        class="text-xs font-black text-slate-800 flex items-center gap-2 border-b border-slate-200/60 pb-2">
+                                        👤 بيانات العميل وطريقة الدفع</h4>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label class="text-[11px] text-slate-500 font-bold mb-1 block">رقم هاتف العميل *</label>
+                                            <input type="tel" name="customer_phone" x-model="customerPhone"
+                                                @input="customerPhone = customerPhone.replace(/[^0-9]/g, '').slice(0, 10)"
+                                                required pattern="[0-9]{10}" minlength="10" maxlength="10"
+                                                inputmode="numeric" placeholder="05xxxxxxxx"
+                                                title="يرجى إدخال رقم هاتف مكون من 10 أرقام فقط"
+                                                class="w-full bg-white border border-slate-200 focus:border-blue-500 rounded-xl px-3 py-2 text-xs font-medium outline-none">
+                                        </div>
+                                        <div>
+                                            <label class="text-[11px] text-slate-500 font-bold mb-1 block">البريد الإلكتروني للعميل</label>
+                                            <input type="email" name="customer_email" x-model="customerEmail"
+                                                placeholder="name@domain.com"
+                                                class="w-full bg-white border border-slate-200 focus:border-blue-500 rounded-xl px-3 py-2 text-xs font-medium outline-none">
+                                        </div>
+                                    </div>
+
+                                    <div class="pt-2 border-t border-slate-200/60 space-y-3">
+                                        <div class="flex items-center justify-between mb-2">
+                                            <label class="text-[11px] text-slate-500 font-bold block">💳 طرق الدفع (يمكنك
+                                                الدفع بأكثر من طريقة) *</label>
+                                            <button type="button" @click="addPayment()"
+                                                class="text-[10px] font-black text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-1.5 rounded-lg transition-colors flex items-center gap-1 active:scale-95">
+                                                <span>➕</span> إضافة دفعة أخرى
+                                            </button>
+                                        </div>
+
+                                        <div class="space-y-2 max-h-40 overflow-y-auto pr-1" style="scrollbar-width: thin;">
+                                            <template x-for="(payment, index) in payments" :key="index">
+                                                <div
+                                                    class="flex flex-wrap sm:flex-nowrap items-end gap-2 bg-white p-2.5 rounded-xl border border-blue-100 shadow-sm relative">
+
+                                                    <div class="w-full sm:w-auto flex-1">
+                                                        <label class="text-[9px] text-slate-500 font-bold mb-1 block">طريقة الدفع</label>
+                                                        <select x-model="payment.method"
+                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs font-bold outline-none">
+                                                            <option value="moyasar">إلكتروني (Moyasar)</option>
+                                                            <option value="balance">محفظة الوكالة</option>
+                                                            <option value="bank_transfer">تحويل بنكي</option>
+                                                            <option value="cash">نقدي (كاش)</option>
+                                                        </select>
+                                                    </div>
+
+                                                    <div class="w-full sm:w-auto flex-1">
+                                                        <label class="text-[9px] text-slate-500 font-bold mb-1 block">المبلغ (ر.س)</label>
+                                                        <input type="number" step="0.01" min="0"
+                                                            x-model.number="payment.amount"
+                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs font-bold outline-none text-blue-900"
+                                                            placeholder="0.00">
+                                                    </div>
+
+                                                    <div class="w-full sm:w-auto flex-1" x-show="payment.method !== 'cash'">
+                                                        <label class="text-[9px] text-slate-500 font-bold mb-1 block">رقم المرجع (اختياري)</label>
+                                                        <input type="text" x-model="payment.reference"
+                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs outline-none"
+                                                            placeholder="رقم الحوالة/العملية">
+                                                    </div>
+
+                                                    <button type="button" @click="removePayment(index)"
+                                                        x-show="payments.length > 1"
+                                                        class="w-7 h-7 flex items-center justify-center bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg shrink-0 transition-colors text-xs font-bold"
+                                                        title="حذف هذه الدفعة">✕</button>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- باقات السكن --}}
+                                @if ($hasVisibleRooms)
+                                    <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-100 space-y-4">
+                                        <div>
+                                            <h4 class="text-xs font-black text-slate-800 flex items-center gap-2">🏢 حجز
+                                                وتخصيص باقات السكن المتاحة</h4>
+                                            <p class="text-[10px] text-slate-400 font-bold mt-0.5">حدد عدد الغرف المطلوبة
+                                                لتسكين أفراد عائلة العميل بالرحلة. تُحسب الغرفة مرة واحدة بغض النظر عن عدد من فيها.</p>
+                                        </div>
+
+                                        <div class="grid grid-cols-2 gap-3">
+                                            @foreach ($roomTypesMeta as $rk => $rm)
+                                                @php
+                                                    $rPrice = $roomPricesJs[$rk];
+                                                    $rCount = (int) ($roomOptions[$rk]['count'] ?? 0);
+                                                @endphp
+                                                @if ($rPrice > 0)
+                                                    <div
+                                                        class="bg-white p-3 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-between">
+                                                        <div class="flex flex-col mb-2">
+                                                            <span class="text-xs font-black text-slate-700">{{ $rm['name'] }} {{ $rm['icon'] }}</span>
+                                                            <span class="text-[11px] font-black text-emerald-600 mt-0.5"
+                                                                x-text="getRoomPrice('{{ $rk }}').toLocaleString() + ' ⃁'"></span>
+                                                            @if ($rCount > 0)
+                                                                <span class="text-[9px] font-bold text-slate-400 mt-0.5">متبقي: {{ $rCount }}</span>
+                                                            @endif
+                                                        </div>
+                                                        @if ($rCount > 0)
+                                                            <div
+                                                                class="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-1 focus-within:border-blue-500 transition-colors w-full">
+                                                                <button type="button"
+                                                                    @click="roomQuantities.{{ $rk }} = Math.max(0, (parseInt(roomQuantities.{{ $rk }}) || 0) - 1)"
+                                                                    :disabled="roomQuantities.{{ $rk }} <= 0"
+                                                                    class="w-7 h-7 flex items-center justify-center bg-white hover:bg-slate-200 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed rounded-md shadow-sm transition-all font-black text-sm shrink-0 active:scale-95">-</button>
+                                                                <input type="number" min="0" max="{{ $rCount }}"
+                                                                    x-model.number="roomQuantities.{{ $rk }}"
+                                                                    @change="roomQuantities.{{ $rk }} = Math.min({{ $rCount }}, Math.max(0, parseInt(roomQuantities.{{ $rk }}) || 0))"
+                                                                    class="w-full bg-transparent border-0 text-center font-mono font-bold text-xs outline-none focus:ring-0 p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                                                                <button type="button"
+                                                                    @click="roomQuantities.{{ $rk }} = Math.min({{ $rCount }}, (parseInt(roomQuantities.{{ $rk }}) || 0) + 1)"
+                                                                    :disabled="roomQuantities.{{ $rk }} >= {{ $rCount }}"
+                                                                    class="w-7 h-7 flex items-center justify-center bg-white hover:bg-slate-200 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed rounded-md shadow-sm transition-all font-black text-sm shrink-0 active:scale-95">+</button>
+                                                            </div>
+                                                        @else
+                                                            <div
+                                                                class="w-full bg-red-50 text-red-600 font-black text-center rounded-xl py-1.5 text-[11px] border border-red-100/70 select-none">
+                                                                غير متاح ❌</div>
+                                                        @endif
+                                                    </div>
+                                                @endif
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endif
+
+                                {{-- كشف التفاصيل المختارة --}}
+                                <div x-show="selectedSeats.length > 0 || getSelectedRoomsList().length > 0" x-transition
+                                    class="bg-amber-50/50 rounded-2xl p-4 border border-amber-200/70 space-y-2 text-xs">
+                                    <h4 class="font-black text-slate-800 flex items-center gap-1.5 border-b border-amber-200 pb-1.5">
+                                        📋 كشف تفاصيل البيانات المختارة:</h4>
+                                    <div x-show="selectedSeats.length > 0"
+                                        class="flex justify-between items-start gap-2 text-slate-600">
+                                        <span class="font-bold shrink-0">{{ $isFlight ? 'المقاعد المحددة بالطائرة:' : 'المقاعد المحددة بالباص:' }}</span>
+                                        <div class="flex flex-wrap gap-1 justify-end">
+                                            <template x-for="s in [...selectedSeats].sort((a,b)=>a-b)" :key="'chip-' + s">
+                                                <button type="button" @click="cancelSeat(s)" title="إلغاء المقعد"
+                                                    class="inline-flex items-center gap-1 font-mono bg-white px-2 py-0.5 rounded border border-amber-200 font-black text-blue-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-300 transition-all">
+                                                    <span x-text="s"></span>
+                                                    <span class="text-[10px]">✕</span>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </div>
+                                    <div x-show="selectedSeats.length > 0"
+                                        class="pt-1.5 border-t border-dashed border-amber-200 flex justify-between items-center text-slate-500 text-[11px]">
+                                        <span class="font-bold">✨ الخدمات الإضافية:</span>
+                                        <span class="font-black text-indigo-700" x-text="getServicesSummary()"></span>
+                                    </div>
+
+                                    <div class="space-y-1">
+                                        <template x-for="room in getSelectedRoomsList()" :key="'rs-' + room.key">
+                                            <div class="flex justify-between items-center text-slate-600">
+                                                <span x-text="room.name + ':'"></span>
+                                                <span class="font-black text-slate-800" x-text="room.count + ' غرف'"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <div x-show="selectedSeats.length > 0"
+                                        class="pt-1.5 border-t border-dashed border-amber-200 flex justify-between items-center text-slate-500 text-[11px]">
+                                        <span class="font-bold">الوجبات والباقات المضافة للركاب:</span>
+                                        <span class="font-black text-amber-800" x-text="getMealsSummary()"></span>
+                                    </div>
+                                </div>
+
+                                {{-- خدمات مخصصة --}}
+                                <div class="bg-white border border-slate-100 rounded-2xl p-3 space-y-2">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-[11px] font-black">خدمات مخصصة</span>
+                                        <button type="button" @click="addCustomService()"
+                                            class="text-[10px] font-black text-indigo-600">+ إضافة خدمة مخصصة</button>
+                                    </div>
+                                    <template x-for="(svc, i) in customServices" :key="i">
+                                        <div class="grid grid-cols-12 gap-1">
+                                            <input class="col-span-4 text-[10px] border rounded-lg px-2 py-1" placeholder="الاسم" x-model="svc.name">
+                                            <input class="col-span-3 text-[10px] border rounded-lg px-2 py-1" placeholder="وصف" x-model="svc.description">
+                                            <input type="number" min="1" title="الكمية" class="col-span-2 text-[10px] border rounded-lg px-2 py-1" x-model.number="svc.quantity">
+                                            <input type="number" min="0" step="0.01" title="سعر الوحدة" class="col-span-2 text-[10px] border rounded-lg px-2 py-1" x-model.number="svc.unit_price">
+                                            <button type="button" class="col-span-1 text-rose-500 text-xs" @click="removeCustomService(i)">×</button>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                {{-- كود الخصم --}}
+                                <div class="bg-white border border-slate-100 rounded-2xl p-3 space-y-2">
+                                    <label class="text-[11px] font-black">كود الخصم</label>
+                                    <div class="flex gap-2">
+                                        <input x-model="discountCode" class="flex-1 text-xs border rounded-xl px-2 py-2" placeholder="CODE">
+                                        <button type="button" @click="applyDiscount()" :disabled="discountApplying"
+                                            class="px-3 py-2 bg-amber-500 text-white rounded-xl text-[10px] font-black disabled:opacity-50">تطبيق</button>
+                                        <button type="button" @click="clearDiscount()"
+                                            class="px-3 py-2 bg-slate-100 rounded-xl text-[10px] font-black">إزالة</button>
+                                    </div>
+                                    <p class="text-[10px] font-bold" :class="discountAmount > 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="discountMessage"></p>
+                                </div>
+
+                                {{-- التكلفة الإجمالية --}}
+                                <div class="bg-blue-900 text-white rounded-2xl p-4 space-y-3 shadow-lg shadow-blue-900/20">
+                                    <div class="flex items-center justify-between">
+                                        <div class="space-y-0.5">
+                                            <span class="text-[10px] font-bold text-blue-200 block">ملخص مالي — صافي الفاتورة</span>
+                                            <span class="text-xs font-bold text-white block">المقاعد المحجوزة: <span
+                                                    x-text="selectedSeats.length"
+                                                    class="font-mono text-amber-300 font-black"></span> تذاكر</span>
+                                        </div>
+                                        <div class="text-left">
+                                            <span class="text-xl font-black text-amber-300 font-mono"
+                                                x-text="(Number(calculateTotal()) || 0).toLocaleString()">0</span>
+                                            <span class="text-[16px] font-black text-blue-100 mr-1">ر.س</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="pt-2 border-t border-blue-800/80 space-y-1 text-[11px]">
+                                        <div class="flex justify-between text-blue-200"><span>تكلفة الغرف</span><span x-text="roomsTotal().toLocaleString()"></span></div>
+                                        <div class="flex justify-between text-blue-200"><span>المقاعد والوجبات والخدمات</span><span x-text="seatsTotal().toLocaleString()"></span></div>
+                                        <div class="flex justify-between text-blue-200" x-show="extraBedsTotal() > 0"><span>الأسرّة الإضافية</span><span x-text="extraBedsTotal().toLocaleString()"></span></div>
+                                        <div class="flex justify-between text-blue-200" x-show="customServicesTotal() > 0"><span>خدمات مخصصة</span><span x-text="customServicesTotal().toLocaleString()"></span></div>
+                                        <div class="flex justify-between border-t border-blue-800/60 pt-1"><span>قبل الخصم</span><span x-text="grossTotal().toLocaleString()"></span></div>
+                                        <div class="flex justify-between"><span>الخصومات</span><span x-text="(Number(discountAmount)||0).toLocaleString()"></span></div>
+                                        <div class="flex justify-between"><span>الضرائب</span><span>0</span></div>
+                                        <div class="flex justify-between font-black"><span>الصافي</span><span x-text="netTotal().toLocaleString()"></span></div>
+                                        <div class="flex justify-between text-emerald-300"><span>المدفوع</span><span x-text="(calculateTotalPaid()||0).toLocaleString()"></span></div>
+                                        <div class="flex justify-between font-black" :class="paymentState().remaining > 0 ? 'text-rose-300' : 'text-slate-300'">
+                                            <span>المتبقي</span><span x-text="paymentState().remaining.toLocaleString()"></span>
+                                        </div>
+                                        <div class="flex justify-between" x-show="paymentState().over > 0"><span>مبلغ زائد</span><span x-text="paymentState().over.toLocaleString()"></span></div>
+                                        <div class="text-amber-200 font-black" x-text="'حالة الدفع: ' + paymentState().label"></div>
+                                    </div>
+                                </div>
+
+                                <div class="pt-1">
+                                    <button type="submit"
+                                        :disabled="selectedSeats.length === 0 || hasInvalidAssignments() || isBooking"
+                                        class="w-full py-3.5 bg-blue-600 text-white rounded-2xl font-black text-sm shadow-md shadow-blue-200 hover:bg-blue-700 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                                        <span>✨</span>
+                                        <span x-text="isBooking ? 'جاري الحفظ...' : 'اعتماد وتثبيت حجز التذاكر الآن'"></span>
+                                    </button>
+                                </div>
+                                <p x-show="hasInvalidAssignments()" class="text-[11px] font-black text-rose-600 text-center mt-2">
+                                    ⚠️ يوجد مقعد بدون سكن أو بدون نوع الغرفة المشتركة
+                                </p>
+                            </div>
+
+                            {{-- الشق الأيسر: خريطة المقاعد --}}
+                            <div class="w-full md:w-[380px] bg-slate-50 rounded-3xl p-4 border border-slate-100 flex flex-col items-center justify-between overflow-hidden"
+                                dir="ltr">
+                                <div class="w-full mb-3" dir="rtl">
+                                    <div
+                                        class="text-center text-[10px] font-bold p-2.5 bg-white rounded-xl border shadow-sm tracking-wide flex flex-wrap items-center justify-center gap-3">
+                                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-amber-400 rounded-full"></span> مقعد محدد</span>
+                                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-pink-200 rounded-full"></span> حجز نساء</span>
+                                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-blue-200 rounded-full"></span> حجز رجال</span>
+                                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-slate-700 rounded-full"></span> مقعد مغلق 🔒</span>
+                                    </div>
+                                </div>
+
+                                <div class="w-full flex-1 overflow-y-auto pb-2" style="scrollbar-width: thin;">
+                                    <div class="relative shadow-xl overflow-hidden rounded-[2rem] max-w-[310px] mx-auto scale-95 origin-top"
+                                        style="@if ($isFlight) background: #f8fafc; border: 2px solid #e2e8f0; @else background-image: url('{{ $busUrlImage }}'); background-size: 100% 100%; background-position: top center; background-repeat: no-repeat; @endif">
+
+                                        @if ($isFlight)
+                                            <div
+                                                class="w-full bg-slate-800 text-white text-center py-4 rounded-t-[2rem] font-black text-xs tracking-wider flex flex-col items-center justify-center gap-1">
+                                                <span>✈️ مقدمة وعجلة الطائرة (COCKPIT)</span>
+                                                <div class="w-12 h-1 bg-slate-600 rounded-full mt-1"></div>
+                                            </div>
+                                        @endif
+
+                                        <div
+                                            class="grid @if ($isFlight) grid-cols-7 px-4 pt-4 @else grid-cols-5 px-6 pr-[3.25rem] pt-[11rem] @endif gap-y-3.5 gap-x-1.5 relative z-10 pb-8 seat-grid">
+                                            @foreach ($layout_config as $rowString)
+                                                @foreach (str_split($rowString) as $cellType)
+                                                    @if ($cellType == 'S' || $cellType == 'X')
+                                                        @php
+                                                            $i = $seatCounter++;
+                                                            $isBooked = $cellType == 'X' ? false : isset($bookedSeatsMap[$i]);
+                                                            $seatDetail = $booked_seats_details[$i] ?? null;
+                                                            $roomType = is_array($seatDetail)
+                                                                ? $seatDetail['room_type'] ?? ($seatDetail['assignment'] ?? null)
+                                                                : $seatDetail->room_type ?? ($seatDetail->assignment ?? null);
+                                                            $rawGender = is_array($seatDetail)
+                                                                ? $seatDetail['gender'] ?? null
+                                                                : $seatDetail->gender ?? null;
+                                                            $bookedGender = $rawGender ? strtolower(trim($rawGender)) : null;
+                                                            $isFemaleZone = $isAutoSplit && $i > $halfSeats;
+                                                            $seatShape = $isFemaleZone ? 'female' : 'male';
+                                                            $zone = $isAutoSplit ? ($isFemaleZone ? 'female' : 'male') : 'any';
+                                                            $isBlocked = false;
+                                                            if ($isBooked && $seatDetail) {
+                                                                $name = is_array($seatDetail)
+                                                                    ? $seatDetail['name'] ?? null
+                                                                    : $seatDetail->name ?? null;
+                                                                if (
+                                                                    $roomType === 'blocked' ||
+                                                                    $roomType === 'closed' ||
+                                                                    (is_string($name) &&
+                                                                        (str_contains($name, 'مغلق') ||
+                                                                            str_contains($name, 'حظر') ||
+                                                                            str_contains($name, 'إغلاق')))
+                                                                ) {
+                                                                    $isBlocked = true;
+                                                                }
+                                                            }
+                                                            if ($isBlocked) {
+                                                                $btnClass = 'bg-slate-700 border-slate-800 text-slate-100 cursor-pointer hover:bg-slate-800 transition-all';
+                                                                $iconClass = 'text-slate-400';
+                                                            } elseif ($isBooked) {
+                                                                if ($bookedGender === 'female' || ($isFemaleZone && !$bookedGender)) {
+                                                                    $btnClass = 'bg-gradient-to-b from-pink-100 to-pink-200 border-pink-400 text-pink-800 cursor-pointer';
+                                                                    $iconClass = 'text-pink-500';
+                                                                    $seatShape = 'female';
+                                                                } else {
+                                                                    $btnClass = 'bg-gradient-to-b from-blue-100 to-blue-200 border-blue-400 text-blue-800 cursor-pointer';
+                                                                    $iconClass = 'text-blue-600';
+                                                                }
+                                                            } else {
+                                                                $btnClass = $isFemaleZone
+                                                                    ? 'bg-white border-pink-200 text-pink-700 hover:bg-pink-50'
+                                                                    : 'bg-white border-blue-200 text-blue-700 hover:bg-blue-50';
+                                                                $iconClass = $isFemaleZone ? 'text-pink-300' : 'text-blue-300';
+                                                            }
+                                                        @endphp
+
+                                                        <button type="button"
+                                                            class="relative w-full h-11 rounded-t-xl rounded-b-md transition-all flex flex-col items-center justify-center border shadow-sm"
+                                                            @if ($isBooked) @click="showTicket({{ $i }})" :class="'{{ $btnClass }}'" @else @click="openSeat({{ $i }}, '{{ $zone }}')" :class="isSelected({{ $i }}) ? 'bg-gradient-to-b from-amber-400 to-amber-500 border-amber-600 text-amber-950 shadow-md scale-95' : '{{ $btnClass }}'" @endif>
+                                                            <span class="text-[10px] font-black z-10 mb-0.5">{{ $i }}</span>
+                                                            <div class="flex flex-col items-center scale-75"
+                                                                :class="isSelected({{ $i }}) ? 'text-amber-100' : '{{ $iconClass }}'">
+                                                                @if ($isBlocked)
+                                                                    <span class="text-xs">🔒</span>
+                                                                @elseif ($seatShape === 'female')
+                                                                    <div class="w-2.5 h-2.5 bg-current rounded-full"></div>
+                                                                    <div class="w-3.5 h-2 bg-current rounded-t-full -mt-0.5"></div>
+                                                                @else
+                                                                    <div class="w-2 h-2 bg-current rounded-sm"></div>
+                                                                    <div class="w-3.5 h-1.5 bg-current rounded-t-md -mt-0.5"></div>
+                                                                @endif
+                                                            </div>
+                                                        </button>
+                                                    @elseif ($cellType == '.')
+                                                        <div class="w-full h-11 flex items-center justify-center">
+                                                            <span class="text-[9px] text-slate-300 font-bold tracking-widest rotate-90">•••</span>
+                                                        </div>
+                                                    @elseif ($cellType == '-')
+                                                        <div class="w-full h-2 bg-zinc-300 rounded-full"></div>
+                                                    @elseif ($cellType == 'D')
+                                                        <div class="col-span-2"></div>
+                                                    @endif
+                                                @endforeach
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+
+                    </div>
+                </div>
+
+                {{-- ================= 2. نافذة بيانات المسافر ================= --}}
+                <div x-show="openPassengerModal"
+                    class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
+                    @click="openPassengerModal = false" style="display: none;">
+
+                    <div class="bg-white border border-slate-100 shadow-2xl rounded-[2rem] p-6 max-w-[480px] w-full max-h-[85vh] flex flex-col text-right text-slate-800 relative overflow-hidden"
+                        @click.stop>
+
+                        <template x-if="activeModalSeat">
+                            <div class="flex flex-col flex-1 min-h-0 overflow-hidden relative z-10">
+
+                                {{-- رأس --}}
+                                <div class="flex justify-between items-center border-b border-slate-100 pb-3.5 mb-4 flex-shrink-0">
+                                    <h3 class="text-base font-black flex items-center gap-2.5 text-slate-900">
+                                        <span class="w-9 h-9 flex items-center justify-center bg-indigo-50 text-indigo-600 rounded-2xl text-sm shadow-sm">💺</span>
+                                        <span>بيانات راكب المقعد (<span x-text="activeModalSeat" class="text-indigo-600 font-black"></span>)</span>
+                                    </h3>
+                                    <button type="button" @click="openPassengerModal = false"
+                                        class="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all text-xs font-bold">✕</button>
+                                </div>
+
+                                {{-- المحتوى القابل للتمرير --}}
+                                <div class="flex-1 overflow-y-auto space-y-4 pl-2 pr-0.5 pb-2 min-h-0" style="scrollbar-width: thin;">
+
+                                    {{-- إغلاق المقعد للوكالة --}}
+                                    <div class="bg-slate-100 rounded-2xl p-4 border border-slate-200 text-right space-y-2">
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-[11px] text-slate-700 font-black">🚫 إدارة مقاعد الوكالة الخاصة:</span>
+                                            <span class="text-[9px] text-slate-400 font-bold">تعطيل المقعد وحجبه عن الحجوزات العامة</span>
+                                        </div>
+                                        <form action="{{ route('agency.trips.addstoreBooking') }}" method="POST" class="w-full">
+                                            @csrf
+                                            <input type="hidden" name="trip_id" value="{{ $trip->id }}">
+                                            <input type="hidden" name="selected_seats[]" :value="activeModalSeat">
+                                            <input type="hidden" name="customer_phone" value="0500000000">
+                                            <input type="hidden" name="passenger_names" value="مقعد مغلق للوكالة">
+                                            <input type="hidden" name="passenger_ids" value="0000000000">
+                                            <input type="hidden" name="passenger_genders" value="male">
+                                            <input type="hidden" name="room_type" value="">
+                                            <input type="hidden" name="is_locked" value="1">
+                                            <input type="hidden" name="room_assignments" :value="JSON.stringify({ [activeModalSeat]: null })">
+                                            <input type="hidden" name="seat_package_selection" :value="JSON.stringify({ [activeModalSeat]: 'custom' })">
+                                            <input type="hidden" name="payment_method" value="balance">
+                                            <input type="hidden" name="room_quantities" value='{"single":0,"double":0,"triple":0,"quad":0}'>
+
+                                            <button type="submit"
+                                                class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-black text-xs rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5">
+                                                <span>🔒</span> إغلاق هذا المقعد (حظر اختياري للوكالة)
+                                            </button>
+                                        </form>
+                                    </div>
+
+                                    {{-- بيانات الراكب --}}
+                                    <div class="space-y-3.5">
+                                        <div>
+                                            <label class="text-[11px] text-slate-500 mb-1 block font-bold">الاسم الكامل للمسافر: *</label>
+                                            <input type="text" x-model="passengerNames[activeModalSeat]"
+                                                placeholder="اكتب الاسم الرباعي للمسافر"
+                                                class="w-full bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white rounded-xl px-4 py-2.5 text-xs outline-none font-medium">
+                                        </div>
+
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="text-[10px] text-slate-400 font-black block mb-1 uppercase tracking-wider">رقم الهوية / الإقامة: *</label>
+                                                <input type="text" x-model="passengerIds[activeModalSeat]"
+                                                    @blur="lookupCurrentPassenger(false)"
+                                                    @input="passengerIds[activeModalSeat] = $event.target.value.replace(/[^0-9]/g, '').slice(0, 10)"
+                                                    placeholder="10 أرقام فقط" maxlength="10" inputmode="numeric"
+                                                    class="w-full text-xs font-mono font-bold text-slate-700 bg-slate-50 px-2 py-2.5 rounded-xl border border-slate-200/60 shadow-sm text-center focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all">
+                                            </div>
+
+                                            <div>
+                                                <label class="text-[10px] text-slate-400 font-black block mb-1">الجنسية</label>
+                                                <input type="text" x-model="nationalityQuery" placeholder="بحث..."
+                                                    class="w-full text-[10px] mb-1 px-2 py-1 rounded-lg border">
+                                                <select x-model="passengerNationalities[activeModalSeat]"
+                                                    class="w-full text-xs bg-slate-50 border rounded-xl px-2 py-2">
+                                                    <template x-for="n in filteredNationalities()" :key="n.code">
+                                                        <option :value="n.code" :selected="n.code === passengerNationalities[activeModalSeat]" x-text="n.name_ar"></option>
+                                                    </template>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="text-[10px] text-slate-400 font-black block mb-1">رقم النسخة</label>
+                                                <input type="text" x-model="passengerIdentityVersions[activeModalSeat]"
+                                                    class="w-full text-xs bg-slate-50 border rounded-xl px-2 py-2 font-mono" placeholder="001">
+                                            </div>
+                                            <div>
+                                                <label class="text-[10px] text-slate-400 font-black block mb-1">مصدر الإصدار</label>
+                                                <input type="text" x-model="passengerIssuePlaces[activeModalSeat]"
+                                                    class="w-full text-xs bg-slate-50 border rounded-xl px-2 py-2">
+                                            </div>
+                                            <div>
+                                                <label class="text-[10px] text-slate-400 font-black block mb-1">انتهاء الوثيقة</label>
+                                                <input type="date" x-model="passengerExpiryDates[activeModalSeat]"
+                                                    class="w-full text-xs bg-slate-50 border rounded-xl px-2 py-2">
+                                                <p x-show="isIdentityExpired(activeModalSeat)" class="text-[10px] text-amber-600 font-black mt-1">
+                                                    تنبيه: الوثيقة منتهية. يمكن المتابعة ما لم تمنع سياسة الرحلة ذلك.</p>
+                                            </div>
+                                            <div>
+                                                <label class="text-[10px] text-slate-400 font-black block mb-1">تاريخ الميلاد</label>
+                                                <input type="date" x-model="passengerBirthDates[activeModalSeat]"
+                                                    :max="new Date().toISOString().slice(0,10)"
+                                                    class="w-full text-xs bg-slate-50 border rounded-xl px-2 py-2">
+                                            </div>
+                                        </div>
+
+                                        {{-- أزرار العميل المسجل / التابع / المسح --}}
+                                        <div class="grid grid-cols-3 gap-2">
+                                            <button type="button" @click="lookupCurrentPassenger(true)" :disabled="lookupLoading"
+                                                class="py-2 text-[11px] font-black bg-slate-100 hover:bg-slate-200 rounded-xl transition-all disabled:opacity-50">
+                                                <span x-text="lookupLoading ? '...' : 'تعبئة من عميل مسجل'"></span>
+                                            </button>
+                                            <button type="button" @click="openCompanions()"
+                                                class="py-2 text-[11px] font-black bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl transition-all">اختيار تابع</button>
+                                            <button type="button" @click="resetPassenger(activeModalSeat)"
+                                                class="py-2 text-[11px] font-black bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl transition-all">🧹 مسح الراكب</button>
+                                        </div>
+                                        <p x-show="lookupMessage" x-text="lookupMessage"
+                                            class="text-[11px] font-black"
+                                            :class="lookupOk === true ? 'text-emerald-600' : (lookupOk === false ? 'text-rose-600' : 'text-slate-500')"></p>
+
+                                        <div x-show="companionOpen" class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 space-y-2">
+                                            <p class="text-[10px] font-black text-indigo-800">التابعون المرتبطون بالعميل (راكب مستقل، ليس مقعداً إضافياً)</p>
+                                            <template x-if="!companionList.length">
+                                                <p class="text-[10px] text-slate-500">لا يوجد تابعون. اكتب هوية عميل مسجل أولاً.</p>
+                                            </template>
+                                            <template x-for="c in companionList" :key="c.id">
+                                                <button type="button" @click="applyCompanion(c)"
+                                                    :disabled="companionAlreadyUsed(c.id, activeModalSeat)"
+                                                    class="w-full text-right p-2 bg-white rounded-lg text-xs font-bold border disabled:opacity-40 disabled:cursor-not-allowed">
+                                                    <span x-text="c.name"></span>
+                                                    <span class="text-slate-400" x-text="' — ' + (c.relationship || '')"></span>
+                                                </button>
+                                            </template>
+                                            <div class="border-t border-indigo-100 pt-2 space-y-1">
+                                                <p class="text-[10px] font-black">إنشاء تابع جديد</p>
+                                                <input class="w-full text-[10px] border rounded-lg px-2 py-1" placeholder="الاسم" x-model="newCompanion.name">
+                                                <input class="w-full text-[10px] border rounded-lg px-2 py-1 font-mono" placeholder="رقم الهوية" x-model="newCompanion.national_id">
+                                                <div class="grid grid-cols-2 gap-1">
+                                                    <input type="date" class="text-[10px] border rounded-lg px-2 py-1" x-model="newCompanion.birth_date">
+                                                    <input class="text-[10px] border rounded-lg px-2 py-1" placeholder="صلة القرابة" x-model="newCompanion.relationship">
+                                                </div>
+                                                <select class="w-full text-[10px] border rounded-lg px-2 py-1" x-model="newCompanion.gender">
+                                                    <option value="male">ذكر</option>
+                                                    <option value="female">أنثى</option>
+                                                </select>
+                                                <button type="button" class="w-full py-1.5 bg-indigo-600 text-white rounded-lg text-[10px] font-black"
+                                                    @click="createCompanion()">حفظ التابع وتعبئة المقعد</button>
+                                            </div>
+                                        </div>
+
+                                        {{-- الجنس --}}
+                                        <div>
+                                            <label class="text-[10px] text-slate-400 font-black block mb-1 uppercase tracking-wider">الجنس:</label>
+                                            <div class="grid gap-2" :class="activeSeatZone === 'any' ? 'grid-cols-2' : 'grid-cols-1'">
+                                                <button type="button" x-show="activeSeatZone === 'any' || activeSeatZone === 'male'"
+                                                    @click="passengerGenders[activeModalSeat] = 'male'"
+                                                    class="flex items-center justify-center gap-1 py-2.5 rounded-xl border transition-all text-xs font-black select-none focus:outline-none"
+                                                    :class="passengerGenders[activeModalSeat] === 'male' ?
+                                                        'bg-indigo-50 border-indigo-200 text-indigo-700 ring-1 ring-indigo-500' :
+                                                        'bg-slate-50 border-slate-200/60 hover:bg-slate-100 text-slate-600'"><span>👨 ذكر</span></button>
+                                                <button type="button" x-show="activeSeatZone === 'any' || activeSeatZone === 'female'"
+                                                    @click="passengerGenders[activeModalSeat] = 'female'"
+                                                    class="flex items-center justify-center gap-1 py-2.5 rounded-xl border transition-all text-xs font-black select-none focus:outline-none"
+                                                    :class="passengerGenders[activeModalSeat] === 'female' ?
+                                                        'bg-rose-50 border-rose-200 text-rose-700 ring-1 ring-rose-500' :
+                                                        'bg-slate-50 border-slate-200/60 hover:bg-slate-100 text-slate-600'"><span>👩 أنثى</span></button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {{-- مقاعد إضافية --}}
+                                    @if ($trip->allow_to_add_seat)
+                                        <div x-data="{ enableExtraSeats: false }"
+                                            x-effect="enableExtraSeats = Boolean(passengerExtraSeats[activeModalSeat] && passengerExtraSeats[activeModalSeat].length > 0)"
+                                            class="bg-indigo-50/60 p-4 rounded-2xl border border-indigo-100 transition-all">
+
+                                            <label class="flex items-center justify-between cursor-pointer select-none">
+                                                <div class="flex items-center gap-2">
+                                                    <span>💺</span>
+                                                    <span class="text-[11px] text-indigo-800 font-black">إضافة مقاعد إضافية لهذا المسافر (لتوسعة المساحة)</span>
+                                                </div>
+                                                <input type="checkbox" x-model="enableExtraSeats"
+                                                    @change="if (!enableExtraSeats) disableExtraSeatsFor(activeModalSeat)"
+                                                    class="text-indigo-600 rounded border-slate-300 w-4 h-4 focus:ring-indigo-500 cursor-pointer">
+                                            </label>
+
+                                            <div x-show="enableExtraSeats" x-transition class="mt-3 pt-3 border-t border-indigo-100/80">
+                                                <p class="text-[9px] text-indigo-600 mb-3 font-bold">
+                                                    اختر المقاعد الإضافية من القائمة لتحديدها فوراً لهذا المسافر بدون وجبات أو خدمات.</p>
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <template x-for="seat in getAvailableExtraSeats()" :key="seat">
+                                                        <label class="flex items-center gap-2.5 p-2.5 bg-white rounded-xl border border-indigo-100 cursor-pointer hover:border-indigo-300 transition-all">
+                                                            <input type="checkbox" :value="seat"
+                                                                :checked="passengerExtraSeats[activeModalSeat] && passengerExtraSeats[activeModalSeat].map(Number).includes(Number(seat))"
+                                                                @change="toggleExtraSeat(Number(seat))"
+                                                                class="text-indigo-600 rounded border-slate-300 w-4 h-4 focus:ring-indigo-500">
+                                                            <span class="text-xs font-bold text-slate-700" x-text="'مقعد رقم ' + seat"></span>
+                                                        </label>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    {{-- الخدمات الإضافية --}}
+                                    <template x-if="extraServices.length > 0">
+                                        <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-100 space-y-3">
+                                            <h4 class="text-xs font-black text-slate-800 flex items-center gap-2 border-b border-slate-200/60 pb-2">
+                                                ✨ الخدمات الإضافية المتاحة للمسافر</h4>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                <template x-for="(service, sIdx) in extraServices" :key="sIdx">
+                                                    <label class="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-slate-200 hover:border-blue-300 transition-all cursor-pointer">
+                                                        <input type="checkbox" x-model="passengerServices[activeModalSeat][sIdx]"
+                                                            class="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4">
+                                                        <div class="flex-1 min-w-0">
+                                                            <div class="flex justify-between items-center gap-1">
+                                                                <span class="text-xs font-bold text-slate-800 truncate" x-text="service.name"></span>
+                                                                <span class="text-[11px] font-black text-emerald-600 font-mono shrink-0"
+                                                                    x-text="(parseFloat(service.price) || 0).toLocaleString() + ' ⃁'"></span>
+                                                            </div>
+                                                            <p class="text-[10px] text-slate-400 font-medium leading-tight mt-0.5" x-text="service.description"></p>
+                                                        </div>
+                                                    </label>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    {{-- تصنيف السكن --}}
+                                    <div>
+                                        <label class="text-[11px] text-slate-500 mb-2 block font-bold">تصنيف المقعد أو نوع الغرفة للراكب: *</label>
+                                        <div class="grid grid-cols-2 gap-2 mb-3">
+                                            @if ($trip->allows_shared_rooms)
+                                                <button type="button" @click="setAssignment(activeModalSeat, 'shared')"
+                                                    class="p-3 border rounded-xl text-xs font-black transition-all flex flex-col items-center justify-center gap-1.5"
+                                                    :class="seatRoomAssignments[activeModalSeat] === 'shared' ?
+                                                        'border-indigo-600 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-500/20 shadow-sm' :
+                                                        'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'">
+                                                    <span class="text-base">👥</span><span>مشارك (shared)</span>
+                                                </button>
+                                            @endif
+
+                                            <button type="button" @click="startPrivateRoom()"
+                                                class="p-3 border rounded-xl text-xs font-black transition-all flex flex-col items-center justify-center gap-1.5"
+                                                :class="seatRoomAssignments[activeModalSeat] !== 'shared' ?
+                                                    'border-emerald-600 bg-emerald-50 text-emerald-700 ring-2 ring-emerald-500/20 shadow-sm' :
+                                                    'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'">
+                                                <span class="text-base">🏢</span><span>ضمن غرفة محجوزة</span>
+                                            </button>
+                                        </div>
+
+                                        {{-- نوع الغرفة المشتركة --}}
+                                        <div x-show="seatRoomAssignments[activeModalSeat] === 'shared'" x-transition
+                                            class="mb-3 p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl space-y-2">
+                                            <label class="text-[11px] text-slate-600 font-bold block">
+                                                حدد نوع الغرفة المشتركة: <span class="text-red-500">*</span></label>
+                                            <p x-show="seatRoomAssignments[activeModalSeat] === 'shared' && !sharedRoomTypes[activeModalSeat]"
+                                                class="text-[10px] font-black text-rose-600">⚠️ اختر نوع الغرفة المشتركة لإكمال الحجز</p>
+                                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                                <template x-for="type in getAvailableSharedRoomTypes()" :key="type.id">
+                                                    <button type="button" @click="sharedRoomTypes[activeModalSeat] = type.id"
+                                                        :class="sharedRoomTypes[activeModalSeat] === type.id ?
+                                                            'bg-indigo-600 text-white border-indigo-600 shadow-sm' :
+                                                            'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                                                        class="py-2 border rounded-xl text-xs font-bold transition-all" x-text="type.name"></button>
+                                                </template>
+                                            </div>
+                                        </div>
+
+                                        {{-- اختيار الغرفة المحجوزة --}}
+                                        <div x-show="seatRoomAssignments[activeModalSeat] !== 'shared'" x-transition
+                                            class="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200 space-y-2">
+                                            <span class="text-[10px] font-black text-emerald-800 block">حدد الغرفة المحجوزة لتخصيص هذا المسافر بها:</span>
+                                            <template x-if="getSelectedRoomsList().length === 0">
+                                                <p class="text-[10px] font-bold text-rose-600 bg-white p-2 rounded-lg border border-rose-100 text-center">
+                                                    ⚠️ لم تقم بتحديد/إضافة أي غرف في الفاتورة في الأعلى بعد.</p>
+                                            </template>
+                                            <div class="grid grid-cols-1 gap-2">
+                                                <template x-for="room in getSelectedRoomsList()" :key="room.key">
+                                                    <label
+                                                        @click.prevent="if (!isRoomFull(room.key, room.count, activeModalSeat)) setAssignment(activeModalSeat, room.key)"
+                                                        class="flex items-center justify-between p-2.5 rounded-xl border shadow-xs text-xs font-bold transition-all"
+                                                        :class="{
+                                                            'opacity-50 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400': isRoomFull(room.key, room.count, activeModalSeat),
+                                                            'border-emerald-500 bg-emerald-100/30 text-emerald-900 ring-1 ring-emerald-400 cursor-pointer': seatRoomAssignments[activeModalSeat] === room.key,
+                                                            'border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer': seatRoomAssignments[activeModalSeat] !== room.key && !isRoomFull(room.key, room.count, activeModalSeat)
+                                                        }">
+                                                        <div class="flex items-center gap-2">
+                                                            <input type="radio" :name="'room_select_' + activeModalSeat" :value="room.key"
+                                                                :checked="seatRoomAssignments[activeModalSeat] === room.key"
+                                                                :disabled="isRoomFull(room.key, room.count, activeModalSeat)"
+                                                                class="text-emerald-600 focus:ring-emerald-500 disabled:opacity-50 pointer-events-none">
+                                                            <span x-text="room.name"></span>
+                                                            <template x-if="isRoomFull(room.key, room.count, activeModalSeat)">
+                                                                <span class="text-[9px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded font-black">مكتملة</span>
+                                                            </template>
+                                                        </div>
+                                                        <span class="text-[10px] font-black px-2 py-0.5 rounded-md transition-colors"
+                                                            :class="isRoomFull(room.key, room.count, activeModalSeat) ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500'"
+                                                            x-text="'المسافرون: ' + getAssignedCount(room.key) + ' / ' + getRoomMaxCapacity(room.key, room.count)"></span>
+                                                    </label>
+                                                </template>
+                                            </div>
+
+                                            {{-- نوع السرير والسرير الإضافي (للغرف الخاصة فقط) --}}
+                                            <div class="mt-3 p-3 bg-white rounded-xl border space-y-2"
+                                                x-show="isPrivateRoomKey(seatRoomAssignments[activeModalSeat])">
+                                                <label class="text-[11px] font-bold text-slate-600">نوع السرير (مستقل عن سعة الغرفة)</label>
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <button type="button" @click="passengerBedTypes[activeModalSeat] = 'single'"
+                                                        class="py-2 rounded-xl border text-xs font-black"
+                                                        :class="passengerBedTypes[activeModalSeat] === 'single' ? 'bg-indigo-600 text-white' : 'bg-white'">سرير مفرد</button>
+                                                    <button type="button" @click="passengerBedTypes[activeModalSeat] = 'double'"
+                                                        class="py-2 rounded-xl border text-xs font-black"
+                                                        :class="passengerBedTypes[activeModalSeat] === 'double' ? 'bg-indigo-600 text-white' : 'bg-white'">سرير مزدوج</button>
+                                                </div>
+                                                <label class="text-[11px] font-bold text-slate-600 block">سرير إضافي (حتى {{ (int) ($max_extra_beds ?? 1) }})</label>
+                                                <input type="number" min="0" :max="maxExtraBeds"
+                                                    x-model.number="passengerExtraBeds[activeModalSeat]"
+                                                    @change="passengerExtraBeds[activeModalSeat] = Math.min(maxExtraBeds, Math.max(0, parseInt(passengerExtraBeds[activeModalSeat]) || 0))"
+                                                    class="w-full text-xs border rounded-xl px-2 py-2">
+                                                <p class="text-[10px] text-slate-500">سعر السرير الإضافي: <span x-text="extraBedPrice"></span> ر.س</p>
+                                            </div>
+
+                                            {{-- باقة الغرفة (تظهر فقط إن كانت للرحلة باقة لهذا النوع) --}}
+                                            <template x-if="isPrivateRoomKey(seatRoomAssignments[activeModalSeat]) && roomPackages[seatRoomAssignments[activeModalSeat]]">
+                                                <div class="mt-3 p-3 bg-amber-50 rounded-xl border border-amber-200/80 space-y-2">
+                                                    <div class="flex items-center justify-between">
+                                                        <span class="text-xs font-black text-amber-900 flex items-center gap-1.5"><span>🎁</span>
+                                                            باقة وجبات الغرفة المختارة (<span x-text="roomPackages[seatRoomAssignments[activeModalSeat]].name"></span>)
+                                                            <span class="font-mono text-emerald-700" x-text="'+' + (roomPackages[seatRoomAssignments[activeModalSeat]].price || 0) + ' ⃁'"></span></span>
+                                                        <button type="button" @click="togglePackage(activeModalSeat)"
+                                                            class="px-2.5 py-1 rounded-lg text-[10px] font-black transition-all"
+                                                            :class="seatPackageSelection[activeModalSeat] === 'package' ?
+                                                                'bg-amber-600 text-white shadow-sm' :
+                                                                'bg-white text-amber-800 border border-amber-300'">
+                                                            <span x-text="seatPackageSelection[activeModalSeat] === 'package' ? '✓ مفعلة بباقة الغرفة' : 'تفعيل باقة الغرفة'"></span>
+                                                        </button>
+                                                    </div>
+                                                    <div class="flex flex-wrap gap-2 pt-1 text-[11px] font-bold">
+                                                        @foreach ($mealsMeta as $mk => $mm)
+                                                            <span class="px-2.5 py-1 rounded-lg border text-[10px] flex items-center gap-1"
+                                                                :class="roomPackages[seatRoomAssignments[activeModalSeat]]?.meals?.{{ $mk }} ?
+                                                                    'bg-emerald-100 border-emerald-300 text-emerald-800' :
+                                                                    'bg-slate-100 border-slate-200 text-slate-400 line-through'">{{ $mm['icon'] }}
+                                                                {{ str_replace('وجبة ', '', $mm['label']) }}
+                                                                <span x-text="roomPackages[seatRoomAssignments[activeModalSeat]]?.meals?.{{ $mk }} ? '✓ (مشمول)' : '✕ (غير مشمول)'"></span></span>
+                                                        @endforeach
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    {{-- وجبات الطعام --}}
+                                    <div class="bg-amber-50/40 rounded-2xl p-4 border border-amber-100 space-y-3">
+                                        <div class="flex items-center justify-between">
+                                            <div>
+                                                <h4 class="text-xs font-black text-amber-900 flex items-center gap-1.5">🍽 وجبات الطعام التغذوية المتاحة بالرحلة</h4>
+                                                <p class="text-[10px] text-amber-600 font-bold mt-0.5">تُقفل الخيارات عند تفعيل باقة الغرفة.</p>
+                                            </div>
+                                            <template x-if="seatPackageSelection[activeModalSeat] === 'package'">
+                                                <span class="px-2 py-0.5 bg-amber-200 text-amber-900 text-[9px] font-black rounded-md">مشمول بالباقة</span>
+                                            </template>
+                                        </div>
+
+                                        <div class="space-y-2"
+                                            :class="seatPackageSelection[activeModalSeat] === 'package' ? 'opacity-80 pointer-events-none' : ''">
+                                            @foreach ($mealsMeta as $mk => $mm)
+                                                @if (!empty($mealOptions['individual'][$mk]['active']))
+                                                    <label class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-amber-100 hover:border-amber-300 transition-all cursor-pointer">
+                                                        <div class="flex items-center gap-2">
+                                                            <input type="checkbox" x-model="passengerMeals[activeModalSeat].{{ $mk }}"
+                                                                class="rounded text-amber-600 focus:ring-amber-500 w-4 h-4">
+                                                            <span class="text-xs font-bold text-slate-700">{{ $mm['icon'] }} {{ $mm['label'] }}</span>
+                                                        </div>
+                                                        <span class="text-[11px] font-black text-amber-600"
+                                                            x-text="getMealPrice(activeModalSeat, '{{ $mk }}') + ' ⃁'"></span>
+                                                    </label>
+                                                @endif
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- أزرار الحفظ / الإلغاء --}}
+                                <div class="p-4 bg-slate-50 border-t border-slate-100 shrink-0 grid grid-cols-2 gap-2">
+                                    <button type="button" @click="openPassengerModal = false"
+                                        class="w-full py-3 bg-indigo-600 text-white rounded-xl font-black text-xs shadow-md shadow-indigo-200 hover:bg-indigo-700 transition-all active:scale-95">
+                                        حفظ ✓
+                                    </button>
+                                    <button type="button" @click="cancelSeat(activeModalSeat)"
+                                        class="w-full py-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl font-black text-xs hover:bg-rose-100 transition-all active:scale-95">
+                                        🗑 إلغاء هذا المقعد
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- ================= 3. نافذة بيانات المقعد المحجوز مسبقاً ================= --}}
+                <div x-show="openBookedTicketModal"
+                    class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+                    @click="openBookedTicketModal = false" style="display: none;">
+
+                    <div class="bg-white border border-slate-100 shadow-2xl rounded-[2rem] p-6 max-w-md w-full flex flex-col text-right relative overflow-hidden"
+                        @click.stop>
+
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4 flex-shrink-0">
+                            <h3 class="text-base font-black flex items-center gap-2 text-slate-900">
+                                <span>🎫</span> بيانات الراكب للمقعد (<span x-text="activeBookedSeat" class="text-blue-600"></span>)
+                            </h3>
+                            <button type="button" @click="openBookedTicketModal = false"
+                                class="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all text-xs font-bold">✕</button>
+                        </div>
+
+                        <div class="space-y-4">
+                            <template x-if="activeSeat">
+                                <div>
+                                    {{-- مقعد مغلق --}}
+                                    <template x-if="isBlockedSeat(activeSeat)">
+                                        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center">
+                                            <span class="text-4xl mb-3 block">🔒</span>
+                                            <h4 class="text-sm font-black text-slate-700 mb-1">المقعد مغلق ومحجوز للوكالة</h4>
+                                            <p class="text-[10px] text-slate-500 font-bold mb-4">هذا المقعد غير متاح للعملاء حالياً وتم حجبه.</p>
+                                            <button type="button" @click="unlockSeat(activeSeat.booking_id, activeBookedSeat)"
+                                                class="w-full py-2 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-black hover:bg-emerald-100 transition-all shadow-sm flex justify-center items-center gap-1.5 active:scale-95">
+                                                <span>🔓</span> فك القفل وإتاحة المقعد
+                                            </button>
+                                        </div>
+                                    </template>
+
+                                    {{-- مقعد لعميل --}}
+                                    <template x-if="!isBlockedSeat(activeSeat)">
+                                        <div class="space-y-3">
+
+                                            {{-- العميل الأساسي --}}
+                                            <template x-if="!activeSeat.is_extra_seat && !activeSeat.is_extra">
+                                                <div class="bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100 flex items-center gap-4">
+                                                    <template x-if="activeSeat.qr_code">
+                                                        <div class="shrink-0 bg-white p-1.5 rounded-xl border border-indigo-100 shadow-sm">
+                                                            <img :src="activeSeat.qr_code" class="w-16 h-16 object-cover rounded-lg" alt="QR Code">
+                                                        </div>
+                                                    </template>
+                                                    <div class="flex-1 grid grid-cols-2 gap-3">
+                                                        <div>
+                                                            <span class="text-[10px] font-bold text-slate-400 block mb-1">الاسم الكامل</span>
+                                                            <span class="text-xs font-black text-slate-800" x-text="activeSeat.passenger_name || activeSeat.name || 'غير متوفر'"></span>
+                                                        </div>
+                                                        <div>
+                                                            <span class="text-[10px] font-bold text-slate-400 block mb-1">رقم الهوية / الجواز</span>
+                                                            <span class="text-xs font-black text-slate-800 font-mono" x-text="activeSeat.passenger_national_id || activeSeat.identity || 'غير متوفر'"></span>
+                                                        </div>
+                                                        <div>
+                                                            <span class="text-[10px] font-bold text-slate-400 block mb-1">الجنس</span>
+                                                            <span class="text-[11px] font-black text-slate-800"
+                                                                x-text="(activeSeat.gender === 'female' || activeSeat.gender === 'أنثى') ? '👩 أنثى' : '👨 ذكر'"></span>
+                                                        </div>
+                                                        <div>
+                                                            <span class="text-[10px] font-bold text-slate-400 block mb-1">التسكين / الغرفة</span>
+                                                            <span class="text-[11px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100"
+                                                                x-text="seatRoomLabel(activeSeat)"></span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </template>
+
+                                            {{-- مقعد إضافي --}}
+                                            <template x-if="activeSeat.is_extra_seat || activeSeat.is_extra">
+                                                <div class="bg-amber-50/60 p-4 rounded-2xl border border-amber-200 flex items-center gap-4">
+                                                    <template x-if="activeSeat.qr_code">
+                                                        <div class="shrink-0 bg-white p-1.5 rounded-xl border border-amber-200 shadow-sm">
+                                                            <img :src="activeSeat.qr_code" class="w-16 h-16 object-cover rounded-lg" alt="QR Code">
+                                                        </div>
+                                                    </template>
+                                                    <div class="flex-1">
+                                                        <div class="flex items-center gap-1.5 mb-3">
+                                                            <span class="text-amber-500 text-sm">🔗</span>
+                                                            <span class="text-[10px] font-black text-amber-800">هذا المقعد إضافي ومرتبط بالعميل الأساسي:</span>
+                                                        </div>
+                                                        <div class="grid grid-cols-2 gap-4">
+                                                            <div>
+                                                                <span class="text-[9px] font-bold text-amber-600/70 block mb-0.5">اسم العميل الأساسي</span>
+                                                                <span class="text-[11px] font-black text-amber-900" x-text="activeSeat.parent_name || activeSeat.passenger_name || 'غير متوفر'"></span>
+                                                            </div>
+                                                            <div>
+                                                                <span class="text-[9px] font-bold text-amber-600/70 block mb-0.5">هوية العميل الأساسي</span>
+                                                                <span class="text-[11px] font-black text-amber-900 font-mono" x-text="activeSeat.parent_identity || activeSeat.passenger_national_id || 'غير متوفر'"></span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </template>
+
+                                            <div class="grid grid-cols-2 gap-3">
+                                                <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                                                    <span class="text-[10px] font-bold text-slate-400 block mb-1">رقم الحجز المرجعي</span>
+                                                    <span class="text-xs font-black text-slate-700 font-mono"
+                                                        x-text="activeSeat.booking_id ? '#' + activeSeat.booking_id : 'غير متوفر'"></span>
+                                                </div>
+                                                <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                                                    <span class="text-[10px] font-bold text-slate-400 block mb-1">حالة الحجز / التذكرة</span>
+                                                    <span class="text-[11px] font-black"
+                                                        :class="(activeSeat.status === 'مؤكد' || activeSeat.status === 'confirmed') ? 'text-emerald-600' : 'text-slate-700'"
+                                                        x-text="seatStatusLabel(activeSeat)"></span>
+                                                </div>
+                                            </div>
+
+                                            {{-- العمليات --}}
+                                            <div class="pt-3 border-t border-slate-100 space-y-2">
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <button type="button" @click="changeSeatNumber(activeBookedSeat)"
+                                                        class="py-2.5 px-3 rounded-xl border text-xs font-black transition-all flex items-center justify-center gap-1.5 bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 shadow-sm active:scale-95">
+                                                        <span>🪑</span><span>تغيير رقم المقعد</span>
+                                                    </button>
+
+                                                    <button type="button"
+                                                        @click="deleteBookedSeat(activeSeat.id, activeBookedSeat)"
+                                                        class="py-2.5 px-3 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
+                                                        <span>🗑️</span> حذف المقعد
+                                                    </button>
+                                                </div>
+
+                                                <template x-if="activeSeat.booking_id">
+                                                    <a :href="`/agency/bookings?id=${activeSeat.booking_id}`"
+                                                        class="w-full py-2.5 bg-blue-600 text-white rounded-xl text-xs font-black hover:bg-blue-700 transition-all text-center shadow-md shadow-blue-200 active:scale-95 flex items-center justify-center gap-1.5">
+                                                        <span>🧾</span> الانتقال لإدارة الحجوزات
+                                                    </a>
+                                                </template>
+                                            </div>
+
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ================= 4. نافذة تغيير رقم المقعد ================= --}}
+                <div x-show="openChangeSeatModal"
+                    class="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+                    @click="openChangeSeatModal = false" x-cloak style="display: none;">
+
+                    <div class="bg-white border border-slate-100 shadow-2xl rounded-3xl p-6 max-w-md w-full text-right relative" @click.stop>
+
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
+                            <h3 class="text-lg font-black text-slate-900 flex items-center gap-2"><span>🔄</span> تغيير رقم المقعد</h3>
+                            <button @click="openChangeSeatModal = false" type="button"
+                                class="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400 hover:bg-slate-100 transition-colors">✕</button>
+                        </div>
+
+                        <div class="space-y-4">
+                            <p class="text-sm text-slate-600 font-bold">
+                                المقعد الحالي: <span class="text-blue-600 font-black" x-text="seatToMove.currentNum"></span>
+                            </p>
+                            <div>
+                                <label class="text-[11px] text-slate-500 font-bold mb-1 block">رقم المقعد الجديد المستهدف *</label>
+                                <input type="number" min="1" x-model="targetSeatNumber"
+                                    class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-xl px-3 py-2 text-sm font-bold outline-none"
+                                    placeholder="أدخل رقم المقعد الجديد">
+                            </div>
+                        </div>
+
+                        <div class="mt-6 flex gap-3">
+                            <button type="button" @click="submitChangeSeat()" :disabled="isSubmitting || !targetSeatNumber"
+                                class="flex-1 py-2.5 bg-blue-600 text-white rounded-xl font-black text-sm shadow-md hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                                <span x-show="!isSubmitting">حفظ التغيير</span>
+                                <span x-show="isSubmitting">جاري الحفظ...</span>
+                            </button>
+                            <button @click="openChangeSeatModal = false" type="button"
+                                class="flex-1 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-black text-sm hover:bg-slate-200 transition-all">إلغاء</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        @endif
+    </div>
+@endsection
