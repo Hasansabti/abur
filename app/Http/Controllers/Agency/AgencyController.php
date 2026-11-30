@@ -1449,7 +1449,7 @@
                                 <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-100 space-y-3.5">
                                     <h4
                                         class="text-xs font-black text-slate-800 flex items-center gap-2 border-b border-slate-200/60 pb-2">
-                                        👤 بيانات العميل وطريقة الدفع</h4>
+                                        👤 بيانات العميل وطريقة</h4>
                                     <div class="grid grid-cols-2 gap-3">
                                         <div>
                                             <label class="text-[11px] text-slate-500 font-bold mb-1 block">رقم هاتف العميل *</label>
