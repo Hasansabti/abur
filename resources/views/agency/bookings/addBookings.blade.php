@@ -1824,7 +1824,7 @@
                                 <div class="flex justify-between items-center border-b border-slate-100 pb-3.5 mb-4 flex-shrink-0">
                                     <h3 class="text-base font-black flex items-center gap-2.5 text-slate-900">
                                         <span class="w-9 h-9 flex items-center justify-center bg-indigo-50 text-indigo-600 rounded-2xl text-sm shadow-sm">💺</span>
-                                        <span>بيانات راكب المقعد (<span x-text="activeModalSeat" class="text-indigo-600 font-black"></span>)</span>
+                                        <span>بيانات المقعد (<span x-text="activeModalSeat" class="text-indigo-600 font-black"></span>)</span>
                                     </h3>
                                     <button type="button" @click="openPassengerModal = false"
                                         class="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all text-xs font-bold">✕</button>
