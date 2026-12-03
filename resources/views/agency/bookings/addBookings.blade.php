@@ -275,18 +275,6 @@
                     ];
                 }
 
-                // توحيد عرض كل الصفوف (الصف الأخير في الطائرة قد يكون أقصر) حتى يعمل العرضان الأفقي والعمودي بدون اختلال
-                $gridCols = max(array_map('strlen', $layout_config)) ?: ($isFlight ? 7 : 5);
-                $layout_config = array_map(fn($r) => str_pad($r, $gridCols, '.'), $layout_config);
-
-                // أنماط خريطة المقاعد في العرضين
-                $vGridClass = $isFlight
-                    ? 'grid-cols-7 px-4 pt-4 pb-8 gap-y-3.5 gap-x-1.5'
-                    : 'grid-cols-5 px-6 pr-[3.25rem] pt-[11rem] pb-8 gap-y-3.5 gap-x-1.5';
-                $vWrapStyle = $isFlight
-                    ? 'background:#f8fafc;border:2px solid #e2e8f0;'
-                    : 'background-image:url(' . '__BUS_IMG__' . ');background-size:100% 100%;background-position:top center;background-repeat:no-repeat;';
-
                 $halfSeats = isset($trip->split_boundary) && $trip->split_boundary > 0 ? (int) $trip->split_boundary : 28;
                 $isAutoSplit = isset($trip->auto_split) && $trip->auto_split == 1;
 
@@ -298,7 +286,6 @@
                     4 => asset('images/sedan_4.jpeg'),
                     default => asset('images/BD.jpeg'),
                 };
-                $vWrapStyle = str_replace('__BUS_IMG__', $busUrlImage, $vWrapStyle);
 
                 $roomOptions = is_array($trip->room_options)
                     ? $trip->room_options
@@ -360,23 +347,6 @@
 
                         // ===== حالة الواجهة =====
                         openBusModal: new URLSearchParams(window.location.search).has('selected_trip_id'),
-
-                        // اتجاه خريطة المقاعد: horizontal (افتراضي، أعلى النافذة بالعرض) أو vertical (على الجانب بالطول)
-                        busLayout: (() => {
-                            try {
-                                const v = localStorage.getItem('agencyBusLayout');
-                                return ['horizontal', 'vertical'].includes(v) ? v : 'horizontal';
-                            } catch (e) {
-                                return 'horizontal';
-                            }
-                        })(),
-                        toggleBusLayout() {
-                            this.busLayout = this.busLayout === 'horizontal' ? 'vertical' : 'horizontal';
-                            try {
-                                localStorage.setItem('agencyBusLayout', this.busLayout);
-                            } catch (e) {}
-                        },
-
                         activeSeatZone: 'any',
                         openPassengerModal: false,
                         activeModalSeat: null,
@@ -1637,9 +1607,7 @@
                     class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
                     x-cloak>
 
-                    {{-- النافذة تتسع تلقائياً في العرض الأفقي --}}
-                    <div class="bg-white border border-slate-100 shadow-2xl rounded-[2.5rem] p-6 w-full max-h-[92vh] flex flex-col relative text-right transition-all"
-                        :class="busLayout === 'horizontal' ? 'max-w-6xl' : 'max-w-4xl'"
+                    <div class="bg-white border border-slate-100 shadow-2xl rounded-[2.5rem] p-6 max-w-4xl w-full max-h-[92vh] flex flex-col relative text-right"
                         @click.stop>
 
                         {{-- رأس النافذة --}}
@@ -1671,13 +1639,10 @@
                                 class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400 hover:bg-slate-100 font-bold transition-colors">✕</button>
                         </div>
 
-                        {{-- الفورم (novalidate: التحقق يتم بالكامل عبر prepareAndSubmit برسائل عربية)
-                             عمودي: الخريطة على الجانب | أفقي: الخريطة في الأعلى بالعرض والنموذج تحتها --}}
+                        {{-- الفورم (novalidate: التحقق يتم بالكامل عبر prepareAndSubmit برسائل عربية) --}}
                         <form action="{{ route('agency.trips.addstoreBooking') }}" method="POST"
                             enctype="multipart/form-data" novalidate @submit="prepareAndSubmit($event)"
-                            class="flex-1 flex flex-col gap-6 min-h-0"
-                            :class="busLayout === 'horizontal' ? 'overflow-y-auto pr-1' : 'md:flex-row overflow-hidden'"
-                            style="scrollbar-width: thin;">
+                            class="flex-1 flex flex-col md:flex-row gap-6 overflow-hidden min-h-0">
                             @csrf
                             <input type="hidden" name="trip_id" value="{{ $trip->id }}">
 
@@ -1704,12 +1669,8 @@
                             <input type="hidden" x-ref="inputDiscountCode" name="discount_code">
                             <input type="hidden" x-ref="inputConfirmPartial" name="confirm_partial_payment" value="0">
 
-                            {{-- الشق الأيمن (النموذج): في الأفقي يصبح عمودين على الشاشات الكبيرة --}}
-                            <div class="space-y-4 pr-1 pl-3"
-                                :class="busLayout === 'horizontal' ?
-                                    'shrink-0 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start' :
-                                    'flex-1 overflow-y-auto'"
-                                style="scrollbar-width: thin;">
+                            {{-- الشق الأيمن --}}
+                            <div class="flex-1 overflow-y-auto space-y-4 pr-1 pl-3" style="scrollbar-width: thin;">
 
                                 {{-- بيانات العميل والدفع --}}
                                 <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-100 space-y-3.5">
@@ -1931,7 +1892,7 @@
                                 </div>
 
                                 {{-- التكلفة الإجمالية --}}
-                                <div class="bg-blue-900 text-white rounded-2xl p-4 space-y-3 shadow-lg shadow-blue-900/20 lg:col-span-2">
+                                <div class="bg-blue-900 text-white rounded-2xl p-4 space-y-3 shadow-lg shadow-blue-900/20">
                                     <div class="flex items-center justify-between">
                                         <div class="space-y-0.5">
                                             <span class="text-[10px] font-bold text-blue-200 block">ملخص مالي — صافي الفاتورة</span>
@@ -1964,31 +1925,23 @@
                                     </div>
                                 </div>
 
-                                <div class="pt-1 lg:col-span-2">
+                                <div class="pt-1">
                                     <button type="submit"
                                         :disabled="selectedSeats.length === 0 || hasInvalidAssignments() || isBooking"
                                         class="w-full py-3.5 bg-blue-600 text-white rounded-2xl font-black text-sm shadow-md shadow-blue-200 hover:bg-blue-700 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                                         <span>✨</span>
                                         <span x-text="isBooking ? 'جاري الحفظ...' : 'اعتماد وتثبيت حجز التذاكر الآن'"></span>
                                     </button>
-                                    <p x-show="hasInvalidAssignments()" class="text-[11px] font-black text-rose-600 text-center mt-2">
-                                        ⚠️ يوجد مقعد بدون سكن أو بدون نوع الغرفة المشتركة
-                                    </p>
                                 </div>
+                                <p x-show="hasInvalidAssignments()" class="text-[11px] font-black text-rose-600 text-center mt-2">
+                                    ⚠️ يوجد مقعد بدون سكن أو بدون نوع الغرفة المشتركة
+                                </p>
                             </div>
 
-                            {{-- خريطة المقاعد: تتحول بين العرض الأفقي (أعلى) والعمودي (جانب) --}}
-                            <div class="w-full bg-slate-50 rounded-3xl p-4 border border-slate-100 flex flex-col items-center justify-between overflow-hidden"
-                                :class="busLayout === 'horizontal' ? 'order-first shrink-0' : 'md:w-[380px]'"
+                            {{-- الشق الأيسر: خريطة المقاعد --}}
+                            <div class="w-full md:w-[380px] bg-slate-50 rounded-3xl p-4 border border-slate-100 flex flex-col items-center justify-between overflow-hidden"
                                 dir="ltr">
-                                <div class="w-full mb-3 space-y-2" dir="rtl">
-                                    {{-- زر تدوير المخطط --}}
-                                    <button type="button" @click="toggleBusLayout()"
-                                        class="w-full py-2 bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-indigo-700 rounded-xl text-[11px] font-black shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2">
-                                        <span x-text="busLayout === 'horizontal' ? '↕️' : '↔️'"></span>
-                                        <span x-text="busLayout === 'horizontal' ? 'تدوير للعرض العمودي' : 'تدوير للعرض الأفقي'"></span>
-                                    </button>
-
+                                <div class="w-full mb-3" dir="rtl">
                                     <div
                                         class="text-center text-[10px] font-bold p-2.5 bg-white rounded-xl border shadow-sm tracking-wide flex flex-wrap items-center justify-center gap-3">
                                         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-amber-400 rounded-full"></span> مقعد محدد</span>
@@ -1998,42 +1951,20 @@
                                     </div>
                                 </div>
 
-                                <div class="w-full flex-1 pb-2"
-                                    :class="busLayout === 'horizontal' ? 'overflow-x-auto' : 'overflow-y-auto'"
-                                    style="scrollbar-width: thin;">
-                                    <div class="relative shadow-xl overflow-hidden rounded-[2rem] mx-auto"
-                                        :class="busLayout === 'horizontal' ? 'flex items-stretch w-max' : 'max-w-[310px] scale-95 origin-top'"
-                                        :style="busLayout === 'horizontal' ?
-                                            'background:#f8fafc;border:2px solid #cbd5e1;' :
-                                            '{{ $vWrapStyle }}'">
+                                <div class="w-full flex-1 overflow-y-auto pb-2" style="scrollbar-width: thin;">
+                                    <div class="relative shadow-xl overflow-hidden rounded-[2rem] max-w-[310px] mx-auto scale-95 origin-top"
+                                        style="@if ($isFlight) background: #f8fafc; border: 2px solid #e2e8f0; @else background-image: url('{{ $busUrlImage }}'); background-size: 100% 100%; background-position: top center; background-repeat: no-repeat; @endif">
 
-                                        {{-- مقدمة الطائرة في العرض العمودي --}}
                                         @if ($isFlight)
-                                            <div x-show="busLayout === 'vertical'"
+                                            <div
                                                 class="w-full bg-slate-800 text-white text-center py-4 rounded-t-[2rem] font-black text-xs tracking-wider flex flex-col items-center justify-center gap-1">
                                                 <span>✈️ مقدمة وعجلة الطائرة (COCKPIT)</span>
                                                 <div class="w-12 h-1 bg-slate-600 rounded-full mt-1"></div>
                                             </div>
                                         @endif
 
-                                        {{-- مقدمة المركبة في العرض الأفقي (يسار) --}}
-                                        <div x-show="busLayout === 'horizontal'" style="display:none"
-                                            class="shrink-0 w-16 bg-slate-800 text-white flex flex-col items-center justify-center gap-2 py-3">
-                                            @if ($isFlight)
-                                                <span class="text-lg">✈️</span>
-                                                <span class="text-[9px] font-black tracking-wider text-center leading-tight">مقدمة<br>الطائرة</span>
-                                            @else
-                                                <span class="text-lg">🚌</span>
-                                                <span class="text-[9px] font-black tracking-wider text-center leading-tight">مقدمة<br>الباص</span>
-                                                <span class="text-[10px] bg-slate-600 rounded-md px-1.5 py-0.5">🧑‍✈️ سائق</span>
-                                            @endif
-                                        </div>
-
-                                        <div class="grid relative z-10 seat-grid"
-                                            :class="busLayout === 'horizontal' ? 'gap-2 p-4' : '{{ $vGridClass }}'"
-                                            :style="busLayout === 'horizontal' ?
-                                                'grid-auto-flow:column;grid-template-rows:repeat({{ $gridCols }},auto);grid-auto-columns:minmax(2.75rem,1fr);' :
-                                                ''">
+                                        <div
+                                            class="grid @if ($isFlight) grid-cols-7 px-4 pt-4 @else grid-cols-5 px-6 pr-[3.25rem] pt-[11rem] @endif gap-y-3.5 gap-x-1.5 relative z-10 pb-8 seat-grid">
                                             @foreach ($layout_config as $rowString)
                                                 @foreach (str_split($rowString) as $cellType)
                                                     @if ($cellType == 'S' || $cellType == 'X')
@@ -2106,8 +2037,7 @@
                                                         </button>
                                                     @elseif ($cellType == '.')
                                                         <div class="w-full h-11 flex items-center justify-center">
-                                                            <span class="text-[9px] text-slate-300 font-bold tracking-widest"
-                                                                :class="busLayout === 'vertical' ? 'rotate-90' : ''">•••</span>
+                                                            <span class="text-[9px] text-slate-300 font-bold tracking-widest rotate-90">•••</span>
                                                         </div>
                                                     @elseif ($cellType == '-')
                                                         <div class="w-full h-2 bg-zinc-300 rounded-full"></div>
@@ -2125,13 +2055,13 @@
                     </div>
                 </div>
 
-                {{-- ================= 2. نافذة بيانات المسافر (أعرض: عمودان للحقول على الشاشات المتوسطة فما فوق) ================= --}}
+                {{-- ================= 2. نافذة بيانات المسافر (مُعاد تصميمها: 3 خطوات) ================= --}}
                 <div x-show="openPassengerModal" x-transition.opacity
                     class="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 backdrop-blur-sm"
                     @click="openPassengerModal = false" @keydown.escape.window="openPassengerModal = false"
                     style="display: none;">
 
-                    <div class="bg-white shadow-2xl rounded-t-[2rem] sm:rounded-[2rem] max-w-3xl w-full max-h-[92vh] flex flex-col text-right text-slate-800 overflow-hidden"
+                    <div class="bg-white shadow-2xl rounded-t-[2rem] sm:rounded-[2rem] max-w-[520px] w-full max-h-[92vh] flex flex-col text-right text-slate-800 overflow-hidden"
                         @click.stop>
 
                         <template x-if="activeModalSeat">
@@ -2177,8 +2107,8 @@
                                 {{-- المحتوى --}}
                                 <div x-ref="modalBody" class="flex-1 overflow-y-auto p-5 space-y-4 min-h-0" style="scrollbar-width: thin;">
 
-                                    {{-- ===== الخطوة 1: بيانات الراكب (عمودان) ===== --}}
-                                    <div x-show="activeTab === 'info'" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {{-- ===== الخطوة 1: بيانات الراكب ===== --}}
+                                    <div x-show="activeTab === 'info'" class="space-y-4">
 
                                         {{-- رقم الهوية --}}
                                         <div>
@@ -2216,43 +2146,31 @@
                                             </div>
                                         </div>
 
-                                        {{-- الاسم --}}
-                                        <div>
-                                            <label class="text-[11px] font-black text-slate-600 mb-1.5 block">الاسم الكامل للمسافر <span class="text-rose-500">*</span></label>
-                                            <input x-ref="nameInput" type="text" x-model="passengerNames[activeModalSeat]"
-                                                @blur="touch(activeModalSeat)" @keydown.enter.prevent="nextStep()"
-                                                placeholder="الاسم كما في الهوية"
-                                                class="w-full bg-slate-50 border-2 rounded-xl px-3 py-3 text-sm font-bold outline-none transition focus:bg-white focus:ring-4"
-                                                :class="fieldClass(touchedSeats[activeModalSeat] && !!nameError(activeModalSeat), false)">
-                                            <p x-show="touchedSeats[activeModalSeat] && nameError(activeModalSeat)" x-text="nameError(activeModalSeat)"
-                                                class="text-[10px] font-black text-rose-600 mt-1.5"></p>
-                                        </div>
-
                                         {{-- التابعون --}}
-                                        <div x-show="companionOpen" x-transition class="md:col-span-2 bg-indigo-50/70 border border-indigo-100 rounded-2xl p-3 space-y-2">
+                                        <div x-show="companionOpen" x-transition class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-3 space-y-2">
                                             <p class="text-[10px] font-black text-indigo-800">التابعون المرتبطون بالعميل (راكب مستقل، ليس مقعداً إضافياً)</p>
                                             <template x-if="!companionList.length">
                                                 <p class="text-[10px] text-slate-500">لا يوجد تابعون. اكتب هوية عميل مسجل أولاً.</p>
                                             </template>
-                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                                <template x-for="c in companionList" :key="c.id">
-                                                    <button type="button" @click="applyCompanion(c)"
-                                                        :disabled="companionAlreadyUsed(c.id, activeModalSeat)"
-                                                        class="w-full text-right p-2 bg-white rounded-lg text-xs font-bold border disabled:opacity-40 disabled:cursor-not-allowed">
-                                                        <span x-text="c.name"></span>
-                                                        <span class="text-slate-400" x-text="' — ' + (c.relationship || '')"></span>
-                                                    </button>
-                                                </template>
-                                            </div>
+                                            <template x-for="c in companionList" :key="c.id">
+                                                <button type="button" @click="applyCompanion(c)"
+                                                    :disabled="companionAlreadyUsed(c.id, activeModalSeat)"
+                                                    class="w-full text-right p-2 bg-white rounded-lg text-xs font-bold border disabled:opacity-40 disabled:cursor-not-allowed">
+                                                    <span x-text="c.name"></span>
+                                                    <span class="text-slate-400" x-text="' — ' + (c.relationship || '')"></span>
+                                                </button>
+                                            </template>
                                             <details class="border-t border-indigo-100 pt-2">
                                                 <summary class="text-[10px] font-black cursor-pointer text-indigo-700">+ إنشاء تابع جديد</summary>
-                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2">
+                                                <div class="space-y-1 mt-2">
                                                     <input class="w-full text-[11px] border rounded-lg px-2 py-1.5" placeholder="الاسم" x-model="newCompanion.name">
                                                     <input class="w-full text-[11px] border rounded-lg px-2 py-1.5 font-mono" dir="ltr" maxlength="10" inputmode="numeric"
                                                         placeholder="رقم الهوية (10 أرقام)" x-model="newCompanion.national_id"
                                                         @input="newCompanion.national_id = normalizeDigits(newCompanion.national_id, 10)">
-                                                    <input type="date" class="text-[11px] border rounded-lg px-2 py-1.5" x-model="newCompanion.birth_date">
-                                                    <input class="text-[11px] border rounded-lg px-2 py-1.5" placeholder="صلة القرابة" x-model="newCompanion.relationship">
+                                                    <div class="grid grid-cols-2 gap-1">
+                                                        <input type="date" class="text-[11px] border rounded-lg px-2 py-1.5" x-model="newCompanion.birth_date">
+                                                        <input class="text-[11px] border rounded-lg px-2 py-1.5" placeholder="صلة القرابة" x-model="newCompanion.relationship">
+                                                    </div>
                                                     <select class="w-full text-[11px] border rounded-lg px-2 py-1.5" x-model="newCompanion.gender">
                                                         <option value="male">ذكر</option>
                                                         <option value="female">أنثى</option>
@@ -2261,6 +2179,18 @@
                                                         @click="createCompanion()">حفظ التابع وتعبئة المقعد</button>
                                                 </div>
                                             </details>
+                                        </div>
+
+                                        {{-- الاسم --}}
+                                        <div>
+                                            <label class="text-[11px] font-black text-slate-600 mb-1.5 block">الاسم الكامل للمسافر <span class="text-rose-500">*</span></label>
+                                            <input x-ref="nameInput" type="text" x-model="passengerNames[activeModalSeat]"
+                                                @blur="touch(activeModalSeat)" @keydown.enter.prevent="nextStep()"
+                                                placeholder="الاسم كما في الهوية"
+                                                class="w-full bg-slate-50 border-2 rounded-xl px-3 py-2.5 text-sm font-bold outline-none transition focus:bg-white focus:ring-4"
+                                                :class="fieldClass(touchedSeats[activeModalSeat] && !!nameError(activeModalSeat), false)">
+                                            <p x-show="touchedSeats[activeModalSeat] && nameError(activeModalSeat)" x-text="nameError(activeModalSeat)"
+                                                class="text-[10px] font-black text-rose-600 mt-1.5"></p>
                                         </div>
 
                                         {{-- الجنس --}}
@@ -2298,9 +2228,9 @@
                                         </div>
 
                                         {{-- بيانات الوثيقة (اختيارية) --}}
-                                        <details class="md:col-span-2 bg-slate-50 border border-slate-100 rounded-2xl">
+                                        <details class="bg-slate-50 border border-slate-100 rounded-2xl">
                                             <summary class="px-4 py-3 text-[11px] font-black text-slate-600 cursor-pointer">📄 بيانات الوثيقة وتاريخ الميلاد (اختياري)</summary>
-                                            <div class="px-4 pb-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+                                            <div class="px-4 pb-4 grid grid-cols-2 gap-3">
                                                 <div>
                                                     <label class="text-[10px] text-slate-400 font-black block mb-1">رقم النسخة</label>
                                                     <input type="text" x-model="passengerIdentityVersions[activeModalSeat]"
@@ -2327,13 +2257,13 @@
                                             </div>
                                         </details>
 
-                                        <div class="md:col-span-2 flex items-center justify-between pt-1">
+                                        <div class="flex items-center justify-between pt-1">
                                             <button type="button" @click="resetPassenger(activeModalSeat)"
                                                 class="text-[11px] font-black text-rose-600 hover:text-rose-700">🧹 مسح بيانات الراكب</button>
                                         </div>
 
                                         {{-- إغلاق المقعد للوكالة --}}
-                                        <details class="md:col-span-2 bg-slate-100 rounded-2xl border border-slate-200">
+                                        <details class="bg-slate-100 rounded-2xl border border-slate-200">
                                             <summary class="px-4 py-3 text-[11px] font-black text-slate-700 cursor-pointer">🚫 إغلاق هذا المقعد للوكالة بدلاً من حجزه</summary>
                                             <div class="px-4 pb-4 space-y-2">
                                                 <p class="text-[10px] text-slate-500 font-bold">تعطيل المقعد وحجبه عن الحجوزات العامة.</p>
@@ -2418,7 +2348,7 @@
                                                         class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[10px] font-black">إغلاق النافذة وإضافة غرف</button>
                                                 </div>
                                             </template>
-                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            <div class="grid grid-cols-1 gap-2">
                                                 <template x-for="room in getSelectedRoomsList()" :key="room.key">
                                                     <label
                                                         @click.prevent="if (!isRoomFull(room.key, room.count, activeModalSeat)) setAssignment(activeModalSeat, room.key)"
@@ -2495,8 +2425,8 @@
                                         </div>
                                     </div>
 
-                                    {{-- ===== الخطوة 3: الإضافات (عمودان) ===== --}}
-                                    <div x-show="activeTab === 'extras'" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                                    {{-- ===== الخطوة 3: الإضافات ===== --}}
+                                    <div x-show="activeTab === 'extras'" class="space-y-4">
 
                                         {{-- وجبات الطعام --}}
                                         <div class="bg-amber-50/40 rounded-2xl p-4 border border-amber-100 space-y-3">
@@ -2560,7 +2490,7 @@
                                         @if ($trip->allow_to_add_seat)
                                             <div x-data="{ enableExtraSeats: false }"
                                                 x-effect="enableExtraSeats = Boolean(passengerExtraSeats[activeModalSeat] && passengerExtraSeats[activeModalSeat].length > 0)"
-                                                class="md:col-span-2 bg-indigo-50/60 p-4 rounded-2xl border border-indigo-100 transition-all">
+                                                class="bg-indigo-50/60 p-4 rounded-2xl border border-indigo-100 transition-all">
 
                                                 <label class="flex items-center justify-between cursor-pointer select-none">
                                                     <div class="flex items-center gap-2">
@@ -2575,7 +2505,7 @@
                                                 <div x-show="enableExtraSeats" x-transition class="mt-3 pt-3 border-t border-indigo-100/80">
                                                     <p class="text-[10px] text-indigo-600 mb-3 font-bold">
                                                         اختر المقاعد الإضافية من القائمة لتحديدها فوراً لهذا المسافر بدون وجبات أو خدمات.</p>
-                                                    <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 max-h-48 overflow-y-auto">
+                                                    <div class="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto">
                                                         <template x-for="seat in getAvailableExtraSeats()" :key="seat">
                                                             <label class="flex items-center gap-2 p-2 bg-white rounded-xl border border-indigo-100 cursor-pointer hover:border-indigo-300 transition-all">
                                                                 <input type="checkbox" :value="seat"
