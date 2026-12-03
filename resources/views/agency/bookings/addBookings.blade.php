@@ -918,7 +918,7 @@
 
                             const id = String(this.passengerIds[seat] || '').replace(/\D/g, '');
                             if (id.length < 8) {
-                                if (manual) this.setLookup('اكتب رقم الهوية أولاً (8 أرقام على الأقل) ثم اضغط «تعبئة من عميل مسجل».', false);
+                                if (manual) this.setLookup('اكتب رقم الهوية أولاً (10 أرقام على الأقل) ثم اضغط «تعبئة من عميل مسجل».', false);
                                 return;
                             }
 
