@@ -1645,506 +1645,510 @@
         {{-- ========================================== --}}
 
         {{-- 1️⃣ نافذة إدخال بيانات المسافر --}}
-        <div x-show="openPassengerModal" x-transition:enter="transition ease-out duration-300"
-            x-transition:enter-start="opacity-0 backdrop-blur-0" x-transition:enter-end="opacity-100 backdrop-blur-md"
-            x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 backdrop-blur-md"
-            x-transition:leave-end="opacity-0 backdrop-blur-0"
-            class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60"
-            @click="openPassengerModal = false" x-cloak>
+      {{-- ========================================================= --}}
+{{-- 💺 نافذة بيانات المسافر (نسخة محسّنة: أعرض + أوضح + إدخال أسلس) --}}
+{{-- ========================================================= --}}
+<div x-show="openPassengerModal" x-transition:enter="transition ease-out duration-300"
+    x-transition:enter-start="opacity-0 backdrop-blur-0" x-transition:enter-end="opacity-100 backdrop-blur-md"
+    x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 backdrop-blur-md"
+    x-transition:leave-end="opacity-0 backdrop-blur-0"
+    class="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-950/60"
+    @click="openPassengerModal = false" @keydown.escape.window="openPassengerModal = false" x-cloak>
 
-            <div x-show="openPassengerModal" x-transition:enter="transition ease-out duration-300 transform"
-                x-transition:enter-start="opacity-0 scale-90 translate-y-6"
-                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                x-transition:leave="transition ease-in duration-200 transform"
-                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                x-transition:leave-end="opacity-0 scale-90 translate-y-6"
-                class="bg-white/95 border border-slate-100 shadow-2xl rounded-[2.5rem] p-6 md:p-8 max-w-[520px] w-full max-h-[88vh] flex flex-col text-right text-slate-800 relative overflow-hidden backdrop-blur-xl"
-                @click.stop dir="rtl">
+    <div x-show="openPassengerModal" x-transition:enter="transition ease-out duration-300 transform"
+        x-transition:enter-start="opacity-0 scale-95 translate-y-8"
+        x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+        x-transition:leave="transition ease-in duration-200 transform"
+        x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+        x-transition:leave-end="opacity-0 scale-95 translate-y-8"
+        class="bg-white border border-slate-100 shadow-2xl rounded-t-[2rem] sm:rounded-[2rem] w-full max-w-3xl max-h-[94vh] sm:max-h-[90vh] flex flex-col text-right text-slate-800 relative overflow-hidden"
+        @click.stop dir="rtl">
 
-                <div
-                    class="absolute -top-16 -right-16 w-40 h-40 bg-gradient-to-br from-blue-400/20 to-indigo-500/20 rounded-full blur-3xl pointer-events-none">
+        <template x-if="activeModalSeat !== null">
+            <div class="flex flex-col flex-1 min-h-0 relative z-10" x-data="{ showValidation: false, missing: [] }"
+                x-effect="if (activeModalSeat !== null) {
+                    showValidation = false;
+                    if (typeof passengerMeals === 'undefined' || !passengerMeals) passengerMeals = {};
+                    if (typeof passengerNames === 'undefined' || !passengerNames) passengerNames = {};
+                    if (typeof passengerIds === 'undefined' || !passengerIds) passengerIds = {};
+                    if (typeof passengerGenders === 'undefined' || !passengerGenders) passengerGenders = {};
+                    if (typeof seatRoomAssignments === 'undefined' || !seatRoomAssignments) seatRoomAssignments = {};
+                    if (typeof sharedRoomTypes === 'undefined' || !sharedRoomTypes) sharedRoomTypes = {};
+
+                    if (!(activeModalSeat in passengerMeals)) passengerMeals = { ...passengerMeals, [activeModalSeat]: { wants_meal: false, breakfast: false, lunch: false, dinner: false, package_name: null, package_price: 0 } };
+                    if (!(activeModalSeat in passengerNames)) passengerNames = { ...passengerNames, [activeModalSeat]: '' };
+                    if (!(activeModalSeat in passengerIds)) passengerIds = { ...passengerIds, [activeModalSeat]: '' };
+                    if (!(activeModalSeat in passengerGenders)) passengerGenders = { ...passengerGenders, [activeModalSeat]: '' };
+                    if (!(activeModalSeat in seatRoomAssignments)) seatRoomAssignments = { ...seatRoomAssignments, [activeModalSeat]: '' };
+                    if (!(activeModalSeat in sharedRoomTypes)) sharedRoomTypes = { ...sharedRoomTypes, [activeModalSeat]: '' };
+                 }">
+
+                {{-- حساب الحقول الناقصة (يُحدَّث تلقائياً) --}}
+                <div class="hidden"
+                    x-effect="missing = [
+                        !((passengerNames?.[activeModalSeat] || '').trim()) ? 'الاسم الكامل' : null,
+                        ((passengerIds?.[activeModalSeat] || '').trim().length !== 10) ? 'رقم الهوية' : null,
+                        !((passengerGenders?.[activeModalSeat] || '').trim()) ? 'الجنس' : null,
+                        !(seatRoomAssignments?.[activeModalSeat]) ? 'خيار السكن' : null,
+                        (seatRoomAssignments?.[activeModalSeat] === 'shared' && !(sharedRoomTypes?.[activeModalSeat])) ? 'نوع الغرفة المشتركة' : null
+                    ].filter(Boolean)">
                 </div>
-                <div
-                    class="absolute -bottom-16 -left-16 w-40 h-40 bg-gradient-to-tr from-indigo-400/20 to-pink-500/20 rounded-full blur-3xl pointer-events-none">
+
+                {{-- تركيز تلقائي على الاسم (على الشاشات الكبيرة فقط حتى لا تظهر لوحة المفاتيح فجأة في الجوال) --}}
+                <div class="hidden"
+                    x-effect="activeModalSeat; $nextTick(() => { if (window.innerWidth >= 768 && $refs.nameInput) $refs.nameInput.focus(); })">
                 </div>
 
-                <template x-if="activeModalSeat !== null">
-                    <div class="flex flex-col flex-1 overflow-hidden relative z-10" x-data="{ showValidation: false }"
-                        x-effect="if (activeModalSeat !== null) {
-            showValidation = false;
-            if (typeof passengerMeals === 'undefined' || !passengerMeals) passengerMeals = {};
-            if (typeof passengerNames === 'undefined' || !passengerNames) passengerNames = {};
-            if (typeof passengerIds === 'undefined' || !passengerIds) passengerIds = {};
-            if (typeof passengerGenders === 'undefined' || !passengerGenders) passengerGenders = {};
-            if (typeof seatRoomAssignments === 'undefined' || !seatRoomAssignments) seatRoomAssignments = {};
-            if (typeof sharedRoomTypes === 'undefined' || !sharedRoomTypes) sharedRoomTypes = {};
-
-            if (!(activeModalSeat in passengerMeals)) passengerMeals = { ...passengerMeals, [activeModalSeat]: { wants_meal: false, breakfast: false, lunch: false, dinner: false, package_name: null, package_price: 0 } };
-            if (!(activeModalSeat in passengerNames)) passengerNames = { ...passengerNames, [activeModalSeat]: '' };
-            if (!(activeModalSeat in passengerIds)) passengerIds = { ...passengerIds, [activeModalSeat]: '' };
-            if (!(activeModalSeat in passengerGenders)) passengerGenders = { ...passengerGenders, [activeModalSeat]: '' };
-            if (!(activeModalSeat in seatRoomAssignments)) seatRoomAssignments = { ...seatRoomAssignments, [activeModalSeat]: '' };
-            if (!(activeModalSeat in sharedRoomTypes)) sharedRoomTypes = { ...sharedRoomTypes, [activeModalSeat]: '' };
-         }">
-
-                        <div
-                            class="flex justify-between items-center border-b border-slate-100/80 pb-4 mb-4 flex-shrink-0">
-                            <div class="flex items-center gap-3">
-                                <div
-                                    class="w-11 h-11 flex items-center justify-center bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-2xl text-lg shadow-md shadow-blue-500/20 font-black">
-                                    💺
-                                </div>
-                                <div>
-                                    <h3 class="text-base font-black text-slate-900 leading-snug">
-                                        بيانات <span
-                                            x-text="activeModalSeat && String(activeModalSeat).startsWith('H') ? 'مسافر السكن فقط' : 'المسافر'"
-                                            class="text-blue-600"></span>
-                                    </h3>
-                                    <p class="text-[11px] font-bold text-slate-400 mt-0.5">
-                                        رمز الموائم: <span class="text-indigo-600 font-extrabold"
-                                            x-text="activeModalSeat && String(activeModalSeat).startsWith('H') ? 'سكن فقط 🏨' : (activeModalSeat < 0 ? 'بانتظار المقعد ⏳' : 'مقعد رقم ' + activeModalSeat)"></span>
-                                    </p>
-                                </div>
+                {{-- ================= الرأس ================= --}}
+                <div class="flex-shrink-0 px-5 md:px-8 pt-5 md:pt-6 pb-4 border-b border-slate-100 bg-white">
+                    <div class="flex justify-between items-center gap-3">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div
+                                class="w-12 h-12 shrink-0 flex items-center justify-center bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-2xl text-xl shadow-md shadow-blue-500/20">
+                                💺
                             </div>
-                            <button type="button" @click="openPassengerModal = false"
-                                class="w-9 h-9 flex items-center justify-center rounded-2xl bg-slate-100/80 text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 transition-all text-xs font-black shadow-2xs">
-                                ✕
-                            </button>
+                            <div class="min-w-0">
+                                <h3 class="text-lg font-black text-slate-900 leading-snug">
+                                    بيانات <span
+                                        x-text="activeModalSeat && String(activeModalSeat).startsWith('H') ? 'مسافر السكن فقط' : 'المسافر'"
+                                        class="text-blue-600"></span>
+                                </h3>
+                                <p class="text-xs font-bold text-slate-400 mt-0.5">
+                                    <span class="text-indigo-600 font-extrabold"
+                                        x-text="activeModalSeat && String(activeModalSeat).startsWith('H') ? 'سكن فقط 🏨' : (activeModalSeat < 0 ? 'بانتظار المقعد ⏳' : 'مقعد رقم ' + activeModalSeat)"></span>
+                                </p>
+                            </div>
                         </div>
 
-                        <div class="flex-1 overflow-y-auto space-y-5 pl-1.5 pr-0.5 pb-2 min-h-0 custom-scrollbar">
+                        <button type="button" @click="openPassengerModal = false" aria-label="إغلاق"
+                            class="w-10 h-10 shrink-0 flex items-center justify-center rounded-2xl bg-slate-100 text-slate-500 hover:text-slate-800 hover:bg-slate-200 transition-all text-sm font-black">
+                            ✕
+                        </button>
+                    </div>
 
-                            <div class="p-3.5 rounded-2xl border text-xs flex items-center gap-3 transition-all shadow-2xs"
-                                :class="activeModalSeat && String(activeModalSeat).startsWith('H') ?
-                                    'bg-amber-50/80 border-amber-200/70 text-amber-900' : (
-                                        typeof checkIncluded === 'function' && checkIncluded() ?
-                                        'bg-emerald-50/80 border-emerald-200/70 text-emerald-900' :
-                                        'bg-blue-50/80 border-blue-200/70 text-blue-900')">
-                                <span class="text-base"
-                                    x-text="activeModalSeat && String(activeModalSeat).startsWith('H') ? '🏨' : (typeof checkIncluded === 'function' && checkIncluded() ? '✨' : '➕')"></span>
-                                <div class="font-bold text-[11px] leading-relaxed">
-                                    حالة المقعد / التكلفة:
-                                    <span class="font-extrabold text-indigo-700"
-                                        x-text="typeof getSeatStatusText === 'function' ? (getSeatStatusText() || 'مشمول في الحجز الأساسي') : 'مشمول في الحجز الأساسي'"></span>
-                                </div>
+                    {{-- شريط التقدم --}}
+                    <div class="mt-4 flex items-center gap-3" x-show="!isEmptySeat?.[activeModalSeat]">
+                        <div class="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div class="h-full rounded-full bg-gradient-to-l from-blue-600 to-indigo-600 transition-all duration-500"
+                                :style="'width:' + Math.round(((((seatRoomAssignments?.[activeModalSeat] === 'shared') ? 5 : 4) - missing.length) / ((seatRoomAssignments?.[activeModalSeat] === 'shared') ? 5 : 4)) * 100) + '%'">
                             </div>
-
-                            <div class="space-y-4" x-show="!isEmptySeat?.[activeModalSeat]">
-                                <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/60 space-y-3.5">
-                                    <h4 class="text-xs font-black text-slate-700 flex items-center gap-1.5">
-                                        <span>👤</span> البيانات الشخصية للمسافر
-                                    </h4>
-
-                                    <div>
-                                        <label class="text-[11px] text-slate-500 mb-1 block font-bold">
-                                            الاسم الكامل: <span class="text-red-500">*</span>
-                                        </label>
-                                        <input type="text" x-model="passengerNames[activeModalSeat]"
-                                            placeholder="اكتب الاسم كما في بطاقة الهوية"
-                                            class="w-full border rounded-xl px-3.5 py-2.5 text-xs transition-all outline-none font-bold text-slate-800 placeholder-slate-400"
-                                            :class="showValidation && !(passengerNames[activeModalSeat] || '').trim() ?
-                                                'bg-red-50 border-red-400 focus:border-red-500' :
-                                                'bg-white border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10'">
-                                    </div>
-
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        <div>
-                                            <label class="text-[11px] text-slate-500 mb-1 block font-bold">
-                                                رقم الهوية / الإقامة: <span class="text-red-500">*</span>
-                                            </label>
-                                            <input type="text" x-model="passengerIds[activeModalSeat]" maxlength="10"
-                                                @input="passengerIds[activeModalSeat] = passengerIds[activeModalSeat].replace(/\D/g, '')"
-                                                placeholder="10 أرقام"
-                                                class="w-full border rounded-xl px-3.5 py-2.5 text-xs transition-all outline-none font-bold text-slate-800 tracking-wider placeholder-slate-400"
-                                                :class="showValidation && (passengerIds[activeModalSeat] || '').trim()
-                                                    .length !== 10 ?
-                                                    'bg-red-50 border-red-400 focus:border-red-500' :
-                                                    'bg-white border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10'">
-                                        </div>
-
-                                        <div
-                                            x-effect="if (activeModalSeatZone === 'male') passengerGenders = { ...passengerGenders, [activeModalSeat]: 'male' }; if (activeModalSeatZone === 'female') passengerGenders = { ...passengerGenders, [activeModalSeat]: 'female' };">
-                                            <label class="text-[11px] text-slate-500 mb-1 block font-bold">
-                                                الجنس: <span class="text-red-500">*</span>
-                                            </label>
-                                            <div class="grid grid-cols-2 gap-2 rounded-xl transition-all"
-                                                :class="showValidation && !(passengerGenders[activeModalSeat] || '').trim() ?
-                                                    'ring-2 ring-red-400 p-0.5 rounded-xl' : ''">
-                                                <button type="button"
-                                                    @click="passengerGenders = { ...passengerGenders, [activeModalSeat]: 'male' }"
-                                                    :disabled="activeModalSeatZone === 'female'"
-                                                    class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all border select-none"
-                                                    :class="passengerGenders[activeModalSeat] === 'male' ?
-                                                        'bg-blue-600 border-blue-600 text-white shadow-sm' :
-                                                        'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
-                                                    <span>ذكر 👨</span>
-                                                </button>
-
-                                                <button type="button"
-                                                    @click="passengerGenders = { ...passengerGenders, [activeModalSeat]: 'female' }"
-                                                    :disabled="activeModalSeatZone === 'male'"
-                                                    class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all border select-none"
-                                                    :class="passengerGenders[activeModalSeat] === 'female' ?
-                                                        'bg-pink-500 border-pink-500 text-white shadow-sm' :
-                                                        'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
-                                                    <span>أنثى 👩</span>
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                {{-- 🚌/🏨 نوع الحجز للمسافر --}}
-                                <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/60 space-y-3"
-                                    x-show="!isAdditionalPassenger(activeModalSeat)">
-                                    <h4 class="text-xs font-black text-slate-700 flex items-center gap-1.5">
-                                        <span>🧭</span> نوع الحجز لهذا المسافر
-                                    </h4>
-
-                                    <div class="grid grid-cols-2 gap-2">
-                                        <button type="button" @click="convertPassengerType(activeModalSeat, false)"
-                                            :class="!String(activeModalSeat).startsWith('H') ?
-                                                'border-blue-600 bg-blue-600 text-white shadow-sm' :
-                                                'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
-                                            class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all">
-                                            🚌 نقل وسكن
-                                        </button>
-
-                                        @if ($trip->allow_accommodation_only ?? true)
-                                            <button type="button" @click="convertPassengerType(activeModalSeat, true)"
-                                                :class="String(activeModalSeat).startsWith('H') ?
-                                                    'border-amber-500 bg-amber-500 text-white shadow-sm' :
-                                                    'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
-                                                class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all">
-                                                🏨 سكن فقط
-                                            </button>
-                                        @endif
-                                    </div>
-
-                                    <p class="text-[10px] font-bold text-slate-400 leading-relaxed"
-                                        x-text="String(activeModalSeat).startsWith('H')
-            ? 'المسافر لن يركب الحافلة ولن يُحجز له مقعد، ويُسكَّن في غرفة خاصة فقط.'
-            : 'المسافر يركب الحافلة ويُخصص له مقعد في الخطوة التالية.'">
-                                    </p>
-                                </div>
-
-                                <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/60 space-y-3">
-                                    <h4 class="text-xs font-black text-slate-700 flex items-center gap-1.5">
-                                        <span>🏨</span> خيار التسكين والغرفة <span class="text-red-500">*</span>
-                                    </h4>
-
-                                    <div x-show="!seatRoomAssignments?.[activeModalSeat] || seatRoomAssignments[activeModalSeat] === ''"
-                                        class="mb-3 p-3 bg-red-50 border-2 border-dashed border-red-300 rounded-xl flex items-center justify-center gap-3 animate-pulse">
-                                        <span class="text-xl">👈</span>
-                                        <span class="text-[11px] font-black text-red-700">يرجى تحديد خيار السكن من الأسفل
-                                            لإتمام تسجيل المسافر (إجباري)</span>
-                                    </div>
-
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl transition-all"
-                                        :class="showValidation && (!seatRoomAssignments?.[activeModalSeat] ||
-                                                seatRoomAssignments[activeModalSeat] === '') ?
-                                            'ring-2 ring-red-400 p-1.5 rounded-xl bg-red-50/30' : ''">
-
-                                        @if ($trip->allows_shared_rooms)
-                                            <button type="button"
-                                                @click="
-    const wasShared = seatRoomAssignments?.[activeModalSeat] === 'shared';
-    seatRoomAssignments = { ...seatRoomAssignments, [activeModalSeat]: wasShared ? null : 'shared' };
-    if (!wasShared) {
-        const allowedNow = getAvailableSharedRoomTypes();
-        if (allowedNow.length === 1) {
-            sharedRoomTypes = { ...sharedRoomTypes, [activeModalSeat]: allowedNow[0].id };
-        } else if (!isSharedTypeAllowed(sharedRoomTypes?.[activeModalSeat])) {
-            sharedRoomTypes = { ...sharedRoomTypes, [activeModalSeat]: '' };
-        }
-    }
-"
-                                                :class="seatRoomAssignments?.[activeModalSeat] === 'shared' ?
-                                                    'border-indigo-600 bg-indigo-50/80 text-indigo-700 shadow-sm' :
-                                                    'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
-                                                class="flex items-center justify-between border rounded-xl px-3.5 py-2.5 text-xs font-bold transition-all">
-                                                <span>مشترك مع العموم 🎲</span>
-                                            </button>
-
-                                            <div x-show="seatRoomAssignments?.[activeModalSeat] === 'shared'" x-transition
-                                                class="col-span-1 sm:col-span-2 mt-2 p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl space-y-2">
-
-                                                <label class="text-[11px] text-slate-600 font-bold block">
-                                                    حدد نوع الغرفة المشتركة: <span class="text-red-500">*</span>
-                                                </label>
-
-                                                {{-- ✅ تظهر فقط أنواع الغرف التي حددها المنظم كمتاحة للمشاركة --}}
-                                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                                    <template x-for="type in getAvailableSharedRoomTypes()"
-                                                        :key="type.id">
-                                                        <button type="button"
-                                                            @click="sharedRoomTypes = { ...sharedRoomTypes, [activeModalSeat]: type.id }"
-                                                            :class="sharedRoomTypes?.[activeModalSeat] === type.id ?
-                                                                'bg-indigo-600 text-white border-indigo-600 shadow-sm' :
-                                                                'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
-                                                            class="py-2 border rounded-xl text-xs font-bold transition-all"
-                                                            x-text="type.name">
-                                                        </button>
-                                                    </template>
-                                                </div>
-                                            </div>
-                                        @endif
-
-                                        <template x-for="rm in bookedRoomsList" :key="rm.uid">
-                                            <button type="button"
-                                                @click="
-                                           let cap = rm.capacity ? parseInt(rm.capacity) : (rm.uid.includes('single') ? 1 : rm.uid.includes('triple') ? 3 : rm.uid.includes('quad') ? 4 : 2);
-                                           let currentCount = Object.values(seatRoomAssignments || {}).filter(v => v === rm.uid).length;
-                                           if (seatRoomAssignments?.[activeModalSeat] === rm.uid) {
-                                                seatRoomAssignments = { ...seatRoomAssignments, [activeModalSeat]: null };
-                                           } else if (currentCount < cap) {
-                                                seatRoomAssignments = { ...seatRoomAssignments, [activeModalSeat]: rm.uid };
-                                           }
-                                        "
-                                                :disabled="(Object.values(seatRoomAssignments || {}).filter(v => v === rm.uid)
-                                                    .length >=
-                                                    (rm.capacity ? parseInt(rm.capacity) : (rm.uid.includes('single') ?
-                                                        1 : rm.uid.includes('triple') ? 3 : rm.uid.includes(
-                                                            'quad') ? 4 : 2))) && seatRoomAssignments?.[
-                                                    activeModalSeat
-                                                ] !== rm.uid"
-                                                :class="{
-                                                    'border-indigo-600 bg-indigo-50/80 text-indigo-700 shadow-sm': seatRoomAssignments
-                                                        ?.[activeModalSeat] === rm.uid,
-                                                    'border-slate-200 bg-white hover:bg-slate-50': seatRoomAssignments
-                                                        ?.[activeModalSeat] !== rm.uid && Object.values(
-                                                            seatRoomAssignments || {}).filter(v => v === rm.uid)
-                                                        .length < (rm.capacity ? parseInt(rm.capacity) : (rm.uid
-                                                            .includes('single') ? 1 : rm.uid.includes('triple') ?
-                                                            3 : rm.uid.includes('quad') ? 4 : 2)),
-                                                    'border-slate-100 bg-slate-100 text-slate-400 opacity-60 cursor-not-allowed': seatRoomAssignments
-                                                        ?.[activeModalSeat] !== rm.uid && Object.values(
-                                                            seatRoomAssignments || {}).filter(v => v === rm.uid)
-                                                        .length >= (rm.capacity ? parseInt(rm.capacity) : (rm.uid
-                                                            .includes('single') ? 1 : rm.uid.includes('triple') ?
-                                                            3 : rm.uid.includes('quad') ? 4 : 2))
-                                                }"
-                                                class="flex items-center justify-between border rounded-xl px-3.5 py-2.5 text-xs font-bold transition-all">
-                                                <div class="flex items-center gap-1.5"><span x-text="rm.name"></span>
-                                                </div>
-                                                <span
-                                                    :class="seatRoomAssignments?.[activeModalSeat] === rm.uid ?
-                                                        'bg-indigo-200/70 text-indigo-900' :
-                                                        'bg-slate-100 text-slate-500'"
-                                                    class="text-[10px] px-2 py-0.5 rounded-lg font-mono"
-                                                    x-text="Object.values(seatRoomAssignments || {}).filter(v => v === rm.uid).length + '/' + (rm.capacity ? parseInt(rm.capacity) : (rm.uid.includes('single') ? 1 : rm.uid.includes('triple') ? 3 : rm.uid.includes('quad') ? 4 : 2))"></span>
-                                            </button>
-                                        </template>
-
-                                        <!-- زر الخيار في حال كانت القائمة فارغة -->
-                                        <template
-                                            x-if="{{ !$trip->allows_shared_rooms ? 'true' : 'false' }} && bookedRoomsList.length === 0">
-                                            <button type="button" @click="$dispatch('open-quick-room-modal')"
-                                                class="flex items-center justify-between border rounded-xl px-3.5 py-2.5 text-xs font-black transition-all w-full col-span-1 sm:col-span-2 border-red-300 bg-red-50 text-red-700 hover:bg-red-100 ring-2 ring-red-200 shadow-sm">
-                                                <span class="flex items-center gap-1.5">
-                                                    <span class="text-base">⚠️</span>
-                                                    لم تقم بتحديد غرف! (اضغط هنا لاختيار الغرف)
-                                                </span>
-                                                <span class="text-lg animate-pulse">🛏️</span>
-                                            </button>
-                                        </template>
-                                    </div>
-                                </div>
-
-                                <!-- ========================================== -->
-                                <!-- 🍽️ قسم الوجبات والوجبات الخفيفة             -->
-                                <!-- ========================================== -->
-                                <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/60 space-y-3"
-                                    x-show="activeModalSeat !== null">
-                                    <h4 class="text-xs font-black text-slate-700 flex items-center gap-1.5">
-                                        <span>🍽️</span> الوجبات والوجبات الخفيفة
-                                    </h4>
-
-                                    <div class="grid grid-cols-2 gap-2">
-                                        <button type="button"
-                                            @click="passengerMeals = { ...passengerMeals, [activeModalSeat]: { wants_meal: false, breakfast: false, lunch: false, dinner: false, package_name: null, package_price: 0 } }"
-                                            class="flex items-center justify-center py-2 px-3 border rounded-xl transition-all text-xs font-bold"
-                                            :class="passengerMeals[activeModalSeat]?.wants_meal === false ?
-                                                'border-slate-600 bg-slate-800 text-white shadow-sm' :
-                                                'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'">
-                                            ❌ بدون وجبات
-                                        </button>
-                                        <button type="button"
-                                            @click="passengerMeals = { ...passengerMeals, [activeModalSeat]: { ...(passengerMeals[activeModalSeat] || {}), wants_meal: true } }"
-                                            class="flex items-center justify-center py-2 px-3 border rounded-xl transition-all text-xs font-bold"
-                                            :class="passengerMeals[activeModalSeat]?.wants_meal === true ?
-                                                'border-indigo-600 bg-indigo-600 text-white shadow-sm' :
-                                                'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'">
-                                            🍽️ إضافة وجبات
-                                        </button>
-                                    </div>
-
-                                    <div x-show="passengerMeals[activeModalSeat]?.wants_meal" x-transition
-                                        class="mt-3 pt-3 border-t border-dashed border-slate-200 space-y-3">
-                                        <div>
-                                            <label
-                                                class="text-[10px] text-slate-400 mb-2 block font-extrabold uppercase tracking-wider">
-                                                الوجبات الفردية:
-                                            </label>
-                                            <div class="grid grid-cols-3 gap-2">
-                                                <!-- إفطار -->
-                                                <button type="button"
-                                                    x-show="baseMealPrices?.breakfast_active || (typeof getMealPrice === 'function' && getMealPrice(activeModalSeat, 'breakfast') > 0) || (baseMealPrices?.breakfast > 0) || (mealOptionsRaw?.breakfast > 0) || (mealOptionsRaw?.breakfast_price > 0)"
-                                                    @click="
-                                                let current = passengerMeals[activeModalSeat] || {};
-                                                let newBreakfast = !current.breakfast;
-                                                passengerMeals = { ...passengerMeals, [activeModalSeat]: { ...current, wants_meal: !!(newBreakfast || current.lunch || current.dinner), package_name: null, package_price: 0, breakfast: newBreakfast } };
-                                            "
-                                                    class="flex flex-col items-center justify-center p-2.5 border rounded-xl transition-all"
-                                                    :class="passengerMeals[activeModalSeat]?.breakfast && !passengerMeals[
-                                                            activeModalSeat]?.package_name ?
-                                                        'border-emerald-600 bg-emerald-50 text-emerald-950 shadow-2xs ring-1 ring-emerald-500' :
-                                                        'border-slate-200 bg-white hover:bg-slate-50'">
-                                                    <span class="text-base">🍳</span>
-                                                    <span class="text-xs font-bold mt-1">إفطار</span>
-                                                    <span class="text-[10px] font-black text-emerald-700 mt-0.5"
-                                                        x-text="((baseMealPrices?.breakfast > 0) ? baseMealPrices.breakfast : ((mealOptionsRaw?.breakfast > 0) ? mealOptionsRaw.breakfast : ((mealOptionsRaw?.breakfast_price > 0) ? mealOptionsRaw.breakfast_price : ((typeof getMealPrice === 'function' && getMealPrice(activeModalSeat, 'breakfast') > 0) ? getMealPrice(activeModalSeat, 'breakfast') : (baseMealPrices?.breakfast || 0))))) + ' ر.س'"></span>
-                                                </button>
-
-                                                <!-- غداء -->
-                                                <button type="button"
-                                                    x-show="baseMealPrices?.lunch_active || (typeof getMealPrice === 'function' && getMealPrice(activeModalSeat, 'lunch') > 0) || (baseMealPrices?.lunch > 0) || (mealOptionsRaw?.lunch > 0) || (mealOptionsRaw?.lunch_price > 0)"
-                                                    @click="
-                                                let current = passengerMeals[activeModalSeat] || {};
-                                                let newLunch = !current.lunch;
-                                                passengerMeals = { ...passengerMeals, [activeModalSeat]: { ...current, wants_meal: !!(current.breakfast || newLunch || current.dinner), package_name: null, package_price: 0, lunch: newLunch } };
-                                            "
-                                                    class="flex flex-col items-center justify-center p-2.5 border rounded-xl transition-all"
-                                                    :class="passengerMeals[activeModalSeat]?.lunch && !passengerMeals[
-                                                            activeModalSeat]?.package_name ?
-                                                        'border-amber-600 bg-amber-50 text-amber-950 shadow-2xs ring-1 ring-amber-500' :
-                                                        'border-slate-200 bg-white hover:bg-slate-50'">
-                                                    <span class="text-base">🍔</span>
-                                                    <span class="text-xs font-bold mt-1">غداء</span>
-                                                    <span class="text-[10px] font-black text-amber-700 mt-0.5"
-                                                        x-text="((baseMealPrices?.lunch > 0) ? baseMealPrices.lunch : ((mealOptionsRaw?.lunch > 0) ? mealOptionsRaw.lunch : ((mealOptionsRaw?.lunch_price > 0) ? mealOptionsRaw.lunch_price : ((typeof getMealPrice === 'function' && getMealPrice(activeModalSeat, 'lunch') > 0) ? getMealPrice(activeModalSeat, 'lunch') : (baseMealPrices?.lunch || 0))))) + ' ر.س'"></span>
-                                                </button>
-
-                                                <!-- عشاء -->
-                                                <button type="button"
-                                                    x-show="baseMealPrices?.dinner_active || (typeof getMealPrice === 'function' && getMealPrice(activeModalSeat, 'dinner') > 0) || (baseMealPrices?.dinner > 0) || (mealOptionsRaw?.dinner > 0) || (mealOptionsRaw?.dinner_price > 0)"
-                                                    @click="
-                                                let current = passengerMeals[activeModalSeat] || {};
-                                                let newDinner = !current.dinner;
-                                                passengerMeals = { ...passengerMeals, [activeModalSeat]: { ...current, wants_meal: !!(current.breakfast || current.lunch || newDinner), package_name: null, package_price: 0, dinner: newDinner } };
-                                            "
-                                                    class="flex flex-col items-center justify-center p-2.5 border rounded-xl transition-all"
-                                                    :class="passengerMeals[activeModalSeat]?.dinner && !passengerMeals[
-                                                            activeModalSeat]?.package_name ?
-                                                        'border-indigo-600 bg-indigo-50 text-indigo-950 shadow-2xs ring-1 ring-indigo-500' :
-                                                        'border-slate-200 bg-white hover:bg-slate-50'">
-                                                    <span class="text-base">🥩</span>
-                                                    <span class="text-xs font-bold mt-1">عشاء</span>
-                                                    <span class="text-[10px] font-black text-indigo-700 mt-0.5"
-                                                        x-text="((baseMealPrices?.dinner > 0) ? baseMealPrices.dinner : ((mealOptionsRaw?.dinner > 0) ? mealOptionsRaw.dinner : ((mealOptionsRaw?.dinner_price > 0) ? mealOptionsRaw.dinner_price : ((typeof getMealPrice === 'function' && getMealPrice(activeModalSeat, 'dinner') > 0) ? getMealPrice(activeModalSeat, 'dinner') : (baseMealPrices?.dinner || 0))))) + ' ر.س'"></span>
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div
-                                            x-show="typeof getActiveSeatPackages === 'function' && getActiveSeatPackages().length > 0">
-                                            <label
-                                                class="text-[10px] text-slate-400 mb-1.5 block font-extrabold uppercase tracking-wider">
-                                                الباقات المتاحة:
-                                            </label>
-                                            <div class="space-y-2">
-                                                <template x-for="(pkg, index) in getActiveSeatPackages()"
-                                                    :key="index">
-                                                    <div @click="
-                                                passengerMeals = { ...passengerMeals, [activeModalSeat]: { wants_meal: true, package_name: pkg.name, package_price: parseFloat(pkg.price) || 0, breakfast: !!(pkg.meals && pkg.meals.breakfast), lunch: !!(pkg.meals && pkg.meals.lunch), dinner: !!(pkg.meals && pkg.meals.dinner) } };
-                                            "
-                                                        class="flex items-center justify-between p-3 border rounded-xl cursor-pointer transition-all text-right"
-                                                        :class="passengerMeals[activeModalSeat]?.package_name === pkg.name ?
-                                                            'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-500 shadow-2xs' :
-                                                            'border-slate-200 bg-white hover:bg-slate-50'">
-                                                        <span class="text-xs font-bold text-slate-800"
-                                                            x-text="pkg.name"></span>
-                                                        <span class="text-xs font-black text-indigo-600"
-                                                            x-text="pkg.price > 0 ? '+' + pkg.price + ' ر.س' : 'مجاناً'"></span>
-                                                    </div>
-                                                </template>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- ========================================== -->
-                                <!-- ✨ قسم الخدمات الإضافية المتاحة (داخل Modal) -->
-                                <!-- ========================================== -->
-                                <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/60 space-y-3 mt-3"
-                                    x-show="activeModalSeat !== null && serviceOptionsRaw && serviceOptionsRaw.length > 0">
-
-                                    <h4 class="text-xs font-black text-slate-700 flex items-center gap-1.5">
-                                        <span>✨</span> الخدمات الإضافية المتاحة لهذا المسافر
-                                    </h4>
-
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                        <template x-for="(service, index) in serviceOptionsRaw"
-                                            :key="service.id || service.name || index">
-
-                                            <label
-                                                @click.prevent="toggleService(activeModalSeat, service.id || service.name)"
-                                                :class="hasService(activeModalSeat, service.id || service.name) ?
-                                                    'border-blue-600 bg-blue-50/50 text-blue-950 ring-1 ring-blue-500 shadow-2xs' :
-                                                    'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'"
-                                                class="p-3 rounded-xl border transition-all duration-200 cursor-pointer flex items-center justify-between gap-2 relative select-none">
-
-                                                <div class="flex items-center gap-2.5">
-                                                    <input type="checkbox"
-                                                        :checked="hasService(activeModalSeat, service.id || service.name)"
-                                                        class="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 pointer-events-none">
-                                                    <div>
-                                                        <span class="text-xs font-bold block"
-                                                            x-text="service.name"></span>
-                                                        <span class="text-[10px] text-slate-400 font-medium block"
-                                                            x-text="service.description"
-                                                            x-show="service.description"></span>
-                                                    </div>
-                                                </div>
-
-                                                <div class="text-xs font-black text-blue-600 shrink-0">
-                                                    <span x-text="service.price"></span>
-                                                    <span class="text-[10px] font-bold text-slate-400">ر.س</span>
-                                                </div>
-                                            </label>
-                                        </template>
-                                    </div>
-                                </div>
-                            </div>
-
                         </div>
+                        <span class="text-[11px] font-black shrink-0"
+                            :class="missing.length === 0 ? 'text-emerald-600' : 'text-slate-400'"
+                            x-text="missing.length === 0 ? 'البيانات مكتملة ✓' : 'ناقص: ' + missing.length + ' حقل'"></span>
+                    </div>
+                </div>
 
-                        <div x-show="showValidation && (
-                    !(passengerNames[activeModalSeat] || '').trim() ||
-                    ((passengerIds[activeModalSeat] || '').trim().length !== 10) ||
-                    !(passengerGenders[activeModalSeat] || '').trim() ||
-                    (!seatRoomAssignments[activeModalSeat] || seatRoomAssignments[activeModalSeat] === '') ||
-                    (seatRoomAssignments[activeModalSeat] === 'shared' && !(typeof sharedRoomTypes !== 'undefined' && sharedRoomTypes && sharedRoomTypes[activeModalSeat]))
-                 )"
-                            x-transition
-                            class="mx-1 mb-3 px-3.5 py-2.5 bg-red-50 text-red-600 text-xs font-bold rounded-xl border border-red-200 flex items-center justify-center gap-2 shadow-2xs">
-                            <span>⚠️ يرجى استكمال جميع الحقول الإلزامية، بما في ذلك نوع الغرفة المشتركة.</span>
-                        </div>
+                {{-- ================= المحتوى ================= --}}
+                <div class="flex-1 overflow-y-auto min-h-0 custom-scrollbar px-5 md:px-8 py-5 space-y-4 bg-slate-50/50">
 
-                        <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100/80 mt-1 flex-shrink-0">
-                            <button type="button" @click="savePassengerModal()"
-                                class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-xs py-3 rounded-xl active:scale-[0.98] transition-all shadow-md shadow-blue-500/20">
-                                حفظ البيانات وإغلاق ✓
-                            </button>
-
-                            <button type="button" @click="removePassenger(activeModalSeat)"
-                                class="w-full bg-red-50/80 text-red-600 border border-red-200/80 font-extrabold text-xs py-3 rounded-xl hover:bg-red-100/80 transition-all active:scale-[0.98]">
-                                حذف المسافر 🗑
-                            </button>
+                    {{-- حالة المقعد / التكلفة --}}
+                    <div class="px-4 py-3 rounded-2xl border text-xs flex items-center gap-3 transition-all"
+                        :class="activeModalSeat && String(activeModalSeat).startsWith('H') ?
+                            'bg-amber-50 border-amber-200 text-amber-900' : (
+                                typeof checkIncluded === 'function' && checkIncluded() ?
+                                'bg-emerald-50 border-emerald-200 text-emerald-900' :
+                                'bg-blue-50 border-blue-200 text-blue-900')">
+                        <span class="text-lg"
+                            x-text="activeModalSeat && String(activeModalSeat).startsWith('H') ? '🏨' : (typeof checkIncluded === 'function' && checkIncluded() ? '✨' : '➕')"></span>
+                        <div class="font-bold text-xs leading-relaxed">
+                            حالة المقعد / التكلفة:
+                            <span class="font-extrabold text-indigo-700"
+                                x-text="typeof getSeatStatusText === 'function' ? (getSeatStatusText() || 'مشمول في الحجز الأساسي') : 'مشمول في الحجز الأساسي'"></span>
                         </div>
                     </div>
-                </template>
+
+                    <div class="space-y-4" x-show="!isEmptySeat?.[activeModalSeat]">
+
+                        {{-- ========== 1) البيانات الشخصية ========== --}}
+                        <section class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-4">
+                            <h4 class="text-sm font-black text-slate-800 flex items-center gap-2">
+                                <span>👤</span> البيانات الشخصية
+                            </h4>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {{-- الاسم --}}
+                                <div class="md:col-span-2">
+                                    <label for="pm-name" class="text-xs text-slate-600 mb-1.5 block font-bold">
+                                        الاسم الكامل <span class="text-red-500">*</span>
+                                    </label>
+                                    <div class="relative">
+                                        <input id="pm-name" x-ref="nameInput" type="text" autocomplete="off"
+                                            enterkeyhint="next" x-model="passengerNames[activeModalSeat]"
+                                            @keydown.enter.prevent="$refs.idInput.focus()"
+                                            placeholder="اكتب الاسم كما في بطاقة الهوية"
+                                            class="w-full border-2 rounded-xl pr-4 pl-10 py-3 text-sm transition-all outline-none font-bold text-slate-800 placeholder-slate-300 placeholder:font-semibold"
+                                            :class="showValidation && !(passengerNames[activeModalSeat] || '').trim() ?
+                                                'bg-red-50 border-red-400 focus:border-red-500' :
+                                                'bg-white border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10'">
+                                        <span x-show="(passengerNames[activeModalSeat] || '').trim().length > 1"
+                                            x-transition
+                                            class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-emerald-500 text-white text-[11px] flex items-center justify-center font-black">✓</span>
+                                    </div>
+                                </div>
+
+                                {{-- رقم الهوية --}}
+                                <div>
+                                    <label for="pm-id" class="text-xs text-slate-600 mb-1.5 block font-bold">
+                                        رقم الهوية / الإقامة <span class="text-red-500">*</span>
+                                    </label>
+                                    <div class="relative">
+                                        <input id="pm-id" x-ref="idInput" type="text" inputmode="numeric"
+                                            pattern="[0-9]*" autocomplete="off" enterkeyhint="done" maxlength="10"
+                                            x-model="passengerIds[activeModalSeat]"
+                                            @input="passengerIds[activeModalSeat] = passengerIds[activeModalSeat].replace(/\D/g, '')"
+                                            @keydown.enter.prevent="$el.blur()" placeholder="10 أرقام"
+                                            class="w-full border-2 rounded-xl pr-4 pl-16 py-3 text-sm transition-all outline-none font-bold text-slate-800 tracking-[0.2em] placeholder-slate-300 placeholder:tracking-normal placeholder:font-semibold"
+                                            :class="showValidation && (passengerIds[activeModalSeat] || '').trim().length !== 10 ?
+                                                'bg-red-50 border-red-400 focus:border-red-500' :
+                                                'bg-white border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10'">
+                                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-black font-mono px-2 py-0.5 rounded-lg transition-colors"
+                                            :class="(passengerIds[activeModalSeat] || '').length === 10 ?
+                                                'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'"
+                                            x-text="(passengerIds[activeModalSeat] || '').length + '/10'"></span>
+                                    </div>
+                                </div>
+
+                                {{-- الجنس --}}
+                                <div
+                                    x-effect="if (activeModalSeatZone === 'male') passengerGenders = { ...passengerGenders, [activeModalSeat]: 'male' }; if (activeModalSeatZone === 'female') passengerGenders = { ...passengerGenders, [activeModalSeat]: 'female' };">
+                                    <label class="text-xs text-slate-600 mb-1.5 block font-bold">
+                                        الجنس <span class="text-red-500">*</span>
+                                    </label>
+                                    <div class="grid grid-cols-2 gap-2 rounded-xl transition-all"
+                                        :class="showValidation && !(passengerGenders[activeModalSeat] || '').trim() ?
+                                            'ring-2 ring-red-400 p-0.5' : ''">
+                                        <button type="button"
+                                            @click="passengerGenders = { ...passengerGenders, [activeModalSeat]: 'male' }"
+                                            :disabled="activeModalSeatZone === 'female'"
+                                            class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl text-sm font-bold transition-all border-2 select-none disabled:opacity-40 disabled:cursor-not-allowed"
+                                            :class="passengerGenders[activeModalSeat] === 'male' ?
+                                                'bg-blue-600 border-blue-600 text-white shadow-sm' :
+                                                'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
+                                            <span>ذكر 👨</span>
+                                        </button>
+
+                                        <button type="button"
+                                            @click="passengerGenders = { ...passengerGenders, [activeModalSeat]: 'female' }"
+                                            :disabled="activeModalSeatZone === 'male'"
+                                            class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl text-sm font-bold transition-all border-2 select-none disabled:opacity-40 disabled:cursor-not-allowed"
+                                            :class="passengerGenders[activeModalSeat] === 'female' ?
+                                                'bg-pink-500 border-pink-500 text-white shadow-sm' :
+                                                'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
+                                            <span>أنثى 👩</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        {{-- ========== 2) نوع الحجز ========== --}}
+                        <section class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3"
+                            x-show="!isAdditionalPassenger(activeModalSeat)">
+                            <h4 class="text-sm font-black text-slate-800 flex items-center gap-2">
+                                <span>🧭</span> نوع الحجز لهذا المسافر
+                            </h4>
+
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <button type="button" @click="convertPassengerType(activeModalSeat, false)"
+                                    :class="!String(activeModalSeat).startsWith('H') ?
+                                        'border-blue-600 bg-blue-600 text-white shadow-sm' :
+                                        'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
+                                    class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl border-2 text-sm font-bold transition-all">
+                                    🚌 نقل وسكن
+                                </button>
+
+                                @if ($trip->allow_accommodation_only ?? true)
+                                    <button type="button" @click="convertPassengerType(activeModalSeat, true)"
+                                        :class="String(activeModalSeat).startsWith('H') ?
+                                            'border-amber-500 bg-amber-500 text-white shadow-sm' :
+                                            'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
+                                        class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl border-2 text-sm font-bold transition-all">
+                                        🏨 سكن فقط
+                                    </button>
+                                @endif
+                            </div>
+
+                            <p class="text-xs font-semibold text-slate-400 leading-relaxed"
+                                x-text="String(activeModalSeat).startsWith('H')
+                                    ? 'المسافر لن يركب الحافلة ولن يُحجز له مقعد، ويُسكَّن في غرفة خاصة فقط.'
+                                    : 'المسافر يركب الحافلة ويُخصص له مقعد في الخطوة التالية.'">
+                            </p>
+                        </section>
+
+                        {{-- ========== 3) التسكين والغرفة ========== --}}
+                        <section class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+                            <h4 class="text-sm font-black text-slate-800 flex items-center gap-2">
+                                <span>🛏️</span> خيار التسكين والغرفة <span class="text-red-500">*</span>
+                            </h4>
+
+                            <div x-show="!seatRoomAssignments?.[activeModalSeat]" x-transition
+                                class="p-3 bg-amber-50 border border-dashed border-amber-300 rounded-xl flex items-center gap-2.5">
+                                <span class="text-lg">👇</span>
+                                <span class="text-xs font-black text-amber-800">اختر غرفة المسافر من الخيارات
+                                    التالية (إجباري)</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl transition-all"
+                                :class="showValidation && !seatRoomAssignments?.[activeModalSeat] ?
+                                    'ring-2 ring-red-400 p-1.5 bg-red-50/30' : ''">
+
+                                @if ($trip->allows_shared_rooms)
+                                    <button type="button"
+                                        @click="
+                                            const wasShared = seatRoomAssignments?.[activeModalSeat] === 'shared';
+                                            seatRoomAssignments = { ...seatRoomAssignments, [activeModalSeat]: wasShared ? null : 'shared' };
+                                            if (!wasShared) {
+                                                const allowedNow = getAvailableSharedRoomTypes();
+                                                if (allowedNow.length === 1) {
+                                                    sharedRoomTypes = { ...sharedRoomTypes, [activeModalSeat]: allowedNow[0].id };
+                                                } else if (!isSharedTypeAllowed(sharedRoomTypes?.[activeModalSeat])) {
+                                                    sharedRoomTypes = { ...sharedRoomTypes, [activeModalSeat]: '' };
+                                                }
+                                            }
+                                        "
+                                        :class="seatRoomAssignments?.[activeModalSeat] === 'shared' ?
+                                            'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-sm' :
+                                            'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
+                                        class="flex items-center justify-between border-2 rounded-xl px-4 py-3 text-sm font-bold transition-all">
+                                        <span>مشترك مع العموم 🎲</span>
+                                        <span x-show="seatRoomAssignments?.[activeModalSeat] === 'shared'"
+                                            class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center">✓</span>
+                                    </button>
+
+                                    <div x-show="seatRoomAssignments?.[activeModalSeat] === 'shared'" x-transition
+                                        class="col-span-1 sm:col-span-2 p-3.5 bg-indigo-50/60 border border-indigo-100 rounded-xl space-y-2.5">
+
+                                        <label class="text-xs text-slate-600 font-bold block">
+                                            حدد نوع الغرفة المشتركة <span class="text-red-500">*</span>
+                                        </label>
+
+                                        {{-- ✅ تظهر فقط أنواع الغرف التي حددها المنظم كمتاحة للمشاركة --}}
+                                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                            <template x-for="type in getAvailableSharedRoomTypes()"
+                                                :key="type.id">
+                                                <button type="button"
+                                                    @click="sharedRoomTypes = { ...sharedRoomTypes, [activeModalSeat]: type.id }"
+                                                    :class="sharedRoomTypes?.[activeModalSeat] === type.id ?
+                                                        'bg-indigo-600 text-white border-indigo-600 shadow-sm' :
+                                                        'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                                                    class="py-2.5 border-2 rounded-xl text-xs font-bold transition-all"
+                                                    x-text="type.name">
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </div>
+                                @endif
+
+                                {{-- غرف الحجز: cap/count/selected تُحسب مرة واحدة لكل بطاقة --}}
+                                <template x-for="rm in bookedRoomsList" :key="rm.uid">
+                                    <button type="button" x-data="{ cap: 2, count: 0, selected: false }"
+                                        x-effect="
+                                            cap = rm.capacity ? parseInt(rm.capacity) : (rm.uid.includes('single') ? 1 : rm.uid.includes('triple') ? 3 : rm.uid.includes('quad') ? 4 : 2);
+                                            count = Object.values(seatRoomAssignments || {}).filter(v => v === rm.uid).length;
+                                            selected = seatRoomAssignments?.[activeModalSeat] === rm.uid;
+                                        "
+                                        @click="
+                                            if (selected) {
+                                                seatRoomAssignments = { ...seatRoomAssignments, [activeModalSeat]: null };
+                                            } else if (count < cap) {
+                                                seatRoomAssignments = { ...seatRoomAssignments, [activeModalSeat]: rm.uid };
+                                            }
+                                        "
+                                        :disabled="count >= cap && !selected"
+                                        :class="{
+                                            'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-sm': selected,
+                                            'border-slate-200 bg-white hover:bg-slate-50 text-slate-700': !selected && count < cap,
+                                            'border-slate-100 bg-slate-100 text-slate-400 opacity-60 cursor-not-allowed': !selected && count >= cap
+                                        }"
+                                        class="flex items-center justify-between gap-2 border-2 rounded-xl px-4 py-3 text-sm font-bold transition-all">
+                                        <span class="flex items-center gap-2 min-w-0">
+                                            <span x-show="selected"
+                                                class="w-5 h-5 shrink-0 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center">✓</span>
+                                            <span class="truncate" x-text="rm.name"></span>
+                                        </span>
+                                        <span :class="selected ? 'bg-indigo-200/70 text-indigo-900' : 'bg-slate-100 text-slate-500'"
+                                            class="text-[11px] px-2 py-0.5 rounded-lg font-mono shrink-0"
+                                            x-text="count + '/' + cap"></span>
+                                    </button>
+                                </template>
+
+                                <!-- زر الخيار في حال كانت القائمة فارغة -->
+                                <template
+                                    x-if="{{ !$trip->allows_shared_rooms ? 'true' : 'false' }} && bookedRoomsList.length === 0">
+                                    <button type="button" @click="$dispatch('open-quick-room-modal')"
+                                        class="flex items-center justify-between border-2 rounded-xl px-4 py-3 text-sm font-black transition-all w-full col-span-1 sm:col-span-2 border-red-300 bg-red-50 text-red-700 hover:bg-red-100 ring-2 ring-red-200 shadow-sm">
+                                        <span class="flex items-center gap-2">
+                                            <span class="text-base">⚠️</span>
+                                            لم تقم بتحديد غرف! (اضغط هنا لاختيار الغرف)
+                                        </span>
+                                        <span class="text-lg animate-pulse">🛏️</span>
+                                    </button>
+                                </template>
+                            </div>
+                        </section>
+
+                        {{-- ========== 4) الوجبات ========== --}}
+                        <section class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3"
+                            x-show="activeModalSeat !== null">
+                            <h4 class="text-sm font-black text-slate-800 flex items-center gap-2">
+                                <span>🍽️</span> الوجبات والوجبات الخفيفة
+                                <span class="text-[11px] font-bold text-slate-400">(اختياري)</span>
+                            </h4>
+
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <button type="button"
+                                    @click="passengerMeals = { ...passengerMeals, [activeModalSeat]: { wants_meal: false, breakfast: false, lunch: false, dinner: false, package_name: null, package_price: 0 } }"
+                                    class="flex items-center justify-center py-3 px-3 border-2 rounded-xl transition-all text-sm font-bold"
+                                    :class="passengerMeals[activeModalSeat]?.wants_meal === false ?
+                                        'border-slate-800 bg-slate-800 text-white shadow-sm' :
+                                        'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'">
+                                    ❌ بدون وجبات
+                                </button>
+                                <button type="button"
+                                    @click="passengerMeals = { ...passengerMeals, [activeModalSeat]: { ...(passengerMeals[activeModalSeat] || {}), wants_meal: true } }"
+                                    class="flex items-center justify-center py-3 px-3 border-2 rounded-xl transition-all text-sm font-bold"
+                                    :class="passengerMeals[activeModalSeat]?.wants_meal === true ?
+                                        'border-indigo-600 bg-indigo-600 text-white shadow-sm' :
+                                        'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'">
+                                    🍽️ إضافة وجبات
+                                </button>
+                            </div>
+
+                            <div x-show="passengerMeals[activeModalSeat]?.wants_meal" x-transition
+                                class="pt-3 border-t border-dashed border-slate-200 space-y-4">
+
+                                <div>
+                                    <label class="text-xs text-slate-500 mb-2 block font-extrabold">
+                                        الوجبات الفردية
+                                    </label>
+                                    <div class="grid grid-cols-3 gap-2.5">
+                                        <template
+                                            x-for="m in [{ key: 'breakfast', label: 'إفطار', icon: '🍳' }, { key: 'lunch', label: 'غداء', icon: '🍔' }, { key: 'dinner', label: 'عشاء', icon: '🥩' }]"
+                                            :key="m.key">
+                                            <button type="button" x-data="{ price: 0 }"
+                                                x-effect="price = (baseMealPrices?.[m.key] > 0) ? baseMealPrices[m.key] : ((mealOptionsRaw?.[m.key] > 0) ? mealOptionsRaw[m.key] : ((mealOptionsRaw?.[m.key + '_price'] > 0) ? mealOptionsRaw[m.key + '_price'] : ((typeof getMealPrice === 'function' && getMealPrice(activeModalSeat, m.key) > 0) ? getMealPrice(activeModalSeat, m.key) : (baseMealPrices?.[m.key] || 0))))"
+                                                x-show="baseMealPrices?.[m.key + '_active'] || price > 0"
+                                                @click="
+                                                    let current = passengerMeals[activeModalSeat] || {};
+                                                    let next = { ...current, package_name: null, package_price: 0, [m.key]: !current[m.key] };
+                                                    next.wants_meal = !!(next.breakfast || next.lunch || next.dinner);
+                                                    passengerMeals = { ...passengerMeals, [activeModalSeat]: next };
+                                                "
+                                                class="flex flex-col items-center justify-center p-3 border-2 rounded-xl transition-all"
+                                                :class="passengerMeals[activeModalSeat]?.[m.key] && !passengerMeals[activeModalSeat]?.package_name ?
+                                                    'border-indigo-600 bg-indigo-50 text-indigo-950 shadow-sm' :
+                                                    'border-slate-200 bg-white hover:bg-slate-50'">
+                                                <span class="text-xl" x-text="m.icon"></span>
+                                                <span class="text-sm font-bold mt-1" x-text="m.label"></span>
+                                                <span class="text-[11px] font-black text-indigo-700 mt-0.5"
+                                                    x-text="price + ' ر.س'"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <div
+                                    x-show="typeof getActiveSeatPackages === 'function' && getActiveSeatPackages().length > 0">
+                                    <label class="text-xs text-slate-500 mb-2 block font-extrabold">
+                                        الباقات المتاحة
+                                    </label>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                        <template x-for="(pkg, index) in getActiveSeatPackages()"
+                                            :key="index">
+                                            <div @click="
+                                                passengerMeals = { ...passengerMeals, [activeModalSeat]: { wants_meal: true, package_name: pkg.name, package_price: parseFloat(pkg.price) || 0, breakfast: !!(pkg.meals && pkg.meals.breakfast), lunch: !!(pkg.meals && pkg.meals.lunch), dinner: !!(pkg.meals && pkg.meals.dinner) } };
+                                            "
+                                                class="flex items-center justify-between gap-2 p-3.5 border-2 rounded-xl cursor-pointer transition-all text-right"
+                                                :class="passengerMeals[activeModalSeat]?.package_name === pkg.name ?
+                                                    'border-indigo-600 bg-indigo-50 shadow-sm' :
+                                                    'border-slate-200 bg-white hover:bg-slate-50'">
+                                                <span class="text-sm font-bold text-slate-800"
+                                                    x-text="pkg.name"></span>
+                                                <span class="text-xs font-black text-indigo-600 shrink-0"
+                                                    x-text="pkg.price > 0 ? '+' + pkg.price + ' ر.س' : 'مجاناً'"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        {{-- ========== 5) الخدمات الإضافية ========== --}}
+                        <section class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3"
+                            x-show="activeModalSeat !== null && serviceOptionsRaw && serviceOptionsRaw.length > 0">
+
+                            <h4 class="text-sm font-black text-slate-800 flex items-center gap-2">
+                                <span>✨</span> الخدمات الإضافية
+                                <span class="text-[11px] font-bold text-slate-400">(اختياري)</span>
+                            </h4>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <template x-for="(service, index) in serviceOptionsRaw"
+                                    :key="service.id || service.name || index">
+
+                                    <label @click.prevent="toggleService(activeModalSeat, service.id || service.name)"
+                                        :class="hasService(activeModalSeat, service.id || service.name) ?
+                                            'border-blue-600 bg-blue-50 text-blue-950 shadow-sm' :
+                                            'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'"
+                                        class="p-3.5 rounded-xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 select-none">
+
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            <input type="checkbox"
+                                                :checked="hasService(activeModalSeat, service.id || service.name)"
+                                                class="w-4 h-4 shrink-0 text-blue-600 rounded border-slate-300 focus:ring-blue-500 pointer-events-none">
+                                            <div class="min-w-0">
+                                                <span class="text-sm font-bold block" x-text="service.name"></span>
+                                                <span class="text-[11px] text-slate-400 font-medium block"
+                                                    x-text="service.description" x-show="service.description"></span>
+                                            </div>
+                                        </div>
+
+                                        <div class="text-sm font-black text-blue-600 shrink-0">
+                                            <span x-text="service.price"></span>
+                                            <span class="text-[11px] font-bold text-slate-400">ر.س</span>
+                                        </div>
+                                    </label>
+                                </template>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                {{-- ================= التذييل ================= --}}
+                <div class="flex-shrink-0 border-t border-slate-100 bg-white px-5 md:px-8 pt-3 pb-4 md:pb-5 space-y-3"
+                    x-data="{ confirmDel: false }">
+
+                    {{-- رسالة الحقول الناقصة (تذكر الحقول بالاسم) --}}
+                    <div x-show="showValidation && missing.length > 0 && !isEmptySeat?.[activeModalSeat]" x-transition
+                        class="px-3.5 py-2.5 bg-red-50 text-red-600 text-xs font-bold rounded-xl border border-red-200 flex items-start gap-2">
+                        <span>⚠️</span>
+                        <span>يرجى استكمال: <span class="font-black" x-text="missing.join('، ')"></span></span>
+                    </div>
+
+                    <div class="flex flex-col-reverse sm:flex-row gap-2.5">
+                        <button type="button"
+                            @click="if (confirmDel) { removePassenger(activeModalSeat); } else { confirmDel = true; setTimeout(() => confirmDel = false, 3000); }"
+                            class="sm:w-44 font-extrabold text-xs py-3.5 rounded-xl border transition-all active:scale-[0.98]"
+                            :class="confirmDel ? 'bg-red-600 text-white border-red-600' :
+                                'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'"
+                            x-text="confirmDel ? 'اضغط مرة أخرى للتأكيد' : 'حذف المسافر 🗑'">
+                        </button>
+
+                        <button type="button"
+                            @click="if (isEmptySeat?.[activeModalSeat] || missing.length === 0) { savePassengerModal(); } else { showValidation = true; }"
+                            class="flex-1 text-white font-black text-sm py-3.5 rounded-xl active:scale-[0.99] transition-all shadow-md"
+                            :class="missing.length === 0 || isEmptySeat?.[activeModalSeat] ?
+                                'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-500/20' :
+                                'bg-slate-400 hover:bg-slate-500 shadow-none'">
+                            حفظ البيانات وإغلاق ✓
+                        </button>
+                    </div>
+                </div>
             </div>
-        </div>
+        </template>
+    </div>
+</div>
 
         {{-- 2️⃣ تنبيه المقعد غير المتاح --}}
         <div x-show="showBookedError"
