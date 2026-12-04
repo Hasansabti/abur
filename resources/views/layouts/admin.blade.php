@@ -26,6 +26,26 @@
         ],
     ];
 
+    // ───────── معلومات كل قسم: مفتاح ثابت + مجموع العدادات + هل يحتوي الصفحة الحالية ─────────
+    $sectionMeta = [];
+    $activeSectionKeys = [];
+    $i = 0;
+    foreach ($sections as $title => $items) {
+        $key = 's' . $i++;
+        $sectionMeta[$title] = [
+            'key'    => $key,
+            'count'  => collect($items)->sum(fn ($item) => (int) ($item[4] ?? 0)),
+            'active' => collect($items)->contains(fn ($item) => request()->routeIs($item[1])),
+        ];
+        if ($sectionMeta[$title]['active']) {
+            $activeSectionKeys[] = $key;
+        }
+    }
+
+    // ───────── بيانات المشرف ─────────
+    $adminName = auth('admin')->user()?->name ?: 'مشرف المنصة';
+    $adminInitial = mb_substr($adminName, 0, 1);
+
     // ───────── الإشعارات العائمة (نجاح / خطأ / أخطاء التحقق) ─────────
     $toasts = [];
     if (session('success')) {
@@ -44,8 +64,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" type="image/jpeg" href="{{ asset('images/DF.jpeg') }}">
-    <title>لوحة التحكم - عبور ADM</title>
+    <title>@yield('title', 'لوحة التحكم') - عبور ADM</title>
 
     {{-- Tailwind CSS --}}
     <script src="https://cdn.tailwindcss.com"></script>
@@ -57,20 +78,51 @@
 
     {{-- حالة اللاياوت (قبل تحميل Alpine) --}}
     <script>
-        function adminLayout() {
-            const read = () => { try { return localStorage.getItem('admin-sidebar-collapsed') === '1'; } catch (e) { return false; } };
-            const save = (v) => { try { localStorage.setItem('admin-sidebar-collapsed', v ? '1' : '0'); } catch (e) {} };
+        function adminLayout(config) {
+            config = config || {};
+            const LS_COLLAPSED = 'admin-sidebar-collapsed';
+            const LS_CLOSED = 'admin-sidebar-closed-sections';
+
+            const readCollapsed = () => { try { return localStorage.getItem(LS_COLLAPSED) === '1'; } catch (e) { return false; } };
+            const saveCollapsed = (v) => { try { localStorage.setItem(LS_COLLAPSED, v ? '1' : '0'); } catch (e) {} };
+
+            const readClosed = () => {
+                try {
+                    const v = JSON.parse(localStorage.getItem(LS_CLOSED) || '[]');
+                    return Array.isArray(v) ? v : [];
+                } catch (e) { return []; }
+            };
+            const saveClosed = (v) => { try { localStorage.setItem(LS_CLOSED, JSON.stringify(v)); } catch (e) {} };
 
             return {
                 sidebarOpen: false,            // درج الجوال
-                collapsed: read(),             // القائمة مطوية (الديسكتوب)
+                collapsed: readCollapsed(),    // القائمة مطوية (الديسكتوب)
                 isDesk: window.innerWidth >= 1024,
                 ready: false,                  // لمنع حركة الطي عند تحميل الصفحة
 
+                // الأقسام المغلقة (يحفظها المتصفح) — القسم الذي فيه الصفحة الحالية يفتح دائماً
+                closed: readClosed().filter(k => !(config.active || []).includes(k)),
+                allKeys: config.keys || [],
+
                 get compact() { return this.collapsed && this.isDesk; },
+                get allOpen() { return this.closed.length === 0; },
+
+                // في الوضع المطوي (أيقونات فقط) نعرض كل العناصر
+                isOpen(key) { return this.compact || !this.closed.includes(key); },
+
+                toggle(key) {
+                    this.closed = this.closed.includes(key)
+                        ? this.closed.filter(k => k !== key)
+                        : [...this.closed, key];
+                },
+
+                toggleAll() {
+                    this.closed = this.allOpen ? [...this.allKeys] : [];
+                },
 
                 init() {
-                    this.$watch('collapsed', save);
+                    this.$watch('collapsed', saveCollapsed);
+                    this.$watch('closed', saveClosed);
                     window.addEventListener('resize', () => { this.isDesk = window.innerWidth >= 1024; });
                     this.$nextTick(() => { this.ready = true; });
                 }
@@ -87,10 +139,32 @@
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 8px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+        /* حركة فتح/إغلاق القسم بدون أي مكتبة إضافية */
+        .section-body {
+            display: grid;
+            grid-template-rows: 0fr;
+            opacity: 0;
+        }
+        .section-body.is-open {
+            grid-template-rows: 1fr;
+            opacity: 1;
+        }
+        .section-body.animated {
+            transition: grid-template-rows .28s ease, opacity .28s ease;
+        }
+        .section-body > .section-inner { min-height: 0; overflow: hidden; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .section-body.animated { transition: none; }
+        }
     </style>
+    @stack('styles')
 </head>
 
-<body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden antialiased" x-data="adminLayout()">
+<body class="bg-slate-100 text-slate-800 flex h-screen overflow-hidden antialiased"
+    x-data="adminLayout({ active: @js($activeSectionKeys), keys: @js(collect($sectionMeta)->pluck('key')->values()) })"
+    @keydown.escape.window="sidebarOpen = false">
 
     {{-- ═════════════ الإشعارات العائمة ═════════════ --}}
     @if (count($toasts))
@@ -104,6 +178,7 @@
                     x-transition:leave="transition ease-in duration-200"
                     x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                     x-transition:leave-end="opacity-0 -translate-y-4 scale-95"
+                    role="alert"
                     class="pointer-events-auto bg-white border border-slate-100 border-r-4 border-r-{{ $c }}-500 shadow-2xl rounded-2xl p-4 flex items-start justify-between gap-3">
                     <div class="flex items-start gap-3">
                         <div class="w-10 h-10 bg-{{ $c }}-50 text-{{ $c }}-600 rounded-xl flex items-center justify-center shrink-0">
@@ -184,39 +259,80 @@
                 class="lg:hidden text-slate-400 hover:text-white p-2 rounded-xl bg-slate-900">✕</button>
         </div>
 
-        {{-- قائمة التنقل --}}
-        <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto overflow-x-hidden custom-scrollbar">
-            @foreach ($sections as $sectionTitle => $items)
-                {{-- عنوان القسم (يتحول لخط فاصل عند الطي) --}}
-                <p x-show="!compact"
-                    class="px-3 text-slate-500 text-[11px] font-black tracking-wider mb-2 {{ $loop->first ? '' : 'mt-6' }}">
-                    {{ $sectionTitle }}
-                </p>
-                @unless ($loop->first)
-                    <div x-show="compact" class="my-3 border-t border-slate-800/80"></div>
-                @endunless
+        {{-- فتح / إغلاق كل الأقسام --}}
+        <div x-show="!compact" class="px-6 pt-4 flex items-center justify-between shrink-0">
+            <span class="text-[10px] font-black tracking-wider text-slate-600">القائمة</span>
+            <button type="button" @click="toggleAll()"
+                class="text-[10px] font-bold text-slate-500 hover:text-indigo-400 transition-colors focus:outline-none focus-visible:text-indigo-400"
+                x-text="allOpen ? 'طيّ الكل' : 'فتح الكل'"></button>
+        </div>
 
-                @foreach ($items as [$routeName, $pattern, $icon, $label, $count, $color])
-                    <a href="{{ route($routeName) }}" title="{{ $label }}"
-                        :class="compact ? 'justify-center px-0' : 'px-4'"
-                        class="flex items-center gap-3 py-3.5 rounded-2xl text-xs font-bold transition-all duration-200 {{ request()->routeIs($pattern) ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 font-black' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                        <span class="text-lg relative">
-                            {{ $icon }}
-                            @if ($count > 0)
-                                {{-- نقطة تنبيه عند الطي --}}
-                                <span x-show="compact"
-                                    class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ring-2 ring-slate-950 {{ explode(' ', $badgeColors[$color])[0] }}"></span>
-                            @endif
-                        </span>
-                        <span x-show="!compact">{{ $label }}</span>
-                        @if ($count > 0)
-                            <span x-show="!compact"
-                                class="mr-auto {{ $badgeColors[$color] }} text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-sm">
-                                {{ $count }}
+        {{-- قائمة التنقل --}}
+        <nav class="flex-1 px-4 py-3 overflow-y-auto overflow-x-hidden custom-scrollbar" aria-label="القائمة الرئيسية">
+            @foreach ($sections as $sectionTitle => $items)
+                @php $meta = $sectionMeta[$sectionTitle]; @endphp
+
+                <div class="{{ $loop->first ? '' : 'mt-2' }}">
+
+                    {{-- رأس القسم (زر فتح/إغلاق) — يختفي عند الطي ويظهر بدله خط فاصل --}}
+                    <button type="button" x-show="!compact" @click="toggle('{{ $meta['key'] }}')"
+                        :aria-expanded="isOpen('{{ $meta['key'] }}').toString()"
+                        aria-controls="section-{{ $meta['key'] }}"
+                        class="group w-full flex items-center gap-2 px-3 py-2 rounded-xl text-slate-500 hover:text-slate-200 hover:bg-slate-900/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        <span class="text-[11px] font-black tracking-wider">{{ $sectionTitle }}</span>
+
+                        {{-- مجموع العدادات يظهر فقط عندما يكون القسم مغلقاً --}}
+                        @if ($meta['count'] > 0)
+                            <span x-show="!isOpen('{{ $meta['key'] }}')" x-cloak
+                                class="bg-amber-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full">
+                                {{ $meta['count'] }}
                             </span>
                         @endif
-                    </a>
-                @endforeach
+
+                        <svg class="w-3.5 h-3.5 mr-auto transition-transform duration-300"
+                            :class="isOpen('{{ $meta['key'] }}') ? 'rotate-180' : ''"
+                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+
+                    @unless ($loop->first)
+                        <div x-show="compact" class="my-3 border-t border-slate-800/80"></div>
+                    @endunless
+
+                    {{-- عناصر القسم --}}
+                    <div id="section-{{ $meta['key'] }}" class="section-body"
+                        :class="{ 'is-open': isOpen('{{ $meta['key'] }}'), 'animated': ready }"
+                        :inert="!isOpen('{{ $meta['key'] }}')">
+                        <div class="section-inner">
+                            <div class="space-y-1 pt-1 pb-1">
+                                @foreach ($items as [$routeName, $pattern, $icon, $label, $count, $color])
+                                    @php $isActive = request()->routeIs($pattern); @endphp
+                                    <a href="{{ route($routeName) }}" title="{{ $label }}"
+                                        @if ($isActive) aria-current="page" @endif
+                                        :class="compact ? 'justify-center px-0' : 'px-4'"
+                                        class="flex items-center gap-3 py-3 rounded-2xl text-xs font-bold transition-all duration-200 {{ $isActive ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 font-black' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
+                                        <span class="text-lg relative">
+                                            {{ $icon }}
+                                            @if ($count > 0)
+                                                {{-- نقطة تنبيه عند الطي --}}
+                                                <span x-show="compact"
+                                                    class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ring-2 ring-slate-950 {{ explode(' ', $badgeColors[$color])[0] }}"></span>
+                                            @endif
+                                        </span>
+                                        <span x-show="!compact">{{ $label }}</span>
+                                        @if ($count > 0)
+                                            <span x-show="!compact"
+                                                class="mr-auto {{ $badgeColors[$color] }} text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-sm">
+                                                {{ $count }}
+                                            </span>
+                                        @endif
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                </div>
             @endforeach
         </nav>
 
@@ -226,17 +342,17 @@
             <div class="flex items-center gap-3" :class="compact ? 'justify-center' : 'justify-between'">
                 <div x-show="!compact" class="flex items-center gap-3 min-w-0">
                     <div class="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-400 shrink-0">
-                        A
+                        {{ $adminInitial }}
                     </div>
                     <div class="min-w-0">
-                        <p class="text-xs font-black text-white truncate">مشرف المنصة</p>
+                        <p class="text-xs font-black text-white truncate">{{ $adminName }}</p>
                         <p class="text-[10px] text-slate-400 truncate">Admin Dashboard</p>
                     </div>
                 </div>
 
                 <form method="POST" action="{{ route('admin.auth.logout') }}">
                     @csrf
-                    <button type="submit" title="تسجيل الخروج"
+                    <button type="submit" title="تسجيل الخروج" aria-label="تسجيل الخروج"
                         class="p-2 bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-600 hover:text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center">
                         🚪
                     </button>
@@ -258,9 +374,9 @@
                     ☰
                 </button>
                 <div>
-                    <h2 class="text-slate-900 font-black text-base lg:text-lg">لوحة التحكم المركزية</h2>
+                    <h2 class="text-slate-900 font-black text-base lg:text-lg">@yield('page_title', 'لوحة التحكم المركزية')</h2>
                     <p class="text-[11px] text-slate-400 font-medium hidden sm:block">
-                        إدارة ومتابعة العمليات اليومية للرحلات والحجوزات
+                        @yield('page_subtitle', 'إدارة ومتابعة العمليات اليومية للرحلات والحجوزات')
                     </p>
                 </div>
             </div>
@@ -281,6 +397,7 @@
         </main>
     </div>
 
+    @stack('scripts')
 </body>
 
 </html>
