@@ -549,7 +549,10 @@ class BookingController extends Controller
             if ($booking) {
                 $booking->total_amount = max(0, (float) $booking->total_amount - $totalDeduction);
 
-                if (isset($booking->net_amount)) {
+                if ($booking->booked_by_agency) {
+                    // net = الإجمالي - المدفوع، فيُعاد حسابه ولا يُنقَص منه الخصم
+                    $booking->net_amount = max(0, (float) $booking->total_amount - (float) ($booking->cash_paid ?? 0));
+                } elseif (isset($booking->net_amount)) {
                     $booking->net_amount = max(0, (float) $booking->net_amount - $totalDeduction);
                 }
                 if (isset($booking->agency_amount)) {
