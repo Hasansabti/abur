@@ -1181,6 +1181,9 @@ class BookingController extends Controller
         $mainSeats = [];
         $extraSeats = [];
 
+        // يحوّل النص الفارغ إلى null (أعمدة date لا تقبل '')
+        $nullable = fn($v) => (is_string($v) && trim($v) === '') ? null : $v;
+
         // خريطة أسماء الغرف المشتركة
         $sharedTypeNames = [
             'single' => 'فردية',
@@ -1198,6 +1201,7 @@ class BookingController extends Controller
         }
 
         $createdMainSeats = [];
+        $usedCompanions = []; // محلي لكل حجز (بدل static الذي يبقى بين الطلبات في Octane/الطوابير)
         $leadName = $parsed['passengerNamesArray'][0] ?? 'عميل محجوز';
 
         foreach ($mainSeats as $mainIdx => $item) {
@@ -1219,17 +1223,35 @@ class BookingController extends Controller
                 ?? $parsed['passengerProfiles'][(string) $cleanSeat]
                 ?? $parsed['passengerProfiles'][$mainIdx]
                 ?? [];
-            $dob = $profile['date_of_birth'] ?? null;
-            if ($dob && strtotime($dob) >= strtotime('today')) {
-                throw new \Exception('تاريخ الميلاد لا يمكن أن يكون في المستقبل.');
-            }
+
+            // تنظيف كل القيم الفارغة في الملف الشخصي
+            $profile = array_map($nullable, $profile);
+
+            $dob    = $profile['date_of_birth'] ?? null;
             $expiry = $profile['identity_expiry_date'] ?? null;
-            if ($expiry && strtotime($expiry) < strtotime('today') && config('bookings.identity_expiry_blocks_booking')) {
-                throw new \Exception('وثيقة الهوية منتهية ولا يمكن إتمام الحجز وفق سياسة النظام.');
+
+            if ($dob) {
+                $dobTs = strtotime($dob);
+                if ($dobTs === false) {
+                    throw new \Exception('تاريخ الميلاد غير صالح.');
+                }
+                if ($dobTs >= strtotime('today')) {
+                    throw new \Exception('تاريخ الميلاد لا يمكن أن يكون في المستقبل.');
+                }
             }
+
+            if ($expiry) {
+                $expTs = strtotime($expiry);
+                if ($expTs === false) {
+                    throw new \Exception('تاريخ انتهاء الوثيقة غير صالح.');
+                }
+                if ($expTs < strtotime('today') && config('bookings.identity_expiry_blocks_booking')) {
+                    throw new \Exception('وثيقة الهوية منتهية ولا يمكن إتمام الحجز وفق سياسة النظام.');
+                }
+            }
+
             $companionId = $profile['companion_id'] ?? null;
             if ($companionId) {
-                static $usedCompanions = [];
                 if (in_array((int) $companionId, $usedCompanions, true)) {
                     throw new \Exception('لا يمكن إضافة التابع نفسه أكثر من مرة في الحجز.');
                 }
@@ -1237,7 +1259,9 @@ class BookingController extends Controller
             }
 
             $extraBedQty = (int) ($parsed['extraBeds'][$cleanSeat] ?? $profile['extra_bed_quantity'] ?? 0);
-            $bedType = $parsed['bedTypes'][$cleanSeat] ?? $profile['bed_type'] ?? null;
+
+            // ?: بدل ?? لأن القيمة قد تكون '' وليست null
+            $bedType = $nullable($parsed['bedTypes'][$cleanSeat] ?? null) ?: ($profile['bed_type'] ?? null);
 
             $bookedSeat = $booking->bookingSeats()->create([
                 'trip_id'               => $trip->id,
@@ -1248,10 +1272,10 @@ class BookingController extends Controller
                 'nationality_code'      => $profile['nationality_code'] ?? null,
                 'identity_version'      => $profile['identity_version'] ?? null,
                 'identity_issue_place'  => $profile['identity_issue_place'] ?? null,
-                'identity_expiry_date'  => $profile['identity_expiry_date'] ?? null,
+                'identity_expiry_date'  => $expiry,
                 'date_of_birth'         => $dob,
-                'companion_id'          => $profile['companion_id'] ?? null,
-                'bed_type'              => $bedType,
+                'companion_id'          => $companionId ?: null,
+                'bed_type'              => $bedType ?: null,
                 'extra_bed_quantity'    => $extraBedQty,
                 'extra_bed_unit_price'  => $extraBedQty > 0 ? ($costs['extraBedPrice'] ?? 0) : 0,
                 'room_type'             => $formattedRoomType,
