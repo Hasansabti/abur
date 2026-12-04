@@ -1734,7 +1734,23 @@
                             ✕
                         </button>
                     </div>
+ {{-- حالة المقعد / التكلفة --}}
+                    <div class="px-4 py-2.5 rounded-2xl border text-xs flex items-center gap-3 transition-all"
+                        :class="activeModalSeat && String(activeModalSeat).startsWith('H') ?
+                            'bg-amber-50 border-amber-200 text-amber-900' : (
+                                typeof checkIncluded === 'function' && checkIncluded() ?
+                                'bg-emerald-50 border-emerald-200 text-emerald-900' :
+                                'bg-blue-50 border-blue-200 text-blue-900')">
+                        <span class="text-base"
+                            x-text="activeModalSeat && String(activeModalSeat).startsWith('H') ? '🏨' : (typeof checkIncluded === 'function' && checkIncluded() ? '✨' : '➕')"></span>
+                        <div class="font-bold text-xs leading-relaxed">
+                            حالة المقعد / التكلفة:
+                            <span class="font-extrabold text-indigo-700"
+                                x-text="typeof getSeatStatusText === 'function' ? (getSeatStatusText() || 'مشمول في الحجز الأساسي') : 'مشمول في الحجز الأساسي'"></span>
+                        </div>
+                    </div>
 
+                    <div x-show="!isEmptySeat?.[activeModalSeat]">
                     {{-- شريط الخطوات --}}
                     <div class="mt-5 flex items-center" x-show="!isEmptySeat?.[activeModalSeat]">
                         <template
@@ -1767,23 +1783,7 @@
                 {{-- ================= المحتوى (خطوة واحدة في كل مرة) ================= --}}
                 <div class="flex-1 overflow-y-auto min-h-0 custom-scrollbar px-5 md:px-8 py-5 space-y-4 sm:min-h-[22rem]">
 
-                    {{-- حالة المقعد / التكلفة --}}
-                    <div class="px-4 py-2.5 rounded-2xl border text-xs flex items-center gap-3 transition-all"
-                        :class="activeModalSeat && String(activeModalSeat).startsWith('H') ?
-                            'bg-amber-50 border-amber-200 text-amber-900' : (
-                                typeof checkIncluded === 'function' && checkIncluded() ?
-                                'bg-emerald-50 border-emerald-200 text-emerald-900' :
-                                'bg-blue-50 border-blue-200 text-blue-900')">
-                        <span class="text-base"
-                            x-text="activeModalSeat && String(activeModalSeat).startsWith('H') ? '🏨' : (typeof checkIncluded === 'function' && checkIncluded() ? '✨' : '➕')"></span>
-                        <div class="font-bold text-xs leading-relaxed">
-                            حالة المقعد / التكلفة:
-                            <span class="font-extrabold text-indigo-700"
-                                x-text="typeof getSeatStatusText === 'function' ? (getSeatStatusText() || 'مشمول في الحجز الأساسي') : 'مشمول في الحجز الأساسي'"></span>
-                        </div>
-                    </div>
 
-                    <div x-show="!isEmptySeat?.[activeModalSeat]">
 
                         {{-- ================= الخطوة 1: البيانات ================= --}}
                         <div x-show="step === 1" x-transition:enter="transition duration-200"
