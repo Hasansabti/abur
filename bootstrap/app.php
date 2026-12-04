@@ -28,9 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 return route('admin.auth.login');
             }
 
-            // إذا كان الرابط يبدأ بـ agency، حوله لصفحة الدخول 
+            // إذا كان الرابط يبدأ بـ agency، حوله لصفحة دخول الوكالة
             if ($request->is('agency') || $request->is('agency/*')) {
-                return route('client.auth.login');
+                return route('agency.login');
             }
 
             // إذا كان الرابط يبدأ بـ driver (السائقين)
@@ -73,7 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 if ($request->is('admin') || $request->is('admin/*')) {
                     $targetRoute = route('admin.auth.login');
                 } elseif ($request->is('agency') || $request->is('agency/*')) {
-                    $targetRoute = route('client.auth.login');
+                    $targetRoute = route('agency.login');
                 } elseif ($request->is('driver') || $request->is('driver/*')) {
                     $targetRoute = route('driver.auth.login');
                 } else {
