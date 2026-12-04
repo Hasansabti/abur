@@ -200,7 +200,7 @@ class BookingOperationsController extends Controller
             'idempotency_key' => 'nullable|string|max:80',
         ]);
 
-        $reference = $data['idempotency_key'] ?: ('CR-' . $booking->id . '-' . ($data['reference'] ?: Str::uuid()));
+        $reference = ($data['idempotency_key'] ?? null) ?: ('CR-' . $booking->id . '-' . ($data['reference'] ?? Str::uuid()));
 
         $tx = DB::transaction(function () use ($booking, $data, $reference) {
             $existing = AgencyTransaction::where('agency_id', $this->agencyId())
@@ -216,7 +216,7 @@ class BookingOperationsController extends Controller
                 'type' => 'credit',
                 'amount' => $data['amount'],
                 'status' => 'available',
-                'description' => 'إضافة رصيد #' . $reference . ' - ' . $data['reason'] . ($data['notes'] ? ' | ' . $data['notes'] : ''),
+                'description' => 'إضافة رصيد #' . $reference . ' - ' . $data['reason'] . (!empty($data['notes']) ? ' | ' . $data['notes'] : ''),
             ]);
 
             $this->logger->log($booking, 'wallet_credit', [], [
