@@ -17,7 +17,7 @@ class BookingModificationService
     /** 1) المسافر يرسل الطلب */
     public function submit(Booking $b, User $u, array $changes, ?string $note): Req
     {
-        abort_unless($b->user_id === $u->id, 403);
+        abort_unless((int) $b->user_id === (int) $u->id, 403);
 
         if ($b->status === 'cancelled' || $b->trip_completed_at || Carbon::parse($b->trip->departure_at)->isPast()) {
             throw ValidationException::withMessages(['booking' => 'لا يمكن تعديل هذا الحجز.']);

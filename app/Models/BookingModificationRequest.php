@@ -8,7 +8,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BookingModificationRequest extends Model
 {
-    use HasFactory;
+        use HasFactory;
+
+    public const PENDING_QUOTE = 'pending_quote';
+    public const QUOTED        = 'quoted';
+    public const AWAITING_PAY  = 'awaiting_payment';
+    public const PAY_REVIEW    = 'payment_review';
+    public const COMPLETED     = 'completed';
+    public const REJECTED      = 'rejected';
+    public const DECLINED      = 'declined';
 
     protected $fillable = [
         'booking_id',
