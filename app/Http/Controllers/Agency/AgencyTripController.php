@@ -73,6 +73,7 @@ class AgencyTripController extends Controller
 
         // بناء استعلام الرحلات
         $query = Trip::where('agency_id', $agencyId)
+            ->where('is_template', false)
             ->where('is_overflow_standby', false)
             ->with('overflowTrip')
             ->withCount(['bookingSeats' => function ($query) {
@@ -274,6 +275,14 @@ class AgencyTripController extends Controller
             'layoutConfig'         => $layoutConfig,
         ]);
     }
+    public function stopRecurrence($id)
+{
+    $tpl = Trip::where('id', $id)->where('agency_id', $this->getAgencyId())
+        ->where('is_template', true)->firstOrFail();
+
+    $tpl->update(['recurrence_ends_on' => today()]);
+    return back()->with('success', 'تم إيقاف توليد رحلات جديدة. الرحلات الحالية ما تأثرت.');
+}
 
 
     //صفحة انشاء الرحلة
@@ -393,6 +402,14 @@ class AgencyTripController extends Controller
             ],
             'overflow_vehicle_id'  => ['nullable', 'exists:vehicles,id', 'different:vehicle_id'],
             'overflow_driver_id'   => ['nullable', 'exists:drivers,id', 'different:driver_id'],
+
+            'is_recurring'            => ['nullable', 'boolean'],
+'recurrence_type'         => [Rule::requiredIf(!$isDraft && $request->boolean('is_recurring')), 'nullable', 'in:daily,weekly,monthly'],
+'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
+'recurrence_days'         => ['nullable', 'array'],
+'recurrence_days.*'       => ['integer', 'between:0,6'],
+'recurrence_ends_on'      => ['nullable', 'date', 'after:departure_at'],
+'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ]);
 
         $data['overflow_enabled'] = $request->boolean('overflow_enabled') && ($data['transport_type'] ?? '') === 'bus';
@@ -426,6 +443,13 @@ class AgencyTripController extends Controller
             $data['min_seats_required'] = null;
             $data['threshold_deadline_at'] = null;
         }
+        $data['is_recurring'] = $request->boolean('is_recurring') && !$data['overflow_enabled'];
+
+if (!$data['is_recurring']) {
+    $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
+} elseif ($data['recurrence_type'] !== 'weekly') {
+    $data['recurrence_days'] = null;
+}
 
         // 🔄 معالجة الحقول الخاصة بالسكن
         $data['allow_accommodation_only'] = $request->has('allow_accommodation_only');
@@ -569,6 +593,10 @@ class AgencyTripController extends Controller
 
         // إنشاء الرحلة
         $trip = Trip::create($data)->load('agency');
+        if ($trip->is_recurring && !$isDraft) {
+    $trip->update(['is_template' => true]);
+    app(\App\Services\RecurringTripService::class)->generate($trip);
+}
         $this->syncOverflowTrip($trip, $request);
 
         // 🆕 تحديث حالة طلب الرحلة الخاصة لـ "مقبولة" إذا كانت مرتبطة بطلب خاص
@@ -698,6 +726,14 @@ class AgencyTripController extends Controller
                     $fail('كابتن الباص الثاني لازم يكون غير كابتن الرحلة الأولى.');
                 }
             }],
+
+            'is_recurring'            => ['nullable', 'boolean'],
+'recurrence_type'         => [Rule::requiredIf(!$isDraft && $request->boolean('is_recurring')), 'nullable', 'in:daily,weekly,monthly'],
+'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
+'recurrence_days'         => ['nullable', 'array'],
+'recurrence_days.*'       => ['integer', 'between:0,6'],
+'recurrence_ends_on'      => ['nullable', 'date', 'after:departure_at'],
+'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ]);
 
         // إذا الباص الثاني تفعّل فعلاً وصار له حجوزات، نبقي الخيار مفعّلاً ولا نلمسه
@@ -740,6 +776,14 @@ class AgencyTripController extends Controller
             $data['min_seats_required'] = null;
             $data['threshold_deadline_at'] = null;
         }
+
+        $data['is_recurring'] = $request->boolean('is_recurring') && !$data['overflow_enabled'];
+
+if (!$data['is_recurring']) {
+    $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
+} elseif ($data['recurrence_type'] !== 'weekly') {
+    $data['recurrence_days'] = null;
+}
 
         $data['allow_accommodation_only'] = $request->has('allow_accommodation_only');
         $data['accommodation_only_discount'] = $request->input('accommodation_only_discount') ?? 0.00;
@@ -883,6 +927,10 @@ class AgencyTripController extends Controller
         }
 
         $trip->save();
+        if ($trip->is_recurring && !$isDraft && !$trip->recurrence_parent_id) {
+    if (!$trip->is_template) $trip->update(['is_template' => true]);
+    app(\App\Services\RecurringTripService::class)->generate($trip);
+}
 
         $this->syncOverflowTrip($trip, $request);
         $trip->openOverflowIfFull(); // لو التعديل خفّض السعة وصارت الرحلة ممتلئة
@@ -1110,6 +1158,7 @@ private function sharedRoomsError(array $rooms, bool $allowsShared): ?string
     public function drafts()
     {
         $draft = Trip::where('agency_id', $this->getAgencyId())
+            ->where('is_template', false)
             ->where('status', 'draft')
             ->where('is_overflow_standby', false)
             ->latest()

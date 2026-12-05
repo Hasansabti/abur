@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Trip;
+use Carbon\Carbon;
+use Generator;
+use Illuminate\Support\Facades\Storage;
+
+class RecurringTripService
+{
+    /** يولّد الرحلات الفعلية من القالب حتى نهاية الأفق. يرجع عدد اللي انولد. */
+    public function generate(Trip $tpl, ?Carbon $until = null): int
+    {
+        if (!$tpl->is_template || !$tpl->recurrence_type || !$tpl->departure_at) {
+            return 0;
+        }
+
+        $anchor = Carbon::parse($tpl->departure_at);
+        $until ??= now()->addDays($tpl->recurrence_horizon_days ?: 60)->endOfDay();
+
+        if ($tpl->recurrence_ends_on) {
+            $until = $until->min(Carbon::parse($tpl->recurrence_ends_on)->endOfDay());
+        }
+
+        $created = 0;
+        foreach ($this->dates($tpl, $anchor, $until) as $dep) {
+            if ($dep->isPast()) continue;
+
+            $exists = Trip::where('recurrence_parent_id', $tpl->id)
+                ->where('departure_at', $dep)->exists();
+            if ($exists) continue;
+
+            $this->spawn($tpl, $dep, $anchor);
+            $created++;
+        }
+
+        $tpl->forceFill(['recurrence_generated_until' => $until->toDateString()])->saveQuietly();
+
+        return $created;
+    }
+
+    private function dates(Trip $t, Carbon $anchor, Carbon $until): Generator
+    {
+        $n = max(1, (int) $t->recurrence_interval);
+
+        switch ($t->recurrence_type) {
+            case 'daily':
+                for ($d = $anchor->copy(); $d->lte($until); $d->addDays($n)) {
+                    yield $d->copy();
+                }
+                break;
+
+            case 'weekly':
+                $days = collect($t->recurrence_days ?: [$anchor->dayOfWeek])->map(fn($d) => (int) $d)->all();
+                $weekStart = $anchor->copy()->startOfWeek(Carbon::SATURDAY)->startOfDay();
+
+                for ($d = $anchor->copy(); $d->lte($until); $d->addDay()) {
+                    if (!in_array($d->dayOfWeek, $days, true)) continue;
+
+                    $thisWeek = $d->copy()->startOfWeek(Carbon::SATURDAY)->startOfDay();
+                    $weeks = (int) round(($thisWeek->timestamp - $weekStart->timestamp) / 604800);
+
+                    if ($weeks % $n === 0) yield $d->copy();
+                }
+                break;
+
+            case 'monthly':
+                // نحسب من الأصل كل مرة (مو تراكمي) عشان يوم 31 ما يتحول لـ 28 للأبد
+                for ($i = 0; ; $i += $n) {
+                    $d = $anchor->copy()->addMonthsNoOverflow($i);
+                    if ($d->gt($until)) break;
+                    yield $d;
+                }
+                break;
+        }
+    }
+
+    private function spawn(Trip $tpl, Carbon $dep, Carbon $anchor): Trip
+    {
+        $delta = $dep->timestamp - $anchor->timestamp;
+        $shift = fn($v) => $v ? Carbon::parse($v)->addSeconds($delta) : null;
+
+        $c = $tpl->replicate();
+        $c->unsetRelations();
+
+        $c->is_template             = false;
+        $c->is_recurring            = false;
+        $c->recurrence_type         = null;
+        $c->recurrence_days         = null;
+        $c->recurrence_parent_id    = $tpl->id;
+        $c->parent_trip_id          = null;
+        $c->overflow_enabled        = false;
+        $c->is_overflow_standby     = false;
+        $c->status                  = 'pending';   // TODO: نفس مسار الموافقة المعتمد عندك
+
+        $c->departure_at            = $dep;
+        $c->arrival_at              = $shift($tpl->arrival_at);
+        $c->return_at               = $shift($tpl->return_at);
+        $c->threshold_deadline_at   = $shift($tpl->threshold_deadline_at);
+
+        $c->available_seats         = $tpl->total_seats;
+        $c->title                   = $tpl->title;
+
+        // نسخ مستقل للصور (نفس فكرة copyPublicFile)
+        $c->cover_image = $this->copyFile($tpl->cover_image, 'trips_covers');
+        $banks = is_array($tpl->bank_accounts) ? $tpl->bank_accounts : (json_decode($tpl->bank_accounts ?? '[]', true) ?: []);
+        foreach ($banks as $i => $b) {
+            $banks[$i]['qr_code'] = $this->copyFile($b['qr_code'] ?? null, 'banks_qr');
+        }
+        $c->bank_accounts = $banks;
+
+        $c->save();
+        return $c;
+    }
+
+    private function copyFile(?string $path, string $dir): ?string
+    {
+        if (!$path || str_starts_with($path, 'http') || !Storage::disk('public')->exists($path)) return $path;
+        $new = $dir . '/' . uniqid('rec_') . '.' . pathinfo($path, PATHINFO_EXTENSION);
+        Storage::disk('public')->copy($path, $new);
+        return $new;
+    }
+}

@@ -70,7 +70,7 @@ class Trip extends Model
         'price_bf_dn',
         'price_all_meals',
 
-        // حقول الـ JSON 
+        // حقول الـ JSON
         'room_options',
         'meal_options',
         'extra_services',
@@ -82,6 +82,16 @@ class Trip extends Model
         'parent_trip_id',
         'overflow_enabled',
         'is_overflow_standby',
+
+        'is_recurring',
+        'is_template',
+        'recurrence_type',
+        'recurrence_interval',
+        'recurrence_days',
+        'recurrence_ends_on',
+        'recurrence_horizon_days',
+        'recurrence_generated_until',
+        'recurrence_parent_id',
 
     ];
 
@@ -115,6 +125,14 @@ class Trip extends Model
             'meal_options' => 'array',
             'extra_services' => 'array',
             'extra_bed_price' => 'decimal:2',
+
+            'is_recurring' => 'boolean',
+        'is_template' => 'boolean',
+        'recurrence_days' => 'array',
+        'recurrence_ends_on' => 'date',
+        'recurrence_generated_until' => 'date',
+        'recurrence_interval' => 'integer',
+        'recurrence_horizon_days' => 'integer',
         ];
     }
 
@@ -129,6 +147,15 @@ class Trip extends Model
             }
         });
     }
+    public function occurrences()
+{
+    return $this->hasMany(Trip::class, 'recurrence_parent_id');
+}
+
+public function recurrenceTemplate()
+{
+    return $this->belongsTo(Trip::class, 'recurrence_parent_id');
+}
 
     // --- منطق ودوال حساب حالة الرحلة ---
 
@@ -374,17 +401,17 @@ class Trip extends Model
         });
     }
     // في Trip.php
-public function getPublicTitleAttribute(): string
-{
-    return \Illuminate\Support\Str::replaceLast(' (الباص الثاني)', '', (string) $this->title);
-}
+    public function getPublicTitleAttribute(): string
+    {
+        return \Illuminate\Support\Str::replaceLast(' (الباص الثاني)', '', (string) $this->title);
+    }
 
-public function scopeVisibleToClients($query)
-{
-    return $query->where('is_overflow_standby', false)
-        ->where(function ($q) {
-            $q->where('available_seats', '>', 0)
-              ->orWhereDoesntHave('overflowTrip', fn ($c) => $c->where('is_overflow_standby', false));
-        });
-}
+    public function scopeVisibleToClients($query)
+    {
+        return $query->where('is_overflow_standby', false)
+            ->where(function ($q) {
+                $q->where('available_seats', '>', 0)
+                    ->orWhereDoesntHave('overflowTrip', fn($c) => $c->where('is_overflow_standby', false));
+            });
+    }
 }

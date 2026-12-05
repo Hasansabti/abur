@@ -15,6 +15,8 @@ Schedule::command('financial:release-funds')->daily();
 
 Schedule::command('subscriptions:expire')->dailyAt('02:00');
 
+Schedule::command('trips:generate-recurring')->dailyAt('03:00');
+
 // تشغيل التحديث كل ساعة لتغيير حالة الرحلات المنتهية
 Schedule::call(function () {
     Trip::shouldBeCompleted()->update(['status' => 'completed']);

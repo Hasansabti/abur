@@ -129,6 +129,7 @@ Route::prefix('agency')->name('agency.')->group(function () {
 
                 Route::post('/seats/change-number', [BookingController::class, 'changeSeatNumber'])->name('seats.change-number');
                 Route::delete('/seats/{id}', [BookingController::class, 'destroy'])->name('seats.destroy');
+                Route::post('trips/{id}/recurrence/stop', [AgencyTripController::class, 'stopRecurrence'])->name('trips.recurrence.stop');
 
                 // تعيين ومسح طاقم الرحلة
                 Route::post('/trips/{trip}/assign-resources', [AgencyTripController::class, 'assignResources'])->name('trips.assign-resources');
@@ -140,6 +141,7 @@ Route::prefix('agency')->name('agency.')->group(function () {
                 Route::get('/bookings', [AgencyController::class, 'indexBooking'])->name('bookings.index');
                 Route::post('/trips/send-tracking-link', [AgencyController::class, 'sendTrackingLink'])
     ->name('trips.send_tracking');
+
                 Route::get('/addbookings', [BookingController::class, 'index'])->name('addbookings');
                 Route::post('/trips/storeBooking', [AgencyController::class, 'storeAgencyBooking'])->name('trips.storeBooking');
                 Route::post('/trips/addstoreBooking', [BookingController::class, 'storeAgencyBooking'])->name('trips.addstoreBooking');

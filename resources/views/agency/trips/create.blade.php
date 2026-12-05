@@ -268,6 +268,9 @@
 
             'overflowEnabled' => $bool('overflow_enabled', $trip->overflow_enabled ?? false),
             'overflowSeats' => (string) old('overflow_total_seats', $overflowTrip->total_seats ?? ''),
+            'isRecurring'    => $bool('is_recurring', $trip->is_recurring ?? false),
+'recurrenceType' => old('recurrence_type', $trip->recurrence_type ?: 'weekly'),
+'recurrenceDays' => array_map('intval', (array) old('recurrence_days', $trip->recurrence_days ?? [])),
         ];
     @endphp
 
@@ -628,6 +631,71 @@
                     </div>
                 </div>
             </section>
+
+            <section class="card border-violet-100 bg-gradient-to-br from-white to-violet-50/30" x-show="!overflowOn" x-cloak>
+    <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <span class="card-icon bg-violet-100 text-violet-700">🔁</span>
+            <div>
+                <label for="is_recurring" class="text-sm font-black text-slate-800 block cursor-pointer select-none">رحلة مجدولة (تتكرر تلقائياً)</label>
+                <span class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">
+                    تنشأ رحلة مستقلة لكل موعد بنفس البيانات والأسعار، وتاريخ الانطلاق أعلاه هو أول موعد.
+                </span>
+            </div>
+        </div>
+        <label class="switch">
+            <input type="checkbox" name="is_recurring" id="is_recurring" value="1" x-model="isRecurring" class="sr-only">
+            <span class="switch-track"></span>
+        </label>
+    </div>
+
+    <div class="reveal" :class="{ open: isRecurring && !overflowOn }">
+        <div class="reveal-inner" :inert="!isRecurring">
+            <div class="mt-6 pt-6 border-t border-violet-100/80 grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div>
+                    <label class="field-label">نوع التكرار</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        @foreach ([['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري']] as [$v,$t])
+                            <label class="opt acc-purple">
+                                <input type="radio" name="recurrence_type" value="{{ $v }}" x-model="recurrenceType" class="opt-input sr-only" :disabled="!isRecurring">
+                                <span class="opt-pill sm">{{ $t }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+                <div>
+                    <label class="field-label">كل كم <span x-text="{daily:'يوم',weekly:'أسبوع',monthly:'شهر'}[recurrenceType]"></span></label>
+                    <input type="number" name="recurrence_interval" min="1" max="12" :disabled="!isRecurring"
+                           value="{{ old('recurrence_interval', $trip->recurrence_interval ?? 1) }}" class="field-input">
+                </div>
+                <div>
+                    <label class="field-label">ينتهي التكرار في (اختياري)</label>
+                    <input type="date" name="recurrence_ends_on" :disabled="!isRecurring"
+                           value="{{ old('recurrence_ends_on', optional($trip->recurrence_ends_on)->format('Y-m-d') ?? $trip->recurrence_ends_on ?? '') }}" class="field-input">
+                </div>
+
+                <div class="md:col-span-3" x-show="recurrenceType === 'weekly'" x-transition>
+                    <label class="field-label">أيام الأسبوع</label>
+                    <div class="grid grid-cols-7 gap-2">
+                        @foreach ([6=>'السبت',0=>'الأحد',1=>'الإثنين',2=>'الثلاثاء',3=>'الأربعاء',4=>'الخميس',5=>'الجمعة'] as $v => $t)
+                            <label class="opt acc-purple">
+                                <input type="checkbox" name="recurrence_days[]" value="{{ $v }}" x-model.number="recurrenceDays"
+                                       :disabled="!isRecurring || recurrenceType !== 'weekly'" class="opt-input sr-only">
+                                <span class="opt-pill sm">{{ $t }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div>
+                    <label class="field-label">كم يوم قدّام يولّد النظام الرحلات؟</label>
+                    <input type="number" name="recurrence_horizon_days" min="7" max="365" :disabled="!isRecurring"
+                           value="{{ old('recurrence_horizon_days', $trip->recurrence_horizon_days ?? 60) }}" class="field-input">
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
 
 
             {{-- ═════════════ (ج) المميزات ═════════════ --}}
