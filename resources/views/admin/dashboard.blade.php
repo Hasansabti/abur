@@ -66,6 +66,16 @@
             'warning' => ['bar' => 'bg-red-500', 'chip' => 'bg-red-50 text-red-700', 'label' => 'تنبيه'],
             'info' => ['bar' => 'bg-blue-500', 'chip' => 'bg-blue-50 text-blue-700', 'label' => 'معلومة'],
         ];
+
+        $resolveDisplayPrice = function ($trip) use ($arr) {
+    $lowestRoomPrice = collect($arr($trip->room_options))
+        ->pluck('price')
+        ->map(fn($p) => (float) $p)
+        ->filter(fn($p) => $p > 0)
+        ->min();
+
+    return $lowestRoomPrice ?? (float) ($trip->price ?? 0);
+};
     @endphp
 
     <div class="container mx-auto px-4 py-8" x-data="{
@@ -275,10 +285,9 @@
                                     </div>
 
                                     <div class="flex items-center gap-4 mt-3 flex-wrap">
-                                        <span
-                                            class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100/50">
-                                            {{ number_format($trip->price) }} ر.س
-                                        </span>
+                                        <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100/50">
+    يبدأ من {{ number_format($resolveDisplayPrice($trip)) }} ر.س
+</span>
                                         <span class="text-xs font-bold text-slate-500 flex items-center gap-1">
                                             📅 {{ \Carbon\Carbon::parse($trip->departure_at)->format('Y-m-d') }}
                                         </span>
@@ -578,8 +587,7 @@
                 ];
 
                 $tripChecks = [
-                    'سعر محدد' =>
-                        ($trip->price ?? 0) > 0 || collect($rooms)->contains(fn($r) => ($r['price'] ?? 0) > 0),
+                    'سعر محدد' => $resolveDisplayPrice($trip) > 0,
                     'صورة غلاف' => (bool) $cover,
                     'مركبة مخصصة' => filled($trip->vehicle_id),
                     'كابتن مخصص' => filled($trip->driver_id),
@@ -678,6 +686,7 @@
                                     filled($trip->return_at) ? \Carbon\Carbon::parse($trip->return_at)->format('Y-m-d h:i A') : null,
                                 ) !!}
                                 {!! $field('المدة (أيام)', $trip->duration_days) !!}
+                                {!! $field('السعر يبدأ من', number_format($resolveDisplayPrice($trip)) . ' ر.س') !!}
                                 {!! $field('سعر المقعد الإضافي', filled($trip->price) ? $trip->price . ' ر.س' : null) !!}
                                 {!! $field(
                                     'المركبة',
