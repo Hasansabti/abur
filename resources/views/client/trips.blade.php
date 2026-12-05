@@ -74,7 +74,7 @@
                 <span class="absolute right-[8%] top-0 text-3xl md:text-5xl float-a select-none">🚌</span>
                 <span class="absolute left-[8%] top-2 text-3xl md:text-5xl float-b select-none">✈️</span>
                 <h1 class="text-2xl md:text-5xl font-black text-slate-800 tracking-tight">وين وجهتك الجاية؟</h1>
-                <p class="text-slate-500 font-bold text-xs md:text-base mt-2">اختر رحلتك، وشوف المقاعد تتحجز لحظة بلحظة</p>
+                <p class="text-slate-500 font-bold text-xs md:text-base mt-2">اختر رحلتك، وشوف المقاعد تنحجز لحظة بلحظة</p>
 
                 @if ($totalCount > 0)
                     <div class="flex justify-center gap-2.5 md:gap-4 mt-5">
