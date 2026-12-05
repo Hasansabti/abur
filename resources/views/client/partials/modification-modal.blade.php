@@ -33,16 +33,55 @@
         </div>
 
         {{-- يوجد طلب مفتوح --}}
-        <div x-show="!loading && !sent && openRequest" x-cloak class="text-center py-4 space-y-4">
-            <div class="text-4xl">⏳</div>
-            <p class="text-sm font-black text-slate-800">لديك طلب تعديل قيد المعالجة</p>
-            <p class="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 inline-block"
-                x-text="openRequest?.label"></p>
-            <div>
-                <button type="button" @click="openEditModal = false"
-                    class="px-8 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs transition-all">إغلاق</button>
+        {{-- يوجد طلب مفتوح --}}
+<div x-show="!loading && !sent && openRequest" x-cloak class="py-2 space-y-4">
+
+    <div class="text-center">
+        <div class="text-4xl mb-2" x-text="openRequest?.status === 'pending_quote' ? '⏳' : (openRequest?.status === 'quoted' ? '💰' : '🧾')"></div>
+        <p class="text-sm font-black text-slate-800" x-text="openRequest?.label"></p>
+    </div>
+
+    {{-- تفاصيل العرض --}}
+    <template x-if="openRequest?.new_total">
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-xs font-bold">
+            <div class="flex justify-between"><span class="text-slate-500">الإجمالي الحالي</span><span x-text="openRequest.old_total + ' ر.س'"></span></div>
+            <div class="flex justify-between"><span class="text-slate-500">الإجمالي الجديد</span><span x-text="openRequest.new_total + ' ر.س'"></span></div>
+            <div class="flex justify-between pt-2 border-t border-slate-200">
+                <span class="text-slate-700" x-text="openRequest.difference > 0 ? 'المطلوب دفعه' : (openRequest.difference < 0 ? 'الفرق لصالحك' : 'بدون فرق')"></span>
+                <span class="font-black" :class="openRequest.difference > 0 ? 'text-rose-600' : 'text-emerald-600'"
+                      x-text="openRequest.difference_fmt + ' ر.س'"></span>
             </div>
+            <p x-show="openRequest.agency_note" class="text-[11px] text-slate-600 bg-amber-50 border border-amber-100 rounded-xl p-2" x-text="'ملاحظة الوكالة: ' + openRequest.agency_note"></p>
+            <p x-show="openRequest.expires_at" class="text-[10px] text-slate-400" x-text="'ينتهي العرض: ' + openRequest.expires_at"></p>
         </div>
+    </template>
+
+    {{-- موافقة / رفض --}}
+    <div x-show="openRequest?.status === 'quoted'" class="flex gap-2">
+        <form method="POST" :action="'/client/modifications/' + openRequest?.id + '/accept'" class="w-2/3">
+            @csrf
+            <button class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-xs">✅ موافق على السعر</button>
+        </form>
+        <form method="POST" :action="'/client/modifications/' + openRequest?.id + '/decline'" class="w-1/3"
+              onsubmit="return confirm('إلغاء طلب التعديل؟');">
+            @csrf
+            <button class="w-full py-3 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 rounded-xl font-black text-xs transition">رفض</button>
+        </form>
+    </div>
+
+    {{-- رفع إيصال التحويل --}}
+    <form x-show="openRequest?.status === 'awaiting_payment'" method="POST" enctype="multipart/form-data"
+          :action="'/client/modifications/' + openRequest?.id + '/receipt'" class="space-y-3">
+        @csrf
+        <label class="block text-xs font-bold text-slate-700">حوّل المبلغ المطلوب ثم ارفع صورة الإيصال</label>
+        <input type="file" name="receipt" accept="image/*" required
+               class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-2">
+        <button class="w-full py-3 bg-slate-900 hover:bg-sky-600 text-white rounded-xl font-black text-xs">رفع الإيصال</button>
+    </form>
+
+    <button type="button" @click="openEditModal = false"
+        class="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs">إغلاق</button>
+</div>
 
         {{-- النموذج --}}
         <form x-show="!loading && !sent && !openRequest" x-cloak @submit.prevent="submit(editBookingId)" class="space-y-5">

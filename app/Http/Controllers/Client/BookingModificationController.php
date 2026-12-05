@@ -45,9 +45,19 @@ $trips = Trip::alternativesFor($current)
     ];
 
     return response()->json([
-        'trips'        => $trips,
-        'open_request' => $open ? ['id' => $open->id, 'label' => $labels[$open->status] ?? $open->status] : null,
-    ], 200, [], JSON_UNESCAPED_UNICODE);
+    'trips'        => $trips,
+    'open_request' => $open ? [
+        'id'          => $open->id,
+        'status'      => $open->status,
+        'label'       => $labels[$open->status] ?? $open->status,
+        'old_total'   => number_format((float) $open->old_total, 2),
+        'new_total'   => $open->new_total !== null ? number_format((float) $open->new_total, 2) : null,
+        'difference'  => $open->price_difference !== null ? (float) $open->price_difference : null,
+        'difference_fmt' => $open->price_difference !== null ? number_format(abs((float) $open->price_difference), 2) : null,
+        'agency_note' => $open->agency_note,
+        'expires_at'  => $open->quote_expires_at?->locale('ar')->translatedFormat('j F Y h:i A'),
+    ] : null,
+], 200, [], JSON_UNESCAPED_UNICODE);
 }
 
 public function store(Request $request, Booking $booking)
