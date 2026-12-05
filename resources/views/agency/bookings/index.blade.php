@@ -770,13 +770,26 @@
                                 ];
                             }
                             foreach ($paidExtras as $ex) {
+                                $isCash = ($ex->paid_method ?? '') === 'cash';
                                 $paymentRows[] = [
                                     'id' => 'E' . $ex->id,
-                                    'by' => 'دفع إلكتروني',
+                                    'by' => $isCash ? 'استلام نقدي' : 'دفع إلكتروني',
                                     'date' => $ex->paid_at ?? $ex->updated_at,
                                     'notes' => 'دفعة إضافية: ' . $ex->description,
-                                    'method' => 'بطاقة',
+                                    'method' => $isCash ? 'نقد' : 'بطاقة',
                                     'amount' => (float) $ex->amount,
+                                ];
+                            }
+
+                            // الكاش الحر (غير المرتبط بفاتورة إضافية؛ المرتبطة محسوبة أعلاه)
+                            foreach ($booking->cashReceipts->whereNull('extra_charge_id') as $cr) {
+                                $paymentRows[] = [
+                                    'id' => $cr->receipt_no,
+                                    'by' => $cr->received_by,
+                                    'date' => $cr->received_at,
+                                    'notes' => $cr->note ?? '',
+                                    'method' => 'نقد',
+                                    'amount' => (float) $cr->amount,
                                 ];
                             }
                             $paidAmount = collect($paymentRows)->sum('amount');

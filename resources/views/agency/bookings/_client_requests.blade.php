@@ -80,3 +80,40 @@
             للمسافر</button>
     </form>
 @endif
+
+{{-- 💵 استلام كاش + سندات القبض --}}
+@foreach ($booking->cashReceipts as $cr)
+    <div class="mb-2 p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 text-xs flex justify-between items-center gap-2">
+        <div>
+            <strong>{{ number_format($cr->amount, 2) }} ر.س</strong> نقداً
+            <span class="text-[10px] text-slate-500">— {{ $cr->receipt_no }} — {{ $cr->received_at?->format('Y-m-d') }}</span>
+        </div>
+        <a href="{{ route('agency.bookings.cash.print', $cr->id) }}" target="_blank"
+            class="text-[10px] font-black text-emerald-700 underline">🖨️ سند القبض</a>
+    </div>
+@endforeach
+
+@if (!in_array($booking->status, ['cancelled', 'requestC']))
+    @php $pendingExtras = $booking->extraCharges->where('status', 'pending'); @endphp
+    <form method="POST" action="{{ route('agency.bookings.cash.store', $booking->id) }}"
+        onsubmit="return confirm('تأكيد استلام المبلغ كاش وإصدار سند قبض؟');"
+        class="mt-3 p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-2" x-data="{ chargeId: '' }">
+        @csrf
+        <h4 class="text-xs font-black text-emerald-900">💵 استلام مبلغ كاش من العميل</h4>
+
+        @if ($pendingExtras->count())
+            <select name="extra_charge_id" x-model="chargeId" class="w-full border rounded-lg px-3 py-2 text-xs font-bold">
+                <option value="">دفعة على الحجز (مبلغ حر)</option>
+                @foreach ($pendingExtras as $pc)
+                    <option value="{{ $pc->id }}">سداد فاتورة إضافية: {{ number_format($pc->amount, 2) }} ر.س — {{ \Illuminate\Support\Str::limit($pc->description, 30) }}</option>
+                @endforeach
+            </select>
+        @endif
+
+        <input type="number" name="amount" step="0.01" min="0.01" placeholder="المبلغ المستلم (ر.س)"
+            x-show="!chargeId" :required="!chargeId" class="w-full border rounded-lg px-3 py-2 text-xs font-bold">
+        <input type="text" name="note" maxlength="255" placeholder="ملاحظة (اختياري)"
+            class="w-full border rounded-lg px-3 py-2 text-xs font-bold">
+        <button class="w-full bg-emerald-600 text-white rounded-lg py-2 text-xs font-black">تسجيل الاستلام وإصدار السند</button>
+    </form>
+@endif

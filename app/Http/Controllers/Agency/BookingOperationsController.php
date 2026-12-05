@@ -30,6 +30,115 @@ class BookingOperationsController extends Controller
     ) {
     }
 
+     /**
+     * جلب معرف الوكالة الحالي (من الجلسة أو الجارد المفعّل)
+     */
+    private function getAgencyId()
+    {
+        if (auth('agency')->check()) {
+            return auth('agency')->id();
+        }
+
+        if (auth('employee')->check()) {
+            return auth('employee')->user()->agency_id;
+        }
+
+        if (session()->has('agency_id')) {
+            return session('agency_id');
+        }
+
+        return null;
+    }
+
+    private function getOperatorName(): string
+    {
+        if (auth('employee')->check()) {
+            return auth('employee')->user()->name . ' (موظف)';
+        }
+
+        if (auth('agency')->check()) {
+            return auth('agency')->user()->name . ' (مالك الوكالة)';
+        }
+
+        if (session()->has('employee_name')) {
+            return session('employee_name') . ' (موظف)';
+        }
+
+        if (session()->has('agency_name')) {
+            return session('agency_name');
+        }
+
+        return 'نظام الوكالة الآلي';
+    }
+
+
+
+public function receiveCash(Request $request, Booking $booking)
+{
+    $agencyId = $this->getAgencyId();
+    abort_unless($agencyId && (int) $booking->trip->agency_id === (int) $agencyId, 403);
+    abort_if($booking->status === 'cancelled', 422, 'الحجز ملغي.');
+
+    $data = $request->validate([
+        'extra_charge_id' => ['nullable', 'integer'],
+        'amount'          => ['required_without:extra_charge_id', 'nullable', 'numeric', 'min:0.01', 'max:1000000'],
+        'note'            => ['nullable', 'string', 'max:255'],
+    ]);
+
+    $operator = (auth('employee')->user() ?? auth('agency')->user())->name ?? 'المدير';
+
+    $receipt = DB::transaction(function () use ($data, $booking, $agencyId, $operator) {
+        $amount   = (float) ($data['amount'] ?? 0);
+        $chargeId = null;
+
+        if (!empty($data['extra_charge_id'])) {
+            $charge = \App\Models\BookingExtraCharge::where('id', $data['extra_charge_id'])
+                ->where('booking_id', $booking->id)
+                ->where('status', 'pending')
+                ->lockForUpdate()->first();
+            abort_unless($charge, 422, 'الفاتورة الإضافية غير متاحة (قد تكون دُفعت أو رُفضت).');
+
+            $amount   = (float) $charge->amount;   // يُسدَّد كامل مبلغ الفاتورة
+            $chargeId = $charge->id;
+            $charge->update(['status' => 'paid', 'paid_at' => now(), 'paid_method' => 'cash']);
+        }
+
+        $receipt = \App\Models\BookingCashReceipt::create([
+            'booking_id'      => $booking->id,
+            'agency_id'       => $agencyId,
+            'extra_charge_id' => $chargeId,
+            'amount'          => $amount,
+            'note'            => $data['note'] ?? null,
+            'received_by'     => $operator,
+            'received_at'     => now(),
+        ]);
+        $receipt->update(['receipt_no' => 'CR-' . str_pad($receipt->id, 6, '0', STR_PAD_LEFT)]);
+
+        \App\Models\AuditLog::create([
+            'agency_id'      => $agencyId,
+            'trip_id'        => $booking->trip_id,
+            'action_type'    => 'increase',
+            'category'       => 'money',
+            'amount_changed' => $amount,
+            'seats_changed'  => 0,
+            'description'    => "استلام كاش ({$amount}) ر.س للحجز #{$booking->id} - سند {$receipt->receipt_no}",
+            'operator_name'  => $this->getOperatorName,
+        ]);
+
+        return $receipt;
+    });
+
+    return back()->with('success', "تم تسجيل الاستلام. سند القبض {$receipt->receipt_no}");
+}
+
+public function printCashReceipt($id)
+{
+    $receipt = \App\Models\BookingCashReceipt::with(['booking.trip.agency', 'charge'])->findOrFail($id);
+    abort_unless((int) $receipt->agency_id === (int) $this->currentAgencyId(), 403);
+
+    return view('agency.bookings.cash_receipt', compact('receipt'));
+}
+
     public function lookupPassenger(Request $request)
     {
         $nationalId = preg_replace('/\D+/', '', (string) $request->query('national_id', ''));

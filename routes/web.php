@@ -178,6 +178,9 @@ Route::prefix('agency')->name('agency.')->group(function () {
                 Route::post('/bookings/{booking}/customer-link', [BookingOperationsController::class, 'customerLink'])->name('bookings.customer-link');
                 Route::post('/bookings/{booking}/whatsapp', [BookingOperationsController::class, 'shareWhatsapp'])->name('bookings.whatsapp');
                 Route::post('/bookings/{booking}/points', [BookingOperationsController::class, 'redeemPoints'])->name('bookings.points');
+
+                Route::post('/bookings/{booking}/cash', [BookingOperationsController::class, 'receiveCash'])->name('bookings.cash.store');
+Route::get('/cash-receipts/{receipt}/print', [BookingOperationsController::class, 'printCashReceipt'])->name('bookings.cash.print');
             });
 
             // === 4. إدارة الغرف والتوزيع (صلاحية: rooms) ===

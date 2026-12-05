@@ -185,4 +185,6 @@ class Booking extends Model
     }
 
     public function modificationRequests(): HasMany { return $this->hasMany(BookingModificationRequest::class); }
+
+    public function cashReceipts() { return $this->hasMany(BookingCashReceipt::class); }
 }
