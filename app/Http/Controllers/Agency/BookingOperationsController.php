@@ -134,7 +134,7 @@ public function receiveCash(Request $request, Booking $booking)
 public function printCashReceipt($id)
 {
     $receipt = \App\Models\BookingCashReceipt::with(['booking.trip.agency', 'charge'])->findOrFail($id);
-    abort_unless((int) $receipt->agency_id === (int) $this->currentAgencyId(), 403);
+    abort_unless((int) $receipt->agency_id === (int) $this->getAgencyId(), 403);
 
     return view('agency.bookings.cash_receipt', compact('receipt'));
 }
