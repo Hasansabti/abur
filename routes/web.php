@@ -310,9 +310,9 @@ Route::get('/extra-charge/{token}/return', [PaymentController::class, 'extraChar
         // Route::get('/my-bookings', [ClientController::class, 'myBookings'])->name('my_bookings');
         Route::get('/profile', [ClientController::class, 'profile'])->name('profile');
 
-        Route::get('bookings/{booking}/modification-options', [BookingModificationController::class, 'options'])
+        Route::get('/{booking}/modification-options', [BookingModificationController::class, 'options'])
     ->name('modifications.options');
-Route::post('bookings/{booking}/modifications', [BookingModificationController::class, 'store'])
+Route::post('/{booking}/modifications', [BookingModificationController::class, 'store'])
     ->name('modifications.store');
             Route::post('bookings/{booking}/modifications', [BookingModificationController::class, 'store']);
     Route::post('modifications/{mod}/accept',  [BookingModificationController::class, 'accept']);
