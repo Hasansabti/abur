@@ -18,6 +18,9 @@
             'additional' => 'مقعد إضافي',
         ];
         $roomIcons = ['single' => '👤', 'double' => '👥', 'triple' => '👨‍👩‍👦', 'quad' => '👨‍👩‍👧‍👦'];
+        $tripLabel = fn($t) => $t->title
+    . ($t->departure_at ? ' — ' . \Carbon\Carbon::parse($t->departure_at)->format('Y-m-d H:i') : '')
+    . ' (#' . $t->id . ')';
 
         // مساعدات صغيرة
         $decode = fn($v) => is_string($v) ? json_decode($v, true) ?? [] : $v ?? [];
@@ -283,7 +286,7 @@
                 selectedId: @js((string) request('trip_id', '')),
                 trips: @js(
     collect([['id' => '', 'title' => 'كل الرحلات']])
-        ->concat($trips->map(fn($t) => ['id' => (string) $t->id, 'title' => $t->title]))
+        ->concat($trips->map(fn($t) => ['id' => (string) $t->id, 'title' => $t->tripLabel]))
         ->values(),
 ),
                 get selectedTitle() {
@@ -388,7 +391,7 @@
                             class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
                             <option value="">اختر الرحلة...</option>
                             @foreach ($trips as $t)
-                                <option value="{{ $t->id }}" @selected((string) request('trip_id') === (string) $t->id)>{{ $t->title }}
+                                <option value="{{ $t->id }}" @selected((string) request('trip_id') === (string) $t->id)>{{ $tripLabel($t) }}
                                 </option>
                             @endforeach
                         </select>
@@ -435,7 +438,8 @@
                     if (!this.tripId) return;
                     this.loading = true;
                     try {
-                        const r = await fetch(`/agency/trips/${this.tripId}/passengers`, { headers: { 'Accept': 'application/json' } });
+                        const url = @js(route('agency.trips.passengers', ['trip' => '__ID__'])).replace('__ID__', this.tripId);
+const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
                         const d = await r.json();
                         this.passengers = d.data || [];
                     } catch (e) { this.passengers = []; }
@@ -454,7 +458,7 @@
                     return this.mode === 'all' ? this.withEmail.length : this.selected.length;
                 }
             }"
-            x-init="if (tripId) load()"
+            x-init="if (tripId) load(); $watch('tripId', () => load())"
             onsubmit="return confirm('سيتم إرسال الرسالة بالإيميل للمسافرين المحددين. متأكد؟');"
             class="bg-white w-full max-w-lg rounded-[2rem] p-6 shadow-2xl text-right space-y-4 max-h-[90vh] overflow-y-auto">
             @csrf
@@ -468,11 +472,11 @@
             {{-- الرحلة --}}
             <div>
                 <label class="block text-[11px] font-black text-gray-500 mb-1">الرحلة</label>
-                <select name="trip_id" required x-model="tripId" @change="load()"
+                <select name="trip_id" required x-model="tripId"
                     class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
                     <option value="">اختر الرحلة...</option>
                     @foreach ($trips as $t)
-                        <option value="{{ $t->id }}">{{ $t->title }}</option>
+                        <option value="{{ $t->id }}">{{ $tripLabel($t) }}</option>
                     @endforeach
                 </select>
             </div>

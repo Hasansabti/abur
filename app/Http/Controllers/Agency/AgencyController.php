@@ -18,6 +18,7 @@ use App\Models\Staff;
 use App\Models\AgencyBankAccount;
 use App\Models\AgencyRating;
 use App\Models\AgencyEmployee;
+use App\Models\User;
 
 use App\Mail\PassengerMessageMail;
 
@@ -196,14 +197,14 @@ class AgencyController extends Controller
 
     /** مسافرو الرحلة الأساسيون (بدون المقاعد الإضافية) في الحجوزات المؤكدة */
     private function eligibleSeats(Trip $trip)
-    {
-        return BookingSeat::with('booking')
-            ->where('trip_id', $trip->id)
-            ->where('is_extra', 0)
-            ->whereNull('parent_seat_id')
-            ->whereHas('booking', fn($q) => $q->whereIn('status', ['confirmed', 'approved']))
-            ->get();
-    }
+{
+    return BookingSeat::with('booking')
+        ->where('trip_id', $trip->id)
+        ->where(fn($q) => $q->whereNull('is_extra')->orWhere('is_extra', 0))
+        ->whereNull('parent_seat_id')
+        ->whereHas('booking', fn($q) => $q->whereIn('status', ['confirmed', 'approved']))
+        ->get();
+}
 
     private function resolveEmail($seat, $usersMap): ?string
     {
@@ -617,7 +618,11 @@ class AgencyController extends Controller
     public function indexBooking(Request $request)
     {
         $agencyId = $this->getAgencyId();
-        $trips = Trip::where('agency_id', $agencyId)->latest()->get();
+        $trips = Trip::where('agency_id', $agencyId)
+    ->where('is_template', false)
+    ->where('is_overflow_standby', false)
+    ->orderByDesc('departure_at')
+    ->get();
 
         $bookingsQuery = Booking::query()
             ->whereHas('trip', function ($query) use ($agencyId) {
@@ -1877,7 +1882,11 @@ class AgencyController extends Controller
     public function showshared(Request $request)
     {
         $agencyId = $this->getAgencyId();
-        $trips = Trip::where('agency_id', $agencyId)->latest()->get();
+        $trips = Trip::where('agency_id', $agencyId)
+    ->where('is_template', false)
+    ->where('is_overflow_standby', false)
+    ->orderByDesc('departure_at')
+    ->get();
         $selectedTripId = $request->input('trip_id');
 
         $unassignedMales = collect();
