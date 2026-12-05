@@ -122,7 +122,7 @@ public function receiveCash(Request $request, Booking $booking)
             'amount_changed' => $amount,
             'seats_changed'  => 0,
             'description'    => "استلام كاش ({$amount}) ر.س للحجز #{$booking->id} - سند {$receipt->receipt_no}",
-            'operator_name'  => $this->getOperatorName,
+            'operator_name'  => $this->getOperatorName(),
         ]);
 
         return $receipt;
