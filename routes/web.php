@@ -270,6 +270,9 @@ Route::prefix('client')->name('client.')->group(function () {
     Route::get('/extra-charge/{token}/return', [PaymentController::class, 'extraChargeReturn'])
         ->middleware('throttle:20,1')
         ->name('extra_charge.return');
+
+        Route::post('/extra-charges/{id}/reject', [PaymentController::class, 'rejectExtraCharge'])
+    ->name('extra_charge.reject');
     // ============================================================
     // مجموعة 1: صفحات الحجز (بدون prevent-back عشان زر الرجوع يشتغل)
     // ============================================================

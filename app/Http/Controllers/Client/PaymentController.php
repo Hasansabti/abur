@@ -52,108 +52,130 @@ class PaymentController extends Controller
      * عامة (بدون auth)، والحماية بالتوكن العشوائي.
      */
     public function extraChargePay(string $token)
+    {
+        $charge = BookingExtraCharge::with('booking.trip')->where('token', $token)->firstOrFail();
+
+        if ($charge->status === 'paid') {
+            return redirect()->route('client.profile')->with('success', 'تم دفع هذا المبلغ الإضافي مسبقاً.');
+        }
+        if ($charge->status !== 'pending') {
+            return redirect()->route('client.index')->with('error', 'طلب الدفع هذا لم يعد صالحاً.');
+        }
+
+        return view('client.payment.pay', ['pay' => [
+            'kind'         => 'extra',
+            'booking_id'   => $charge->booking_id,
+            'trip_title'   => $charge->booking->trip->title ?? null,
+            'amount'       => (float) $charge->amount,
+            'description'  => $charge->description,
+            'callback_url' => route('client.extra_charge.return', $charge->token),
+            'metadata'     => ['booking_id' => (string) $charge->booking_id, 'token' => $charge->token],
+            'back_url'     => route('client.profile'),
+        ]]);
+    }
+    public function rejectExtraCharge(Request $request, $id)
 {
-    $charge = BookingExtraCharge::with('booking.trip')->where('token', $token)->firstOrFail();
+    $data = $request->validate([
+        'reason' => ['nullable', 'string', 'max:255'],
+    ]);
 
-    if ($charge->status === 'paid') {
-        return redirect()->route('client.profile')->with('success', 'تم دفع هذا المبلغ الإضافي مسبقاً.');
-    }
-    if ($charge->status !== 'pending') {
-        return redirect()->route('client.index')->with('error', 'طلب الدفع هذا لم يعد صالحاً.');
+    // تحديث ذري: يتم فقط لو الفاتورة pending وتخص حجزاً للمستخدم الحالي
+    $updated = \App\Models\ExtraCharge::where('id', $id)
+        ->where('status', 'pending')
+        ->whereHas('booking', fn ($q) => $q->where('user_id', $request->user()->id))
+        ->update([
+            'status'      => 'rejected',
+            'reject_reason' => $data['reason'] ?? null,
+            'rejected_at' => now(),
+        ]);
+
+    if (! $updated) {
+        return back()->with('error', 'تعذر رفض الطلب: قد يكون تم دفعه أو إلغاؤه مسبقاً.');
     }
 
-    return view('client.payment.pay', ['pay' => [
-        'kind'         => 'extra',
-        'booking_id'   => $charge->booking_id,
-        'trip_title'   => $charge->booking->trip->title ?? null,
-        'amount'       => (float) $charge->amount,
-        'description'  => $charge->description,
-        'callback_url' => route('client.extra_charge.return', $charge->token),
-        'metadata'     => ['booking_id' => (string) $charge->booking_id, 'token' => $charge->token],
-        'back_url'     => route('client.profile'),
-    ]]);
+    return back()->with('success', 'تم رفض طلب الدفع الإضافي وإبلاغ الوكالة.');
 }
 
-public function extraChargeReturn(Request $request, string $token)
-{
-    $charge = BookingExtraCharge::with('booking')->where('token', $token)->firstOrFail();
+    public function extraChargeReturn(Request $request, string $token)
+    {
+        $charge = BookingExtraCharge::with('booking')->where('token', $token)->firstOrFail();
 
-    if ($charge->status === 'paid') {
-        return redirect()->route('client.profile')->with('success', 'تم دفع هذا المبلغ الإضافي مسبقاً.');
+        if ($charge->status === 'paid') {
+            return redirect()->route('client.profile')->with('success', 'تم دفع هذا المبلغ الإضافي مسبقاً.');
+        }
+        if ($charge->status !== 'pending') {
+            return redirect()->route('client.profile')->with('error', 'طلب الدفع هذا لم يعد صالحاً.');
+        }
+
+        $paymentId = $request->query('id');
+        if (!$paymentId) {
+            return redirect()->route('client.extra_charge.pay', $token)
+                ->with('error', 'تم إلغاء عملية الدفع قبل اكتمالها، يمكنك المحاولة مجدداً.');
+        }
+
+        // نتحقق من ميسر مباشرة، ولا نثق بما يرجع في الرابط
+        $response = Http::withBasicAuth(config('services.moyasar.secret_key'), '')
+            ->timeout(15)
+            ->get("https://api.moyasar.com/v1/payments/{$paymentId}");
+
+        if (!$response->successful()) {
+            Log::error('Moyasar payment fetch error: ' . $response->body());
+            return redirect()->route('client.extra_charge.pay', $token)
+                ->with('error', 'تعذر التحقق من الدفع الآن، حاول مرة أخرى.');
+        }
+
+        $payment  = $response->json();
+        $expected = (int) round($charge->amount * 100);
+
+        if (($payment['status'] ?? '') !== 'paid') {
+            $msg = $payment['source']['message'] ?? 'لم تكتمل عملية الدفع.';
+            return redirect()->route('client.extra_charge.pay', $token)->with('error', "فشلت عملية الدفع: {$msg}");
+        }
+
+        $valid = (int) ($payment['amount'] ?? 0) >= $expected
+            && ($payment['currency'] ?? '') === 'SAR'
+            && (string) ($payment['metadata']['token'] ?? '') === $token;
+
+        if (!$valid) {
+            Log::warning("Extra charge payment mismatch #{$charge->id} / {$paymentId}");
+            return redirect()->route('client.extra_charge.pay', $token)
+                ->with('error', 'بيانات الدفعة لا تطابق هذا الطلب.');
+        }
+
+        DB::transaction(function () use ($charge, $paymentId) {
+            $locked = BookingExtraCharge::lockForUpdate()->find($charge->id);
+            if ($locked->status === 'paid') return;
+
+            $locked->update([
+                'status'             => 'paid',
+                'paid_at'            => now(),
+                'moyasar_payment_id' => $paymentId,
+            ]);
+
+            // نفس منطق الدالة القديمة بدون تغيير
+            AgencyTransaction::create([
+                'agency_id'   => $locked->agency_id,
+                'booking_id'  => $locked->booking_id,
+                'type'        => 'extra_charge',
+                'amount'      => $locked->amount,
+                'status'      => 'pending',
+                'description' => "دفعة إضافية للحجز #{$locked->booking_id}: {$locked->description}",
+            ]);
+
+            AuditLog::create([
+                'agency_id'      => $locked->agency_id,
+                'trip_id'        => $locked->booking->trip_id,
+                'action_type'    => 'increase',
+                'category'       => 'money',
+                'amount_changed' => $locked->amount,
+                'seats_changed'  => 0,
+                'description'    => "دفع المسافر مبلغاً إضافياً ({$locked->amount}) ر.س للحجز #{$locked->booking_id}: {$locked->description}",
+                'operator_name'  => 'النظام (دفع إلكتروني)',
+            ]);
+        });
+
+        return redirect()->route('client.profile')->with('success', 'تم دفع المبلغ الإضافي بنجاح ✅');
     }
-    if ($charge->status !== 'pending') {
-        return redirect()->route('client.profile')->with('error', 'طلب الدفع هذا لم يعد صالحاً.');
-    }
-
-    $paymentId = $request->query('id');
-    if (!$paymentId) {
-        return redirect()->route('client.extra_charge.pay', $token)
-            ->with('error', 'تم إلغاء عملية الدفع قبل اكتمالها، يمكنك المحاولة مجدداً.');
-    }
-
-    // نتحقق من ميسر مباشرة، ولا نثق بما يرجع في الرابط
-    $response = Http::withBasicAuth(config('services.moyasar.secret_key'), '')
-        ->timeout(15)
-        ->get("https://api.moyasar.com/v1/payments/{$paymentId}");
-
-    if (!$response->successful()) {
-        Log::error('Moyasar payment fetch error: ' . $response->body());
-        return redirect()->route('client.extra_charge.pay', $token)
-            ->with('error', 'تعذر التحقق من الدفع الآن، حاول مرة أخرى.');
-    }
-
-    $payment  = $response->json();
-    $expected = (int) round($charge->amount * 100);
-
-    if (($payment['status'] ?? '') !== 'paid') {
-        $msg = $payment['source']['message'] ?? 'لم تكتمل عملية الدفع.';
-        return redirect()->route('client.extra_charge.pay', $token)->with('error', "فشلت عملية الدفع: {$msg}");
-    }
-
-    $valid = (int) ($payment['amount'] ?? 0) >= $expected
-        && ($payment['currency'] ?? '') === 'SAR'
-        && (string) ($payment['metadata']['token'] ?? '') === $token;
-
-    if (!$valid) {
-        Log::warning("Extra charge payment mismatch #{$charge->id} / {$paymentId}");
-        return redirect()->route('client.extra_charge.pay', $token)
-            ->with('error', 'بيانات الدفعة لا تطابق هذا الطلب.');
-    }
-
-    DB::transaction(function () use ($charge, $paymentId) {
-        $locked = BookingExtraCharge::lockForUpdate()->find($charge->id);
-        if ($locked->status === 'paid') return;
-
-        $locked->update([
-            'status'             => 'paid',
-            'paid_at'            => now(),
-            'moyasar_payment_id' => $paymentId,
-        ]);
-
-        // نفس منطق الدالة القديمة بدون تغيير
-        AgencyTransaction::create([
-            'agency_id'   => $locked->agency_id,
-            'booking_id'  => $locked->booking_id,
-            'type'        => 'extra_charge',
-            'amount'      => $locked->amount,
-            'status'      => 'pending',
-            'description' => "دفعة إضافية للحجز #{$locked->booking_id}: {$locked->description}",
-        ]);
-
-        AuditLog::create([
-            'agency_id'      => $locked->agency_id,
-            'trip_id'        => $locked->booking->trip_id,
-            'action_type'    => 'increase',
-            'category'       => 'money',
-            'amount_changed' => $locked->amount,
-            'seats_changed'  => 0,
-            'description'    => "دفع المسافر مبلغاً إضافياً ({$locked->amount}) ر.س للحجز #{$locked->booking_id}: {$locked->description}",
-            'operator_name'  => 'النظام (دفع إلكتروني)',
-        ]);
-    });
-
-    return redirect()->route('client.profile')->with('success', 'تم دفع المبلغ الإضافي بنجاح ✅');
-}
 
     public function handleCallback(Request $request)
     {
@@ -207,12 +229,12 @@ public function extraChargeReturn(Request $request, string $token)
 
             $paymentData = $response->json();
             $status = $paymentData['status'] ?? 'unknown';
-            
+
             if ($status === 'paid' && (string) ($paymentData['metadata']['booking_id'] ?? '') !== (string) $booking->id) {
-    Log::warning("Payment {$paymentId} does not belong to booking #{$booking->id}");
-    return redirect()->route('client.payment.pay', $booking->id)
-        ->with('error', 'هذه الدفعة لا تخص هذا الحجز.');
-}
+                Log::warning("Payment {$paymentId} does not belong to booking #{$booking->id}");
+                return redirect()->route('client.payment.pay', $booking->id)
+                    ->with('error', 'هذه الدفعة لا تخص هذا الحجز.');
+            }
 
             // 2. التحقق من حالة الدفع
             if ($status === 'paid') {

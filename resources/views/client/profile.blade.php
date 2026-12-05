@@ -176,31 +176,53 @@
         </div>
 
         {{-- 💳 طلبات الدفع الإضافية المعلّقة (فواتير الوكالة) --}}
-        @if (isset($pendingCharges) && $pendingCharges->count() > 0)
-            <div class="mb-6 space-y-3">
-                @foreach ($pendingCharges as $charge)
-                    <div
-                        class="p-4 sm:p-5 bg-amber-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                        <div class="flex items-start gap-3">
-                            <span class="text-2xl shrink-0">💳</span>
-                            <div>
-                                <p class="font-black text-sm text-amber-950">
-                                    طلب دفع إضافي للحجز #BK-{{ $charge->booking_id }}
-                                </p>
-                                <p class="text-xs font-bold text-amber-900/80 mt-1 leading-relaxed">
-                                    {{ $charge->description }}
-                                </p>
-                            </div>
-                        </div>
-
-                        <a href="{{ route('client.extra_charge.pay', $charge->token) }}"
-                            class="shrink-0 w-full sm:w-auto text-center px-5 py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-md shadow-amber-600/20 transition-all active:scale-95">
-                            ادفع {{ number_format($charge->amount, 2) }} ر.س
-                        </a>
+@if (isset($pendingCharges) && $pendingCharges->count() > 0)
+    <div class="mb-6 space-y-3">
+        @foreach ($pendingCharges as $charge)
+            <div
+                class="p-4 sm:p-5 bg-amber-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                <div class="flex items-start gap-3">
+                    <span class="text-2xl shrink-0">💳</span>
+                    <div>
+                        <p class="font-black text-sm text-amber-950">
+                            طلب دفع إضافي للحجز #BK-{{ $charge->booking_id }}
+                        </p>
+                        <p class="text-xs font-bold text-amber-900/80 mt-1 leading-relaxed">
+                            {{ $charge->description }}
+                        </p>
                     </div>
-                @endforeach
+                </div>
+
+                <div class="shrink-0 w-full sm:w-56 flex flex-col gap-2" x-data="{ rejecting: false }">
+                    <a href="{{ route('client.extra_charge.pay', $charge->token) }}"
+                        class="text-center px-5 py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-md shadow-amber-600/20 transition-all active:scale-95">
+                        ادفع {{ number_format($charge->amount, 2) }} ر.س
+                    </a>
+
+                    <button type="button" x-show="!rejecting" @click="rejecting = true"
+                        class="text-center px-5 py-2.5 bg-white hover:bg-rose-600 hover:text-white text-rose-600 border border-rose-200 rounded-xl text-xs font-black transition">
+                        رفض الطلب
+                    </button>
+
+                    <form x-show="rejecting" x-cloak x-transition method="POST"
+                        action="{{ route('client.extra_charge.reject', $charge->id) }}"
+                        onsubmit="return confirm('متأكد من رفض طلب الدفع هذا؟');" class="space-y-2">
+                        @csrf
+                        <input type="text" name="reason" maxlength="255" placeholder="سبب الرفض (اختياري)"
+                            class="w-full bg-white border border-rose-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-rose-300">
+                        <div class="flex gap-2">
+                            <button
+                                class="flex-1 px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black">تأكيد
+                                الرفض</button>
+                            <button type="button" @click="rejecting = false"
+                                class="px-3 py-2 bg-gray-100 text-gray-700 rounded-xl text-xs font-bold">تراجع</button>
+                        </div>
+                    </form>
+                </div>
             </div>
-        @endif
+        @endforeach
+    </div>
+@endif
 
         {{-- تنبيه عام: مرافقون غير موثقين --}}
         @if ($unverifiedCount > 0)
