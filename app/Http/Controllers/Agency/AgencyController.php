@@ -19,6 +19,8 @@ use App\Models\AgencyBankAccount;
 use App\Models\AgencyRating;
 use App\Models\AgencyEmployee;
 
+use App\Mail\PassengerMessageMail;
+
 use App\Models\BookingExtraCharge;
 use App\Models\AgencyTransaction;
 use Illuminate\Support\Facades\Http;
@@ -113,89 +115,79 @@ class AgencyController extends Controller
         // نرسل مرة وحدة فقط عند الانتقال إلى (مدفوع + مؤكد) لتجنب تكرار الإيميل
         return $isBoth && !$wasBoth;
     }
-//ارسال ايميل لموقع الحافلة
+    //ارسال ايميل لموقع الحافلة
     public function sendTrackingLink(Request $request)
-{
-    $agencyId = $this->getAgencyId();
-
-    $data = $request->validate([
-        'trip_id'      => 'required|exists:trips,id',
-        'tracking_url' => 'required|url|max:500',
-        'message'      => 'nullable|string|max:500',
-    ]);
-
-    $trip = Trip::where('id', $data['trip_id'])->where('agency_id', $agencyId)->firstOrFail();
-
-    $bookings = Booking::with('user')
-        ->where('trip_id', $trip->id)
-        ->whereIn('status', ['confirmed', 'approved'])
-        ->get();
-
-    $sent = 0;
-    $failed = 0;
-    $noEmail = 0;
-    $alreadyDone = [];
-
-    foreach ($bookings as $booking) {
-        $email = $booking->customer_email ?: $booking->user?->email;
-
-        if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL) || $email === 'agency-guest@abur.com') {
-            $noEmail++;
-            continue;
-        }
-
-        $key = strtolower($email);
-        if (isset($alreadyDone[$key])) {
-            continue; // نفس الإيميل في أكثر من حجز: يوصله مرة وحدة
-        }
-        $alreadyDone[$key] = true;
-
-        try {
-            Mail::to($email)->send(new \App\Mail\TripTrackingLinkMail(
-                $trip,
-                $booking,
-                $data['tracking_url'],
-                $data['message'] ?? null
-            ));
-            $sent++;
-        } catch (\Throwable $e) {
-            $failed++;
-            Log::error("فشل إرسال رابط الحافلة للحجز #{$booking->id}: " . $e->getMessage());
-        }
-    }
-
-    AuditLog::create([
-        'agency_id'      => $agencyId,
-        'trip_id'        => $trip->id,
-        'action_type'    => 'update',
-        'category'       => 'booking',
-        'amount_changed' => 0,
-        'seats_changed'  => 0,
-        'description'    => "إرسال رابط موقع الحافلة لعملاء الرحلة ({$trip->title}): تم {$sent}، فشل {$failed}، بدون إيميل {$noEmail}.",
-        'operator_name'  => $this->getOperatorName(),
-    ]);
-
-    $msg = "تم إرسال رابط الحافلة إلى {$sent} عميل.";
-    if ($noEmail > 0) {
-        $msg .= " ({$noEmail} حجز بدون إيميل صالح، تواصل معهم عبر SMS أو واتساب)";
-    }
-    if ($failed > 0) {
-        $msg .= " فشل الإرسال لعدد {$failed}.";
-    }
-
-    return back()->with($sent > 0 ? 'success' : 'error', $sent > 0 ? $msg : 'لم يتم إرسال أي رسالة. ' . $msg);
-}
-
-
-
-
-
-    private function getAgencyId()
     {
-        if (auth('agency')->check()) return auth('agency')->id();
-        if (auth('employee')->check()) return auth('employee')->user()->agency_id;
-        return session('agency_id');
+        $agencyId = $this->getAgencyId();
+
+        $data = $request->validate([
+            'trip_id'      => 'required|exists:trips,id',
+            'tracking_url' => 'required|url|max:500',
+            'message'      => 'nullable|string|max:500',
+        ]);
+
+        $trip = Trip::where('id', $data['trip_id'])->where('agency_id', $agencyId)->firstOrFail();
+
+        $bookings = Booking::with('user')
+            ->where('trip_id', $trip->id)
+            ->whereIn('status', ['confirmed', 'approved'])
+            ->get();
+
+        $sent = 0;
+        $failed = 0;
+        $noEmail = 0;
+        $alreadyDone = [];
+
+        foreach ($bookings as $booking) {
+            $email = $booking->customer_email ?: $booking->user?->email;
+
+            if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL) || $email === 'agency-guest@abur.com') {
+                $noEmail++;
+                continue;
+            }
+
+            $key = strtolower($email);
+            if (isset($alreadyDone[$key])) {
+                continue; // نفس الإيميل في أكثر من حجز: يوصله مرة وحدة
+            }
+            $alreadyDone[$key] = true;
+
+            try {
+                Mail::to($email)->send(new \App\Mail\TripTrackingLinkMail(
+                    $trip,
+                    $booking,
+                    $data['tracking_url'],
+                    $data['message'] ?? null
+                ));
+                $sent++;
+            } catch (\Throwable $e) {
+                $failed++;
+                Log::error("فشل إرسال رابط الحافلة للحجز #{$booking->id}: " . $e->getMessage());
+            }
+        }
+
+        AuditLog::create([
+            'agency_id'      => $agencyId,
+            'trip_id'        => $trip->id,
+            'action_type'    => 'update',
+            'category'       => 'booking',
+            'amount_changed' => 0,
+            'seats_changed'  => 0,
+            'description'    => "إرسال رابط موقع الحافلة لعملاء الرحلة ({$trip->title}): تم {$sent}، فشل {$failed}، بدون إيميل {$noEmail}.",
+            'operator_name'  => $this->getOperatorName(),
+        ]);
+
+        $msg = "تم إرسال رابط الحافلة إلى {$sent} عميل.";
+        if ($noEmail > 0) {
+            $msg .= " ({$noEmail} حجز بدون إيميل صالح، تواصل معهم عبر SMS أو واتساب)";
+        }
+        if ($failed > 0) {
+            $msg .= " فشل الإرسال لعدد {$failed}.";
+        }
+
+        return back()->with($sent > 0 ? 'success' : 'error', $sent > 0 ? $msg : 'لم يتم إرسال أي رسالة. ' . $msg);
     }
+
 
     private function ownedTrip($tripId): Trip
     {
@@ -260,7 +252,7 @@ class AgencyController extends Controller
             'trip_id'   => 'required|exists:trips,id',
             'mode'      => 'required|in:all,selected',
             'seat_ids'  => 'required_if:mode,selected|array',
-            'seat_ids.*'=> 'integer',
+            'seat_ids.*' => 'integer',
             'subject'   => 'required|string|max:150',
             'message'   => 'required|string|max:2000',
         ], [
@@ -276,13 +268,18 @@ class AgencyController extends Controller
 
         $users = $this->usersMap($seats);
 
-        $sent = 0; $failed = 0; $noEmail = 0;
+        $sent = 0;
+        $failed = 0;
+        $noEmail = 0;
         $done = [];
 
         foreach ($seats as $seat) {
             $email = $this->resolveEmail($seat, $users);
 
-            if (!$email) { $noEmail++; continue; }
+            if (!$email) {
+                $noEmail++;
+                continue;
+            }
             if (isset($done[strtolower($email)])) continue; // نفس الإيميل مرة وحدة
             $done[strtolower($email)] = true;
 
@@ -626,17 +623,17 @@ class AgencyController extends Controller
             ->whereHas('trip', function ($query) use ($agencyId) {
                 $query->where('agency_id', $agencyId);
             })
-            
-->with([
-    'trip',
-    'bookingSeats.room',
-    'invoices',
-    'user',
-    'customServices',
-    'modificationRequests' => fn ($q) => $q->latest(),
-    'cashReceipts',
-    'extraCharges',
-]);
+
+            ->with([
+                'trip',
+                'bookingSeats.room',
+                'invoices',
+                'user',
+                'customServices',
+                'modificationRequests' => fn($q) => $q->latest(),
+                'cashReceipts',
+                'extraCharges',
+            ]);
         $search = trim($request->input('x_search', $request->input('search')));
 
         if (!empty($search)) {
@@ -1006,7 +1003,7 @@ class AgencyController extends Controller
 
             $booking->total_amount = $newTotalAmount;
             $booking->save();
-$notifyConfirmed = $this->shouldNotifyBankConfirmation($booking, $oldStatus, $oldPaymentStatus);
+            $notifyConfirmed = $this->shouldNotifyBankConfirmation($booking, $oldStatus, $oldPaymentStatus);
             $amountDifference = $newTotalAmount - $oldTotalAmount;
 
             $logDescription = "تم تحديث الحجز رقم #{$booking->id} | " .
@@ -1058,72 +1055,72 @@ $notifyConfirmed = $this->shouldNotifyBankConfirmation($booking, $oldStatus, $ol
     }
 
     public function updateBookingStatus(Request $request, $id, \App\Services\BookingSettlement $settlement)
-{
-    $request->validate([
-        'status'         => 'required|in:pending,confirmed,cancelled,completed',
-        'payment_status' => 'required|in:unpaid,paid,failed,refunded',
-    ]);
-
-    $agencyId = $this->getAgencyId();
-    $booking = Booking::where('id', $id)
-        ->whereHas('trip', function ($query) use ($agencyId) {
-            $query->where('agency_id', $agencyId);
-        })
-        ->firstOrFail();
-
-    $oldStatus        = $booking->status;
-    $oldPaymentStatus = $booking->payment_status;
-    $newPaymentStatus = $request->payment_status;
-
-    DB::transaction(function () use ($booking, $request, $settlement, $oldPaymentStatus, $newPaymentStatus) {
-        $booking->update([
-            'status'         => $request->status,
-            'payment_status' => $newPaymentStatus,
+    {
+        $request->validate([
+            'status'         => 'required|in:pending,confirmed,cancelled,completed',
+            'payment_status' => 'required|in:unpaid,paid,failed,refunded',
         ]);
 
-        if ($newPaymentStatus === 'paid' && $oldPaymentStatus !== 'paid' && !$booking->booked_by_agency) {
-            // حجز عميل تأكد دفعه (تحويل بنكي): تسوية العمولة وإضافة المستحق للمحفظة
-            $settlement->settle($booking);
-        } elseif ($oldPaymentStatus === 'paid' && in_array($newPaymentStatus, ['unpaid', 'failed', 'refunded'], true)) {
-            // تراجع عن الدفع أو استرداد: عكس الحركة والعمولة
-            $settlement->reverse($booking);
+        $agencyId = $this->getAgencyId();
+        $booking = Booking::where('id', $id)
+            ->whereHas('trip', function ($query) use ($agencyId) {
+                $query->where('agency_id', $agencyId);
+            })
+            ->firstOrFail();
+
+        $oldStatus        = $booking->status;
+        $oldPaymentStatus = $booking->payment_status;
+        $newPaymentStatus = $request->payment_status;
+
+        DB::transaction(function () use ($booking, $request, $settlement, $oldPaymentStatus, $newPaymentStatus) {
+            $booking->update([
+                'status'         => $request->status,
+                'payment_status' => $newPaymentStatus,
+            ]);
+
+            if ($newPaymentStatus === 'paid' && $oldPaymentStatus !== 'paid' && !$booking->booked_by_agency) {
+                // حجز عميل تأكد دفعه (تحويل بنكي): تسوية العمولة وإضافة المستحق للمحفظة
+                $settlement->settle($booking);
+            } elseif ($oldPaymentStatus === 'paid' && in_array($newPaymentStatus, ['unpaid', 'failed', 'refunded'], true)) {
+                // تراجع عن الدفع أو استرداد: عكس الحركة والعمولة
+                $settlement->reverse($booking);
+            }
+        });
+
+        // إيميل ثاني للمسافر: تم تأكيد حجزك (تحويل بنكي)
+        if ($this->shouldNotifyBankConfirmation($booking->fresh(), $oldStatus, $oldPaymentStatus)) {
+            $this->sendBookingConfirmedEmail($booking->fresh());
         }
-    });
 
-    // إيميل ثاني للمسافر: تم تأكيد حجزك (تحويل بنكي)
-    if ($this->shouldNotifyBankConfirmation($booking->fresh(), $oldStatus, $oldPaymentStatus)) {
-        $this->sendBookingConfirmedEmail($booking->fresh());
+        $desc = "تحديث حالة الحجز رقم (#{$booking->id}) إلى [{$request->status}] وحالة الدفع إلى [{$newPaymentStatus}].";
+        $actionType = 'update';
+        $category = 'booking';
+        $amountChanged = 0;
+
+        if ($newPaymentStatus === 'refunded') {
+            $actionType = 'decrease';
+            $category = 'money';
+            $amountChanged = -$booking->total_amount;
+            $desc = "تم رد وإرجاع المبلغ المالي بالكامل بقيمة ({$booking->total_amount}) للحجز رقم (#{$booking->id}) نظير إلغاء أو تسوية الطلب.";
+        } elseif ($newPaymentStatus === 'paid') {
+            $actionType = 'increase';
+            $category = 'money';
+            $amountChanged = $booking->total_amount;
+        }
+
+        AuditLog::create([
+            'agency_id'      => $agencyId,
+            'trip_id'        => $booking->trip_id,
+            'action_type'    => $actionType,
+            'category'       => $category,
+            'amount_changed' => $amountChanged ?: 0,
+            'seats_changed'  => 0,
+            'description'    => $desc,
+            'operator_name'  => $this->getOperatorName(),
+        ]);
+
+        return redirect()->back()->with('success', 'تم تحديث حالة الحجز بنجاح! 🎉');
     }
-
-    $desc = "تحديث حالة الحجز رقم (#{$booking->id}) إلى [{$request->status}] وحالة الدفع إلى [{$newPaymentStatus}].";
-    $actionType = 'update';
-    $category = 'booking';
-    $amountChanged = 0;
-
-    if ($newPaymentStatus === 'refunded') {
-        $actionType = 'decrease';
-        $category = 'money';
-        $amountChanged = -$booking->total_amount;
-        $desc = "تم رد وإرجاع المبلغ المالي بالكامل بقيمة ({$booking->total_amount}) للحجز رقم (#{$booking->id}) نظير إلغاء أو تسوية الطلب.";
-    } elseif ($newPaymentStatus === 'paid') {
-        $actionType = 'increase';
-        $category = 'money';
-        $amountChanged = $booking->total_amount;
-    }
-
-    AuditLog::create([
-        'agency_id'      => $agencyId,
-        'trip_id'        => $booking->trip_id,
-        'action_type'    => $actionType,
-        'category'       => $category,
-        'amount_changed' => $amountChanged ?: 0,
-        'seats_changed'  => 0,
-        'description'    => $desc,
-        'operator_name'  => $this->getOperatorName(),
-    ]);
-
-    return redirect()->back()->with('success', 'تم تحديث حالة الحجز بنجاح! 🎉');
-}
 
     public function editBooking($id)
     {
