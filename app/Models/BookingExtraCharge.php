@@ -9,7 +9,8 @@ class BookingExtraCharge extends Model
 {
     protected $fillable = [
         'booking_id', 'agency_id', 'amount', 'description', 'status', 'token',
-        'moyasar_invoice_id', 'moyasar_payment_id', 'payment_url', 'paid_at', 'created_by',
+        'moyasar_invoice_id', 'moyasar_payment_id', 'payment_url', 'paid_at', 'created_by','reject_reason',
+    'rejected_at',
     ];
 
     protected function casts(): array
