@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('extra_charges', function (Blueprint $table) {
+        Schema::table('booking_extra_charges', function (Blueprint $table) {
             $table->string('reject_reason')->nullable()->after('status');
             $table->timestamp('rejected_at')->nullable()->after('reject_reason');
         });
@@ -16,7 +16,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('extra_charges', function (Blueprint $table) {
+        Schema::table('booking_extra_charges', function (Blueprint $table) {
             $table->dropColumn(['reject_reason', 'rejected_at']);
         });
     }
