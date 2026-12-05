@@ -346,10 +346,7 @@
                 </h1>
                 <p class="text-sm text-slate-400 mt-2 font-medium">قم بتعبئة بيانات الرحلة وتسميتها لنشرها في "عبور"</p>
             </div>
-            <div class="flex items-center gap-2 bg-white p-2 rounded-2xl border border-slate-100 shadow-sm">
-                <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Agency Mode</span>
-            </div>
+            
         </header>
 
 
