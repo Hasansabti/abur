@@ -215,7 +215,7 @@
                                 </div>
                                 <div class="text-left">
                                     <span class="text-[10px] font-bold text-slate-400 block">السعر يبدأ من</span>
-                                    <span class="text-lg font-black text-indigo-600">{{ number_format($trip->price) }} <small class="text-[10px] font-bold">ر.س</small></span>
+                                    <span class="text-lg font-black text-indigo-600">{{ number_format($trip->prices) }} <small class="text-[10px] font-bold">ر.س</small></span>
                                 </div>
                             </div>
                         </div>
