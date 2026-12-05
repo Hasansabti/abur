@@ -22,19 +22,10 @@ class BookingModificationController extends Controller
 
     $current = $booking->trip;
 
-    $trips = Trip::where('agency_id', $current->agency_id)
-        ->where('is_template', false)
-        ->where('is_private', false)
-        ->where('status', 'active')
-        ->where('transport_type', $current->transport_type)
-        ->where('from_city', $current->from_city)
-        ->where('to_city', $current->to_city)
-        ->where('id', '!=', $current->id)
-        ->where('available_seats', '>', 0)
-        ->where('departure_at', '>', now())
-        ->orderBy('departure_at')
-        ->limit(30)
-        ->get(['id', 'departure_at', 'available_seats'])
+$trips = Trip::alternativesFor($current)
+    ->orderBy('departure_at')
+    ->limit(30)
+    ->get(['id', 'departure_at', 'available_seats'])
         ->map(fn($t) => [
             'id'    => $t->id,
             'date'  => Carbon::parse($t->departure_at)->locale('ar')->translatedFormat('l j F Y'),

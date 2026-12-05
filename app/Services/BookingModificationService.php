@@ -33,20 +33,21 @@ class BookingModificationService
 
         // تغيير الرحلة: لازم نفس الوكالة ورحلة منشورة ومو القالب (يتكامل مع الرحلات المجدولة)
         if (isset($changes['trip_id'])) {
-    $ok = \App\Models\Trip::where('id', $changes['trip_id'])
-        ->where('agency_id', $b->agency_id)
-        ->where('is_template', false)
-        ->where('status', 'active')
-        ->where('departure_at', '>', now())
-        ->where('id', '!=', $b->trip_id)
-        ->exists();
-    abort_unless($ok, 422, 'الرحلة المطلوبة غير متاحة.');
-}
+            $ok = \App\Models\Trip::alternativesFor($b->trip)
+                ->where('id', $changes['trip_id'])
+                ->exists();
+
+            abort_unless($ok, 422, 'الرحلة المطلوبة غير متاحة.');
+        }
 
         return Req::create([
-            'booking_id' => $b->id, 'user_id' => $u->id, 'agency_id' => $b->agency_id,
-            'requested_changes' => $changes, 'traveler_note' => $note,
-            'old_total' => $b->total_amount, 'status' => Req::PENDING_QUOTE,
+            'booking_id' => $b->id,
+            'user_id' => $u->id,
+            'agency_id' => $b->trip->agency_id,
+            'requested_changes' => $changes,
+            'traveler_note' => $note,
+            'old_total' => $b->total_amount,
+            'status' => Req::PENDING_QUOTE,
         ]);
         // TODO: إشعار للوكالة (BookingMessageLog / Notification)
     }

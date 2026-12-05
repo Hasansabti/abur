@@ -414,4 +414,17 @@ public function recurrenceTemplate()
                     ->orWhereDoesntHave('overflowTrip', fn($c) => $c->where('is_overflow_standby', false));
             });
     }
+    public function scopeAlternativesFor($query, Trip $current)
+{
+    return $query->where('agency_id', $current->agency_id)
+        ->where('is_template', false)
+        ->where('is_private', false)
+        ->where('status', 'active')
+        ->where('transport_type', $current->transport_type)
+        ->where('from_city', $current->from_city)
+        ->where('to_city', $current->to_city)
+        ->where('id', '!=', $current->id)
+        ->where('available_seats', '>', 0)
+        ->where('departure_at', '>', now());
+}
 }
