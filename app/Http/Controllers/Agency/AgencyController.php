@@ -85,6 +85,14 @@ class AgencyController extends Controller
      */
     private function sendBookingConfirmedEmail(Booking $booking): void
     {
+        Log::info('bank-confirm-check', [
+        'booking_id'     => $booking->id,
+        'payment_method' => $booking->payment_method,
+        'booked_by_agency' => $booking->booked_by_agency,
+        'old'            => [$oldStatus, $oldPaymentStatus],
+        'new'            => [$booking->status, $booking->payment_status],
+        'email'          => $booking->customer_email,
+    ]);
         $email = $booking->customer_email ?: $booking->user?->email;
 
         if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL) || $email === 'agency-guest@abur.com') {
@@ -101,6 +109,14 @@ class AgencyController extends Controller
 
     private function shouldNotifyBankConfirmation(Booking $booking, string $oldStatus, string $oldPaymentStatus): bool
     {
+        Log::info('bank-confirm-check', [
+        'booking_id'     => $booking->id,
+        'payment_method' => $booking->payment_method,
+        'booked_by_agency' => $booking->booked_by_agency,
+        'old'            => [$oldStatus, $oldPaymentStatus],
+        'new'            => [$booking->status, $booking->payment_status],
+        'email'          => $booking->customer_email,
+    ]);
         $isBank = in_array(strtolower((string) $booking->payment_method), ['bank', 'bank_transfer'], true);
         if (!$isBank || $booking->booked_by_agency) {
             return false;
