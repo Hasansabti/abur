@@ -220,7 +220,7 @@
                 </button>
                 <button type="button" @click="showMessageModal = true"
                     class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-2xl text-sm font-black transition active:scale-95">
-                    ✉️ إرسال رسالة للمسافرين
+                    ✉️ إرسال رسالة للعملاء
                 </button>
                 <div class="bg-green-50 px-4 py-2 rounded-2xl border border-green-100 flex items-center gap-2">
                     <span class="text-green-600 font-black text-sm">{{ $confirmedCount ?? 0 }} مؤكد</span>
