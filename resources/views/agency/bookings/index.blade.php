@@ -237,7 +237,7 @@
         </div>
 
         {{-- بانر المرافقين غير الموثقين --}}
-        @if ($totalUnverified > 0)
+        {{-- @if ($totalUnverified > 0)
             <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-right"
                 dir="rtl">
                 <div class="flex items-center gap-3">
@@ -259,7 +259,7 @@
                     عرض الحجوزات المتأثرة
                 </button>
             </div>
-        @endif
+        @endif --}}
 
         {{-- صندوق البحث والفلترة السريعة --}}
         <form method="GET" action="{{ url()->current() }}" id="mainFilterForm" x-ref="mainFilterForm"
