@@ -85,14 +85,7 @@ class AgencyController extends Controller
      */
     private function sendBookingConfirmedEmail(Booking $booking): void
     {
-        Log::info('bank-confirm-check', [
-        'booking_id'     => $booking->id,
-        'payment_method' => $booking->payment_method,
-        'booked_by_agency' => $booking->booked_by_agency,
-        'old'            => [$oldStatus, $oldPaymentStatus],
-        'new'            => [$booking->status, $booking->payment_status],
-        'email'          => $booking->customer_email,
-    ]);
+
         $email = $booking->customer_email ?: $booking->user?->email;
 
         if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL) || $email === 'agency-guest@abur.com') {
@@ -109,14 +102,6 @@ class AgencyController extends Controller
 
     private function shouldNotifyBankConfirmation(Booking $booking, string $oldStatus, string $oldPaymentStatus): bool
     {
-        Log::info('bank-confirm-check', [
-        'booking_id'     => $booking->id,
-        'payment_method' => $booking->payment_method,
-        'booked_by_agency' => $booking->booked_by_agency,
-        'old'            => [$oldStatus, $oldPaymentStatus],
-        'new'            => [$booking->status, $booking->payment_status],
-        'email'          => $booking->customer_email,
-    ]);
         $isBank = in_array(strtolower((string) $booking->payment_method), ['bank', 'bank_transfer'], true);
         if (!$isBank || $booking->booked_by_agency) {
             return false;
@@ -596,7 +581,7 @@ class AgencyController extends Controller
         ]);
         $notifyConfirmed = false;
 
-        DB::transaction(function () use ($request, $id, $notifyConfirmed) {
+        DB::transaction(function () use ($request, $id, &$notifyConfirmed) {
             $booking = Booking::with(['trip', 'bookingSeats'])->findOrFail($id);
 
             $oldTotalAmount   = $booking->total_amount;
@@ -773,7 +758,6 @@ class AgencyController extends Controller
 
                         $seat->extra_services = !empty($savedExtraServices) ? $savedExtraServices : null;
                         $seat->save();
-                        $notifyConfirmed = $this->shouldNotifyBankConfirmation($booking, $oldStatus, $oldPaymentStatus);
 
                         if ($seat->trip_room_id) {
                             $cap = $capacities[$newRoomType] ?? 1;
@@ -817,7 +801,7 @@ class AgencyController extends Controller
 
             $booking->total_amount = $newTotalAmount;
             $booking->save();
-
+$notifyConfirmed = $this->shouldNotifyBankConfirmation($booking, $oldStatus, $oldPaymentStatus);
             $amountDifference = $newTotalAmount - $oldTotalAmount;
 
             $logDescription = "تم تحديث الحجز رقم #{$booking->id} | " .
