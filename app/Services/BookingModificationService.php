@@ -80,7 +80,7 @@ class BookingModificationService
     /** 3) المسافر يوافق أو يرفض */
     public function accept(Req $r, User $u): Req
     {
-        abort_unless($r->user_id === $u->id && $r->status === Req::QUOTED, 403);
+        abort_unless((int) $r->user_id === (int) $u->id && $r->status === Req::QUOTED, 403);
 
         if ($r->quote_expires_at?->isPast()) {
             $r->update(['status' => Req::EXPIRED]);
@@ -98,16 +98,17 @@ class BookingModificationService
     }
 
     public function decline(Req $r, User $u): Req
-    {
-        abort_unless($r->user_id === $u->id && in_array($r->status, [Req::QUOTED, Req::AWAITING_PAY], true), 403);
-        $r->update(['status' => Req::DECLINED]);
-        return $r;
-    }
+{
+    abort_unless((int) $r->user_id === (int) $u->id
+        && in_array($r->status, [Req::QUOTED, Req::AWAITING_PAY], true), 403);
+    $r->update(['status' => Req::DECLINED]);
+    return $r;
+}
 
     /** 4أ) تحويل بنكي: المسافر يرفع الإيصال والوكالة تراجع */
     public function submitBankReceipt(Req $r, User $u, $file): Req
     {
-        abort_unless($r->user_id === $u->id && $r->status === Req::AWAITING_PAY, 403);
+    abort_unless((int) $r->user_id === (int) $u->id && $r->status === Req::AWAITING_PAY, 403);
         $r->update([
             'bank_receipt' => $file->store('receipts', 'public'),
             'payment_method' => 'bank_transfer',
@@ -139,9 +140,19 @@ class BookingModificationService
             $diff = (float) $r->price_difference;
 
             $updates = array_intersect_key($c, array_flip(['room_quantities', 'passenger_meals', 'extra_services']));
-            $updates['total_amount'] = $r->new_total;
-            $updates['edit_count']   = (int) $b->edit_count + 1;
-            $b->update($updates);
+            $oldGross = (float) $b->total_amount;
+$newGross = (float) $r->new_total;
+
+$updates['total_amount'] = $newGross;
+$updates['edit_count']   = (int) $b->edit_count + 1;
+
+if ((float) $b->agency_amount > 0 && $oldGross > 0) {
+    $rate          = (float) $b->platform_commission / $oldGross;   // عندك 6%
+    $newCommission = round($newGross * $rate, 2);
+    $updates['platform_commission'] = $newCommission;
+    $updates['agency_amount']       = round($newGross - $newCommission, 2);
+}
+$b->update($updates);
 
             if (!empty($c['trip_id']) && (int) $c['trip_id'] !== (int) $b->trip_id) {
                 $b->update(['trip_id' => $c['trip_id']]);

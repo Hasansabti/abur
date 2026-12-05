@@ -35,6 +35,8 @@
         ['key' => 'bookings', 'icon' => '🎫', 'label' => 'إدارة الحجوزات', 'items' => [
             ['agency.addbookings',     '➕', 'إضافة حجز جديد', 'bookings'],
             ['agency.bookings.index',  '👥', 'قائمة الحجوزات', 'bookings'],
+            ['agency.modifications.index',  '✏️', 'طلبات التعديل', 'bookings'],
+
         ]],
         ['key' => 'reports', 'icon' => '📈', 'label' => 'التقارير والمالية', 'items' => [
             ['agency.reports.audit',        '📋', 'السجلات التدقيقية', 'reports'],

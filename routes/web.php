@@ -136,10 +136,10 @@ Route::prefix('agency')->name('agency.')->group(function () {
                 Route::post('/trips/{trip}/assign-resources', [AgencyTripController::class, 'assignResources'])->name('trips.assign-resources');
                 Route::delete('/trips/{trip}/staff/{staff}', [AgencyTripController::class, 'removeStaff'])->name('trips.staff.destroy');
 
-                Route::get('modifications',               [AgencyModificationController::class, 'index'])->name('agency.modifications.index');
-                Route::post('modifications/{id}/quote',   [AgencyModificationController::class, 'quote'])->name('agency.modifications.quote');
-                Route::post('modifications/{id}/reject',  [AgencyModificationController::class, 'reject'])->name('agency.modifications.reject');
-                Route::post('modifications/{id}/confirm-receipt', [AgencyModificationController::class, 'confirmReceipt'])->name('agency.modifications.confirm');
+                Route::get('modifications',               [AgencyModificationController::class, 'index'])->name('modifications.index');
+                Route::post('modifications/{id}/quote',   [AgencyModificationController::class, 'quote'])->name('modifications.quote');
+                Route::post('modifications/{id}/reject',  [AgencyModificationController::class, 'reject'])->name('modifications.reject');
+                Route::post('modifications/{id}/confirm-receipt', [AgencyModificationController::class, 'confirmReceipt'])->name('modifications.confirm');
             });
 
             // === 3. الحجوزات والبيان الأمني (صلاحية: bookings) ===
