@@ -292,7 +292,7 @@
         class="flex-1 md:flex-none px-5 py-2.5 bg-white text-slate-700 border border-slate-200 rounded-xl text-xs font-bold hover:bg-slate-50 transition-all">
         🔍 التفاصيل
     </button>
-    <form action="{{ route('admin.trips.approve', $trip->id) }}" method="POST" class="flex-1 md:flex-none"
+    <form action="{{ route('admin.approve', $trip->id) }}" method="POST" class="flex-1 md:flex-none"
         onsubmit="return confirm('اعتماد ونشر هذه الرحلة؟')">
         @csrf
         <button type="submit"
