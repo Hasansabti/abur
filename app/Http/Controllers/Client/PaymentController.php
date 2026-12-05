@@ -80,7 +80,7 @@ class PaymentController extends Controller
     ]);
 
     // تحديث ذري: يتم فقط لو الفاتورة pending وتخص حجزاً للمستخدم الحالي
-    $updated = \App\Models\ExtraCharge::where('id', $id)
+    $updated = \App\Models\BookingExtraCharge::where('id', $id)
         ->where('status', 'pending')
         ->whereHas('booking', fn ($q) => $q->where('user_id', $request->user()->id))
         ->update([
