@@ -146,6 +146,7 @@
     <div class="space-y-8" x-data="{
         filterStatus: 'all',
         showTrackingModal: false,
+        showEmailModal: false,
     
         searchQuery: @js(request('search') ?? request('x_search', ''))
     }">
@@ -213,6 +214,10 @@
                 <button type="button" @click="showTrackingModal = true"
                     class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-2xl text-sm font-black transition active:scale-95">
                     🚌 إرسال رابط الحافلة
+                </button>
+                <button type="button" @click="showEmailModal = true"
+                    class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-2xl text-sm font-black transition active:scale-95">
+                    ✉️ إرسال بريد للمسافرين
                 </button>
                 <div class="bg-green-50 px-4 py-2 rounded-2xl border border-green-100 flex items-center gap-2">
                     <span class="text-green-600 font-black text-sm">{{ $confirmedCount ?? 0 }} مؤكد</span>
@@ -407,6 +412,157 @@
                         <button type="submit"
                             class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl">إرسال
                             للعملاء</button>
+                    </div>
+                </form>
+            </div>
+        </template>
+        {{-- نافذة إرسال بريد إلكتروني لمسافرين محددين --}}
+        <template x-if="showEmailModal">
+            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+                dir="rtl" @click.self="showEmailModal = false" @keydown.escape.window="showEmailModal = false"
+                x-data="{
+                    tripId: @js((string) request('trip_id', '')),
+                    loading: false,
+                    loaded: false,
+                    error: '',
+                    q: '',
+                    recipients: [],
+                    selected: [],
+                    async loadRecipients() {
+                        this.recipients = [];
+                        this.selected = [];
+                        this.error = '';
+                        this.loaded = false;
+                        if (!this.tripId) return;
+                        this.loading = true;
+                        try {
+                            const res = await fetch('{{ route('agency.trips.recipients') }}?trip_id=' + encodeURIComponent(this.tripId), {
+                                headers: { 'Accept': 'application/json' }
+                            });
+                            if (!res.ok) throw new Error('تعذر جلب المسافرين');
+                            const d = await res.json();
+                            this.recipients = d.data || d;
+                            this.loaded = true;
+                        } catch (e) {
+                            this.error = e.message;
+                        } finally {
+                            this.loading = false;
+                        }
+                    },
+                    get filtered() {
+                        const q = this.q.trim().toLowerCase();
+                        return q === '' ? this.recipients : this.recipients.filter(r =>
+                            ((r.name || '') + ' ' + (r.email || '') + ' ' + (r.phone || '') + ' BK-' + r.id).toLowerCase().includes(q));
+                    },
+                    get selectable() {
+                        return this.filtered.filter(r => r.email);
+                    },
+                    get allSelected() {
+                        return this.selectable.length > 0 && this.selectable.every(r => this.selected.includes(r.id));
+                    },
+                    toggleAll() {
+                        const ids = this.selectable.map(r => r.id);
+                        if (this.allSelected) {
+                            this.selected = this.selected.filter(id => !ids.includes(id));
+                        } else {
+                            this.selected = Array.from(new Set([...this.selected, ...ids]));
+                        }
+                    },
+                    init() { if (this.tripId) this.loadRecipients(); }
+                }">
+                <form method="POST" action="{{ route('agency.trips.send_email') }}"
+                    @submit="if (!selected.length) { $event.preventDefault(); error = 'اختر مسافراً واحداً على الأقل'; return; } if (!confirm('سيتم إرسال البريد إلى ' + selected.length + ' مسافر. متأكد؟')) $event.preventDefault();"
+                    class="bg-white w-full max-w-2xl rounded-[2rem] p-6 shadow-2xl text-right space-y-4 overflow-y-auto max-h-[92vh]">
+                    @csrf
+                    <input type="hidden" name="trip_id" :value="tripId">
+                    <template x-for="id in selected" :key="id">
+                        <input type="hidden" name="booking_ids[]" :value="id">
+                    </template>
+
+                    <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+                        <h3 class="font-black text-gray-800">✉️ إرسال بريد للمسافرين</h3>
+                        <button type="button" @click="showEmailModal = false"
+                            class="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-black text-gray-500 mb-1">الرحلة</label>
+                        <select x-model="tripId" @change="loadRecipients()" required
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="">اختر الرحلة...</option>
+                            @foreach ($trips as $t)
+                                <option value="{{ $t->id }}">{{ $t->title }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    {{-- قائمة المسافرين --}}
+                    <div x-show="tripId" class="border border-gray-200 rounded-2xl overflow-hidden">
+                        <div class="flex items-center gap-2 p-2 bg-gray-50 border-b border-gray-200">
+                            <input type="text" x-model="q" @keydown.enter.prevent
+                                placeholder="ابحث بالاسم أو البريد أو رقم الحجز..."
+                                class="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <label class="flex items-center gap-1.5 text-[11px] font-black text-gray-600 cursor-pointer select-none whitespace-nowrap">
+                                <input type="checkbox" :checked="allSelected" @change="toggleAll()"
+                                    class="w-4 h-4 rounded text-indigo-600 border-gray-300">
+                                تحديد الكل
+                            </label>
+                        </div>
+
+                        <div class="max-h-64 overflow-y-auto divide-y divide-gray-50 custom-scrollbar">
+                            <p x-show="loading" class="p-4 text-center text-xs font-bold text-gray-400">جاري التحميل...</p>
+                            <p x-show="loaded && !recipients.length" class="p-4 text-center text-xs font-bold text-gray-400">لا يوجد مسافرون في هذه الرحلة</p>
+                            <p x-show="loaded && recipients.length && !filtered.length" class="p-4 text-center text-xs font-bold text-gray-400">لا توجد نتائج مطابقة</p>
+
+                            <template x-for="r in filtered" :key="r.id">
+                                <label class="flex items-center gap-3 px-3 py-2 text-xs"
+                                    :class="r.email ? 'cursor-pointer hover:bg-indigo-50/40' : 'opacity-50'">
+                                    <input type="checkbox" :value="r.id" x-model="selected" :disabled="!r.email"
+                                        class="w-4 h-4 rounded text-indigo-600 border-gray-300">
+                                    <div class="flex-1 min-w-0">
+                                        <p class="font-black text-gray-800 truncate">
+                                            <span x-text="r.name"></span>
+                                            <span class="text-[10px] text-gray-400 font-bold" x-text="'BK-' + r.id"></span>
+                                            <span class="text-[10px] text-indigo-500 font-bold" x-show="r.seats_count" x-text="'(' + r.seats_count + ' مقعد)'"></span>
+                                        </p>
+                                        <p class="text-[11px] font-bold truncate" dir="ltr"
+                                            :class="r.email ? 'text-gray-500' : 'text-rose-500'"
+                                            x-text="r.email || 'لا يوجد بريد إلكتروني'"></p>
+                                    </div>
+                                </label>
+                            </template>
+                        </div>
+
+                        <div class="px-3 py-2 bg-gray-50 border-t border-gray-200 text-[11px] font-black text-indigo-700"
+                            x-show="loaded">
+                            المحدد: <span x-text="selected.length"></span> من <span x-text="recipients.filter(r => r.email).length"></span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-black text-gray-500 mb-1">عنوان الرسالة</label>
+                        <input type="text" name="subject" required maxlength="150"
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+                            placeholder="مثال: تنبيه مهم بخصوص رحلتك">
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-black text-gray-500 mb-1">نص الرسالة</label>
+                        <textarea name="message" rows="5" required maxlength="3000"
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+                            placeholder="اكتب نص الرسالة هنا. تقدر تستخدم {name} لاسم المسافر."></textarea>
+                        <p class="text-[10px] font-bold text-gray-400 mt-1">{name} ← يُستبدل باسم صاحب الحجز عند الإرسال.</p>
+                    </div>
+
+                    <p x-show="error" x-text="error" class="text-xs font-bold text-rose-600"></p>
+
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" @click="showEmailModal = false"
+                            class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl">إلغاء</button>
+                        <button type="submit" :disabled="!selected.length"
+                            class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl disabled:opacity-50">
+                            إرسال البريد
+                        </button>
                     </div>
                 </form>
             </div>
