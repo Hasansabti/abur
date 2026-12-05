@@ -151,16 +151,22 @@
         showTrackingModal: false,
         showMessageModal: false,
     
-        searchQuery: @js(request('search') ?? request('x_search', ''))
-    }">
+        searchQuery: @js(request('search') ?? request('x_search', '')),
+    
+        init() {
+            // قفل تمرير الصفحة الخلفية أثناء فتح أي نافذة
+            this.$watch('showTrackingModal', v => lockBody(v ? 1 : -1));
+            this.$watch('showMessageModal', v => lockBody(v ? 1 : -1));
+        }
+    }" @keydown.escape.window="showTrackingModal = false; showMessageModal = false">
 
         {{-- تنبيهات النجاح والخطأ --}}
         @if (session('success') || session('error'))
             <div id="statusModal"
-                class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 transition-opacity duration-300"
+                class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 transition-opacity duration-300"
                 dir="rtl">
                 <div
-                    class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 text-center transform transition-all scale-100 border border-slate-100">
+                    class="modal-pop bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 text-center border border-slate-100">
                     @if (session('success'))
                         <div
                             class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4 border border-emerald-200">
@@ -200,7 +206,7 @@
                     const modal = document.getElementById('statusModal');
                     if (modal) {
                         modal.classList.add('opacity-0');
-                        setTimeout(() => modal.remove(), 200);
+                        setTimeout(() => modal.remove(), 250);
                     }
                 }
             </script>
@@ -286,7 +292,7 @@
                 selectedId: @js((string) request('trip_id', '')),
                 trips: @js(
     collect([['id' => '', 'title' => 'كل الرحلات']])
-        ->concat($trips->map(fn($t) => ['id' => (string) $t->id, 'title' => $t->tripLabel]))
+        ->concat($trips->map(fn($t) => ['id' => (string) $t->id, 'title' => $tripLabel($t)]))
         ->values(),
 ),
                 get selectedTitle() {
@@ -369,15 +375,15 @@
                 </button>
             </div>
         </form>
-        
-        {{-- نافذة إرسال رابط الحافلة لعملاء رحلة --}}
-        <template x-if="showTrackingModal">
-            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
-                dir="rtl" @click.self="showTrackingModal = false"
-                @keydown.escape.window="showTrackingModal = false">
+
+        {{-- ===================== نافذة إرسال رابط الحافلة (تُنقل إلى body لتغطي الصفحة كاملة) ===================== --}}
+        <template x-teleport="body">
+            <div x-show="showTrackingModal" x-transition.opacity.duration.200ms style="display: none;"
+                class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 overscroll-contain"
+                dir="rtl" @click.self="showTrackingModal = false">
                 <form method="POST" action="{{ route('agency.trips.send_tracking') }}"
                     onsubmit="return confirm('سيتم إرسال الرابط لكل عملاء الرحلة المؤكدين. متأكد؟');"
-                    class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl text-right space-y-4">
+                    class="modal-pop bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl text-right space-y-4 max-h-[90vh] overflow-y-auto">
                     @csrf
                     <div class="flex justify-between items-center border-b border-gray-100 pb-3">
                         <h3 class="font-black text-gray-800">🚌 إرسال رابط موقع الحافلة</h3>
@@ -421,157 +427,169 @@
             </div>
         </template>
 
-        {{-- نافذة إرسال رسالة (إيميل) لمسافرين محددين أو كل مسافري رحلة --}}
-<template x-if="showMessageModal">
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" dir="rtl"
-        @click.self="showMessageModal = false" @keydown.escape.window="showMessageModal = false">
-        <form method="POST" action="{{ route('agency.trips.send_message') }}"
-            x-data="{
-                tripId: @js((string) request('trip_id', '')),
-                mode: 'all',
-                loading: false,
-                passengers: [],
-                selected: [],
-                search: '',
-                async load() {
-                    this.passengers = []; this.selected = [];
-                    if (!this.tripId) return;
-                    this.loading = true;
-                    try {
-                        const url = @js(route('agency.trips.passengers', ['trip' => '__ID__'])).replace('__ID__', this.tripId);
-const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
-                        const d = await r.json();
-                        this.passengers = d.data || [];
-                    } catch (e) { this.passengers = []; }
-                    this.loading = false;
-                },
-                get filtered() {
-                    const q = this.search.toLowerCase();
-                    return this.passengers.filter(p => !q || (p.name || '').toLowerCase().includes(q) || String(p.seat).includes(q));
-                },
-                get withEmail() { return this.passengers.filter(p => p.has_email); },
-                get allSelected() { return this.withEmail.length > 0 && this.selected.length === this.withEmail.length; },
-                toggleAll() {
-                    this.selected = this.allSelected ? [] : this.withEmail.map(p => p.seat_id);
-                },
-                get targetCount() {
-                    return this.mode === 'all' ? this.withEmail.length : this.selected.length;
-                }
-            }"
-            x-init="if (tripId) load(); $watch('tripId', () => load())"
-            onsubmit="return confirm('سيتم إرسال الرسالة بالإيميل للمسافرين المحددين. متأكد؟');"
-            class="bg-white w-full max-w-lg rounded-[2rem] p-6 shadow-2xl text-right space-y-4 max-h-[90vh] overflow-y-auto">
-            @csrf
+        {{-- ===================== نافذة إرسال رسالة (إيميل) لمسافرين محددين أو كل مسافري رحلة ===================== --}}
+        <template x-teleport="body">
+            <div x-show="showMessageModal" x-transition.opacity.duration.200ms style="display: none;"
+                class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 overscroll-contain"
+                dir="rtl" @click.self="showMessageModal = false">
+                <form method="POST" action="{{ route('agency.trips.send_message') }}"
+                    x-data="{
+                        tripId: @js((string) request('trip_id', '')),
+                        mode: 'all',
+                        loading: false,
+                        passengers: [],
+                        selected: [],
+                        search: '',
+                        async load() {
+                            this.passengers = []; this.selected = [];
+                            if (!this.tripId) return;
+                            this.loading = true;
+                            try {
+                                const url = @js(route('agency.trips.passengers', ['trip' => '__ID__'])).replace('__ID__', this.tripId);
+                                const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                                const d = await r.json();
+                                this.passengers = d.data || [];
+                            } catch (e) { this.passengers = []; }
+                            this.loading = false;
+                        },
+                        get filtered() {
+                            const q = this.search.toLowerCase();
+                            return this.passengers.filter(p => !q || (p.name || '').toLowerCase().includes(q) || String(p.seat).includes(q));
+                        },
+                        get withEmail() { return this.passengers.filter(p => p.has_email); },
+                        get allSelected() { return this.withEmail.length > 0 && this.selected.length === this.withEmail.length; },
+                        toggleAll() {
+                            this.selected = this.allSelected ? [] : this.withEmail.map(p => p.seat_id);
+                        },
+                        get targetCount() {
+                            return this.mode === 'all' ? this.withEmail.length : this.selected.length;
+                        }
+                    }"
+                    x-init="$watch('showMessageModal', v => { if (v && tripId) load(); });
+                    $watch('tripId', () => { if (showMessageModal) load(); });"
+                    onsubmit="return confirm('سيتم إرسال الرسالة بالإيميل للمسافرين المحددين. متأكد؟');"
+                    class="modal-pop bg-white w-full max-w-lg rounded-[2rem] p-6 shadow-2xl text-right space-y-4 max-h-[90vh] overflow-y-auto">
+                    @csrf
 
-            <div class="flex justify-between items-center border-b border-gray-100 pb-3">
-                <h3 class="font-black text-gray-800">✉️ إرسال رسالة للمسافرين</h3>
-                <button type="button" @click="showMessageModal = false"
-                    class="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
-            </div>
-
-            {{-- الرحلة --}}
-            <div>
-                <label class="block text-[11px] font-black text-gray-500 mb-1">الرحلة</label>
-                <select name="trip_id" required x-model="tripId"
-                    class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
-                    <option value="">اختر الرحلة...</option>
-                    @foreach ($trips as $t)
-                        <option value="{{ $t->id }}">{{ $tripLabel($t) }}</option>
-                    @endforeach
-                </select>
-            </div>
-
-            {{-- نطاق الإرسال --}}
-            <div class="flex gap-2 bg-gray-50 p-1 rounded-xl">
-                <label class="flex-1 cursor-pointer">
-                    <input type="radio" name="mode" value="all" x-model="mode" class="hidden peer">
-                    <div class="text-center py-2 rounded-lg text-xs font-black text-gray-400 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm">
-                        كل مسافري الرحلة
-                    </div>
-                </label>
-                <label class="flex-1 cursor-pointer">
-                    <input type="radio" name="mode" value="selected" x-model="mode" class="hidden peer">
-                    <div class="text-center py-2 rounded-lg text-xs font-black text-gray-400 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm">
-                        مسافرون محددون
-                    </div>
-                </label>
-            </div>
-
-            {{-- قائمة المسافرين --}}
-            <div x-show="tripId" style="display:none">
-                <p x-show="loading" class="text-xs font-bold text-gray-400 text-center py-3">جاري تحميل المسافرين...</p>
-
-                <div x-show="!loading && passengers.length === 0" class="text-xs font-bold text-gray-400 text-center py-3">
-                    لا يوجد مسافرون مؤكدون في هذه الرحلة.
-                </div>
-
-                <div x-show="!loading && passengers.length > 0 && mode === 'selected'" style="display:none"
-                    class="border border-gray-100 rounded-xl overflow-hidden">
-                    <div class="p-2 bg-gray-50 flex items-center gap-2 border-b border-gray-100">
-                        <input type="text" x-model="search" placeholder="ابحث بالاسم أو رقم المقعد..."
-                            @keydown.enter.prevent
-                            class="flex-1 bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500">
-                        <button type="button" @click="toggleAll()"
-                            class="px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg text-[11px] font-black whitespace-nowrap"
-                            x-text="allSelected ? 'إلغاء تحديد الكل' : 'تحديد الكل'"></button>
+                    <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+                        <h3 class="font-black text-gray-800">✉️ إرسال رسالة للمسافرين</h3>
+                        <button type="button" @click="showMessageModal = false"
+                            class="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
                     </div>
 
-                    <div class="max-h-56 overflow-y-auto divide-y divide-gray-50">
-                        <template x-for="p in filtered" :key="p.seat_id">
-                            <label class="flex items-center gap-3 px-3 py-2 text-xs"
-                                :class="p.has_email ? 'cursor-pointer hover:bg-gray-50' : 'opacity-50'">
-                                <input type="checkbox" :value="p.seat_id" x-model="selected" :disabled="!p.has_email"
-                                    class="w-4 h-4 rounded text-indigo-600 border-gray-300">
-                                <span class="font-bold text-gray-800 flex-1" x-text="p.name"></span>
-                                <span class="text-[10px] text-gray-400" x-show="p.owner && p.owner !== p.name" x-text="'(حجز: ' + p.owner + ')'"></span>
-                                <span class="text-[10px] text-gray-400 font-bold" x-text="'مقعد ' + p.seat"></span>
-                                <span x-show="!p.has_email"
-                                    class="text-[10px] bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md font-bold">بدون إيميل</span>
-                            </label>
-                        </template>
-                    </div>
-                </div>
-
-                {{-- المحددون يُرسلون كحقول مخفية --}}
-                <template x-if="mode === 'selected'">
+                    {{-- الرحلة --}}
                     <div>
-                        <template x-for="id in selected" :key="id">
-                            <input type="hidden" name="seat_ids[]" :value="id">
-                        </template>
+                        <label class="block text-[11px] font-black text-gray-500 mb-1">الرحلة</label>
+                        <select name="trip_id" required x-model="tripId"
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="">اختر الرحلة...</option>
+                            @foreach ($trips as $t)
+                                <option value="{{ $t->id }}">{{ $tripLabel($t) }}</option>
+                            @endforeach
+                        </select>
                     </div>
-                </template>
 
-                <p x-show="!loading && passengers.length > 0" class="text-[11px] font-black text-indigo-600 mt-2">
-                    سيتم الإرسال إلى: <span x-text="targetCount"></span> مسافر
-                    <span class="text-gray-400 font-bold">(من أصل <span x-text="passengers.length"></span>)</span>
-                </p>
-            </div>
+                    {{-- نطاق الإرسال --}}
+                    <div class="flex gap-2 bg-gray-50 p-1 rounded-xl">
+                        <label class="flex-1 cursor-pointer">
+                            <input type="radio" name="mode" value="all" x-model="mode" class="hidden peer">
+                            <div
+                                class="text-center py-2 rounded-lg text-xs font-black text-gray-400 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">
+                                كل مسافري الرحلة
+                            </div>
+                        </label>
+                        <label class="flex-1 cursor-pointer">
+                            <input type="radio" name="mode" value="selected" x-model="mode" class="hidden peer">
+                            <div
+                                class="text-center py-2 rounded-lg text-xs font-black text-gray-400 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">
+                                مسافرون محددون
+                            </div>
+                        </label>
+                    </div>
 
-            {{-- نص الرسالة --}}
-            <div>
-                <label class="block text-[11px] font-black text-gray-500 mb-1">عنوان الإيميل</label>
-                <input type="text" name="subject" required maxlength="150" placeholder="مثال: تنبيه مهم بخصوص رحلتكم"
-                    class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
-            </div>
+                    {{-- قائمة المسافرين --}}
+                    <div x-show="tripId" style="display:none">
+                        <p x-show="loading" class="text-xs font-bold text-gray-400 text-center py-3">جاري تحميل
+                            المسافرين...</p>
 
-            <div>
-                <label class="block text-[11px] font-black text-gray-500 mb-1">نص الرسالة</label>
-                <textarea name="message" rows="5" required maxlength="2000"
-                    class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
-                    placeholder="اكتب الرسالة التي تريد إرسالها..."></textarea>
-            </div>
+                        <div x-show="!loading && passengers.length === 0"
+                            class="text-xs font-bold text-gray-400 text-center py-3">
+                            لا يوجد مسافرون مؤكدون في هذه الرحلة.
+                        </div>
 
-            <div class="flex justify-end gap-3 pt-2">
-                <button type="button" @click="showMessageModal = false"
-                    class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl">إلغاء</button>
-                <button type="submit" :disabled="!tripId || targetCount === 0"
-                    class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl disabled:opacity-40 disabled:cursor-not-allowed">
-                    إرسال الرسالة
-                </button>
+                        <div x-show="!loading && passengers.length > 0 && mode === 'selected'" style="display:none"
+                            class="border border-gray-100 rounded-xl overflow-hidden">
+                            <div class="p-2 bg-gray-50 flex items-center gap-2 border-b border-gray-100">
+                                <input type="text" x-model="search" placeholder="ابحث بالاسم أو رقم المقعد..."
+                                    @keydown.enter.prevent
+                                    class="flex-1 bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500">
+                                <button type="button" @click="toggleAll()"
+                                    class="px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg text-[11px] font-black whitespace-nowrap"
+                                    x-text="allSelected ? 'إلغاء تحديد الكل' : 'تحديد الكل'"></button>
+                            </div>
+
+                            <div class="max-h-56 overflow-y-auto divide-y divide-gray-50">
+                                <template x-for="p in filtered" :key="p.seat_id">
+                                    <label class="flex items-center gap-3 px-3 py-2 text-xs"
+                                        :class="p.has_email ? 'cursor-pointer hover:bg-gray-50' : 'opacity-50'">
+                                        <input type="checkbox" :value="p.seat_id" x-model="selected"
+                                            :disabled="!p.has_email"
+                                            class="w-4 h-4 rounded text-indigo-600 border-gray-300">
+                                        <span class="font-bold text-gray-800 flex-1" x-text="p.name"></span>
+                                        <span class="text-[10px] text-gray-400" x-show="p.owner && p.owner !== p.name"
+                                            x-text="'(حجز: ' + p.owner + ')'"></span>
+                                        <span class="text-[10px] text-gray-400 font-bold"
+                                            x-text="'مقعد ' + p.seat"></span>
+                                        <span x-show="!p.has_email"
+                                            class="text-[10px] bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md font-bold">بدون
+                                            إيميل</span>
+                                    </label>
+                                </template>
+                            </div>
+                        </div>
+
+                        {{-- المحددون يُرسلون كحقول مخفية --}}
+                        <template x-if="mode === 'selected'">
+                            <div>
+                                <template x-for="id in selected" :key="id">
+                                    <input type="hidden" name="seat_ids[]" :value="id">
+                                </template>
+                            </div>
+                        </template>
+
+                        <p x-show="!loading && passengers.length > 0" class="text-[11px] font-black text-indigo-600 mt-2">
+                            سيتم الإرسال إلى: <span x-text="targetCount"></span> مسافر
+                            <span class="text-gray-400 font-bold">(من أصل <span x-text="passengers.length"></span>)</span>
+                        </p>
+                    </div>
+
+                    {{-- نص الرسالة --}}
+                    <div>
+                        <label class="block text-[11px] font-black text-gray-500 mb-1">عنوان الإيميل</label>
+                        <input type="text" name="subject" required maxlength="150"
+                            placeholder="مثال: تنبيه مهم بخصوص رحلتكم"
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-black text-gray-500 mb-1">نص الرسالة</label>
+                        <textarea name="message" rows="5" required maxlength="2000"
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+                            placeholder="اكتب الرسالة التي تريد إرسالها..."></textarea>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" @click="showMessageModal = false"
+                            class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl">إلغاء</button>
+                        <button type="submit" :disabled="!tripId || targetCount === 0"
+                            class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl disabled:opacity-40 disabled:cursor-not-allowed">
+                            إرسال الرسالة
+                        </button>
+                    </div>
+                </form>
             </div>
-        </form>
-    </div>
-</template>
+        </template>
+
         {{-- الجدول الرئيسي --}}
         <div class="bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-x-auto text-right" dir="rtl">
             <table class="w-full border-collapse min-w-[1150px]">
@@ -1033,10 +1051,18 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
                         @endphp
 
                         {{-- إعطاء لون خلفية خفيف باللون الأحمر للصف عندما تكون الحالة طلب إلغاء --}}
+                        {{--
+                            إدارة النوافذ لكل صف:
+                              modal   = النافذة الظاهرة الآن (edit | invoice | cash | action | null)
+                              mounted = النوافذ التي تم رسمها (تُرسم عند أول فتح فقط، وتُزال بعد انتهاء حركة الإغلاق)
+                              go(name) تفتح، close() تغلق، والنوافذ نفسها تُنقل إلى body عبر x-teleport
+                        --}}
                         <tr class="transition-colors {{ $booking->status === 'requestC' ? 'bg-red-50/70 hover:bg-red-100/70 border-r-4 border-r-red-500' : 'hover:bg-gray-50/30' }}"
-                            x-show="visible" x-data="{
-                                showEditModal: false,
-                                showInvoiceModal: false,
+                            x-show="visible" @keydown.escape.window="modal && close()"
+                            x-data="{
+                                modal: null,
+                                mounted: { edit: false, invoice: false, cash: false, action: false },
+                                _t: null,
                                 cashRc: null,
                                 showUnverified: false,
                                 showActions: false,
@@ -1060,6 +1086,32 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
                                         (filterStatus === 'unverified' ? this.hasUnverified : filterStatus === this.filterKey);
                                     const q = (searchQuery || '').toLowerCase();
                                     return statusOk && (!q || this.haystack.includes(q));
+                                },
+                                init() {
+                                    this.$watch('modal', (v, o) => {
+                                        if (v && !o) lockBody(1);
+                                        else if (!v && o) lockBody(-1);
+                                    });
+                                },
+                                go(name) {
+                                    clearTimeout(this._t);
+                                    this.mounted[name] = true;
+                                    this.$nextTick(() => { this.modal = name; });
+                                },
+                                close() {
+                                    this.modal = null;
+                                    clearTimeout(this._t);
+                                    this._t = setTimeout(() => {
+                                        this.mounted = { edit: false, invoice: false, cash: false, action: false };
+                                        this.cashRc = null;
+                                    }, 300);
+                                },
+                                openAction(type) {
+                                    this.actionModal = type;
+                                    this.actionMsg = '';
+                                    this.customerLink = '';
+                                    this.showActions = false;
+                                    this.go('action');
                                 }
                             }">
 
@@ -1301,7 +1353,7 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
                             {{-- أزرار التحكم + النوافذ --}}
                             <td class="p-4 text-center">
                                 <div class="flex justify-center items-center gap-2">
-                                    <button type="button" @click="showEditModal = true" title="تعديل الحجز"
+                                    <button type="button" @click="go('edit')" title="تعديل الحجز"
                                         class="p-2 text-blue-600 bg-blue-50 hover:bg-blue-600 hover:text-white rounded-xl transition shadow-sm">
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1309,8 +1361,7 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
                                         </svg>
                                     </button>
 
-                                    <button type="button" @click="showInvoiceModal = true"
-                                        title="فاتورة / سند قبض / طباعة"
+                                    <button type="button" @click="go('invoice')" title="فاتورة / سند قبض / طباعة"
                                         class="p-2 bg-white border border-gray-200 text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-xl transition">🖨️</button>
 
                                     <form action="{{ route('agency.bookings.cancel', $booking->id) }}" method="POST"
@@ -1337,363 +1388,378 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
                                         :style="'top:' + menuTop + 'px;left:' + menuLeft + 'px'" style="display:none"
                                         class="fixed z-[60] w-52 bg-white border border-gray-100 rounded-xl shadow-xl text-right text-xs font-bold overflow-hidden divide-y divide-gray-50">
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
-                                            @click="actionModal='invoice'; showActions=false">🧾 إصدار / طباعة
-                                            فاتورة</button>
+                                            @click="openAction('invoice')">🧾 إصدار / طباعة فاتورة</button>
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
-                                            @click="actionModal='sms'; showActions=false">💬 إرسال SMS</button>
+                                            @click="openAction('sms')">💬 إرسال SMS</button>
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
-                                            @click="actionModal='whatsapp'; showActions=false">🟢 مشاركة واتساب</button>
+                                            @click="openAction('whatsapp')">🟢 مشاركة واتساب</button>
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
-                                            @click="actionModal='link'; showActions=false">🔗 رابط الزبون</button>
+                                            @click="openAction('link')">🔗 رابط الزبون</button>
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
-                                            @click="actionModal='credit'; showActions=false">💰 إضافة رصيد</button>
+                                            @click="openAction('credit')">💰 إضافة رصيد</button>
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
-                                            @click="actionModal='points'; showActions=false">⭐ صرف نقاط</button>
+                                            @click="openAction('points')">⭐ صرف نقاط</button>
                                     </div>
                                 </div>
 
-                                {{-- نافذة الإجراءات (فاتورة / SMS / واتساب / رابط / رصيد / نقاط) --}}
-                                <template x-if="actionModal">
-                                    <div class="fixed inset-0 z-[70] bg-slate-900/50 flex items-center justify-center p-4"
-                                        @click.self="actionModal=null">
-                                        <div class="bg-white rounded-2xl p-5 w-full max-w-md text-right space-y-3"
-                                            @click.stop>
-                                            <h4 class="font-black text-sm"
-                                                x-text="{
-                                                    invoice: 'إصدار الفاتورة',
-                                                    sms: 'إرسال SMS',
-                                                    whatsapp: 'مشاركة واتساب',
-                                                    link: 'رابط الزبون',
-                                                    credit: 'إضافة رصيد للوكالة',
-                                                    points: 'صرف نقاط'
-                                                }[actionModal]">
-                                            </h4>
-                                            <p class="text-xs text-slate-500">{{ $booking->customer_name }} —
-                                                {{ $booking->customer_phone }}</p>
-                                            <p class="text-xs text-rose-600" x-text="actionMsg"></p>
-                                            <template x-if="actionModal==='sms'">
-                                                <textarea x-model="smsBody" class="w-full border rounded-xl p-2 text-xs" rows="3" placeholder="نص الرسالة"></textarea>
-                                            </template>
-                                            <template x-if="actionModal==='whatsapp'">
-                                                <textarea x-model="waBody" class="w-full border rounded-xl p-2 text-xs" rows="3"
-                                                    placeholder="تفاصيل الحجز + رابط الزبون"></textarea>
-                                            </template>
-                                            <template x-if="actionModal==='credit'">
-                                                <input type="number" min="0.01" step="0.01"
-                                                    x-model.number="creditAmount"
-                                                    class="w-full border rounded-xl p-2 text-xs" placeholder="المبلغ">
-                                            </template>
-                                            <template x-if="actionModal==='points'">
-                                                <input type="number" min="1" x-model.number="pointsAmount"
-                                                    class="w-full border rounded-xl p-2 text-xs" placeholder="عدد النقاط">
-                                            </template>
-                                            <p x-show="customerLink" class="text-[10px] break-all bg-slate-50 p-2 rounded"
-                                                x-text="customerLink"></p>
-                                            <div class="flex gap-2">
-                                                <button type="button" :disabled="actionBusy"
-                                                    class="flex-1 py-2 bg-indigo-600 text-white rounded-xl text-xs font-black disabled:opacity-50"
-                                                    @click="runBookingAction({{ $booking->id }}, @js($booking->customer_phone), @js($booking->customer_name), $event)">تنفيذ</button>
-                                                <button type="button"
-                                                    class="px-4 py-2 bg-slate-100 rounded-xl text-xs font-black"
-                                                    @click="actionModal=null">إغلاق</button>
+                                {{-- ===================== نافذة الإجراءات (فاتورة / SMS / واتساب / رابط / رصيد / نقاط) ===================== --}}
+                                <template x-teleport="body">
+                                    <div x-show="modal === 'action'" x-transition.opacity.duration.200ms
+                                        style="display:none"
+                                        class="fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overscroll-contain"
+                                        dir="rtl" @click.self="close()">
+                                        <template x-if="mounted.action">
+                                            <div class="modal-pop bg-white rounded-2xl p-5 w-full max-w-md text-right space-y-3 shadow-2xl"
+                                                @click.stop>
+                                                <h4 class="font-black text-sm"
+                                                    x-text="{
+                                                        invoice: 'إصدار الفاتورة',
+                                                        sms: 'إرسال SMS',
+                                                        whatsapp: 'مشاركة واتساب',
+                                                        link: 'رابط الزبون',
+                                                        credit: 'إضافة رصيد للوكالة',
+                                                        points: 'صرف نقاط'
+                                                    }[actionModal]">
+                                                </h4>
+                                                <p class="text-xs text-slate-500">{{ $booking->customer_name }} —
+                                                    {{ $booking->customer_phone }}</p>
+                                                <p class="text-xs text-rose-600" x-text="actionMsg"></p>
+                                                <template x-if="actionModal==='sms'">
+                                                    <textarea x-model="smsBody" class="w-full border rounded-xl p-2 text-xs" rows="3" placeholder="نص الرسالة"></textarea>
+                                                </template>
+                                                <template x-if="actionModal==='whatsapp'">
+                                                    <textarea x-model="waBody" class="w-full border rounded-xl p-2 text-xs" rows="3"
+                                                        placeholder="تفاصيل الحجز + رابط الزبون"></textarea>
+                                                </template>
+                                                <template x-if="actionModal==='credit'">
+                                                    <input type="number" min="0.01" step="0.01"
+                                                        x-model.number="creditAmount"
+                                                        class="w-full border rounded-xl p-2 text-xs" placeholder="المبلغ">
+                                                </template>
+                                                <template x-if="actionModal==='points'">
+                                                    <input type="number" min="1" x-model.number="pointsAmount"
+                                                        class="w-full border rounded-xl p-2 text-xs"
+                                                        placeholder="عدد النقاط">
+                                                </template>
+                                                <p x-show="customerLink"
+                                                    class="text-[10px] break-all bg-slate-50 p-2 rounded"
+                                                    x-text="customerLink"></p>
+                                                <div class="flex gap-2">
+                                                    <button type="button" :disabled="actionBusy"
+                                                        class="flex-1 py-2 bg-indigo-600 text-white rounded-xl text-xs font-black disabled:opacity-50"
+                                                        @click="runBookingAction($data, {{ $booking->id }}, @js($booking->customer_phone), @js($booking->customer_name))">تنفيذ</button>
+                                                    <button type="button"
+                                                        class="px-4 py-2 bg-slate-100 rounded-xl text-xs font-black"
+                                                        @click="close()">إغلاق</button>
+                                                </div>
                                             </div>
-                                        </div>
+                                        </template>
                                     </div>
                                 </template>
 
                                 {{-- ===================== نافذة الفاتورة ===================== --}}
-                                <template x-if="showInvoiceModal">
-                                    <div @keydown.escape.window="showInvoiceModal = false"
-                                        @click.self="showInvoiceModal = false"
-                                        class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm overflow-y-auto p-4 text-right"
+                                <template x-teleport="body">
+                                    <div x-show="modal === 'invoice'" x-transition.opacity.duration.200ms
+                                        style="display:none" @click.self="close()"
+                                        class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm overflow-y-auto overscroll-contain p-4 text-right"
                                         dir="rtl">
-                                        <div class="max-w-4xl mx-auto">
-                                            <div class="flex justify-between items-center mb-3 gap-3">
-                                                <h3 class="text-white font-black text-sm">فاتورة رقم
-                                                    R{{ $booking->id }}</h3>
-                                                <div class="flex gap-2">
-                                                    <button type="button"
-                                                        onclick="printReceipt('receipt-{{ $booking->id }}')"
-                                                        class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl shadow-md">
-                                                        🖨️ طباعة
-                                                    </button>
-                                                    <button type="button" @click="showInvoiceModal = false"
-                                                        class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">
-                                                        إغلاق ✕
-                                                    </button>
+                                        <template x-if="mounted.invoice">
+                                            <div class="modal-pop max-w-4xl mx-auto" @click.self="close()">
+                                                <div class="flex justify-between items-center mb-3 gap-3">
+                                                    <h3 class="text-white font-black text-sm">فاتورة رقم
+                                                        R{{ $booking->id }}</h3>
+                                                    <div class="flex gap-2">
+                                                        <button type="button"
+                                                            onclick="printReceipt('receipt-{{ $booking->id }}')"
+                                                            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl shadow-md">
+                                                            🖨️ طباعة
+                                                        </button>
+                                                        <button type="button" @click="close()"
+                                                            class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">
+                                                            إغلاق ✕
+                                                        </button>
+                                                    </div>
                                                 </div>
-                                            </div>
 
-                                            <div class="rc" id="receipt-{{ $booking->id }}">
-                                                {{-- رأس السند --}}
-                                                <table class="rc-head">
-                                                    <tr>
-                                                        <td class="rc-head-contact">
-                                                            @if (!empty($agencyObj?->phone))
-                                                                <div>أرقام التواصل: <span
-                                                                        dir="ltr">{{ $agencyObj->phone }}</span>
-                                                                </div>
-                                                            @endif
-                                                            @if (!empty($agencyObj?->email))
-                                                                <div dir="ltr">{{ $agencyObj->email }}</div>
-                                                            @endif
-                                                            @if (!empty($agencyObj?->address))
-                                                                <div>{{ $agencyObj->address }}</div>
-                                                            @endif
-                                                        </td>
-                                                        <td class="rc-head-agency">
-                                                            @if ($agencyLogo)
-                                                                <img src="{{ $agencyLogo }}" alt=""
-                                                                    class="rc-logo">
-                                                            @endif
-                                                            <div class="rc-agency-name">
-                                                                {{ $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر') }}
-                                                            </div>
-                                                            @if (!empty($agencyObj?->commercial_register))
-                                                                <div class="rc-small">السجل التجاري:
-                                                                    {{ $agencyObj->commercial_register }}</div>
-                                                            @endif
-                                                        </td>
-                                                    </tr>
-                                                </table>
-
-                                                <div class="rc-title">الفاتورة</div>
-
-                                                <table class="rc-meta">
-                                                    <tr>
-                                                        <td style="text-align:right">
-                                                            رقم الفاتورة <b>R{{ $booking->id }}</b>
-                                                        </td>
-                                                        <td style="text-align:center">أنشئ بواسطة المدير</td>
-                                                        <td style="text-align:left">
-                                                            تاريخ الإنشاء
-                                                            <b>{{ $booking->created_at?->format('d/m/Y') }}</b>
-                                                            @if ($hijri($booking->created_at))
-                                                                <br>{{ $hijri($booking->created_at) }}
-                                                            @endif
-                                                        </td>
-                                                    </tr>
-                                                </table>
-
-                                                {{-- بيانات العميل والرحلة --}}
-                                                <table>
-                                                    <tr>
-                                                        <th style="width:14%">السيد/السيدة</th>
-                                                        <td colspan="3">{{ $booking->customer_name }}</td>
-                                                        <th style="width:12%">الهاتف</th>
-                                                        <td colspan="2" dir="ltr">
-                                                            {{ $booking->customer_phone ?: '-' }}</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <th colspan="2">وذلك عن الرحلة</th>
-                                                        <th>المدينة</th>
-                                                        <th>الفندق</th>
-                                                        <th>الوجبات</th>
-                                                        <th>شركة الطيران</th>
-                                                        <th>الترانزيت</th>
-                                                    </tr>
-                                                    <tr>
-                                                        <td colspan="2">{{ $trip->title ?? '-' }}</td>
-                                                        <td>{{ $trip->to_city ?? ($trip->destination ?? '-') }}</td>
-                                                        <td>{{ $trip->hotel_name ?? ($trip->hotel ?? '-') }}</td>
-                                                        <td>{{ $mealText }}</td>
-                                                        <td>{{ $trip->airline ?? ($trip->airline_name ?? '-') }}</td>
-                                                        <td>{{ $trip->transit ?? '-' }}</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <th colspan="2">تاريخ السفر</th>
-                                                        <th>وقت السفر</th>
-                                                        <th>تاريخ الرجوع</th>
-                                                        <th>وقت الرجوع</th>
-                                                        <th>عدد الأيام</th>
-                                                        <th>الليالي</th>
-                                                    </tr>
-                                                    <tr>
-                                                        <td colspan="2">{{ $dep?->format('Y-m-d') ?? '-' }}</td>
-                                                        <td>{{ $timeOf($dep) }}</td>
-                                                        <td>{{ $ret?->format('Y-m-d') ?? '-' }}</td>
-                                                        <td>{{ $timeOf($ret) }}</td>
-                                                        <td>{{ $tripDays ?? '-' }}</td>
-                                                        <td>{{ $tripNights ?? '-' }}</td>
-                                                    </tr>
-                                                    @if (!empty($trip->description))
+                                                <div class="rc" id="receipt-{{ $booking->id }}">
+                                                    {{-- رأس السند --}}
+                                                    <table class="rc-head">
                                                         <tr>
-                                                            <td colspan="7">
-                                                                {{ \Illuminate\Support\Str::limit(strip_tags($trip->description), 220) }}
+                                                            <td class="rc-head-contact">
+                                                                @if (!empty($agencyObj?->phone))
+                                                                    <div>أرقام التواصل: <span
+                                                                            dir="ltr">{{ $agencyObj->phone }}</span>
+                                                                    </div>
+                                                                @endif
+                                                                @if (!empty($agencyObj?->email))
+                                                                    <div dir="ltr">{{ $agencyObj->email }}</div>
+                                                                @endif
+                                                                @if (!empty($agencyObj?->address))
+                                                                    <div>{{ $agencyObj->address }}</div>
+                                                                @endif
+                                                            </td>
+                                                            <td class="rc-head-agency">
+                                                                @if ($agencyLogo)
+                                                                    <img src="{{ $agencyLogo }}" alt=""
+                                                                        class="rc-logo">
+                                                                @endif
+                                                                <div class="rc-agency-name">
+                                                                    {{ $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر') }}
+                                                                </div>
+                                                                @if (!empty($agencyObj?->commercial_register))
+                                                                    <div class="rc-small">السجل التجاري:
+                                                                        {{ $agencyObj->commercial_register }}</div>
+                                                                @endif
                                                             </td>
                                                         </tr>
-                                                    @endif
-                                                    <tr>
-                                                        <th colspan="2">عدد المسافرين</th>
-                                                        <th>عدد الرجال</th>
-                                                        <th>عدد النساء</th>
-                                                        <th>عدد المقاعد</th>
-                                                        <th>عدد الأسرة</th>
-                                                        <th>نوع الغرف</th>
-                                                    </tr>
-                                                    <tr>
-                                                        <td colspan="2">{{ $mainPassengers }}</td>
-                                                        <td>{{ $menCount ?: '-' }}</td>
-                                                        <td>{{ $womenCount ?: '-' }}</td>
-                                                        <td>{{ $booking->bookingSeats->count() }}</td>
-                                                        <td>{{ $mainPassengers }}</td>
-                                                        <td>{{ $hasSharedSeat ? 'مشتركة' : 'خاصة' }}</td>
-                                                    </tr>
-                                                </table>
+                                                    </table>
 
-                                                {{-- المسافرون والأسعار --}}
-                                                <table>
-                                                    <tr>
-                                                        <th style="width:5%">#</th>
-                                                        <th style="width:22%">الاسم</th>
-                                                        <th style="width:16%">الهوية / Passport</th>
-                                                        <th style="width:12%">الميلاد</th>
-                                                        <th style="width:7%">العمر</th>
-                                                        <th>طلبات أخرى</th>
-                                                        <th style="width:14%">السعر</th>
-                                                    </tr>
-                                                    @foreach ($booking->bookingSeats as $i => $seat)
-                                                        @php
-                                                            $line = $seatLines[$i] ?? [
-                                                                'base' => 0,
-                                                                'room' => 0,
-                                                                'extras' => [],
-                                                            ];
-                                                            $nid = trim(
-                                                                (string) ($seat->passenger_passport ??
-                                                                    $seat->passenger_national_id),
-                                                            );
-                                                            $nid =
-                                                                $nid === '' ||
-                                                                $nid === '0000000000' ||
-                                                                str_starts_with($nid, '99000000')
-                                                                    ? '-'
-                                                                    : $nid;
-                                                            $birthRaw =
-                                                                $seat->passenger_birthdate ??
-                                                                ($seat->passenger_birth_date ??
-                                                                    ($seat->date_of_birth ?? null));
-                                                            $birth = $birthRaw
-                                                                ? \Carbon\Carbon::parse($birthRaw)
-                                                                : null;
-                                                            $extrasTxt = $line['extras'];
-                                                            if (($seatsData[$i]['room_type'] ?? '') === 'additional') {
-                                                                array_unshift($extrasTxt, 'مقعد إضافي');
-                                                            } elseif (!empty($seatsData[$i]['is_shared'])) {
-                                                                array_unshift($extrasTxt, 'غرفة مشتركة');
-                                                            }
-                                                        @endphp
+                                                    <div class="rc-title">الفاتورة</div>
+
+                                                    <table class="rc-meta">
                                                         <tr>
-                                                            <td>{{ $loop->iteration }}</td>
-                                                            <td>{{ $seat->passenger_name }}</td>
-                                                            <td dir="ltr">{{ $nid }}</td>
-                                                            <td>{{ $birth?->format('Y-m-d') ?? '' }}</td>
-                                                            <td>{{ $birth?->age ?? '' }}</td>
-                                                            <td>{{ implode(' ، ', $extrasTxt) }}</td>
-                                                            <td>{{ number_format($line['base'] + $line['room'], 2) }}
-                                                                ريال</td>
+                                                            <td style="text-align:right">
+                                                                رقم الفاتورة <b>R{{ $booking->id }}</b>
+                                                            </td>
+                                                            <td style="text-align:center">أنشئ بواسطة المدير</td>
+                                                            <td style="text-align:left">
+                                                                تاريخ الإنشاء
+                                                                <b>{{ $booking->created_at?->format('d/m/Y') }}</b>
+                                                                @if ($hijri($booking->created_at))
+                                                                    <br>{{ $hijri($booking->created_at) }}
+                                                                @endif
+                                                            </td>
                                                         </tr>
-                                                    @endforeach
-                                                    <tr>
-                                                        <td colspan="5" class="rc-empty"></td>
-                                                        <th>المبلغ بدون ضريبة</th>
-                                                        <td>{{ number_format($grossTotal, 2) }} ريال</td>
-                                                    </tr>
-                                                    @if ($extraPaidTotal > 0)
+                                                    </table>
+
+                                                    {{-- بيانات العميل والرحلة --}}
+                                                    <table>
+                                                        <tr>
+                                                            <th style="width:14%">السيد/السيدة</th>
+                                                            <td colspan="3">{{ $booking->customer_name }}</td>
+                                                            <th style="width:12%">الهاتف</th>
+                                                            <td colspan="2" dir="ltr">
+                                                                {{ $booking->customer_phone ?: '-' }}</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <th colspan="2">وذلك عن الرحلة</th>
+                                                            <th>المدينة</th>
+                                                            <th>الفندق</th>
+                                                            <th>الوجبات</th>
+                                                            <th>شركة الطيران</th>
+                                                            <th>الترانزيت</th>
+                                                        </tr>
+                                                        <tr>
+                                                            <td colspan="2">{{ $trip->title ?? '-' }}</td>
+                                                            <td>{{ $trip->to_city ?? ($trip->destination ?? '-') }}
+                                                            </td>
+                                                            <td>{{ $trip->hotel_name ?? ($trip->hotel ?? '-') }}</td>
+                                                            <td>{{ $mealText }}</td>
+                                                            <td>{{ $trip->airline ?? ($trip->airline_name ?? '-') }}
+                                                            </td>
+                                                            <td>{{ $trip->transit ?? '-' }}</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <th colspan="2">تاريخ السفر</th>
+                                                            <th>وقت السفر</th>
+                                                            <th>تاريخ الرجوع</th>
+                                                            <th>وقت الرجوع</th>
+                                                            <th>عدد الأيام</th>
+                                                            <th>الليالي</th>
+                                                        </tr>
+                                                        <tr>
+                                                            <td colspan="2">{{ $dep?->format('Y-m-d') ?? '-' }}</td>
+                                                            <td>{{ $timeOf($dep) }}</td>
+                                                            <td>{{ $ret?->format('Y-m-d') ?? '-' }}</td>
+                                                            <td>{{ $timeOf($ret) }}</td>
+                                                            <td>{{ $tripDays ?? '-' }}</td>
+                                                            <td>{{ $tripNights ?? '-' }}</td>
+                                                        </tr>
+                                                        @if (!empty($trip->description))
+                                                            <tr>
+                                                                <td colspan="7">
+                                                                    {{ \Illuminate\Support\Str::limit(strip_tags($trip->description), 220) }}
+                                                                </td>
+                                                            </tr>
+                                                        @endif
+                                                        <tr>
+                                                            <th colspan="2">عدد المسافرين</th>
+                                                            <th>عدد الرجال</th>
+                                                            <th>عدد النساء</th>
+                                                            <th>عدد المقاعد</th>
+                                                            <th>عدد الأسرة</th>
+                                                            <th>نوع الغرف</th>
+                                                        </tr>
+                                                        <tr>
+                                                            <td colspan="2">{{ $mainPassengers }}</td>
+                                                            <td>{{ $menCount ?: '-' }}</td>
+                                                            <td>{{ $womenCount ?: '-' }}</td>
+                                                            <td>{{ $booking->bookingSeats->count() }}</td>
+                                                            <td>{{ $mainPassengers }}</td>
+                                                            <td>{{ $hasSharedSeat ? 'مشتركة' : 'خاصة' }}</td>
+                                                        </tr>
+                                                    </table>
+
+                                                    {{-- المسافرون والأسعار --}}
+                                                    <table>
+                                                        <tr>
+                                                            <th style="width:5%">#</th>
+                                                            <th style="width:22%">الاسم</th>
+                                                            <th style="width:16%">الهوية / Passport</th>
+                                                            <th style="width:12%">الميلاد</th>
+                                                            <th style="width:7%">العمر</th>
+                                                            <th>طلبات أخرى</th>
+                                                            <th style="width:14%">السعر</th>
+                                                        </tr>
+                                                        @foreach ($booking->bookingSeats as $i => $seat)
+                                                            @php
+                                                                $line = $seatLines[$i] ?? [
+                                                                    'base' => 0,
+                                                                    'room' => 0,
+                                                                    'extras' => [],
+                                                                ];
+                                                                $nid = trim(
+                                                                    (string) ($seat->passenger_passport ??
+                                                                        $seat->passenger_national_id),
+                                                                );
+                                                                $nid =
+                                                                    $nid === '' ||
+                                                                    $nid === '0000000000' ||
+                                                                    str_starts_with($nid, '99000000')
+                                                                        ? '-'
+                                                                        : $nid;
+                                                                $birthRaw =
+                                                                    $seat->passenger_birthdate ??
+                                                                    ($seat->passenger_birth_date ??
+                                                                        ($seat->date_of_birth ?? null));
+                                                                $birth = $birthRaw
+                                                                    ? \Carbon\Carbon::parse($birthRaw)
+                                                                    : null;
+                                                                $extrasTxt = $line['extras'];
+                                                                if (
+                                                                    ($seatsData[$i]['room_type'] ?? '') ===
+                                                                    'additional'
+                                                                ) {
+                                                                    array_unshift($extrasTxt, 'مقعد إضافي');
+                                                                } elseif (!empty($seatsData[$i]['is_shared'])) {
+                                                                    array_unshift($extrasTxt, 'غرفة مشتركة');
+                                                                }
+                                                            @endphp
+                                                            <tr>
+                                                                <td>{{ $loop->iteration }}</td>
+                                                                <td>{{ $seat->passenger_name }}</td>
+                                                                <td dir="ltr">{{ $nid }}</td>
+                                                                <td>{{ $birth?->format('Y-m-d') ?? '' }}</td>
+                                                                <td>{{ $birth?->age ?? '' }}</td>
+                                                                <td>{{ implode(' ، ', $extrasTxt) }}</td>
+                                                                <td>{{ number_format($line['base'] + $line['room'], 2) }}
+                                                                    ريال</td>
+                                                            </tr>
+                                                        @endforeach
                                                         <tr>
                                                             <td colspan="5" class="rc-empty"></td>
-                                                            <th>مدفوعات إضافية</th>
-                                                            <td>{{ number_format($extraPaidTotal, 2) }} ريال</td>
+                                                            <th>المبلغ بدون ضريبة</th>
+                                                            <td>{{ number_format($grossTotal, 2) }} ريال</td>
                                                         </tr>
-                                                    @endif
-                                                    <tr>
-                                                        <td colspan="5" class="rc-empty"></td>
-                                                        <th>VAT (Z0)</th>
-                                                        <td>{{ number_format($vatAmount, 2) }} ريال</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td colspan="5" class="rc-empty"></td>
-                                                        <th>المبلغ شامل الضريبة</th>
-                                                        <td><b>{{ number_format($totalWithVat, 2) }} ريال</b></td>
-                                                    </tr>
-                                                </table>
-
-                                                {{-- الأرصدة --}}
-                                                <table>
-                                                    <tr>
-                                                        <th colspan="7" style="background:#777;color:#fff">الأرصدة</th>
-                                                    </tr>
-                                                    <tr>
-                                                        <th style="width:8%">ID</th>
-                                                        <th style="width:13%">أنشئ بواسطة</th>
-                                                        <th style="width:16%">تاريخ الإنشاء</th>
-                                                        <th>الملاحظات</th>
-                                                        <th style="width:12%">طريقة الدفع</th>
-                                                        <th style="width:14%">المبلغ</th>
-                                                        <th style="width:11%" class="no-print">سند القبض</th>
-                                                    </tr>
-                                                    @forelse ($paymentRows as $k => $pr)
+                                                        @if ($extraPaidTotal > 0)
+                                                            <tr>
+                                                                <td colspan="5" class="rc-empty"></td>
+                                                                <th>مدفوعات إضافية</th>
+                                                                <td>{{ number_format($extraPaidTotal, 2) }} ريال</td>
+                                                            </tr>
+                                                        @endif
                                                         <tr>
-                                                            <td>{{ $pr['id'] }}</td>
-                                                            <td>{{ $pr['by'] }}</td>
-                                                            <td>
-                                                                {{ $pr['date'] ? \Carbon\Carbon::parse($pr['date'])->format('Y-m-d') : '' }}
-                                                                @if ($pr['date'] && $hijri($pr['date']))
-                                                                    <br><span
-                                                                        class="rc-small">{{ $hijri($pr['date']) }}</span>
-                                                                @endif
-                                                            </td>
-                                                            <td>{{ $pr['notes'] }}</td>
-                                                            <td>{{ $pr['method'] }}</td>
-                                                            <td>{{ number_format($pr['amount'], 2) }} ريال</td>
-                                                            <td class="no-print">
-                                                                @if ($pr['is_cash'])
-                                                                    <button type="button"
-                                                                        @click="showInvoiceModal = false; cashRc = {{ $k }}"
-                                                                        class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black rounded-lg">
-                                                                        🖨️ سند قبض
-                                                                    </button>
-                                                                @else
-                                                                    <span class="rc-small">-</span>
-                                                                @endif
-                                                            </td>
+                                                            <td colspan="5" class="rc-empty"></td>
+                                                            <th>VAT (Z0)</th>
+                                                            <td>{{ number_format($vatAmount, 2) }} ريال</td>
                                                         </tr>
-                                                    @empty
                                                         <tr>
-                                                            <td colspan="7" class="rc-small">لا توجد دفعات مسجلة بعد.
-                                                            </td>
+                                                            <td colspan="5" class="rc-empty"></td>
+                                                            <th>المبلغ شامل الضريبة</th>
+                                                            <td><b>{{ number_format($totalWithVat, 2) }} ريال</b></td>
                                                         </tr>
-                                                    @endforelse
-                                                    <tr>
-                                                        <td colspan="4" class="rc-empty"></td>
-                                                        <th>المبلغ المدفوع</th>
-                                                        <td>{{ number_format($paidAmount, 2) }} ريال</td>
-                                                        <td class="rc-empty no-print"></td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td colspan="4" class="rc-empty"></td>
-                                                        <th>المبلغ شامل الضريبة</th>
-                                                        <td>{{ number_format($totalWithVat, 2) }} ريال</td>
-                                                        <td class="rc-empty no-print"></td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td colspan="4" class="rc-empty"></td>
-                                                        <th>المتبقي</th>
-                                                        <td><b>{{ number_format($remainingAmount, 2) }} ريال</b></td>
-                                                        <td class="rc-empty no-print"></td>
-                                                    </tr>
-                                                </table>
+                                                    </table>
 
-                                                <div class="rc-notes">
-                                                    <div class="rc-notes-title">ملاحظات هامة :</div>
-                                                    <ul>
-                                                        @foreach ($receiptNotes as $note)
-                                                            <li>{{ $note }}</li>
-                                                        @endforeach
-                                                    </ul>
+                                                    {{-- الأرصدة --}}
+                                                    <table>
+                                                        <tr>
+                                                            <th colspan="7" style="background:#777;color:#fff">
+                                                                الأرصدة</th>
+                                                        </tr>
+                                                        <tr>
+                                                            <th style="width:8%">ID</th>
+                                                            <th style="width:13%">أنشئ بواسطة</th>
+                                                            <th style="width:16%">تاريخ الإنشاء</th>
+                                                            <th>الملاحظات</th>
+                                                            <th style="width:12%">طريقة الدفع</th>
+                                                            <th style="width:14%">المبلغ</th>
+                                                            <th style="width:11%" class="no-print">سند القبض</th>
+                                                        </tr>
+                                                        @forelse ($paymentRows as $k => $pr)
+                                                            <tr>
+                                                                <td>{{ $pr['id'] }}</td>
+                                                                <td>{{ $pr['by'] }}</td>
+                                                                <td>
+                                                                    {{ $pr['date'] ? \Carbon\Carbon::parse($pr['date'])->format('Y-m-d') : '' }}
+                                                                    @if ($pr['date'] && $hijri($pr['date']))
+                                                                        <br><span
+                                                                            class="rc-small">{{ $hijri($pr['date']) }}</span>
+                                                                    @endif
+                                                                </td>
+                                                                <td>{{ $pr['notes'] }}</td>
+                                                                <td>{{ $pr['method'] }}</td>
+                                                                <td>{{ number_format($pr['amount'], 2) }} ريال</td>
+                                                                <td class="no-print">
+                                                                    @if ($pr['is_cash'])
+                                                                        <button type="button"
+                                                                            @click="cashRc = {{ $k }}; go('cash')"
+                                                                            class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black rounded-lg">
+                                                                            🖨️ سند قبض
+                                                                        </button>
+                                                                    @else
+                                                                        <span class="rc-small">-</span>
+                                                                    @endif
+                                                                </td>
+                                                            </tr>
+                                                        @empty
+                                                            <tr>
+                                                                <td colspan="7" class="rc-small">لا توجد دفعات
+                                                                    مسجلة بعد.
+                                                                </td>
+                                                            </tr>
+                                                        @endforelse
+                                                        <tr>
+                                                            <td colspan="4" class="rc-empty"></td>
+                                                            <th>المبلغ المدفوع</th>
+                                                            <td>{{ number_format($paidAmount, 2) }} ريال</td>
+                                                            <td class="rc-empty no-print"></td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td colspan="4" class="rc-empty"></td>
+                                                            <th>المبلغ شامل الضريبة</th>
+                                                            <td>{{ number_format($totalWithVat, 2) }} ريال</td>
+                                                            <td class="rc-empty no-print"></td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td colspan="4" class="rc-empty"></td>
+                                                            <th>المتبقي</th>
+                                                            <td><b>{{ number_format($remainingAmount, 2) }} ريال</b>
+                                                            </td>
+                                                            <td class="rc-empty no-print"></td>
+                                                        </tr>
+                                                    </table>
+
+                                                    <div class="rc-notes">
+                                                        <div class="rc-notes-title">ملاحظات هامة :</div>
+                                                        <ul>
+                                                            @foreach ($receiptNotes as $note)
+                                                                <li>{{ $note }}</li>
+                                                            @endforeach
+                                                        </ul>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
+                                        </template>
                                     </div>
                                 </template>
                                 {{-- =================== نهاية نافذة الفاتورة =================== --}}
@@ -1704,868 +1770,912 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
                                         @php
                                             $prDate = $pr['date'] ? \Carbon\Carbon::parse($pr['date']) : null;
                                         @endphp
-                                        <template x-if="cashRc === {{ $k }}">
-                                            <div @keydown.escape.window="cashRc = null" @click.self="cashRc = null"
-                                                class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm overflow-y-auto p-4 text-right"
+                                        <template x-teleport="body">
+                                            <div x-show="modal === 'cash' && cashRc === {{ $k }}"
+                                                x-transition.opacity.duration.200ms style="display:none"
+                                                @click.self="close()"
+                                                class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm overflow-y-auto overscroll-contain p-4 text-right"
                                                 dir="rtl">
-                                                <div class="max-w-4xl mx-auto">
-                                                    <div class="flex justify-between items-center mb-3 gap-3">
-                                                        <h3 class="text-white font-black text-sm">سند قبض رقم
-                                                            {{ $pr['id'] }}</h3>
-                                                        <div class="flex gap-2">
-                                                            <button type="button"
-                                                                onclick="printReceipt('cash-receipt-{{ $booking->id }}-{{ $k }}')"
-                                                                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl shadow-md">
-                                                                🖨️ طباعة
-                                                            </button>
-                                                            <button type="button"
-                                                                @click="cashRc = null; showInvoiceModal = true"
-                                                                class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">
-                                                                ← الفاتورة
-                                                            </button>
-                                                            <button type="button" @click="cashRc = null"
-                                                                class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">
-                                                                إغلاق ✕
-                                                            </button>
+                                                <template x-if="mounted.cash && cashRc === {{ $k }}">
+                                                    <div class="modal-pop max-w-4xl mx-auto" @click.self="close()">
+                                                        <div class="flex justify-between items-center mb-3 gap-3">
+                                                            <h3 class="text-white font-black text-sm">سند قبض رقم
+                                                                {{ $pr['id'] }}</h3>
+                                                            <div class="flex gap-2">
+                                                                <button type="button"
+                                                                    onclick="printReceipt('cash-receipt-{{ $booking->id }}-{{ $k }}')"
+                                                                    class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl shadow-md">
+                                                                    🖨️ طباعة
+                                                                </button>
+                                                                <button type="button" @click="go('invoice')"
+                                                                    class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">
+                                                                    ← الفاتورة
+                                                                </button>
+                                                                <button type="button" @click="close()"
+                                                                    class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">
+                                                                    إغلاق ✕
+                                                                </button>
+                                                            </div>
                                                         </div>
-                                                    </div>
 
-                                                    <div class="rc"
-                                                        id="cash-receipt-{{ $booking->id }}-{{ $k }}">
-                                                        {{-- رأس السند --}}
-                                                        <table class="rc-head">
-                                                            <tr>
-                                                                <td class="rc-head-contact">
-                                                                    @if (!empty($agencyObj?->phone))
-                                                                        <div>أرقام التواصل: <span
-                                                                                dir="ltr">{{ $agencyObj->phone }}</span>
+                                                        <div class="rc"
+                                                            id="cash-receipt-{{ $booking->id }}-{{ $k }}">
+                                                            {{-- رأس السند --}}
+                                                            <table class="rc-head">
+                                                                <tr>
+                                                                    <td class="rc-head-contact">
+                                                                        @if (!empty($agencyObj?->phone))
+                                                                            <div>أرقام التواصل: <span
+                                                                                    dir="ltr">{{ $agencyObj->phone }}</span>
+                                                                            </div>
+                                                                        @endif
+                                                                        @if (!empty($agencyObj?->email))
+                                                                            <div dir="ltr">{{ $agencyObj->email }}
+                                                                            </div>
+                                                                        @endif
+                                                                        @if (!empty($agencyObj?->address))
+                                                                            <div>{{ $agencyObj->address }}</div>
+                                                                        @endif
+                                                                    </td>
+                                                                    <td class="rc-head-agency">
+                                                                        @if ($agencyLogo)
+                                                                            <img src="{{ $agencyLogo }}"
+                                                                                alt="" class="rc-logo">
+                                                                        @endif
+                                                                        <div class="rc-agency-name">
+                                                                            {{ $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر') }}
                                                                         </div>
-                                                                    @endif
-                                                                    @if (!empty($agencyObj?->email))
-                                                                        <div dir="ltr">{{ $agencyObj->email }}</div>
-                                                                    @endif
-                                                                    @if (!empty($agencyObj?->address))
-                                                                        <div>{{ $agencyObj->address }}</div>
-                                                                    @endif
-                                                                </td>
-                                                                <td class="rc-head-agency">
-                                                                    @if ($agencyLogo)
-                                                                        <img src="{{ $agencyLogo }}" alt=""
-                                                                            class="rc-logo">
-                                                                    @endif
-                                                                    <div class="rc-agency-name">
-                                                                        {{ $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر') }}
-                                                                    </div>
-                                                                    @if (!empty($agencyObj?->commercial_register))
-                                                                        <div class="rc-small">السجل التجاري:
-                                                                            {{ $agencyObj->commercial_register }}</div>
-                                                                    @endif
-                                                                </td>
-                                                            </tr>
-                                                        </table>
+                                                                        @if (!empty($agencyObj?->commercial_register))
+                                                                            <div class="rc-small">السجل التجاري:
+                                                                                {{ $agencyObj->commercial_register }}
+                                                                            </div>
+                                                                        @endif
+                                                                    </td>
+                                                                </tr>
+                                                            </table>
 
-                                                        <div class="rc-title">سند قبض</div>
+                                                            <div class="rc-title">سند قبض</div>
 
-                                                        <table class="rc-meta">
-                                                            <tr>
-                                                                <td style="text-align:right">
-                                                                    رقم السند <b>{{ $pr['id'] }}</b>
-                                                                </td>
-                                                                <td style="text-align:center">أنشئ بواسطة
-                                                                    {{ $pr['by'] ?: 'المدير' }}</td>
-                                                                <td style="text-align:left">
-                                                                    تاريخ الإنشاء
-                                                                    <b>{{ $prDate?->format('d/m/Y') }}</b>
-                                                                    @if ($prDate && $hijri($prDate))
-                                                                        <br>{{ $hijri($prDate) }}
-                                                                    @endif
-                                                                </td>
-                                                            </tr>
-                                                        </table>
+                                                            <table class="rc-meta">
+                                                                <tr>
+                                                                    <td style="text-align:right">
+                                                                        رقم السند <b>{{ $pr['id'] }}</b>
+                                                                    </td>
+                                                                    <td style="text-align:center">أنشئ بواسطة
+                                                                        {{ $pr['by'] ?: 'المدير' }}</td>
+                                                                    <td style="text-align:left">
+                                                                        تاريخ الإنشاء
+                                                                        <b>{{ $prDate?->format('d/m/Y') }}</b>
+                                                                        @if ($prDate && $hijri($prDate))
+                                                                            <br>{{ $hijri($prDate) }}
+                                                                        @endif
+                                                                    </td>
+                                                                </tr>
+                                                            </table>
 
-                                                        {{-- بيانات العميل والحجز --}}
-                                                        <table>
-                                                            <tr>
-                                                                <th style="width:16%">استلمنا من السيد/السيدة</th>
-                                                                <td colspan="3">{{ $booking->customer_name }}</td>
-                                                                <th style="width:12%">الهاتف</th>
-                                                                <td colspan="2" dir="ltr">
-                                                                    {{ $booking->customer_phone ?: '-' }}</td>
-                                                            </tr>
-                                                            <tr>
-                                                                <th colspan="2">رقم الحجز</th>
-                                                                <th>الفاتورة</th>
-                                                                <th colspan="2">عن الرحلة</th>
-                                                                <th>تاريخ السفر</th>
-                                                                <th>تاريخ الرجوع</th>
-                                                            </tr>
-                                                            <tr>
-                                                                <td colspan="2">BK-{{ $booking->id }}</td>
-                                                                <td>R{{ $booking->id }}</td>
-                                                                <td colspan="2">{{ $trip->title ?? '-' }}</td>
-                                                                <td>{{ $dep?->format('Y-m-d') ?? '-' }}</td>
-                                                                <td>{{ $ret?->format('Y-m-d') ?? '-' }}</td>
-                                                            </tr>
-                                                        </table>
+                                                            {{-- بيانات العميل والحجز --}}
+                                                            <table>
+                                                                <tr>
+                                                                    <th style="width:16%">استلمنا من السيد/السيدة</th>
+                                                                    <td colspan="3">{{ $booking->customer_name }}
+                                                                    </td>
+                                                                    <th style="width:12%">الهاتف</th>
+                                                                    <td colspan="2" dir="ltr">
+                                                                        {{ $booking->customer_phone ?: '-' }}</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th colspan="2">رقم الحجز</th>
+                                                                    <th>الفاتورة</th>
+                                                                    <th colspan="2">عن الرحلة</th>
+                                                                    <th>تاريخ السفر</th>
+                                                                    <th>تاريخ الرجوع</th>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td colspan="2">BK-{{ $booking->id }}</td>
+                                                                    <td>R{{ $booking->id }}</td>
+                                                                    <td colspan="2">{{ $trip->title ?? '-' }}</td>
+                                                                    <td>{{ $dep?->format('Y-m-d') ?? '-' }}</td>
+                                                                    <td>{{ $ret?->format('Y-m-d') ?? '-' }}</td>
+                                                                </tr>
+                                                            </table>
 
-                                                        {{-- تفاصيل الدفعة --}}
-                                                        <table>
-                                                            <tr>
-                                                                <th colspan="7" style="background:#777;color:#fff">
-                                                                    تفاصيل المبلغ المستلم</th>
-                                                            </tr>
-                                                            <tr>
-                                                                <th colspan="2">طريقة الدفع</th>
-                                                                <th colspan="3">البيان / الملاحظات</th>
-                                                                <th colspan="2">المبلغ المستلم</th>
-                                                            </tr>
-                                                            <tr>
-                                                                <td colspan="2">نقداً</td>
-                                                                <td colspan="3">
-                                                                    {{ $pr['notes'] ?: 'دفعة نقدية عن الحجز BK-' . $booking->id }}
-                                                                </td>
-                                                                <td colspan="2" class="rc-amount">
-                                                                    {{ number_format($pr['amount'], 2) }} ريال</td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td colspan="4" class="rc-empty"></td>
-                                                                <th>إجمالي الحجز (شامل الضريبة)</th>
-                                                                <td colspan="2">{{ number_format($totalWithVat, 2) }}
-                                                                    ريال</td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td colspan="4" class="rc-empty"></td>
-                                                                <th>إجمالي المدفوع حتى الآن</th>
-                                                                <td colspan="2">{{ number_format($paidAmount, 2) }}
-                                                                    ريال</td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td colspan="4" class="rc-empty"></td>
-                                                                <th>المتبقي</th>
-                                                                <td colspan="2">
-                                                                    <b>{{ number_format($remainingAmount, 2) }} ريال</b>
-                                                                </td>
-                                                            </tr>
-                                                        </table>
+                                                            {{-- تفاصيل الدفعة --}}
+                                                            <table>
+                                                                <tr>
+                                                                    <th colspan="7"
+                                                                        style="background:#777;color:#fff">
+                                                                        تفاصيل المبلغ المستلم</th>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th colspan="2">طريقة الدفع</th>
+                                                                    <th colspan="3">البيان / الملاحظات</th>
+                                                                    <th colspan="2">المبلغ المستلم</th>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td colspan="2">نقداً</td>
+                                                                    <td colspan="3">
+                                                                        {{ $pr['notes'] ?: 'دفعة نقدية عن الحجز BK-' . $booking->id }}
+                                                                    </td>
+                                                                    <td colspan="2" class="rc-amount">
+                                                                        {{ number_format($pr['amount'], 2) }} ريال</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td colspan="4" class="rc-empty"></td>
+                                                                    <th>إجمالي الحجز (شامل الضريبة)</th>
+                                                                    <td colspan="2">
+                                                                        {{ number_format($totalWithVat, 2) }}
+                                                                        ريال</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td colspan="4" class="rc-empty"></td>
+                                                                    <th>إجمالي المدفوع حتى الآن</th>
+                                                                    <td colspan="2">
+                                                                        {{ number_format($paidAmount, 2) }}
+                                                                        ريال</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td colspan="4" class="rc-empty"></td>
+                                                                    <th>المتبقي</th>
+                                                                    <td colspan="2">
+                                                                        <b>{{ number_format($remainingAmount, 2) }}
+                                                                            ريال</b>
+                                                                    </td>
+                                                                </tr>
+                                                            </table>
 
-                                                        {{-- التوقيعات --}}
-                                                        <table class="rc-sign">
-                                                            <tr>
-                                                                <td style="text-align:right">
-                                                                    المستلم: {{ $pr['by'] ?: 'المدير' }}
-                                                                    <div class="rc-sign-line">التوقيع</div>
-                                                                </td>
-                                                                <td style="text-align:left">
-                                                                    العميل: {{ $booking->customer_name }}
-                                                                    <div class="rc-sign-line">التوقيع</div>
-                                                                </td>
-                                                            </tr>
-                                                        </table>
+                                                            {{-- التوقيعات --}}
+                                                            <table class="rc-sign">
+                                                                <tr>
+                                                                    <td style="text-align:right">
+                                                                        المستلم: {{ $pr['by'] ?: 'المدير' }}
+                                                                        <div class="rc-sign-line">التوقيع</div>
+                                                                    </td>
+                                                                    <td style="text-align:left">
+                                                                        العميل: {{ $booking->customer_name }}
+                                                                        <div class="rc-sign-line">التوقيع</div>
+                                                                    </td>
+                                                                </tr>
+                                                            </table>
 
-                                                        <div class="rc-notes">
-                                                            <div class="rc-notes-title">ملاحظات :</div>
-                                                            <ul>
-                                                                @foreach ($cashReceiptNotes as $note)
-                                                                    <li>{{ $note }}</li>
-                                                                @endforeach
-                                                            </ul>
+                                                            <div class="rc-notes">
+                                                                <div class="rc-notes-title">ملاحظات :</div>
+                                                                <ul>
+                                                                    @foreach ($cashReceiptNotes as $note)
+                                                                        <li>{{ $note }}</li>
+                                                                    @endforeach
+                                                                </ul>
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                </div>
+                                                </template>
                                             </div>
                                         </template>
                                     @endif
                                 @endforeach
                                 {{-- =================== نهاية سند القبض النقدي =================== --}}
 
-                                {{-- ===================== نافذة التعديل (تُرسم عند الفتح فقط) ===================== --}}
-                                <template x-if="showEditModal">
-                                    <div @keydown.escape.window="showEditModal = false"
-                                        @click.self="showEditModal = false"
-                                        class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
-                                        x-data="{
-                                            cash_paid: {{ (float) ($booking->cash_paid ?? 0) }},
-                                            platform_commission: {{ (float) ($booking->platform_commission ?? 0) }},
-                                            standalonePrice: {{ (float) ($trip->price ?? 0) }},
-                                            savedGross: {{ round($savedGross, 2) }},
-                                            extraPaid: {{ round($extraPaidTotal, 2) }},
-                                            baseCalc: 0,
-                                            seats: @js($seatsData),
-                                            roomPrices: @js($rp),
-                                            roomPackagesData: @js($rpd),
-                                            mealPrices: @js($mp),
-                                            indivPrices: @js($ip),
-                                            roomPerPerson: @js($roomPricePerPerson),
-                                        
-                                            init() {
-                                                (this.seats || []).forEach((_, i) => this.updateRoomPackageMeals(i));
-                                                this.baseCalc = this.rawCalc;
-                                            },
-                                            getSelectedPackage(roomType, packageName) {
-                                                if (!roomType || !packageName) return null;
-                                                const list = this.roomPackagesData[roomType.toString().trim().toLowerCase()];
-                                                if (!list) return null;
-                                                return list.find(p => p.name.toString().trim() === packageName.toString().trim()) || null;
-                                            },
-                                            updateRoomPackageMeals(index) {
-                                                const s = this.seats[index];
-                                                if (!s) return;
-                                        
-                                                if (s.room_type === 'additional') {
-                                                    s.meal_pkg = '';
-                                                    s.room_package = '';
-                                                    s.bf = s.ln = s.dn = false;
-                                                    s._auto = { bf: false, ln: false, dn: false };
-                                                    (s.services || []).forEach(srv => srv.selected = false);
-                                                    return;
-                                                }
-                                        
-                                                s._auto = s._auto || { bf: false, ln: false, dn: false };
-                                                const map = { bf: 'breakfast', ln: 'lunch', dn: 'dinner' };
-                                        
-                                                Object.keys(map).forEach(k => {
-                                                    if (s._auto[k]) {
-                                                        s[k] = false;
-                                                        s._auto[k] = false;
-                                                    }
-                                                });
-                                        
-                                                const pkg = this.getSelectedPackage(s.room_type, s.room_package);
-                                                if (pkg && pkg.meals) {
-                                                    Object.keys(map).forEach(k => {
-                                                        if (pkg.meals[map[k]]) {
-                                                            s[k] = true;
-                                                            s._auto[k] = true;
+                                {{-- ===================== نافذة التعديل (تُرسم عند أول فتح فقط) ===================== --}}
+                                <template x-teleport="body">
+                                    <div x-show="modal === 'edit'" x-transition.opacity.duration.200ms
+                                        style="display:none" @click.self="close()"
+                                        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 overscroll-contain"
+                                        dir="rtl">
+                                        <template x-if="mounted.edit">
+                                            <div class="modal-pop bg-white w-full max-w-2xl rounded-[2rem] p-6 shadow-2xl border border-gray-50 text-right overflow-y-auto max-h-[90vh] custom-scrollbar"
+                                                x-data="{
+                                                    cash_paid: {{ (float) ($booking->cash_paid ?? 0) }},
+                                                    platform_commission: {{ (float) ($booking->platform_commission ?? 0) }},
+                                                    standalonePrice: {{ (float) ($trip->price ?? 0) }},
+                                                    savedGross: {{ round($savedGross, 2) }},
+                                                    extraPaid: {{ round($extraPaidTotal, 2) }},
+                                                    baseCalc: 0,
+                                                    seats: @js($seatsData),
+                                                    roomPrices: @js($rp),
+                                                    roomPackagesData: @js($rpd),
+                                                    mealPrices: @js($mp),
+                                                    indivPrices: @js($ip),
+                                                    roomPerPerson: @js($roomPricePerPerson),
+                                                
+                                                    init() {
+                                                        (this.seats || []).forEach((_, i) => this.updateRoomPackageMeals(i));
+                                                        this.baseCalc = this.rawCalc;
+                                                    },
+                                                    getSelectedPackage(roomType, packageName) {
+                                                        if (!roomType || !packageName) return null;
+                                                        const list = this.roomPackagesData[roomType.toString().trim().toLowerCase()];
+                                                        if (!list) return null;
+                                                        return list.find(p => p.name.toString().trim() === packageName.toString().trim()) || null;
+                                                    },
+                                                    updateRoomPackageMeals(index) {
+                                                        const s = this.seats[index];
+                                                        if (!s) return;
+                                                
+                                                        if (s.room_type === 'additional') {
+                                                            s.meal_pkg = '';
+                                                            s.room_package = '';
+                                                            s.bf = s.ln = s.dn = false;
+                                                            s._auto = { bf: false, ln: false, dn: false };
+                                                            (s.services || []).forEach(srv => srv.selected = false);
+                                                            return;
                                                         }
-                                                    });
-                                                }
-                                            },
-                                            isMealIncludedInPackage(index, mealType) {
-                                                const s = this.seats[index];
-                                                if (!s) return false;
-                                                const pkg = this.getSelectedPackage(s.room_type, s.room_package);
-                                                return !!(pkg && pkg.meals && pkg.meals[mealType]);
-                                            },
-                                            get rawCalc() {
-                                                if (!this.seats || this.seats.length === 0) {
-                                                    return 0;
-                                                }
-                                        
-                                                let total = 0;
-                                                const roomCounts = {};
-                                                const capacities = { single: 1, double: 2, triple: 3, quad: 4 };
-                                        
-                                                this.seats.forEach(s => {
-                                                    const rType = (s.room_type || '').toString().toLowerCase().trim();
-                                                    const solo = rType === 'additional' || !!s.is_shared;
-                                        
-                                                    if (solo) {
-                                                        total += parseFloat(this.standalonePrice) || 0;
-                                                    } else if (capacities[rType]) {
-                                                        roomCounts[rType] = (roomCounts[rType] || 0) + 1;
+                                                
+                                                        s._auto = s._auto || { bf: false, ln: false, dn: false };
+                                                        const map = { bf: 'breakfast', ln: 'lunch', dn: 'dinner' };
+                                                
+                                                        Object.keys(map).forEach(k => {
+                                                            if (s._auto[k]) {
+                                                                s[k] = false;
+                                                                s._auto[k] = false;
+                                                            }
+                                                        });
+                                                
+                                                        const pkg = this.getSelectedPackage(s.room_type, s.room_package);
+                                                        if (pkg && pkg.meals) {
+                                                            Object.keys(map).forEach(k => {
+                                                                if (pkg.meals[map[k]]) {
+                                                                    s[k] = true;
+                                                                    s._auto[k] = true;
+                                                                }
+                                                            });
+                                                        }
+                                                    },
+                                                    isMealIncludedInPackage(index, mealType) {
+                                                        const s = this.seats[index];
+                                                        if (!s) return false;
+                                                        const pkg = this.getSelectedPackage(s.room_type, s.room_package);
+                                                        return !!(pkg && pkg.meals && pkg.meals[mealType]);
+                                                    },
+                                                    get rawCalc() {
+                                                        if (!this.seats || this.seats.length === 0) {
+                                                            return 0;
+                                                        }
+                                                
+                                                        let total = 0;
+                                                        const roomCounts = {};
+                                                        const capacities = { single: 1, double: 2, triple: 3, quad: 4 };
+                                                
+                                                        this.seats.forEach(s => {
+                                                            const rType = (s.room_type || '').toString().toLowerCase().trim();
+                                                            const solo = rType === 'additional' || !!s.is_shared;
+                                                
+                                                            if (solo) {
+                                                                total += parseFloat(this.standalonePrice) || 0;
+                                                            } else if (capacities[rType]) {
+                                                                roomCounts[rType] = (roomCounts[rType] || 0) + 1;
+                                                            }
+                                                
+                                                            if (rType === 'additional') return;
+                                                
+                                                            const pkg = this.getSelectedPackage(s.room_type, s.room_package);
+                                                            if (pkg) total += parseFloat(pkg.price) || 0;
+                                                
+                                                            if (s.meal_pkg && Object.prototype.hasOwnProperty.call(this.mealPrices, s.meal_pkg)) {
+                                                                total += parseFloat(this.mealPrices[s.meal_pkg]) || 0;
+                                                            } else {
+                                                                if (s.bf && !(pkg && pkg.meals && pkg.meals.breakfast)) total += parseFloat(this.indivPrices.bf) || 0;
+                                                                if (s.ln && !(pkg && pkg.meals && pkg.meals.lunch)) total += parseFloat(this.indivPrices.ln) || 0;
+                                                                if (s.dn && !(pkg && pkg.meals && pkg.meals.dinner)) total += parseFloat(this.indivPrices.dn) || 0;
+                                                            }
+                                                
+                                                            (s.services || []).forEach(srv => {
+                                                                if (srv.selected) total += parseFloat(srv.price) || 0;
+                                                            });
+                                                        });
+                                                
+                                                        for (const type in roomCounts) {
+                                                            const units = this.roomPerPerson ?
+                                                                roomCounts[type] :
+                                                                Math.ceil(roomCounts[type] / (capacities[type] || 1));
+                                                            total += units * (parseFloat(this.roomPrices[type]) || 0);
+                                                        }
+                                                
+                                                        return total;
+                                                    },
+                                                    get liveGross() {
+                                                        const saved = parseFloat(this.savedGross) || 0;
+                                                        if (saved <= 0) return Math.max(0, this.rawCalc);
+                                                        return Math.max(0, Math.round((saved + this.rawCalc - this.baseCalc) * 100) / 100);
+                                                    },
+                                                    get liveTotalAmount() {
+                                                        return this.liveGross;
+                                                    },
+                                                    get liveNet() {
+                                                        const cash = parseFloat(this.cash_paid) || 0;
+                                                        const commission = parseFloat(this.platform_commission) || 0;
+                                                        return Math.max(0, this.liveGross - cash - commission);
+                                                    },
+                                                    get liveNetWithExtra() {
+                                                        return Math.round((this.liveNet + (parseFloat(this.extraPaid) || 0)) * 100) / 100;
                                                     }
-                                        
-                                                    if (rType === 'additional') return;
-                                        
-                                                    const pkg = this.getSelectedPackage(s.room_type, s.room_package);
-                                                    if (pkg) total += parseFloat(pkg.price) || 0;
-                                        
-                                                    if (s.meal_pkg && Object.prototype.hasOwnProperty.call(this.mealPrices, s.meal_pkg)) {
-                                                        total += parseFloat(this.mealPrices[s.meal_pkg]) || 0;
-                                                    } else {
-                                                        if (s.bf && !(pkg && pkg.meals && pkg.meals.breakfast)) total += parseFloat(this.indivPrices.bf) || 0;
-                                                        if (s.ln && !(pkg && pkg.meals && pkg.meals.lunch)) total += parseFloat(this.indivPrices.ln) || 0;
-                                                        if (s.dn && !(pkg && pkg.meals && pkg.meals.dinner)) total += parseFloat(this.indivPrices.dn) || 0;
-                                                    }
-                                        
-                                                    (s.services || []).forEach(srv => {
-                                                        if (srv.selected) total += parseFloat(srv.price) || 0;
-                                                    });
-                                                });
-                                        
-                                                for (const type in roomCounts) {
-                                                    const units = this.roomPerPerson ?
-                                                        roomCounts[type] :
-                                                        Math.ceil(roomCounts[type] / (capacities[type] || 1));
-                                                    total += units * (parseFloat(this.roomPrices[type]) || 0);
-                                                }
-                                        
-                                                return total;
-                                            },
-                                            get liveGross() {
-                                                const saved = parseFloat(this.savedGross) || 0;
-                                                if (saved <= 0) return Math.max(0, this.rawCalc);
-                                                return Math.max(0, Math.round((saved + this.rawCalc - this.baseCalc) * 100) / 100);
-                                            },
-                                            get liveTotalAmount() {
-                                                return this.liveGross;
-                                            },
-                                            get liveNet() {
-                                                const cash = parseFloat(this.cash_paid) || 0;
-                                                const commission = parseFloat(this.platform_commission) || 0;
-                                                return Math.max(0, this.liveGross - cash - commission);
-                                            },
-                                            get liveNetWithExtra() {
-                                                return Math.round((this.liveNet + (parseFloat(this.extraPaid) || 0)) * 100) / 100;
-                                            }
-                                        }">
+                                                }">
 
-                                        <div
-                                            class="bg-white w-full max-w-2xl rounded-[2rem] p-6 shadow-2xl border border-gray-50 text-right overflow-y-auto max-h-[90vh] custom-scrollbar">
+                                                <div
+                                                    class="flex justify-between items-center border-b border-gray-100 pb-4 mb-4">
+                                                    <h3 class="font-black text-gray-800 text-lg">تعديل الحجز
+                                                        #BK-{{ $booking->id }}</h3>
+                                                    <button type="button" @click="close()"
+                                                        class="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
+                                                </div>
 
-                                            <div
-                                                class="flex justify-between items-center border-b border-gray-100 pb-4 mb-4">
-                                                <h3 class="font-black text-gray-800 text-lg">تعديل الحجز
-                                                    #BK-{{ $booking->id }}</h3>
-                                                <button type="button" @click="showEditModal = false"
-                                                    class="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
-                                            </div>
+                                                {{-- سجل التعديلات (يُجلب عند فتح النافذة فقط) --}}
+                                                <div class="mb-4" x-data="{ logs: [], loaded: false }"
+                                                    x-init="fetch('{{ route('agency.bookings.changes', $booking) }}')
+                                                        .then(r => r.json())
+                                                        .then(d => {
+                                                            logs = d.data || d;
+                                                            loaded = true;
+                                                        })
+                                                        .catch(() => loaded = true);">
+                                                    <h4 class="text-xs font-black mb-2">سجل التعديلات</h4>
+                                                    <div class="max-h-40 overflow-y-auto text-[11px] border rounded-xl">
+                                                        <template x-for="log in logs" :key="log.id">
+                                                            <div class="p-2 border-b">
+                                                                <span class="font-black"
+                                                                    x-text="log.performed_by"></span>
+                                                                — <span x-text="log.action"></span>
+                                                                <span class="text-slate-400"
+                                                                    x-text="log.created_at"></span>
+                                                            </div>
+                                                        </template>
+                                                        <p x-show="loaded && !logs.length" class="p-2 text-slate-400">لا
+                                                            توجد
+                                                            تعديلات بعد</p>
+                                                    </div>
+                                                </div>
 
-                                            {{-- سجل التعديلات (يُجلب عند فتح النافذة فقط) --}}
-                                            <div class="mb-4" x-data="{ logs: [], loaded: false }" x-init="fetch('{{ route('agency.bookings.changes', $booking) }}')
-                                                .then(r => r.json())
-                                                .then(d => {
-                                                    logs = d.data || d;
-                                                    loaded = true;
-                                                })
-                                                .catch(() => loaded = true);">
-                                                <h4 class="text-xs font-black mb-2">سجل التعديلات</h4>
-                                                <div class="max-h-40 overflow-y-auto text-[11px] border rounded-xl">
-                                                    <template x-for="log in logs" :key="log.id">
-                                                        <div class="p-2 border-b">
-                                                            <span class="font-black" x-text="log.performed_by"></span>
-                                                            — <span x-text="log.action"></span>
-                                                            <span class="text-slate-400" x-text="log.created_at"></span>
+                                                {{-- السعر الإجمالي (قبل خصم العمولة والمدفوع نقداً) --}}
+                                                <div
+                                                    class="mb-4 bg-blue-600 text-white p-4 rounded-2xl shadow-md shadow-blue-100">
+                                                    <div class="flex justify-between items-center">
+                                                        <span class="text-xs font-black">💰 السعر الإجمالي:</span>
+                                                        <span class="text-xl font-black"><span
+                                                                x-text="liveTotalAmount.toFixed(2)"></span> ر.س</span>
+                                                    </div>
+                                                    <div x-show="Math.abs(liveGross - savedGross) > 0.004"
+                                                        style="display: none;"
+                                                        class="mt-2 text-[11px] font-bold text-blue-100">
+                                                        المبلغ المحفوظ سابقاً: <span
+                                                            x-text="savedGross.toFixed(2)"></span> ر.س
+                                                    </div>
+                                                    @if ($extraPaidTotal > 0)
+                                                        <div
+                                                            class="mt-2 pt-2 border-t border-white/20 text-[11px] font-bold text-blue-100 space-y-0.5">
+                                                            <div>+ مدفوعات إضافية مسددة:
+                                                                {{ number_format($extraPaidTotal, 2) }} ر.س</div>
+                                                            <div class="text-white">
+                                                                الإجمالي مع الإضافي:
+                                                                <span
+                                                                    x-text="(liveTotalAmount + {{ $extraPaidTotal }}).toFixed(2)"></span>
+                                                                ر.س
+                                                            </div>
                                                         </div>
-                                                    </template>
-                                                    <p x-show="loaded && !logs.length" class="p-2 text-slate-400">لا توجد
-                                                        تعديلات بعد</p>
+                                                    @endif
+                                                    <div x-show="(parseFloat(cash_paid) || 0) > 0 || (parseFloat(platform_commission) || 0) > 0 || extraPaid > 0"
+                                                        style="display: none;"
+                                                        class="mt-3 pt-3 border-t border-white/20 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold text-blue-100">
+                                                        <div>مدفوع نقداً: <span
+                                                                x-text="(parseFloat(cash_paid) || 0).toFixed(2)"></span>
+                                                        </div>
+                                                        <div>عمولة المنصة: <span
+                                                                x-text="(parseFloat(platform_commission) || 0).toFixed(2)"></span>
+                                                        </div>
+                                                        <div>الصافي: <span x-text="liveNet.toFixed(2)"></span></div>
+                                                        <div class="text-white">الصافي مع الإضافي: <span
+                                                                x-text="liveNetWithExtra.toFixed(2)"></span></div>
+                                                    </div>
                                                 </div>
-                                            </div>
 
-                                            {{-- السعر الإجمالي (قبل خصم العمولة والمدفوع نقداً) --}}
-                                            <div
-                                                class="mb-4 bg-blue-600 text-white p-4 rounded-2xl shadow-md shadow-blue-100">
-                                                <div class="flex justify-between items-center">
-                                                    <span class="text-xs font-black">💰 السعر الإجمالي:</span>
-                                                    <span class="text-xl font-black"><span
-                                                            x-text="liveTotalAmount.toFixed(2)"></span> ر.س</span>
-                                                </div>
-                                                <div x-show="Math.abs(liveGross - savedGross) > 0.004"
-                                                    style="display: none;"
-                                                    class="mt-2 text-[11px] font-bold text-blue-100">
-                                                    المبلغ المحفوظ سابقاً: <span x-text="savedGross.toFixed(2)"></span> ر.س
-                                                </div>
-                                                @if ($extraPaidTotal > 0)
+                                                {{-- تحذير المرافقين غير الموثقين --}}
+                                                @if (count($unverified) > 0)
                                                     <div
-                                                        class="mt-2 pt-2 border-t border-white/20 text-[11px] font-bold text-blue-100 space-y-0.5">
-                                                        <div>+ مدفوعات إضافية مسددة:
-                                                            {{ number_format($extraPaidTotal, 2) }} ر.س</div>
-                                                        <div class="text-white">
-                                                            الإجمالي مع الإضافي:
-                                                            <span
-                                                                x-text="(liveTotalAmount + {{ $extraPaidTotal }}).toFixed(2)"></span>
-                                                            ر.س
-                                                        </div>
+                                                        class="mb-4 bg-rose-50 border-2 border-rose-200 rounded-2xl p-4">
+                                                        <h4
+                                                            class="text-xs font-black text-rose-900 flex items-center gap-1.5 mb-2">
+                                                            ⚠️ مرافقون غير موثقين في هذا الحجز
+                                                            ({{ count($unverified) }})
+                                                        </h4>
+                                                        <ul class="space-y-1.5">
+                                                            @foreach ($unverified as $u)
+                                                                <li
+                                                                    class="flex items-center justify-between gap-2 bg-white border border-rose-100 rounded-xl px-3 py-2">
+                                                                    <span
+                                                                        class="text-xs font-bold text-rose-900">{{ $u['name'] }}</span>
+                                                                    <span class="text-[11px] font-mono text-rose-600"
+                                                                        dir="ltr">{{ $u['national_id'] }}</span>
+                                                                </li>
+                                                            @endforeach
+                                                        </ul>
+                                                        <p class="text-[10px] font-bold text-rose-700/80 mt-2">
+                                                            لم يرفع العميل صورة الهوية لهؤلاء المرافقين بعد.
+                                                        </p>
                                                     </div>
                                                 @endif
-                                                <div x-show="(parseFloat(cash_paid) || 0) > 0 || (parseFloat(platform_commission) || 0) > 0 || extraPaid > 0"
-                                                    style="display: none;"
-                                                    class="mt-3 pt-3 border-t border-white/20 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold text-blue-100">
-                                                    <div>مدفوع نقداً: <span
-                                                            x-text="(parseFloat(cash_paid) || 0).toFixed(2)"></span></div>
-                                                    <div>عمولة المنصة: <span
-                                                            x-text="(parseFloat(platform_commission) || 0).toFixed(2)"></span>
-                                                    </div>
-                                                    <div>الصافي: <span x-text="liveNet.toFixed(2)"></span></div>
-                                                    <div class="text-white">الصافي مع الإضافي: <span
-                                                            x-text="liveNetWithExtra.toFixed(2)"></span></div>
-                                                </div>
-                                            </div>
 
-                                            {{-- تحذير المرافقين غير الموثقين --}}
-                                            @if (count($unverified) > 0)
-                                                <div class="mb-4 bg-rose-50 border-2 border-rose-200 rounded-2xl p-4">
-                                                    <h4
-                                                        class="text-xs font-black text-rose-900 flex items-center gap-1.5 mb-2">
-                                                        ⚠️ مرافقون غير موثقين في هذا الحجز ({{ count($unverified) }})
-                                                    </h4>
-                                                    <ul class="space-y-1.5">
-                                                        @foreach ($unverified as $u)
-                                                            <li
-                                                                class="flex items-center justify-between gap-2 bg-white border border-rose-100 rounded-xl px-3 py-2">
+                                                {{-- إيصال الدفع --}}
+                                                <div
+                                                    class="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-3 mb-4">
+                                                    <div class="flex items-center justify-between">
+                                                        <label class="block text-xs font-black text-gray-700">🧾 طريقة
+                                                            وإيصال
+                                                            الدفع</label>
+                                                        @php $pm = strtolower((string) $booking->payment_method); @endphp
+                                                        @if ($pm !== '')
+                                                            @if (in_array($pm, ['mada', 'مدى']))
                                                                 <span
-                                                                    class="text-xs font-bold text-rose-900">{{ $u['name'] }}</span>
-                                                                <span class="text-[11px] font-mono text-rose-600"
-                                                                    dir="ltr">{{ $u['national_id'] }}</span>
-                                                            </li>
-                                                        @endforeach
-                                                    </ul>
-                                                    <p class="text-[10px] font-bold text-rose-700/80 mt-2">
-                                                        لم يرفع العميل صورة الهوية لهؤلاء المرافقين بعد.
-                                                    </p>
-                                                </div>
-                                            @endif
-
-                                            {{-- إيصال الدفع --}}
-                                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-3 mb-4">
-                                                <div class="flex items-center justify-between">
-                                                    <label class="block text-xs font-black text-gray-700">🧾 طريقة وإيصال
-                                                        الدفع</label>
-                                                    @php $pm = strtolower((string) $booking->payment_method); @endphp
-                                                    @if ($pm !== '')
-                                                        @if (in_array($pm, ['mada', 'مدى']))
-                                                            <span
-                                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">💳
-                                                                مدى</span>
-                                                        @elseif(in_array($pm, ['balance', 'wallet', 'رصيد', 'المحفظة']))
-                                                            <span
-                                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">👛
-                                                                رصيد</span>
-                                                        @elseif($pm === 'moyasar')
-                                                            <span
-                                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">🌐
-                                                                دفع إلكتروني (ميسر)</span>
-                                                        @else
-                                                            <span
-                                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-gray-100 text-gray-700 border border-gray-200">💰
-                                                                {{ $payLabel($booking->payment_method) }}</span>
+                                                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">💳
+                                                                    مدى</span>
+                                                            @elseif(in_array($pm, ['balance', 'wallet', 'رصيد', 'المحفظة']))
+                                                                <span
+                                                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">👛
+                                                                    رصيد</span>
+                                                            @elseif($pm === 'moyasar')
+                                                                <span
+                                                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">🌐
+                                                                    دفع إلكتروني (ميسر)</span>
+                                                            @else
+                                                                <span
+                                                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-gray-100 text-gray-700 border border-gray-200">💰
+                                                                    {{ $payLabel($booking->payment_method) }}</span>
+                                                            @endif
                                                         @endif
+                                                    </div>
+
+                                                    @if ($booking->bank_receipt)
+                                                        <div
+                                                            class="relative overflow-hidden rounded-xl border border-gray-200 bg-white p-2">
+                                                            <a href="{{ asset($booking->bank_receipt) }}"
+                                                                target="_blank">
+                                                                <img src="{{ asset($booking->bank_receipt) }}"
+                                                                    alt="إيصال الدفع"
+                                                                    class="w-full max-h-56 object-contain rounded-lg">
+                                                            </a>
+                                                        </div>
+                                                    @else
+                                                        <div
+                                                            class="bg-amber-50/60 p-3 rounded-xl border border-amber-200/60 text-center text-xs font-bold text-amber-700">
+                                                            ⚠️ لا توجد صورة إيصال مرفقة لهذا الحجز. (قد يكون الدفع
+                                                            إلكترونياً)
+                                                        </div>
                                                     @endif
                                                 </div>
 
-                                                @if ($booking->bank_receipt)
+                                                @include('agency.bookings._client_requests', [
+                                                    'booking' => $booking,
+                                                ])
+
+                                                <form method="POST"
+                                                    action="{{ route('agency.bookings', $booking->id) }}"
+                                                    class="space-y-6 text-right">
+                                                    @csrf
+                                                    @method('PUT')
+
+                                                    {{-- بيانات العميل --}}
                                                     <div
-                                                        class="relative overflow-hidden rounded-xl border border-gray-200 bg-white p-2">
-                                                        <a href="{{ asset($booking->bank_receipt) }}" target="_blank">
-                                                            <img src="{{ asset($booking->bank_receipt) }}"
-                                                                alt="إيصال الدفع"
-                                                                class="w-full max-h-56 object-contain rounded-lg">
-                                                        </a>
-                                                    </div>
-                                                @else
-                                                    <div
-                                                        class="bg-amber-50/60 p-3 rounded-xl border border-amber-200/60 text-center text-xs font-bold text-amber-700">
-                                                        ⚠️ لا توجد صورة إيصال مرفقة لهذا الحجز. (قد يكون الدفع إلكترونياً)
-                                                    </div>
-                                                @endif
-                                            </div>
-
-                                            @include('agency.bookings._client_requests', [
-                                                'booking' => $booking,
-                                            ])
-
-                                            <form method="POST" action="{{ route('agency.bookings', $booking->id) }}"
-                                                class="space-y-6 text-right">
-                                                @csrf
-                                                @method('PUT')
-
-                                                {{-- بيانات العميل --}}
-                                                <div class="bg-blue-50/40 p-4 rounded-2xl border border-blue-100/50">
-                                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                        <div>
-                                                            <label
-                                                                class="block text-[11px] font-black text-gray-500 mb-1">اسم
-                                                                العميل الرئيسي</label>
-                                                            <input type="text" name="customer_name"
-                                                                value="{{ $booking->customer_name }}" required
-                                                                class="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
-                                                        </div>
-                                                        <div>
-                                                            <label
-                                                                class="block text-[11px] font-black text-gray-500 mb-1">رقم
-                                                                الهاتف</label>
-                                                            <input type="text" name="customer_phone"
-                                                                value="{{ $booking->customer_phone }}" dir="ltr"
-                                                                class="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none text-right">
+                                                        class="bg-blue-50/40 p-4 rounded-2xl border border-blue-100/50">
+                                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                            <div>
+                                                                <label
+                                                                    class="block text-[11px] font-black text-gray-500 mb-1">اسم
+                                                                    العميل الرئيسي</label>
+                                                                <input type="text" name="customer_name"
+                                                                    value="{{ $booking->customer_name }}" required
+                                                                    class="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
+                                                            </div>
+                                                            <div>
+                                                                <label
+                                                                    class="block text-[11px] font-black text-gray-500 mb-1">رقم
+                                                                    الهاتف</label>
+                                                                <input type="text" name="customer_phone"
+                                                                    value="{{ $booking->customer_phone }}"
+                                                                    dir="ltr"
+                                                                    class="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none text-right">
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                </div>
 
-                                                {{-- تفاصيل المسافرين --}}
-                                                @if ($booking->bookingSeats->count() > 0)
-                                                    <div class="space-y-6 border-t border-gray-100 pt-4" dir="rtl">
-                                                        <h4 class="text-sm font-black text-gray-800">🛏️ تفاصيل المسافرين
-                                                            والمقاعد الإضافية</h4>
+                                                    {{-- تفاصيل المسافرين --}}
+                                                    @if ($booking->bookingSeats->count() > 0)
+                                                        <div class="space-y-6 border-t border-gray-100 pt-4"
+                                                            dir="rtl">
+                                                            <h4 class="text-sm font-black text-gray-800">🛏️ تفاصيل
+                                                                المسافرين
+                                                                والمقاعد الإضافية</h4>
 
-                                                        <div class="space-y-5">
-                                                            @foreach ($groupedSeats as $group)
-                                                                @php $allSeatsInGroup = array_merge([$group['main']], $group['additional']); @endphp
+                                                            <div class="space-y-5">
+                                                                @foreach ($groupedSeats as $group)
+                                                                    @php $allSeatsInGroup = array_merge([$group['main']], $group['additional']); @endphp
 
-                                                                <div
-                                                                    class="p-3 bg-white border-2 border-gray-100 rounded-[2.5rem] shadow-sm space-y-3 relative overflow-hidden">
                                                                     <div
-                                                                        class="absolute right-0 top-0 bottom-0 w-2 bg-gradient-to-b from-blue-500 to-indigo-600 opacity-70">
-                                                                    </div>
+                                                                        class="p-3 bg-white border-2 border-gray-100 rounded-[2.5rem] shadow-sm space-y-3 relative overflow-hidden">
+                                                                        <div
+                                                                            class="absolute right-0 top-0 bottom-0 w-2 bg-gradient-to-b from-blue-500 to-indigo-600 opacity-70">
+                                                                        </div>
 
-                                                                    @foreach ($allSeatsInGroup as $seatItem)
-                                                                        @php
-                                                                            $seat = $seatItem['seat'];
-                                                                            $index = $seatItem['index'];
-                                                                            $isMainInGroup = $loop->first;
-                                                                            $seatNum = str_replace(
-                                                                                ', ',
-                                                                                ', #',
-                                                                                (string) $seatLabel($seat),
-                                                                            );
-                                                                            $isUnv =
-                                                                                isset(
-                                                                                    $unverifiedByBooking[$booking->id],
-                                                                                ) &&
-                                                                                collect($unverified)->contains(
-                                                                                    'national_id',
-                                                                                    trim(
-                                                                                        (string) $seat->passenger_national_id,
-                                                                                    ),
+                                                                        @foreach ($allSeatsInGroup as $seatItem)
+                                                                            @php
+                                                                                $seat = $seatItem['seat'];
+                                                                                $index = $seatItem['index'];
+                                                                                $isMainInGroup = $loop->first;
+                                                                                $seatNum = str_replace(
+                                                                                    ', ',
+                                                                                    ', #',
+                                                                                    (string) $seatLabel($seat),
                                                                                 );
-                                                                        @endphp
+                                                                                $isUnv =
+                                                                                    isset(
+                                                                                        $unverifiedByBooking[
+                                                                                            $booking->id
+                                                                                        ],
+                                                                                    ) &&
+                                                                                    collect($unverified)->contains(
+                                                                                        'national_id',
+                                                                                        trim(
+                                                                                            (string) $seat->passenger_national_id,
+                                                                                        ),
+                                                                                    );
+                                                                            @endphp
 
-                                                                        <div class="p-5 rounded-[2rem] border transition-all duration-300 shadow-inner space-y-4 mr-3 ml-1"
-                                                                            :class="seats[{{ $index }}]
-                                                                                .room_type === 'additional' ?
-                                                                                'bg-amber-50/40 border-amber-300' :
-                                                                                'bg-gray-50/80 border-gray-200'">
-
-                                                                            <div class="flex justify-between items-center border-b pb-3"
+                                                                            <div class="p-5 rounded-[2rem] border transition-all duration-300 shadow-inner space-y-4 mr-3 ml-1"
                                                                                 :class="seats[{{ $index }}]
                                                                                     .room_type === 'additional' ?
-                                                                                    'border-amber-200/60' :
-                                                                                    'border-gray-200/60'">
-                                                                                <div>
-                                                                                    <span
-                                                                                        class="text-xs font-black text-gray-800 flex items-center gap-2 flex-wrap">
-                                                                                        @if (!$isMainInGroup)
-                                                                                            <span
-                                                                                                class="text-amber-500 text-lg">↳</span>
-                                                                                        @endif
-                                                                                        {{ $seat->passenger_name }}
-                                                                                        @if ($isUnv)
-                                                                                            <span
-                                                                                                class="text-[10px] bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md font-bold">غير
-                                                                                                موثق ⚠️</span>
-                                                                                        @endif
-                                                                                        <span
-                                                                                            x-show="seats[{{ $index }}].room_type === 'additional'"
-                                                                                            class="text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-md font-bold">(مقعد
-                                                                                            إضافي مرتبط)</span>
-                                                                                    </span>
-                                                                                    <span
-                                                                                        class="text-[10px] text-gray-400 font-bold mt-1 block">المقعد
-                                                                                        #{{ $seatNum }}</span>
-                                                                                </div>
-                                                                            </div>
+                                                                                    'bg-amber-50/40 border-amber-300' :
+                                                                                    'bg-gray-50/80 border-gray-200'">
 
-                                                                            <input type="hidden"
-                                                                                name="seats[{{ $seat->id }}][seat_id]"
-                                                                                value="{{ $seat->id }}">
-
-                                                                            {{-- الغرفة --}}
-                                                                            <div class="space-y-3">
-                                                                                <label
-                                                                                    class="block text-xs font-black text-gray-700">🏢
-                                                                                    نوع الغرفة وتفاصيل الإقامة</label>
-
-                                                                                <div class="flex items-center justify-between p-3 rounded-xl border transition-all duration-200"
+                                                                                <div class="flex justify-between items-center border-b pb-3"
                                                                                     :class="seats[{{ $index }}]
-                                                                                        .is_shared ?
-                                                                                        'bg-purple-50 border-purple-300' :
-                                                                                        'bg-gray-50 border-gray-200'">
-                                                                                    <div class="flex items-center gap-2">
-                                                                                        <span class="text-base">🤝</span>
-                                                                                        <div>
+                                                                                        .room_type === 'additional' ?
+                                                                                        'border-amber-200/60' :
+                                                                                        'border-gray-200/60'">
+                                                                                    <div>
+                                                                                        <span
+                                                                                            class="text-xs font-black text-gray-800 flex items-center gap-2 flex-wrap">
+                                                                                            @if (!$isMainInGroup)
+                                                                                                <span
+                                                                                                    class="text-amber-500 text-lg">↳</span>
+                                                                                            @endif
+                                                                                            {{ $seat->passenger_name }}
+                                                                                            @if ($isUnv)
+                                                                                                <span
+                                                                                                    class="text-[10px] bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md font-bold">غير
+                                                                                                    موثق ⚠️</span>
+                                                                                            @endif
                                                                                             <span
-                                                                                                class="text-xs font-black block"
-                                                                                                :class="seats[
-                                                                                                        {{ $index }}
-                                                                                                    ]
-                                                                                                    .is_shared ?
-                                                                                                    'text-purple-900' :
-                                                                                                    'text-gray-700'">غرفة
-                                                                                                مشتركة</span>
-                                                                                            <span
-                                                                                                class="text-[10px] font-bold text-gray-400">مشاركة
-                                                                                                الغرفة مع مسافرين آخرين بنفس
-                                                                                                الرحلة</span>
-                                                                                        </div>
+                                                                                                x-show="seats[{{ $index }}].room_type === 'additional'"
+                                                                                                class="text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-md font-bold">(مقعد
+                                                                                                إضافي مرتبط)</span>
+                                                                                        </span>
+                                                                                        <span
+                                                                                            class="text-[10px] text-gray-400 font-bold mt-1 block">المقعد
+                                                                                            #{{ $seatNum }}</span>
                                                                                     </div>
-                                                                                    <label
-                                                                                        class="relative inline-flex items-center cursor-pointer">
-                                                                                        <input type="checkbox"
-                                                                                            name="seats[{{ $seat->id }}][is_room_shared]"
-                                                                                            value="1"
-                                                                                            x-model="seats[{{ $index }}].is_shared"
-                                                                                            class="sr-only peer">
-                                                                                        <div
-                                                                                            class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600">
-                                                                                        </div>
-                                                                                    </label>
                                                                                 </div>
 
-                                                                                <div
-                                                                                    class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                                                                    @foreach ($roomOptions as $roomKey => $roomDetails)
-                                                                                        @php
-                                                                                            $cleanKey = strtolower(
-                                                                                                trim($roomKey),
-                                                                                            );
-                                                                                            if (
-                                                                                                $cleanKey === 'shared'
-                                                                                            ) {
-                                                                                                continue;
-                                                                                            }
-                                                                                            $roomPrice =
-                                                                                                $roomDetails['price'] ??
-                                                                                                0;
-                                                                                        @endphp
+                                                                                <input type="hidden"
+                                                                                    name="seats[{{ $seat->id }}][seat_id]"
+                                                                                    value="{{ $seat->id }}">
+
+                                                                                {{-- الغرفة --}}
+                                                                                <div class="space-y-3">
+                                                                                    <label
+                                                                                        class="block text-xs font-black text-gray-700">🏢
+                                                                                        نوع الغرفة وتفاصيل
+                                                                                        الإقامة</label>
+
+                                                                                    <div class="flex items-center justify-between p-3 rounded-xl border transition-all duration-200"
+                                                                                        :class="seats[{{ $index }}]
+                                                                                            .is_shared ?
+                                                                                            'bg-purple-50 border-purple-300' :
+                                                                                            'bg-gray-50 border-gray-200'">
+                                                                                        <div
+                                                                                            class="flex items-center gap-2">
+                                                                                            <span
+                                                                                                class="text-base">🤝</span>
+                                                                                            <div>
+                                                                                                <span
+                                                                                                    class="text-xs font-black block"
+                                                                                                    :class="seats[
+                                                                                                            {{ $index }}
+                                                                                                        ]
+                                                                                                        .is_shared ?
+                                                                                                        'text-purple-900' :
+                                                                                                        'text-gray-700'">غرفة
+                                                                                                    مشتركة</span>
+                                                                                                <span
+                                                                                                    class="text-[10px] font-bold text-gray-400">مشاركة
+                                                                                                    الغرفة مع مسافرين
+                                                                                                    آخرين بنفس
+                                                                                                    الرحلة</span>
+                                                                                            </div>
+                                                                                        </div>
+                                                                                        <label
+                                                                                            class="relative inline-flex items-center cursor-pointer">
+                                                                                            <input type="checkbox"
+                                                                                                name="seats[{{ $seat->id }}][is_room_shared]"
+                                                                                                value="1"
+                                                                                                x-model="seats[{{ $index }}].is_shared"
+                                                                                                class="sr-only peer">
+                                                                                            <div
+                                                                                                class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600">
+                                                                                            </div>
+                                                                                        </label>
+                                                                                    </div>
+
+                                                                                    <div
+                                                                                        class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                                                                        @foreach ($roomOptions as $roomKey => $roomDetails)
+                                                                                            @php
+                                                                                                $cleanKey = strtolower(
+                                                                                                    trim($roomKey),
+                                                                                                );
+                                                                                                if (
+                                                                                                    $cleanKey ===
+                                                                                                    'shared'
+                                                                                                ) {
+                                                                                                    continue;
+                                                                                                }
+                                                                                                $roomPrice =
+                                                                                                    $roomDetails[
+                                                                                                        'price'
+                                                                                                    ] ?? 0;
+                                                                                            @endphp
+                                                                                            <label
+                                                                                                class="relative block cursor-pointer select-none">
+                                                                                                <input type="radio"
+                                                                                                    name="seats[{{ $seat->id }}][room_type]"
+                                                                                                    value="{{ $cleanKey }}"
+                                                                                                    x-model="seats[{{ $index }}].room_type"
+                                                                                                    @change="updateRoomPackageMeals({{ $index }})"
+                                                                                                    class="peer hidden">
+                                                                                                <div
+                                                                                                    class="p-3 text-xs font-bold text-center rounded-xl bg-gray-50 border border-gray-200 text-gray-600 transition-all hover:bg-gray-100 peer-checked:bg-blue-50 peer-checked:border-blue-500 peer-checked:text-blue-700">
+                                                                                                    {{ $roomIcons[$cleanKey] ?? '🏨' }}
+                                                                                                    {{ $roomNamesAr[$cleanKey] ?? $roomKey }}
+                                                                                                    <span
+                                                                                                        class="block text-[10px] text-blue-600 mt-1">({{ number_format($roomPrice, 2) }}
+                                                                                                        ر.س)</span>
+                                                                                                </div>
+                                                                                            </label>
+                                                                                        @endforeach
+
                                                                                         <label
                                                                                             class="relative block cursor-pointer select-none">
                                                                                             <input type="radio"
                                                                                                 name="seats[{{ $seat->id }}][room_type]"
-                                                                                                value="{{ $cleanKey }}"
+                                                                                                value="additional"
                                                                                                 x-model="seats[{{ $index }}].room_type"
-                                                                                                @change="updateRoomPackageMeals({{ $index }})"
+                                                                                                @change="seats[{{ $index }}].is_shared = false; updateRoomPackageMeals({{ $index }})"
                                                                                                 class="peer hidden">
                                                                                             <div
-                                                                                                class="p-3 text-xs font-bold text-center rounded-xl bg-gray-50 border border-gray-200 text-gray-600 transition-all hover:bg-gray-100 peer-checked:bg-blue-50 peer-checked:border-blue-500 peer-checked:text-blue-700">
-                                                                                                {{ $roomIcons[$cleanKey] ?? '🏨' }}
-                                                                                                {{ $roomNamesAr[$cleanKey] ?? $roomKey }}
+                                                                                                class="p-3 text-xs font-bold text-center rounded-xl bg-gray-50 border border-gray-200 text-gray-600 transition-all hover:bg-gray-100 peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-700">
+                                                                                                🪑 مقعد إضافي
                                                                                                 <span
-                                                                                                    class="block text-[10px] text-blue-600 mt-1">({{ number_format($roomPrice, 2) }}
-                                                                                                    ر.س)</span>
+                                                                                                    class="block text-[10px] text-amber-600 mt-1">(للمساحة
+                                                                                                    فقط)</span>
                                                                                             </div>
                                                                                         </label>
-                                                                                    @endforeach
-
-                                                                                    <label
-                                                                                        class="relative block cursor-pointer select-none">
-                                                                                        <input type="radio"
-                                                                                            name="seats[{{ $seat->id }}][room_type]"
-                                                                                            value="additional"
-                                                                                            x-model="seats[{{ $index }}].room_type"
-                                                                                            @change="seats[{{ $index }}].is_shared = false; updateRoomPackageMeals({{ $index }})"
-                                                                                            class="peer hidden">
-                                                                                        <div
-                                                                                            class="p-3 text-xs font-bold text-center rounded-xl bg-gray-50 border border-gray-200 text-gray-600 transition-all hover:bg-gray-100 peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-700">
-                                                                                            🪑 مقعد إضافي
-                                                                                            <span
-                                                                                                class="block text-[10px] text-amber-600 mt-1">(للمساحة
-                                                                                                فقط)</span>
-                                                                                        </div>
-                                                                                    </label>
-                                                                                </div>
-                                                                            </div>
-
-                                                                            {{-- الوجبات --}}
-                                                                            <div x-show="seats[{{ $index }}].room_type !== 'additional'"
-                                                                                x-transition
-                                                                                class="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-4">
-                                                                                <div
-                                                                                    class="flex items-center justify-between border-b border-gray-200 pb-2">
-                                                                                    <label
-                                                                                        class="block text-xs font-black text-gray-700">🍽️
-                                                                                        خيارات الوجبات</label>
+                                                                                    </div>
                                                                                 </div>
 
-                                                                                <div class="space-y-3">
-                                                                                    <label
-                                                                                        class="block text-[11px] font-bold text-gray-500">باقات
-                                                                                        الوجبات العامة للمقعد
-                                                                                        (اختياري)</label>
+                                                                                {{-- الوجبات --}}
+                                                                                <div x-show="seats[{{ $index }}].room_type !== 'additional'"
+                                                                                    x-transition
+                                                                                    class="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-4">
                                                                                     <div
-                                                                                        class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-stretch">
+                                                                                        class="flex items-center justify-between border-b border-gray-200 pb-2">
                                                                                         <label
-                                                                                            class="relative flex cursor-pointer select-none">
-                                                                                            <input type="radio"
-                                                                                                name="seats[{{ $seat->id }}][meal_package]"
-                                                                                                value=""
-                                                                                                x-model="seats[{{ $index }}].meal_pkg"
-                                                                                                class="peer hidden">
-                                                                                            <div
-                                                                                                class="w-full min-h-[64px] p-2 flex flex-col justify-center items-center text-center rounded-xl border bg-white border-gray-200 text-gray-500 peer-checked:bg-gray-200 peer-checked:border-gray-400 peer-checked:text-gray-800 transition shadow-sm">
-                                                                                                <span
-                                                                                                    class="text-xs font-bold">🚫
-                                                                                                    بدون باقة</span>
-                                                                                            </div>
-                                                                                        </label>
+                                                                                            class="block text-xs font-black text-gray-700">🍽️
+                                                                                            خيارات الوجبات</label>
+                                                                                    </div>
 
-                                                                                        @foreach ($uiMealPackages as $mName => $mPrice)
-                                                                                            @php $mKey = trim($mName); @endphp
+                                                                                    <div class="space-y-3">
+                                                                                        <label
+                                                                                            class="block text-[11px] font-bold text-gray-500">باقات
+                                                                                            الوجبات العامة للمقعد
+                                                                                            (اختياري)</label>
+                                                                                        <div
+                                                                                            class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-stretch">
                                                                                             <label
                                                                                                 class="relative flex cursor-pointer select-none">
                                                                                                 <input type="radio"
                                                                                                     name="seats[{{ $seat->id }}][meal_package]"
-                                                                                                    value="{{ $mKey }}"
+                                                                                                    value=""
                                                                                                     x-model="seats[{{ $index }}].meal_pkg"
                                                                                                     class="peer hidden">
                                                                                                 <div
-                                                                                                    class="w-full min-h-[64px] p-2 flex flex-col justify-center items-center text-center rounded-xl border border-amber-300 bg-amber-50/70 text-amber-950 hover:bg-amber-100 peer-checked:bg-gradient-to-r peer-checked:from-amber-500 peer-checked:to-orange-500 peer-checked:border-orange-600 peer-checked:text-white peer-checked:shadow-sm transition-all duration-150">
+                                                                                                    class="w-full min-h-[64px] p-2 flex flex-col justify-center items-center text-center rounded-xl border bg-white border-gray-200 text-gray-500 peer-checked:bg-gray-200 peer-checked:border-gray-400 peer-checked:text-gray-800 transition shadow-sm">
                                                                                                     <span
-                                                                                                        class="text-xs font-bold leading-tight block">{{ $packageLabels[$mKey] ?? $mKey }}</span>
-                                                                                                    <span
-                                                                                                        class="text-[11px] mt-1 font-black peer-checked:text-amber-100 text-orange-600 block">{{ number_format($mPrice, 2) }}
-                                                                                                        ر.س</span>
+                                                                                                        class="text-xs font-bold">🚫
+                                                                                                        بدون باقة</span>
                                                                                                 </div>
                                                                                             </label>
-                                                                                        @endforeach
-                                                                                    </div>
-                                                                                </div>
 
-                                                                                <div class="space-y-2 mt-4 pt-3 border-t border-gray-200"
-                                                                                    x-show="!seats[{{ $index }}].meal_pkg">
-                                                                                    <label
-                                                                                        class="block text-[11px] font-bold text-gray-500">أو
-                                                                                        إضافة وجبات فردية (إذا لم تختر
-                                                                                        باقة):</label>
-                                                                                    <div class="flex flex-wrap gap-4">
-                                                                                        @foreach ([['bf', 'breakfast', '🥐 فطور', $bfPrice], ['ln', 'lunch', '🍲 غداء', $lnPrice], ['dn', 'dinner', '🍖 عشاء', $dnPrice]] as [$field, $mealKey, $mealLabel, $mealPrice])
-                                                                                            <label
-                                                                                                class="flex items-center gap-2 cursor-pointer select-none group"
-                                                                                                :class="{
-                                                                                                    'opacity-50 pointer-events-none': isMealIncludedInPackage(
-                                                                                                        {{ $index }},
-                                                                                                        '{{ $mealKey }}'
-                                                                                                    )
-                                                                                                }">
-                                                                                                <input type="checkbox"
-                                                                                                    name="seats[{{ $seat->id }}][{{ $field }}]"
-                                                                                                    value="1"
-                                                                                                    x-model="seats[{{ $index }}].{{ $field }}"
-                                                                                                    class="w-4 h-4 rounded text-green-600 focus:ring-green-500 border-gray-300">
-                                                                                                <span
-                                                                                                    class="text-xs font-bold text-gray-700">
-                                                                                                    {{ $mealLabel }}
-                                                                                                    <span
-                                                                                                        x-show="isMealIncludedInPackage({{ $index }}, '{{ $mealKey }}')"
-                                                                                                        class="text-[9px] text-green-600">(مشمول)</span>
-                                                                                                    <span
-                                                                                                        x-show="!isMealIncludedInPackage({{ $index }}, '{{ $mealKey }}')"
-                                                                                                        class="text-gray-400">({{ number_format($mealPrice, 2) }})</span>
-                                                                                                </span>
-                                                                                            </label>
-                                                                                        @endforeach
+                                                                                            @foreach ($uiMealPackages as $mName => $mPrice)
+                                                                                                @php $mKey = trim($mName); @endphp
+                                                                                                <label
+                                                                                                    class="relative flex cursor-pointer select-none">
+                                                                                                    <input
+                                                                                                        type="radio"
+                                                                                                        name="seats[{{ $seat->id }}][meal_package]"
+                                                                                                        value="{{ $mKey }}"
+                                                                                                        x-model="seats[{{ $index }}].meal_pkg"
+                                                                                                        class="peer hidden">
+                                                                                                    <div
+                                                                                                        class="w-full min-h-[64px] p-2 flex flex-col justify-center items-center text-center rounded-xl border border-amber-300 bg-amber-50/70 text-amber-950 hover:bg-amber-100 peer-checked:bg-gradient-to-r peer-checked:from-amber-500 peer-checked:to-orange-500 peer-checked:border-orange-600 peer-checked:text-white peer-checked:shadow-sm transition-all duration-150">
+                                                                                                        <span
+                                                                                                            class="text-xs font-bold leading-tight block">{{ $packageLabels[$mKey] ?? $mKey }}</span>
+                                                                                                        <span
+                                                                                                            class="text-[11px] mt-1 font-black peer-checked:text-amber-100 text-orange-600 block">{{ number_format($mPrice, 2) }}
+                                                                                                            ر.س</span>
+                                                                                                    </div>
+                                                                                                </label>
+                                                                                            @endforeach
+                                                                                        </div>
                                                                                     </div>
-                                                                                </div>
-                                                                            </div>
 
-                                                                            {{-- الخدمات الإضافية --}}
-                                                                            <div x-show="seats[{{ $index }}].services && seats[{{ $index }}].services.length > 0 && seats[{{ $index }}].room_type !== 'additional'"
-                                                                                x-transition
-                                                                                class="bg-purple-50/60 p-4 rounded-2xl border border-purple-100/80 space-y-3 mt-3">
-                                                                                <label
-                                                                                    class="block text-xs font-black text-purple-800">✨
-                                                                                    خدمات إضافية للمسافر</label>
-                                                                                <div
-                                                                                    class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                                                                    <template
-                                                                                        x-for="(service, sIdx) in seats[{{ $index }}].services"
-                                                                                        :key="sIdx">
+                                                                                    <div class="space-y-2 mt-4 pt-3 border-t border-gray-200"
+                                                                                        x-show="!seats[{{ $index }}].meal_pkg">
                                                                                         <label
-                                                                                            class="relative flex items-center justify-between p-2.5 cursor-pointer select-none group bg-white border rounded-xl transition-all"
-                                                                                            :class="service.selected ?
-                                                                                                'border-purple-500 ring-1 ring-purple-200' :
-                                                                                                'border-gray-200 hover:border-purple-300'">
-                                                                                            <input type="hidden"
-                                                                                                :name="'seats[{{ $seat->id }}][extra_services][' +
-                                                                                                sIdx + '][name]'"
-                                                                                                :value="service.name">
-                                                                                            <input type="hidden"
-                                                                                                :name="'seats[{{ $seat->id }}][extra_services][' +
-                                                                                                sIdx + '][price]'"
-                                                                                                :value="service.price">
-                                                                                            <input type="hidden"
-                                                                                                :name="'seats[{{ $seat->id }}][extra_services][' +
-                                                                                                sIdx + '][selected]'"
-                                                                                                :value="service.selected ? '1' :
-                                                                                                    '0'">
+                                                                                            class="block text-[11px] font-bold text-gray-500">أو
+                                                                                            إضافة وجبات فردية (إذا لم
+                                                                                            تختر
+                                                                                            باقة):</label>
+                                                                                        <div
+                                                                                            class="flex flex-wrap gap-4">
+                                                                                            @foreach ([['bf', 'breakfast', '🥐 فطور', $bfPrice], ['ln', 'lunch', '🍲 غداء', $lnPrice], ['dn', 'dinner', '🍖 عشاء', $dnPrice]] as [$field, $mealKey, $mealLabel, $mealPrice])
+                                                                                                <label
+                                                                                                    class="flex items-center gap-2 cursor-pointer select-none group"
+                                                                                                    :class="{
+                                                                                                        'opacity-50 pointer-events-none': isMealIncludedInPackage(
+                                                                                                            {{ $index }},
+                                                                                                            '{{ $mealKey }}'
+                                                                                                        )
+                                                                                                    }">
+                                                                                                    <input
+                                                                                                        type="checkbox"
+                                                                                                        name="seats[{{ $seat->id }}][{{ $field }}]"
+                                                                                                        value="1"
+                                                                                                        x-model="seats[{{ $index }}].{{ $field }}"
+                                                                                                        class="w-4 h-4 rounded text-green-600 focus:ring-green-500 border-gray-300">
+                                                                                                    <span
+                                                                                                        class="text-xs font-bold text-gray-700">
+                                                                                                        {{ $mealLabel }}
+                                                                                                        <span
+                                                                                                            x-show="isMealIncludedInPackage({{ $index }}, '{{ $mealKey }}')"
+                                                                                                            class="text-[9px] text-green-600">(مشمول)</span>
+                                                                                                        <span
+                                                                                                            x-show="!isMealIncludedInPackage({{ $index }}, '{{ $mealKey }}')"
+                                                                                                            class="text-gray-400">({{ number_format($mealPrice, 2) }})</span>
+                                                                                                    </span>
+                                                                                                </label>
+                                                                                            @endforeach
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </div>
 
-                                                                                            <div
-                                                                                                class="flex items-center gap-2">
-                                                                                                <input type="checkbox"
-                                                                                                    x-model="service.selected"
-                                                                                                    class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-gray-300">
+                                                                                {{-- الخدمات الإضافية --}}
+                                                                                <div x-show="seats[{{ $index }}].services && seats[{{ $index }}].services.length > 0 && seats[{{ $index }}].room_type !== 'additional'"
+                                                                                    x-transition
+                                                                                    class="bg-purple-50/60 p-4 rounded-2xl border border-purple-100/80 space-y-3 mt-3">
+                                                                                    <label
+                                                                                        class="block text-xs font-black text-purple-800">✨
+                                                                                        خدمات إضافية للمسافر</label>
+                                                                                    <div
+                                                                                        class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                                                        <template
+                                                                                            x-for="(service, sIdx) in seats[{{ $index }}].services"
+                                                                                            :key="sIdx">
+                                                                                            <label
+                                                                                                class="relative flex items-center justify-between p-2.5 cursor-pointer select-none group bg-white border rounded-xl transition-all"
+                                                                                                :class="service.selected ?
+                                                                                                    'border-purple-500 ring-1 ring-purple-200' :
+                                                                                                    'border-gray-200 hover:border-purple-300'">
+                                                                                                <input type="hidden"
+                                                                                                    :name="'seats[{{ $seat->id }}][extra_services][' +
+                                                                                                    sIdx + '][name]'"
+                                                                                                    :value="service.name">
+                                                                                                <input type="hidden"
+                                                                                                    :name="'seats[{{ $seat->id }}][extra_services][' +
+                                                                                                    sIdx + '][price]'"
+                                                                                                    :value="service.price">
+                                                                                                <input type="hidden"
+                                                                                                    :name="'seats[{{ $seat->id }}][extra_services][' +
+                                                                                                    sIdx + '][selected]'"
+                                                                                                    :value="service.selected ? '1' :
+                                                                                                        '0'">
+
+                                                                                                <div
+                                                                                                    class="flex items-center gap-2">
+                                                                                                    <input
+                                                                                                        type="checkbox"
+                                                                                                        x-model="service.selected"
+                                                                                                        class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-gray-300">
+                                                                                                    <span
+                                                                                                        class="text-[11px] font-bold text-gray-700"
+                                                                                                        x-text="service.name"></span>
+                                                                                                </div>
                                                                                                 <span
-                                                                                                    class="text-[11px] font-bold text-gray-700"
-                                                                                                    x-text="service.name"></span>
-                                                                                            </div>
-                                                                                            <span
-                                                                                                class="text-[11px] font-black text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md"
-                                                                                                x-text="parseFloat(service.price).toFixed(2) + ' ر.س'"></span>
-                                                                                        </label>
-                                                                                    </template>
+                                                                                                    class="text-[11px] font-black text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md"
+                                                                                                    x-text="parseFloat(service.price).toFixed(2) + ' ر.س'"></span>
+                                                                                            </label>
+                                                                                        </template>
+                                                                                    </div>
                                                                                 </div>
                                                                             </div>
-                                                                        </div>
-                                                                    @endforeach
-                                                                </div>
-                                                            @endforeach
+                                                                        @endforeach
+                                                                    </div>
+                                                                @endforeach
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                @endif
+                                                    @endif
 
-                                                {{-- حالة الحجز والدفع --}}
-                                                <div class="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-4">
-                                                    <div>
-                                                        <label
-                                                            class="block text-[11px] font-black text-gray-500 mb-1">تحديث
-                                                            حالة الحجز</label>
-                                                        <select name="status"
-                                                            class="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none appearance-none cursor-pointer">
-                                                            <option value="pending" @selected($booking->status == 'pending')>⏳ معلق
-                                                                (قيد الانتظار)</option>
-                                                            <option value="confirmed" @selected(in_array($booking->status, ['confirmed', 'approved']))>✅
-                                                                مؤكد (موافق عليه)</option>
-                                                            <option value="completed" @selected($booking->status == 'completed')>🏁
-                                                                مكتمل (تمت الرحلة)</option>
-                                                            <option value="cancelled" @selected($booking->status == 'cancelled')>❌
-                                                                ملغي</option>
-                                                            <option value="requestC" @selected($booking->status == 'requestC')>⚠️
-                                                                طلب إلغاء</option>
-                                                        </select>
-                                                    </div>
-
-                                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                    {{-- حالة الحجز والدفع --}}
+                                                    <div
+                                                        class="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-4">
                                                         <div>
                                                             <label
                                                                 class="block text-[11px] font-black text-gray-500 mb-1">تحديث
-                                                                حالة الدفع</label>
-                                                            <select name="payment_status"
+                                                                حالة الحجز</label>
+                                                            <select name="status"
                                                                 class="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none appearance-none cursor-pointer">
-                                                                <option value="pending" @selected($booking->payment_status == 'pending')>⏳
-                                                                    لم يتم الدفع</option>
-                                                                <option value="unpaid" @selected($booking->payment_status == 'unpaid')>⭕
-                                                                    غير مدفوع</option>
-                                                                <option value="partial" @selected($booking->payment_status == 'partial')>🟠
-                                                                    دفع جزئي</option>
-                                                                <option value="paid" @selected($booking->payment_status == 'paid')>💵
-                                                                    مدفوع (من العميل)</option>
-                                                                <option value="paidof" @selected($booking->payment_status == 'paidof')>🏛️
-                                                                    مدفوع (من وكالة)</option>
-                                                                <option value="failed" @selected($booking->payment_status == 'failed')>🚫
-                                                                    فشل الدفع</option>
-                                                                <option value="refunded" @selected($booking->payment_status == 'refunded')>↩️
-                                                                    تم الاسترجاع</option>
+                                                                <option value="pending" @selected($booking->status == 'pending')>⏳
+                                                                    معلق
+                                                                    (قيد الانتظار)</option>
+                                                                <option value="confirmed" @selected(in_array($booking->status, ['confirmed', 'approved']))>✅
+                                                                    مؤكد (موافق عليه)</option>
+                                                                <option value="completed" @selected($booking->status == 'completed')>🏁
+                                                                    مكتمل (تمت الرحلة)</option>
+                                                                <option value="cancelled" @selected($booking->status == 'cancelled')>❌
+                                                                    ملغي</option>
+                                                                <option value="requestC" @selected($booking->status == 'requestC')>⚠️
+                                                                    طلب إلغاء</option>
                                                             </select>
                                                         </div>
-                                                        <div>
-                                                            <label
-                                                                class="block text-[11px] font-black text-gray-500 mb-1">المبلغ
-                                                                الإجمالي المحفوظ (للمرجعية)</label>
-                                                            <input type="text"
-                                                                value="{{ number_format($savedGross, 2) }} ر.س" disabled
-                                                                class="w-full bg-gray-100 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-500 outline-none cursor-not-allowed">
+
+                                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                            <div>
+                                                                <label
+                                                                    class="block text-[11px] font-black text-gray-500 mb-1">تحديث
+                                                                    حالة الدفع</label>
+                                                                <select name="payment_status"
+                                                                    class="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none appearance-none cursor-pointer">
+                                                                    <option value="pending" @selected($booking->payment_status == 'pending')>⏳
+                                                                        لم يتم الدفع</option>
+                                                                    <option value="unpaid" @selected($booking->payment_status == 'unpaid')>⭕
+                                                                        غير مدفوع</option>
+                                                                    <option value="partial" @selected($booking->payment_status == 'partial')>🟠
+                                                                        دفع جزئي</option>
+                                                                    <option value="paid" @selected($booking->payment_status == 'paid')>💵
+                                                                        مدفوع (من العميل)</option>
+                                                                    <option value="paidof" @selected($booking->payment_status == 'paidof')>🏛️
+                                                                        مدفوع (من وكالة)</option>
+                                                                    <option value="failed" @selected($booking->payment_status == 'failed')>🚫
+                                                                        فشل الدفع</option>
+                                                                    <option value="refunded" @selected($booking->payment_status == 'refunded')>↩️
+                                                                        تم الاسترجاع</option>
+                                                                </select>
+                                                            </div>
+                                                            <div>
+                                                                <label
+                                                                    class="block text-[11px] font-black text-gray-500 mb-1">المبلغ
+                                                                    الإجمالي المحفوظ (للمرجعية)</label>
+                                                                <input type="text"
+                                                                    value="{{ number_format($savedGross, 2) }} ر.س"
+                                                                    disabled
+                                                                    class="w-full bg-gray-100 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-500 outline-none cursor-not-allowed">
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                </div>
 
-                                                <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
-                                                    <button type="button" @click="showEditModal = false"
-                                                        class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition">إلغاء</button>
-                                                    <button type="submit"
-                                                        class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl transition shadow-md shadow-blue-600/30">حفظ
-                                                        التحديثات</button>
-                                                </div>
-                                            </form>
-                                        </div>
+                                                    <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                                                        <button type="button" @click="close()"
+                                                            class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition">إلغاء</button>
+                                                        <button type="submit"
+                                                            class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl transition shadow-md shadow-blue-600/30">حفظ
+                                                            التحديثات</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </template>
                                     </div>
                                 </template>
                                 {{-- =================== نهاية نافذة التعديل =================== --}}
@@ -2583,6 +2693,25 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
         </div>
 
     </div>
+
+    {{-- حركة فتح النوافذ --}}
+    <style>
+        @keyframes modalPop {
+            from {
+                opacity: 0;
+                transform: translateY(14px) scale(.97);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .modal-pop {
+            animation: modalPop .22s ease-out both;
+        }
+    </style>
 
     {{-- تنسيقات الفاتورة وسند القبض (تُنسخ أيضاً لنافذة الطباعة) --}}
     <style id="receiptStyles">
@@ -2727,6 +2856,17 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
     </style>
 
     <script>
+        // قفل تمرير الصفحة الخلفية أثناء فتح أي نافذة (عدّاد يدعم أكثر من نافذة)
+        (function() {
+            let locks = 0;
+            window.lockBody = function(delta) {
+                locks = Math.max(0, locks + delta);
+                const v = locks > 0 ? 'hidden' : '';
+                document.documentElement.style.overflow = v;
+                document.body.style.overflow = v;
+            };
+        })();
+
         function printReceipt(id) {
             const el = document.getElementById(id);
             if (!el) return;
@@ -2750,9 +2890,8 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
             });
         }
 
-        async function runBookingAction(bookingId, phone, name, ev) {
-            // أقرب x-data للزر هو صف الحجز (tr)، ومنه نقرأ حالة النافذة
-            const ctx = Alpine.$data((ev || event).target.closest('[x-data]'));
+        // ctx = بيانات Alpine الخاصة بصف الحجز (تُمرَّر من الزر عبر $data لأن النافذة صارت داخل body)
+        async function runBookingAction(ctx, bookingId, phone, name) {
             if (!ctx) return;
             ctx.actionBusy = true;
             ctx.actionMsg = '';
@@ -2771,7 +2910,7 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
                     const data = await res.json();
                     if (!res.ok) throw new Error(data.message || 'تعذر إصدار الفاتورة');
                     window.open(data.print_url, '_blank');
-                    ctx.actionModal = null;
+                    ctx.close();
                 } else if (ctx.actionModal === 'sms') {
                     const res = await fetch(`/agency/bookings/${bookingId}/sms`, {
                         method: 'POST',
