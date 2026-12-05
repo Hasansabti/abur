@@ -186,6 +186,130 @@ class AgencyController extends Controller
     return back()->with($sent > 0 ? 'success' : 'error', $sent > 0 ? $msg : 'لم يتم إرسال أي رسالة. ' . $msg);
 }
 
+
+
+
+
+    private function getAgencyId()
+    {
+        if (auth('agency')->check()) return auth('agency')->id();
+        if (auth('employee')->check()) return auth('employee')->user()->agency_id;
+        return session('agency_id');
+    }
+
+    private function ownedTrip($tripId): Trip
+    {
+        return Trip::where('agency_id', $this->getAgencyId())->findOrFail($tripId);
+    }
+
+    /** مسافرو الرحلة الأساسيون (بدون المقاعد الإضافية) في الحجوزات المؤكدة */
+    private function eligibleSeats(Trip $trip)
+    {
+        return BookingSeat::with('booking')
+            ->where('trip_id', $trip->id)
+            ->where('is_extra', 0)
+            ->whereNull('parent_seat_id')
+            ->whereHas('booking', fn($q) => $q->whereIn('status', ['confirmed', 'approved']))
+            ->get();
+    }
+
+    private function resolveEmail($seat, $usersMap): ?string
+    {
+        $e = trim((string) ($seat->booking->customer_email ?? ''));
+        if ($e !== '' && $e !== 'agency-guest@abur.com' && filter_var($e, FILTER_VALIDATE_EMAIL)) {
+            return $e;
+        }
+
+        $u = $usersMap->get($seat->passenger_national_id);
+        if ($u && filter_var($u->email, FILTER_VALIDATE_EMAIL)) {
+            return $u->email;
+        }
+
+        return null;
+    }
+
+    private function usersMap($seats)
+    {
+        $ids = $seats->pluck('passenger_national_id')->filter()->unique()->all();
+        return User::whereIn('national_id', $ids)->get()->keyBy('national_id');
+    }
+
+    public function passengers($tripId)
+    {
+        $trip  = $this->ownedTrip($tripId);
+        $seats = $this->eligibleSeats($trip);
+        $users = $this->usersMap($seats);
+
+        $data = $seats->map(function ($s) use ($users) {
+            $email = $this->resolveEmail($s, $users);
+            return [
+                'seat_id'    => $s->id,
+                'name'       => $s->passenger_name,
+                'seat'       => trim((string) $s->seat_number, '[]" '),
+                'booking_id' => $s->booking_id,
+                'has_email'  => (bool) $email,
+            ];
+        })->values();
+
+        return response()->json(['data' => $data]);
+    }
+
+    public function send(Request $request)
+    {
+        $request->validate([
+            'trip_id'   => 'required|exists:trips,id',
+            'mode'      => 'required|in:all,selected',
+            'seat_ids'  => 'required_if:mode,selected|array',
+            'seat_ids.*'=> 'integer',
+            'subject'   => 'required|string|max:150',
+            'message'   => 'required|string|max:2000',
+        ], [
+            'seat_ids.required_if' => 'اختر مسافراً واحداً على الأقل.',
+        ]);
+
+        $trip  = $this->ownedTrip($request->trip_id);
+        $seats = $this->eligibleSeats($trip);
+
+        if ($request->mode === 'selected') {
+            $seats = $seats->whereIn('id', $request->seat_ids);
+        }
+
+        $users = $this->usersMap($seats);
+
+        $sent = 0; $failed = 0; $noEmail = 0;
+        $done = [];
+
+        foreach ($seats as $seat) {
+            $email = $this->resolveEmail($seat, $users);
+
+            if (!$email) { $noEmail++; continue; }
+            if (isset($done[strtolower($email)])) continue; // نفس الإيميل مرة وحدة
+            $done[strtolower($email)] = true;
+
+            try {
+                Mail::to($email)->send(new PassengerMessageMail(
+                    $seat->booking->customer_name ?: $seat->passenger_name,
+                    $trip->title,
+                    $request->subject,
+                    $request->message
+                ));
+                $sent++;
+            } catch (\Throwable $e) {
+                report($e);
+                $failed++;
+            }
+        }
+
+        $msg = "تم إرسال الرسالة إلى {$sent} مسافر/عميل.";
+        if ($noEmail) $msg .= " ({$noEmail} بدون إيميل)";
+        if ($failed)  $msg .= " ({$failed} فشل إرسالها)";
+
+        return back()->with($sent > 0 ? 'success' : 'error', $sent > 0 ? $msg : 'لم يتم إرسال أي رسالة. ' . $msg);
+    }
+
+
+
+
     // =========================================================================
     // 1. AUTHENTICATION & DASHBOARD (إدارة الحسابات ولوحة التحكم)
     // =========================================================================
