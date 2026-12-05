@@ -835,7 +835,7 @@
                             إغلاق
                         </button>
                         <div class="flex flex-col sm:flex-row gap-2">
-                            <form action="{{ route('admin.reject', $trip->id) }}" method="POST"
+                            <form action="{{ route('admin.reject_trip', $trip->id) }}" method="POST"
                                 onsubmit="return confirm('{{ $trip->is_template ? 'رفض الرحلة المجدولة يرفض كل مواعيدها المعلقة. متأكد؟' : 'هل أنت متأكد من رفض هذه الرحلة؟' }}')">
                                 @csrf
                                 <button type="submit"
