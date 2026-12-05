@@ -253,333 +253,187 @@
             </div>
         </div>
 
-        {{-- ========================================== --}}
-        {{-- الخطوة 1: تفاصيل الرحلة واختيار الغرف --}}
-        {{-- ========================================== --}}
+        {{-- ═══════════════════════════════════════════════════════════════
+     (1) هيرو صورة الرحلة
+     مكانه: مباشرة قبل التعليق "شريط التنقل بين الأقسام (مسار الخطوات التفاعلي)"
+     وبعد بلوك "توثيق الحساب مطلوب". هو خارج divs الخطوات عمداً حتى يبقى
+     ظاهراً في كل الخطوات (كبير في الخطوة 1، شريط مصغّر في 2-3-4).
+     ═══════════════════════════════════════════════════════════════ --}}
+@php
+    $rawCover = $trip->cover_image ?? ($trip->image ?? null);
+    $coverUrl = $rawCover
+        ? (preg_match('#^(https?:)?//|^/|^data:#', $rawCover)
+            ? $rawCover
+            : asset(str_starts_with($rawCover, 'storage/') ? $rawCover : 'storage/' . $rawCover))
+        : null;
+    $heroTitle = $trip->title ?? $trip->from_city . ' ⟵ ' . $trip->to_city;
+    $heroAgency = $trip->agency_name ?? optional($trip->agency ?? null)->name;
+    $heroRound = in_array($trip->trip_type, ['round_trip', 'ذهاب وعودة', 'ذهاب وإياب']);
+@endphp
 
-        <div x-show="step === 1" x-transition:enter="transition ease-out duration-300"
-            x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0"
-            class="space-y-6 text-right dir-rtl">
+<div x-data="{ lightbox: false }" @keydown.escape.window="lightbox = false"
+    class="relative mb-6 rounded-[2rem] md:rounded-[2.5rem] overflow-hidden shadow-xl border border-slate-200/70 bg-gradient-to-br from-slate-800 via-indigo-900 to-slate-900 transition-all duration-500 ease-out group"
+    :class="step === 1 ? 'h-72 md:h-[27rem]' : 'h-28 md:h-32'">
 
-            <div class="bg-white rounded-2xl border border-slate-200/70 shadow-sm overflow-hidden">
-                <div class="p-5 md:p-7 space-y-6">
-                    <h1 class="text-xl md:text-2xl font-extrabold text-slate-800">تفاصيل الرحلة</h1>
-                    @if (isset($trip->is_conditional) && $trip->is_conditional)
-                        <div class="p-4 rounded-2xl bg-amber-50/80 border-2 border-amber-300/70 shadow-sm space-y-2">
-                            <div class="flex items-center gap-2 text-amber-950 font-black text-sm">
-                                <span class="text-lg">⚠️</span>
-                                <h3>تنبيه: هذه رحلة مشروطة</h3>
-                            </div>
-                            <p class="text-xs text-amber-900 font-bold leading-relaxed">
-                                انطلاق هذه الرحلة يعتمد على الوصول للحد الأدنى المطلوب
-                                <span
-                                    class="underline underline-offset-4 font-black">({{ $trip->min_seats_required ?? ($trip->min_seats_required ?? 'المحدد') }}
-                                    مقعد)</span>.
-                                @if (!empty($trip->confirmation_deadline))
-                                    آخر موعد لتأكيد الرحلة هو:
-                                    <span dir="ltr"
-                                        class="font-black inline-block bg-amber-100 px-2 py-0.5 rounded border border-amber-300 text-amber-950">
-                                        {{ \Carbon\Carbon::parse($trip->confirmation_deadline)->format('Y-m-d g:i A') }}
-                                    </span>.
-                                @endif
-                                في حال عدم اكتمال العدد قبل المهلة، سيتم إلغاء الحجز وإعادة كامل المبلغ لحسابك تلقائياً.
-                            </p>
-                        </div>
-                    @endif
+    {{-- الصورة --}}
+    @if ($coverUrl)
+        <img src="{{ $coverUrl }}" alt="{{ $heroTitle }}" onerror="this.style.display='none'"
+            class="absolute inset-0 w-full h-full object-cover transition-transform duration-[1600ms] ease-out group-hover:scale-105"
+            :class="step === 1 ? '' : 'scale-110 blur-[2px]'">
+    @endif
 
-                    <div
-                        class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-100">
-                        <div class="flex items-center gap-4">
-                            <div
-                                class="w-14 h-14 shrink-0 rounded-2xl bg-indigo-50 border border-indigo-100/80 text-indigo-600 flex items-center justify-center text-2xl shadow-sm">
-                                {{ $trip->transport_type == 'bus' ? '🚌' : '✈️' }}
-                            </div>
+    {{-- طبقات التدرّج: أعلى خفيف + أسفل قوي لقراءة النص --}}
+    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-slate-900/20 pointer-events-none"></div>
+    <div class="absolute inset-0 bg-gradient-to-l from-indigo-950/30 to-transparent pointer-events-none"></div>
 
-                            <div class="space-y-1">
-                                <h1 class="text-xl md:text-2xl font-extrabold text-slate-800 tracking-tight">
-                                    {{ $trip->title ?? $trip->from_city . ' ⟵ ' . $trip->to_city }}
-                                </h1>
-                                <p class="text-xs font-medium text-slate-500">
-                                    وسيلة النقل:
-                                    <span class="text-slate-700 font-bold">
-                                        {{ $trip->vehicle_model ?? ($trip->transport_type === 'flight' ? 'طيران ممتد' : 'حافلة') }}
-                                    </span>
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2">
-                            {{-- شارة الرحلة المشروطة --}}
-                            @if (isset($trip->is_conditional) && $trip->is_conditional)
-                                <span
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 border border-amber-300 text-amber-800 shadow-2xs">
-                                    <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-                                    ⏳ رحلة مشروطة باكتفاء العدد
-                                </span>
-                            @endif
-
-                            @if (isset($trip->auto_split) && $trip->auto_split)
-                                <span
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 border border-emerald-200/60 text-emerald-700">
-                                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                                    تقسيم نشط للرجال والسيدات
-                                </span>
-                            @endif
-
-
-                            @if (isset($trip->is_security_approved) && $trip->is_security_approved)
-                                <span
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 border border-slate-200 text-slate-700">
-                                    🔒 معتمد ومثبت أمنياً
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-
-                    @if (!empty($features) && count($features) > 0)
-                        <div class="space-y-2">
-                            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">مميزات
-                                الرحلة</span>
-                            <div class="flex flex-wrap gap-2">
-                                @foreach ($features as $feature)
-                                    <span
-                                        class="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-50 border border-slate-200/60 text-slate-700">
-                                        <span class="text-indigo-500">✦</span> {{ $feature }}
-                                    </span>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
-
-                    <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">تاريخ الرحلة
+    {{-- الصف العلوي: الشارات + زر تكبير الصورة (الخطوة 1 فقط) --}}
+    <div x-show="step === 1" x-transition.opacity
+        class="absolute top-4 inset-x-4 md:top-5 md:inset-x-6 flex items-start justify-between gap-3 z-10">
+        <div class="flex flex-wrap gap-2">
+            @if (!empty($trip->is_conditional))
+                <span
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] md:text-xs font-black bg-amber-400 text-amber-950 shadow-lg">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-900 opacity-60"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-900"></span>
                     </span>
+                    رحلة مشروطة
+                </span>
+            @endif
+            @if (!empty($trip->auto_split))
+                <span
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] md:text-xs font-bold bg-emerald-500/90 text-white backdrop-blur-sm shadow-lg">
+                    تقسيم رجال / سيدات
+                </span>
+            @endif
+            @if (!empty($trip->is_security_approved))
+                <span
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] md:text-xs font-bold bg-white/90 text-slate-800 shadow-lg">
+                    🔒 معتمد أمنياً
+                </span>
+            @endif
+        </div>
 
+        @if ($coverUrl)
+            <button type="button" @click="lightbox = true"
+                class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/20 hover:bg-white text-white hover:text-slate-900 backdrop-blur-md border border-white/30 text-xs font-black transition-all active:scale-95">
+                🔍 <span class="hidden sm:inline">عرض الصورة</span>
+            </button>
+        @endif
+    </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        @if (!empty($trip->date) || !empty($trip->departure_at))
-                            <div
-                                class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60 flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3">
-                                    <div
-                                        class="w-9 h-9 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-base shadow-2xs">
-                                        📅
-                                    </div>
-                                    <div>
-                                        <span class="block text-[11px] font-bold text-slate-400">موعد الذهاب</span>
-                                        <span class="text-xs font-bold text-slate-800" dir="ltr">
-                                            {{ $trip->departure_at ? \Carbon\Carbon::parse($trip->departure_at)->format('Y-m-d g:i A') : $trip->date }}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
+    {{-- المحتوى السفلي --}}
+    <div class="absolute bottom-0 inset-x-0 z-10 p-4 md:p-7 flex items-end justify-between gap-4">
+        <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-3">
+                <span
+                    class="shrink-0 w-11 h-11 md:w-12 md:h-12 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-xl md:text-2xl shadow-lg">
+                    {{ $trip->transport_type == 'bus' ? '🚌' : '✈️' }}
+                </span>
+                <div class="min-w-0">
+                    <h1 class="text-white font-black tracking-tight drop-shadow truncate transition-all"
+                        :class="step === 1 ? 'text-xl md:text-4xl' : 'text-base md:text-xl'">
+                        {{ $heroTitle }}
+                    </h1>
+                    <p class="text-slate-200 text-[11px] md:text-sm font-bold mt-0.5 truncate">
+                        @if (!empty($trip->from_city) && !empty($trip->to_city))
+                            {{ $trip->from_city }} ⟵ {{ $trip->to_city }}
                         @endif
-
-                        {{-- إضافة خانة مدة الرحلة (أيام وليالي) --}}
-                        @if (!empty($trip->duration_days) || !empty($trip->duration_nights))
-                            <div
-                                class="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-200/60 flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3">
-                                    <div
-                                        class="w-9 h-9 rounded-lg bg-white border border-indigo-200/80 flex items-center justify-center text-base shadow-2xs">
-                                        ⏳
-                                    </div>
-                                    <div>
-                                        <span class="block text-[11px] font-bold text-indigo-700/80">مدة الرحلة</span>
-                                        <span class="text-xs font-bold text-indigo-950">
-                                            {{ $trip->duration_days ?? 0 }} أيام / {{ $trip->duration_days - 1 ?? 0 }}
-                                            ليالي
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
+                        @if ($heroAgency)
+                            <span class="opacity-70">• {{ $heroAgency }}</span>
                         @endif
-
-                        @if (in_array($trip->trip_type, ['round_trip', 'ذهاب وعودة', 'ذهاب وإياب']) &&
-                                (!empty($trip->return_date) || !empty($trip->return_at)))
-                            <div
-                                class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/60 flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3">
-                                    <div
-                                        class="w-9 h-9 rounded-lg bg-white border border-amber-200/80 flex items-center justify-center text-base shadow-2xs">
-                                        🔄
-                                    </div>
-                                    <div>
-                                        <span class="block text-[11px] font-bold text-amber-700/80">موعد العودة</span>
-                                        <span class="text-xs font-bold text-amber-950" dir="ltr">
-                                            {{ $trip->return_at ? \Carbon\Carbon::parse($trip->return_at)->format('Y-m-d g:i A') : $trip->return_date }}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-                    @if ($trip->is_conditional)
-                        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">إشغال الحجوزات
-                        </span>
-
-                        @php
-                            $bookedSeats = max(0, ($trip->total_seats ?? 0) - ($trip->available_seats ?? 0));
-                            $minRequired = max(1, (int) ($trip->min_seats_required ?? 1));
-                        $progressPercent = min(100, round(($bookedSeats / $minRequired) * 100)); @endphp
-                        {{-- شريط اكتمال العدد والمهلة المتبقية --}}
-                        <div class="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-3 my-2">
-
-                            <div class="flex justify-between items-center text-xs font-bold text-amber-900 mb-1.5">
-                                <span>🎯 تم حجز: <strong class="text-amber-600">{{ $bookedSeats }}</strong> من
-                                    أصل
-                                    <strong class="text-amber-600">{{ $minRequired }}</strong>
-                                    مقعد مطلوب</span>
-                                <span
-                                    class="font-black bg-amber-200 text-amber-800 px-2 py-0.5 rounded-md text-[11px]">{{ $progressPercent }}%</span>
-                            </div>
-                            <div class="w-full bg-amber-200/50 rounded-full h-2.5 overflow-hidden">
-                                <div class="bg-gradient-to-r from-amber-500 to-orange-500 h-2.5 rounded-full transition-all duration-500"
-                                    style="width: {{ $progressPercent }}%"></div>
-                            </div>
-                            @if (!empty($trip->threshold_deadline_at))
-                                <p class="text-[10px] md:text-xs text-amber-800 font-bold mt-2 flex items-center gap-1">
-                                    <span>⏰</span> مهلة اكتمال العدد: <span
-                                        class="underline">{{ \Carbon\Carbon::parse($trip->threshold_deadline_at)->format('Y-m-d H:i') }}</span>
-                                </p>
-                            @endif
-                        </div>
-                    @endif
-
-                    <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block"> ملاحظات الوكالة
-                    </span>
-
-
-                    @if (!empty($trip->notes))
-                        <div class="p-4 rounded-xl bg-amber-50/60 border border-amber-200/60 flex items-start gap-3">
-                            <span class="text-base shrink-0 mt-0.5">📝</span>
-                            <div class="space-y-1">
-                                <span class="text-xs font-bold text-amber-900 block">ملاحظات هامة من الوكالة:</span>
-                                <p class="text-xs text-amber-800 leading-relaxed font-medium">{{ $trip->notes }}</p>
-                            </div>
-                        </div>
-                    @endif
-
+                    </p>
                 </div>
-
             </div>
 
-
-            <div class="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/80 shadow-sm space-y-5">
-                <div
-                    class="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                        <h2 class="text-lg font-black text-slate-800 flex items-center gap-2">
-                            <span>🛏️</span> حدد الغرف الخاصة المطلوبة
-                        </h2>
-                        <p class="text-xs text-slate-400 font-medium mt-0.5">اختر عدد ونوعية الغرف المناسبة لرحلتك</p>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                    <template x-for="(room, type) in roomOptions" :key="type">
-                        <div x-show="room && room.price > 0"
-                            :class="(roomQuantities[type] || 0) > 0 ? 'border-blue-600 bg-blue-50/20 ring-2 ring-blue-600/10' :
-                                'border-slate-200 bg-white hover:border-slate-300'"
-                            class="p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-4 shadow-sm relative">
-
-                            <div class="space-y-2">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-sm font-black text-slate-800" x-text="getTypeName(type)"></span>
-
-                                    <template x-if="room.count > 0">
-                                        <span
-                                            class="text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-md">
-                                            متاح: <span x-text="room.count"></span>
-                                        </span>
-                                    </template>
-                                </div>
-
-                                <div class="text-lg font-black text-blue-600 flex items-baseline gap-1">
-                                    <span x-text="roomPrices[type] || room.price"></span>
-                                    <span class="text-xs font-bold text-slate-500">ر.س</span>
-                                </div>
-                            </div>
-
-                            <div
-                                class="flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-xl p-1.5 mt-2">
-                                <button type="button" @click="decreaseRoom(type)"
-                                    class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center font-black text-slate-700 hover:bg-slate-100 active:scale-95 text-sm transition-all shadow-sm">
-                                    -
-                                </button>
-
-                                <span class="text-sm font-black text-slate-800 select-none px-2"
-                                    x-text="roomQuantities[type] || 0"></span>
-
-                                {{-- ✅ تم التعديل: بعد إضافة الغرفة تُفتح نافذة اختيار نوع السرير للغرفة الجديدة --}}
-                                <button type="button"
-                                    @click="
-                                        if ((roomQuantities[type] || 0) < room.count) {
-                                            const uidsBefore = bookedRoomsList.map(r => r.uid);
-                                            increaseRoom(type);
-                                            $nextTick(() => {
-                                                const added = bookedRoomsList.find(r => !uidsBefore.includes(r.uid));
-                                                if (added && type !== 'single' && getBedOptions(added.uid).length > 0) {
-                                                    $dispatch('open-bed-type-modal', { uid: added.uid });
-                                                }
-                                            });
-                                        }
-                                    "
-                                    :disabled="(roomQuantities[type] || 0) >= room.count"
-                                    :class="(roomQuantities[type] || 0) >= room.count ?
-                                        'bg-slate-200 text-slate-400 cursor-not-allowed border-transparent' :
-                                        'bg-blue-600 text-white hover:bg-blue-700 active:scale-95 shadow-sm shadow-blue-500/30'"
-                                    class="w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm transition-all">
-                                    +
-                                </button>
-                            </div>
-                        </div>
-                    </template>
-                </div>
-                <template x-if="bookedRoomsList.length > 0">
-                    <div class="pt-5 mt-2 border-t border-slate-100 space-y-3">
-                        <div>
-                            <h3 class="text-sm font-black text-slate-800 flex items-center gap-2"><span>🛌</span> نوع
-                                الأسرّة
-                                في كل غرفة</h3>
-                            <p class="text-[11px] text-slate-400 font-medium mt-0.5">اختر ترتيب الأسرّة المناسب لكل غرفة
-                                حجزتها
-                            </p>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <template x-for="rm in bookedRoomsList" :key="rm.uid">
-                                <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2">
-                                    <span class="text-xs font-black text-slate-800"
-                                        x-text="rm.name + (getBedLabel(rm.uid) ? ' — ' + getBedLabel(rm.uid) : '')"></span>
-                                    <div class="flex flex-col gap-1.5">
-                                        <template x-for="opt in getBedOptions(rm.uid)" :key="opt.id">
-                                            <button type="button" @click="setBedType(rm.uid, opt.id)"
-                                                :class="roomBedTypes[rm.uid] === opt.id ?
-                                                    'border-indigo-600 bg-indigo-50 text-indigo-800 ring-1 ring-indigo-500' :
-                                                    'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'"
-                                                class="flex items-center justify-between border rounded-xl px-3 py-2 text-xs font-bold transition-all">
-                                                <span x-text="opt.label"></span>
-                                                <span x-show="roomBedTypes[rm.uid] === opt.id">✓</span>
-                                            </button>
-                                        </template>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-                </template>
-
-            </div>
-
-
-            <div class="flex justify-end pt-2">
-                <button @click="step = 2; window.scrollTo({ top: 0, behavior: 'smooth' });"
-                    class="bg-slate-900 hover:bg-slate-800 text-white px-8 py-4 rounded-2xl font-black transition-all shadow-lg shadow-slate-900/10 active:scale-95 flex items-center gap-3">
-                    <span>التالي: بيانات المسافرين</span>
-                    <span class="text-lg">⬅️</span>
-                </button>
+            {{-- معلومات سريعة (الخطوة 1 فقط) --}}
+            <div x-show="step === 1" x-transition.opacity class="flex flex-wrap gap-2 mt-4">
+                @if (!empty($trip->departure_at) || !empty($trip->date))
+                    <span
+                        class="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md border border-white/20 text-white px-3 py-1.5 rounded-xl text-[11px] md:text-xs font-bold">
+                        📅 <span dir="ltr">{{ $trip->departure_at ? \Carbon\Carbon::parse($trip->departure_at)->format('Y-m-d g:i A') : $trip->date }}</span>
+                    </span>
+                @endif
+                @if ($heroRound && (!empty($trip->return_at) || !empty($trip->return_date)))
+                    <span
+                        class="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md border border-white/20 text-white px-3 py-1.5 rounded-xl text-[11px] md:text-xs font-bold">
+                        🔄 <span dir="ltr">{{ $trip->return_at ? \Carbon\Carbon::parse($trip->return_at)->format('Y-m-d') : $trip->return_date }}</span>
+                    </span>
+                @endif
+                @if (!empty($trip->duration_days))
+                    <span
+                        class="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md border border-white/20 text-white px-3 py-1.5 rounded-xl text-[11px] md:text-xs font-bold">
+                        ⏳ {{ $trip->duration_days }} أيام / {{ max(0, $trip->duration_days - 1) }} ليالٍ
+                    </span>
+                @endif
             </div>
         </div>
+
+        {{-- السعر --}}
+        @if (!empty($trip->price) && $trip->price > 0)
+            <div
+                class="shrink-0 bg-white/95 backdrop-blur-md rounded-2xl px-3.5 py-2 md:px-5 md:py-3 shadow-xl text-center">
+                <p class="text-[10px] md:text-[11px] font-bold text-slate-400">سعر المقعد</p>
+                <p class="font-black text-slate-900 leading-none text-lg md:text-2xl">
+                    {{ $trip->price }} <small class="text-[10px] md:text-xs font-bold text-slate-500">ر.س</small>
+                </p>
+            </div>
+        @endif
+    </div>
+
+    {{-- عرض الصورة بالحجم الكامل --}}
+    @if ($coverUrl)
+        <div x-show="lightbox" x-transition.opacity style="display: none;" @click="lightbox = false"
+            class="fixed inset-0 z-[300] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out">
+            <img src="{{ $coverUrl }}" alt="{{ $heroTitle }}" @click.stop
+                class="max-h-[88vh] max-w-full rounded-3xl object-contain shadow-2xl cursor-default">
+            <button type="button" @click="lightbox = false"
+                class="absolute top-5 left-5 w-11 h-11 rounded-full bg-white/15 hover:bg-white text-white hover:text-slate-900 font-black transition-all">✕</button>
+        </div>
+    @endif
+</div>
+
+{{-- ثم احذف من "الخطوة 1" (داخل كرت تفاصيل الرحلة) هذين الجزأين لأن الهيرو صار يعرضهما:
+     1) <h1 ...>تفاصيل الرحلة</h1>
+     2) كامل الـ div الذي يبدأ بـ: flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-100
+        (فيه أيقونة النقل + العنوان + شارات: مشروطة / تقسيم نشط / معتمد أمنياً)
+     وأبقِ تنبيه "هذه رحلة مشروطة" و"مميزات الرحلة" و"تاريخ الرحلة" كما هي. --}}
+
+
+{{-- ═══════════════════════════════════════════════════════════════
+     (2) شريط الإجمالي الثابت أسفل الشاشة (خطوات 1 إلى 3)
+     مكانه: قبل وسم إغلاق الـ div الرئيسي الأخير، أي بعد نافذة "اختيار الغرف السريعة"
+     وغيّر كلاس الـ div الرئيسي من:
+        container mx-auto px-4 py-10 max-w-6xl
+     إلى:
+        container mx-auto px-4 pt-10 pb-28 max-w-6xl
+     ═══════════════════════════════════════════════════════════════ --}}
+<div x-show="step < 4 && getPassengerUids().length > 0" x-transition:enter="transition ease-out duration-300"
+    x-transition:enter-start="opacity-0 translate-y-6" x-transition:enter-end="opacity-100 translate-y-0"
+    x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0"
+    x-transition:leave-end="opacity-0 translate-y-6" style="display: none;"
+    class="fixed bottom-3 inset-x-3 md:inset-x-0 z-40 md:flex md:justify-center pointer-events-none">
+    <div
+        class="pointer-events-auto md:w-full md:max-w-3xl bg-slate-900/95 backdrop-blur-xl text-white rounded-2xl shadow-2xl shadow-slate-900/30 border border-white/10 px-4 py-3 flex items-center justify-between gap-4">
+
+        <div class="flex items-center gap-3 min-w-0">
+            <span class="w-10 h-10 shrink-0 rounded-xl bg-white/10 flex items-center justify-center text-lg">👥</span>
+            <div class="min-w-0">
+                <p class="text-xs font-black truncate" x-text="getPassengerUids().length + ' مسافر'"></p>
+                <p class="text-[10px] font-bold text-slate-400 truncate"
+                    x-text="getUnassignedPassengers().length > 0 ? ('⏳ ' + getUnassignedPassengers().length + ' بانتظار المقعد') : '✓ تم تسكين الجميع'">
+                </p>
+            </div>
+        </div>
+
+        <div class="text-left shrink-0">
+            <p class="text-[10px] font-bold text-slate-400">الإجمالي الحالي</p>
+            <p class="text-lg md:text-xl font-black leading-none">
+                <span x-text="totalPrice"></span> <small class="text-xs font-bold text-slate-400">⃁</small>
+            </p>
+        </div>
+    </div>
+</div>
 
         {{-- ========================================== --}}
         {{-- 🛌 نافذة اختيار نوع السرير للغرفة المضافة حديثاً --}}
