@@ -373,8 +373,8 @@ $activeTripsCount  = Trip::where('status', 'active')->where('is_template', false
     //اعتماد الرحلات
     public function pendingTrips()
     {
-        // عرض 12 رحلة في كل صفحة لتتناسب مع التقسيم (3 كروت في السطر)
        $trips = Trip::with('agency')
+       
     
     ->whereNull('recurrence_parent_id')
     ->latest()->paginate(12);
