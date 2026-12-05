@@ -88,6 +88,13 @@
             'مجرد استلامكم الفاتورة وعدم اعتراضكم على الشروط هذا يعني موافقتكم على جميع الشروط والأحكام.',
         ];
 
+        // ملاحظات سند القبض النقدي (عدّلها حسب سياسة وكالتك)
+        $cashReceiptNotes = [
+            'هذا السند إثبات لاستلام المبلغ المذكور نقداً فقط.',
+            'يُرجى الاحتفاظ بالسند وإبرازه عند الطلب.',
+            'المبالغ المستلمة غير قابلة للاسترداد إلا حسب شروط الحجز المتفق عليها.',
+        ];
+
         // true = سعر الغرفة لكل شخص | false = سعر الغرفة لكل غرفة (راجع منطق الحساب في الكونترولر)
         $roomPricePerPerson = true;
 
@@ -792,6 +799,10 @@
                                     'amount' => (float) $cr->amount,
                                 ];
                             }
+
+                            // تمييز الدفعات النقدية (لها سند قبض بنفس شكل الفاتورة)
+                            $paymentRows = array_map(fn($r) => $r + ['is_cash' => $r['method'] === 'نقد'], $paymentRows);
+
                             $paidAmount = collect($paymentRows)->sum('amount');
                             $remainingAmount = max(0, $totalWithVat - $paidAmount);
                             $closed = $booking->status === 'cancelled' || $booking->payment_status === 'refunded';
@@ -862,6 +873,7 @@
                             x-show="visible" x-data="{
                                 showEditModal: false,
                                 showInvoiceModal: false,
+                                cashRc: null,
                                 showUnverified: false,
                                 showActions: false,
                                 menuTop: 0,
@@ -1133,7 +1145,7 @@
                                         </svg>
                                     </button>
 
-                                    <button type="button" @click="showInvoiceModal = true" title="سند قبض / طباعة"
+                                    <button type="button" @click="showInvoiceModal = true" title="فاتورة / سند قبض / طباعة"
                                         class="p-2 bg-white border border-gray-200 text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-xl transition">🖨️</button>
 
                                     <form action="{{ route('agency.bookings.cancel', $booking->id) }}" method="POST"
@@ -1232,7 +1244,7 @@
                                         dir="rtl">
                                         <div class="max-w-4xl mx-auto">
                                             <div class="flex justify-between items-center mb-3 gap-3">
-                                                <h3 class="text-white font-black text-sm">سند قبض رقم
+                                                <h3 class="text-white font-black text-sm">فاتورة رقم
                                                     R{{ $booking->id }}</h3>
                                                 <div class="flex gap-2">
                                                     <button type="button"
@@ -1444,17 +1456,18 @@
                                                 {{-- الأرصدة --}}
                                                 <table>
                                                     <tr>
-                                                        <th colspan="6" style="background:#777;color:#fff">الأرصدة</th>
+                                                        <th colspan="7" style="background:#777;color:#fff">الأرصدة</th>
                                                     </tr>
                                                     <tr>
                                                         <th style="width:8%">ID</th>
-                                                        <th style="width:14%">أنشئ بواسطة</th>
-                                                        <th style="width:18%">تاريخ الإنشاء</th>
+                                                        <th style="width:13%">أنشئ بواسطة</th>
+                                                        <th style="width:16%">تاريخ الإنشاء</th>
                                                         <th>الملاحظات</th>
-                                                        <th style="width:14%">طريقة الدفع</th>
-                                                        <th style="width:16%">المبلغ</th>
+                                                        <th style="width:12%">طريقة الدفع</th>
+                                                        <th style="width:14%">المبلغ</th>
+                                                        <th style="width:11%" class="no-print">سند القبض</th>
                                                     </tr>
-                                                    @forelse ($paymentRows as $pr)
+                                                    @forelse ($paymentRows as $k => $pr)
                                                         <tr>
                                                             <td>{{ $pr['id'] }}</td>
                                                             <td>{{ $pr['by'] }}</td>
@@ -1468,10 +1481,21 @@
                                                             <td>{{ $pr['notes'] }}</td>
                                                             <td>{{ $pr['method'] }}</td>
                                                             <td>{{ number_format($pr['amount'], 2) }} ريال</td>
+                                                            <td class="no-print">
+                                                                @if ($pr['is_cash'])
+                                                                    <button type="button"
+                                                                        @click="showInvoiceModal = false; cashRc = {{ $k }}"
+                                                                        class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black rounded-lg">
+                                                                        🖨️ سند قبض
+                                                                    </button>
+                                                                @else
+                                                                    <span class="rc-small">-</span>
+                                                                @endif
+                                                            </td>
                                                         </tr>
                                                     @empty
                                                         <tr>
-                                                            <td colspan="6" class="rc-small">لا توجد دفعات مسجلة بعد.
+                                                            <td colspan="7" class="rc-small">لا توجد دفعات مسجلة بعد.
                                                             </td>
                                                         </tr>
                                                     @endforelse
@@ -1479,16 +1503,19 @@
                                                         <td colspan="4" class="rc-empty"></td>
                                                         <th>المبلغ المدفوع</th>
                                                         <td>{{ number_format($paidAmount, 2) }} ريال</td>
+                                                        <td class="rc-empty no-print"></td>
                                                     </tr>
                                                     <tr>
                                                         <td colspan="4" class="rc-empty"></td>
                                                         <th>المبلغ شامل الضريبة</th>
                                                         <td>{{ number_format($totalWithVat, 2) }} ريال</td>
+                                                        <td class="rc-empty no-print"></td>
                                                     </tr>
                                                     <tr>
                                                         <td colspan="4" class="rc-empty"></td>
                                                         <th>المتبقي</th>
                                                         <td><b>{{ number_format($remainingAmount, 2) }} ريال</b></td>
+                                                        <td class="rc-empty no-print"></td>
                                                     </tr>
                                                 </table>
 
@@ -1505,6 +1532,185 @@
                                     </div>
                                 </template>
                                 {{-- =================== نهاية نافذة الفاتورة =================== --}}
+
+                                {{-- ===================== سند القبض النقدي (بنفس شكل الفاتورة) ===================== --}}
+                                @foreach ($paymentRows as $k => $pr)
+                                    @if ($pr['is_cash'])
+                                        @php
+                                            $prDate = $pr['date'] ? \Carbon\Carbon::parse($pr['date']) : null;
+                                        @endphp
+                                        <template x-if="cashRc === {{ $k }}">
+                                            <div @keydown.escape.window="cashRc = null" @click.self="cashRc = null"
+                                                class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm overflow-y-auto p-4 text-right"
+                                                dir="rtl">
+                                                <div class="max-w-4xl mx-auto">
+                                                    <div class="flex justify-between items-center mb-3 gap-3">
+                                                        <h3 class="text-white font-black text-sm">سند قبض رقم
+                                                            {{ $pr['id'] }}</h3>
+                                                        <div class="flex gap-2">
+                                                            <button type="button"
+                                                                onclick="printReceipt('cash-receipt-{{ $booking->id }}-{{ $k }}')"
+                                                                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl shadow-md">
+                                                                🖨️ طباعة
+                                                            </button>
+                                                            <button type="button"
+                                                                @click="cashRc = null; showInvoiceModal = true"
+                                                                class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">
+                                                                ← الفاتورة
+                                                            </button>
+                                                            <button type="button" @click="cashRc = null"
+                                                                class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">
+                                                                إغلاق ✕
+                                                            </button>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="rc" id="cash-receipt-{{ $booking->id }}-{{ $k }}">
+                                                        {{-- رأس السند --}}
+                                                        <table class="rc-head">
+                                                            <tr>
+                                                                <td class="rc-head-contact">
+                                                                    @if (!empty($agencyObj?->phone))
+                                                                        <div>أرقام التواصل: <span
+                                                                                dir="ltr">{{ $agencyObj->phone }}</span>
+                                                                        </div>
+                                                                    @endif
+                                                                    @if (!empty($agencyObj?->email))
+                                                                        <div dir="ltr">{{ $agencyObj->email }}</div>
+                                                                    @endif
+                                                                    @if (!empty($agencyObj?->address))
+                                                                        <div>{{ $agencyObj->address }}</div>
+                                                                    @endif
+                                                                </td>
+                                                                <td class="rc-head-agency">
+                                                                    @if ($agencyLogo)
+                                                                        <img src="{{ $agencyLogo }}" alt=""
+                                                                            class="rc-logo">
+                                                                    @endif
+                                                                    <div class="rc-agency-name">
+                                                                        {{ $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر') }}
+                                                                    </div>
+                                                                    @if (!empty($agencyObj?->commercial_register))
+                                                                        <div class="rc-small">السجل التجاري:
+                                                                            {{ $agencyObj->commercial_register }}</div>
+                                                                    @endif
+                                                                </td>
+                                                            </tr>
+                                                        </table>
+
+                                                        <div class="rc-title">سند قبض</div>
+
+                                                        <table class="rc-meta">
+                                                            <tr>
+                                                                <td style="text-align:right">
+                                                                    رقم السند <b>{{ $pr['id'] }}</b>
+                                                                </td>
+                                                                <td style="text-align:center">أنشئ بواسطة
+                                                                    {{ $pr['by'] ?: 'المدير' }}</td>
+                                                                <td style="text-align:left">
+                                                                    تاريخ الإنشاء
+                                                                    <b>{{ $prDate?->format('d/m/Y') }}</b>
+                                                                    @if ($prDate && $hijri($prDate))
+                                                                        <br>{{ $hijri($prDate) }}
+                                                                    @endif
+                                                                </td>
+                                                            </tr>
+                                                        </table>
+
+                                                        {{-- بيانات العميل والحجز --}}
+                                                        <table>
+                                                            <tr>
+                                                                <th style="width:16%">استلمنا من السيد/السيدة</th>
+                                                                <td colspan="3">{{ $booking->customer_name }}</td>
+                                                                <th style="width:12%">الهاتف</th>
+                                                                <td colspan="2" dir="ltr">
+                                                                    {{ $booking->customer_phone ?: '-' }}</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <th colspan="2">رقم الحجز</th>
+                                                                <th>الفاتورة</th>
+                                                                <th colspan="2">عن الرحلة</th>
+                                                                <th>تاريخ السفر</th>
+                                                                <th>تاريخ الرجوع</th>
+                                                            </tr>
+                                                            <tr>
+                                                                <td colspan="2">BK-{{ $booking->id }}</td>
+                                                                <td>R{{ $booking->id }}</td>
+                                                                <td colspan="2">{{ $trip->title ?? '-' }}</td>
+                                                                <td>{{ $dep?->format('Y-m-d') ?? '-' }}</td>
+                                                                <td>{{ $ret?->format('Y-m-d') ?? '-' }}</td>
+                                                            </tr>
+                                                        </table>
+
+                                                        {{-- تفاصيل الدفعة --}}
+                                                        <table>
+                                                            <tr>
+                                                                <th colspan="7" style="background:#777;color:#fff">
+                                                                    تفاصيل المبلغ المستلم</th>
+                                                            </tr>
+                                                            <tr>
+                                                                <th colspan="2">طريقة الدفع</th>
+                                                                <th colspan="3">البيان / الملاحظات</th>
+                                                                <th colspan="2">المبلغ المستلم</th>
+                                                            </tr>
+                                                            <tr>
+                                                                <td colspan="2">نقداً</td>
+                                                                <td colspan="3">
+                                                                    {{ $pr['notes'] ?: 'دفعة نقدية عن الحجز BK-' . $booking->id }}
+                                                                </td>
+                                                                <td colspan="2" class="rc-amount">
+                                                                    {{ number_format($pr['amount'], 2) }} ريال</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td colspan="4" class="rc-empty"></td>
+                                                                <th>إجمالي الحجز (شامل الضريبة)</th>
+                                                                <td colspan="2">{{ number_format($totalWithVat, 2) }}
+                                                                    ريال</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td colspan="4" class="rc-empty"></td>
+                                                                <th>إجمالي المدفوع حتى الآن</th>
+                                                                <td colspan="2">{{ number_format($paidAmount, 2) }}
+                                                                    ريال</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td colspan="4" class="rc-empty"></td>
+                                                                <th>المتبقي</th>
+                                                                <td colspan="2">
+                                                                    <b>{{ number_format($remainingAmount, 2) }} ريال</b>
+                                                                </td>
+                                                            </tr>
+                                                        </table>
+
+                                                        {{-- التوقيعات --}}
+                                                        <table class="rc-sign">
+                                                            <tr>
+                                                                <td style="text-align:right">
+                                                                    المستلم: {{ $pr['by'] ?: 'المدير' }}
+                                                                    <div class="rc-sign-line">التوقيع</div>
+                                                                </td>
+                                                                <td style="text-align:left">
+                                                                    العميل: {{ $booking->customer_name }}
+                                                                    <div class="rc-sign-line">التوقيع</div>
+                                                                </td>
+                                                            </tr>
+                                                        </table>
+
+                                                        <div class="rc-notes">
+                                                            <div class="rc-notes-title">ملاحظات :</div>
+                                                            <ul>
+                                                                @foreach ($cashReceiptNotes as $note)
+                                                                    <li>{{ $note }}</li>
+                                                                @endforeach
+                                                            </ul>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    @endif
+                                @endforeach
+                                {{-- =================== نهاية سند القبض النقدي =================== --}}
 
                                 {{-- ===================== نافذة التعديل (تُرسم عند الفتح فقط) ===================== --}}
                                 <template x-if="showEditModal">
@@ -2212,7 +2418,7 @@
 
     </div>
 
-    {{-- تنسيقات الفاتورة (تُنسخ أيضاً لنافذة الطباعة) --}}
+    {{-- تنسيقات الفاتورة وسند القبض (تُنسخ أيضاً لنافذة الطباعة) --}}
     <style id="receiptStyles">
         .rc {
             font-family: Tahoma, Arial, sans-serif;
@@ -2300,6 +2506,39 @@
             padding: 2px 0;
         }
 
+        .rc .rc-amount {
+            font-size: 15px;
+            font-weight: 800;
+        }
+
+        .rc .rc-sign,
+        .rc .rc-sign td {
+            border: none;
+        }
+
+        .rc .rc-sign td {
+            padding-top: 14px;
+            font-size: 11px;
+            font-weight: 700;
+            width: 50%;
+        }
+
+        .rc .rc-sign-line {
+            margin-top: 34px;
+            border-top: 1px dashed #6b6b6b;
+            width: 160px;
+            padding-top: 3px;
+            font-size: 10px;
+            font-weight: 400;
+            text-align: center;
+            color: #444;
+        }
+
+        .rc .rc-sign td:last-child .rc-sign-line {
+            margin-right: auto;
+            margin-left: 0;
+        }
+
         .rc .rc-notes {
             margin-top: 14px;
             font-size: 10.5px;
@@ -2332,9 +2571,9 @@
                 return;
             }
             w.document.write(
-                '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة</title><style>' +
+                '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>طباعة</title><style>' +
                 css +
-                '@@page{size:A4;margin:10mm}body{margin:0}.rc{padding:0}</style></head><body>' +
+                '@@page{size:A4;margin:10mm}body{margin:0}.rc{padding:0}.no-print{display:none!important}</style></head><body>' +
                 el.outerHTML +
                 '</body></html>'
             );
