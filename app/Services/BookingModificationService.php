@@ -33,10 +33,15 @@ class BookingModificationService
 
         // تغيير الرحلة: لازم نفس الوكالة ورحلة منشورة ومو القالب (يتكامل مع الرحلات المجدولة)
         if (isset($changes['trip_id'])) {
-            $ok = \App\Models\Trip::where('id', $changes['trip_id'])
-                ->where('agency_id', $b->agency_id)->where('is_template', false)->exists();
-            abort_unless($ok, 422, 'الرحلة المطلوبة غير متاحة.');
-        }
+    $ok = \App\Models\Trip::where('id', $changes['trip_id'])
+        ->where('agency_id', $b->agency_id)
+        ->where('is_template', false)
+        ->where('status', 'active')
+        ->where('departure_at', '>', now())
+        ->where('id', '!=', $b->trip_id)
+        ->exists();
+    abort_unless($ok, 422, 'الرحلة المطلوبة غير متاحة.');
+}
 
         return Req::create([
             'booking_id' => $b->id, 'user_id' => $u->id, 'agency_id' => $b->agency_id,
@@ -135,7 +140,6 @@ class BookingModificationService
             $updates = array_intersect_key($c, array_flip(['room_quantities', 'passenger_meals', 'extra_services']));
             $updates['total_amount'] = $r->new_total;
             $updates['edit_count']   = (int) $b->edit_count + 1;
-            $updates['edit_notes']   = trim(($b->edit_notes ? $b->edit_notes . "\n" : '') . "تعديل #{$r->id}: " . ($r->traveler_note ?? ''));
             $b->update($updates);
 
             if (!empty($c['trip_id']) && (int) $c['trip_id'] !== (int) $b->trip_id) {
