@@ -1387,8 +1387,7 @@
                                         @scroll.window="showActions=false"
                                         :style="'top:' + menuTop + 'px;left:' + menuLeft + 'px'" style="display:none"
                                         class="fixed z-[60] w-52 bg-white border border-gray-100 rounded-xl shadow-xl text-right text-xs font-bold overflow-hidden divide-y divide-gray-50">
-                                        <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
-                                            @click="openAction('invoice')">🧾 إصدار / طباعة فاتورة</button>
+                                        
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
                                             @click="openAction('sms')">💬 إرسال SMS</button>
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
