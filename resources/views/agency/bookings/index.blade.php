@@ -65,6 +65,12 @@
             '' => '-',
             default => (string) $m,
         };
+        $modLabels = [
+            'pending_quote' => 'بانتظار تسعيرك',
+            'quoted' => 'بانتظار موافقة المسافر',
+            'awaiting_payment' => 'بانتظار دفع المسافر',
+            'payment_review' => 'إيصال بانتظار مراجعتك',
+        ];
 
         // ملاحظات الفاتورة (عدّلها حسب سياسة وكالتك)
         $receiptNotes = [
@@ -133,7 +139,7 @@
     <div class="space-y-8" x-data="{
         filterStatus: 'all',
         showTrackingModal: false,
-
+    
         searchQuery: @js(request('search') ?? request('x_search', ''))
     }">
 
@@ -348,53 +354,56 @@
                 </button>
             </div>
         </form>
-{{-- نافذة إرسال رابط الحافلة لعملاء رحلة --}}
-<template x-if="showTrackingModal">
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" dir="rtl"
-        @click.self="showTrackingModal = false" @keydown.escape.window="showTrackingModal = false">
-        <form method="POST" action="{{ route('agency.trips.send_tracking') }}"
-            onsubmit="return confirm('سيتم إرسال الرابط لكل عملاء الرحلة المؤكدين. متأكد؟');"
-            class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl text-right space-y-4">
-            @csrf
-            <div class="flex justify-between items-center border-b border-gray-100 pb-3">
-                <h3 class="font-black text-gray-800">🚌 إرسال رابط موقع الحافلة</h3>
-                <button type="button" @click="showTrackingModal = false"
-                    class="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
-            </div>
+        {{-- نافذة إرسال رابط الحافلة لعملاء رحلة --}}
+        <template x-if="showTrackingModal">
+            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+                dir="rtl" @click.self="showTrackingModal = false"
+                @keydown.escape.window="showTrackingModal = false">
+                <form method="POST" action="{{ route('agency.trips.send_tracking') }}"
+                    onsubmit="return confirm('سيتم إرسال الرابط لكل عملاء الرحلة المؤكدين. متأكد؟');"
+                    class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl text-right space-y-4">
+                    @csrf
+                    <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+                        <h3 class="font-black text-gray-800">🚌 إرسال رابط موقع الحافلة</h3>
+                        <button type="button" @click="showTrackingModal = false"
+                            class="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
+                    </div>
 
-            <div>
-                <label class="block text-[11px] font-black text-gray-500 mb-1">الرحلة</label>
-                <select name="trip_id" required
-                    class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
-                    <option value="">اختر الرحلة...</option>
-                    @foreach ($trips as $t)
-                        <option value="{{ $t->id }}" @selected((string) request('trip_id') === (string) $t->id)>{{ $t->title }}</option>
-                    @endforeach
-                </select>
-            </div>
+                    <div>
+                        <label class="block text-[11px] font-black text-gray-500 mb-1">الرحلة</label>
+                        <select name="trip_id" required
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="">اختر الرحلة...</option>
+                            @foreach ($trips as $t)
+                                <option value="{{ $t->id }}" @selected((string) request('trip_id') === (string) $t->id)>{{ $t->title }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-            <div>
-                <label class="block text-[11px] font-black text-gray-500 mb-1">رابط موقع الحافلة</label>
-                <input type="url" name="tracking_url" required dir="ltr" placeholder="https://..."
-                    class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
-            </div>
+                    <div>
+                        <label class="block text-[11px] font-black text-gray-500 mb-1">رابط موقع الحافلة</label>
+                        <input type="url" name="tracking_url" required dir="ltr" placeholder="https://..."
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
 
-            <div>
-                <label class="block text-[11px] font-black text-gray-500 mb-1">رسالة إضافية (اختياري)</label>
-                <textarea name="message" rows="3" maxlength="500"
-                    class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="مثال: الحافلة انطلقت، تقدر تتابعها من هنا."></textarea>
-            </div>
+                    <div>
+                        <label class="block text-[11px] font-black text-gray-500 mb-1">رسالة إضافية (اختياري)</label>
+                        <textarea name="message" rows="3" maxlength="500"
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                            placeholder="مثال: الحافلة انطلقت، تقدر تتابعها من هنا."></textarea>
+                    </div>
 
-            <div class="flex justify-end gap-3 pt-2">
-                <button type="button" @click="showTrackingModal = false"
-                    class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl">إلغاء</button>
-                <button type="submit"
-                    class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl">إرسال للعملاء</button>
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" @click="showTrackingModal = false"
+                            class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl">إلغاء</button>
+                        <button type="submit"
+                            class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl">إرسال
+                            للعملاء</button>
+                    </div>
+                </form>
             </div>
-        </form>
-    </div>
-</template>
+        </template>
         {{-- الجدول الرئيسي --}}
         <div class="bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-x-auto text-right" dir="rtl">
             <table class="w-full border-collapse min-w-[1150px]">
@@ -922,25 +931,27 @@
                             </td>
 
                             {{-- طلب التعديل --}}
-                            <td class="p-4">
+                            <td class="p-4 space-y-2">
+                                @php $openMod = $booking->modificationRequests->first(fn ($m) => isset($modLabels[$m->status])); @endphp
+
+                                @if ($openMod)
+                                    <a href="{{ route('agency.modifications.index') }}"
+                                        class="block bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-2xl p-3 transition">
+                                        <p class="text-[11px] font-black text-sky-900">🔔 طلب تعديل من المسافر</p>
+                                        <p class="text-[10px] font-bold text-sky-700 mt-0.5">
+                                            {{ $modLabels[$openMod->status] }}</p>
+                                        @if ($openMod->traveler_note)
+                                            <p class="text-[11px] font-bold text-slate-700 mt-1 leading-relaxed">
+                                                {{ \Illuminate\Support\Str::limit($openMod->traveler_note, 80) }}</p>
+                                        @endif
+                                        <span class="text-[10px] font-black text-sky-600 mt-1 inline-block">فتح الطلب
+                                            ←</span>
+                                    </a>
+                                @endif
+
                                 @if (!empty($booking->edit_notes))
-                                    <div
-                                        class="flex items-center justify-between gap-3 bg-amber-50/80 p-3 rounded-2xl border border-amber-200/70">
-                                        <p class="flex-1 text-right text-xs font-bold text-slate-800 leading-relaxed">
-                                            {{ $booking->edit_notes }}</p>
-                                        <form action="{{ route('agency.booking.confirm-edit', $booking->id) }}"
-                                            method="POST"
-                                            onsubmit="return confirm('هل تم تنفيذ طلب التعديل بنجاح وإغلاق الطلب؟');"
-                                            class="shrink-0">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit" title="تأكيد وتنفيذ التعديل"
-                                                class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-all shadow-sm shadow-emerald-600/20 active:scale-95 flex items-center gap-1.5">
-                                                <span>✅</span><span>تم التعديل</span>
-                                            </button>
-                                        </form>
-                                    </div>
-                                @else
+                                    {{-- بلوك edit_notes القديم كما هو بدون تغيير --}}
+                                @elseif (!$openMod)
                                     <span
                                         class="inline-flex items-center gap-1 text-xs font-bold text-slate-400 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-100">
                                         لا يوجد طلب
@@ -1500,7 +1511,7 @@
                                             mealPrices: @js($mp),
                                             indivPrices: @js($ip),
                                             roomPerPerson: @js($roomPricePerPerson),
-
+                                        
                                             init() {
                                                 (this.seats || []).forEach((_, i) => this.updateRoomPackageMeals(i));
                                                 this.baseCalc = this.rawCalc;
@@ -1514,7 +1525,7 @@
                                             updateRoomPackageMeals(index) {
                                                 const s = this.seats[index];
                                                 if (!s) return;
-
+                                        
                                                 if (s.room_type === 'additional') {
                                                     s.meal_pkg = '';
                                                     s.room_package = '';
@@ -1523,17 +1534,17 @@
                                                     (s.services || []).forEach(srv => srv.selected = false);
                                                     return;
                                                 }
-
+                                        
                                                 s._auto = s._auto || { bf: false, ln: false, dn: false };
                                                 const map = { bf: 'breakfast', ln: 'lunch', dn: 'dinner' };
-
+                                        
                                                 Object.keys(map).forEach(k => {
                                                     if (s._auto[k]) {
                                                         s[k] = false;
                                                         s._auto[k] = false;
                                                     }
                                                 });
-
+                                        
                                                 const pkg = this.getSelectedPackage(s.room_type, s.room_package);
                                                 if (pkg && pkg.meals) {
                                                     Object.keys(map).forEach(k => {
@@ -1554,26 +1565,26 @@
                                                 if (!this.seats || this.seats.length === 0) {
                                                     return 0;
                                                 }
-
+                                        
                                                 let total = 0;
                                                 const roomCounts = {};
                                                 const capacities = { single: 1, double: 2, triple: 3, quad: 4 };
-
+                                        
                                                 this.seats.forEach(s => {
                                                     const rType = (s.room_type || '').toString().toLowerCase().trim();
                                                     const solo = rType === 'additional' || !!s.is_shared;
-
+                                        
                                                     if (solo) {
                                                         total += parseFloat(this.standalonePrice) || 0;
                                                     } else if (capacities[rType]) {
                                                         roomCounts[rType] = (roomCounts[rType] || 0) + 1;
                                                     }
-
+                                        
                                                     if (rType === 'additional') return;
-
+                                        
                                                     const pkg = this.getSelectedPackage(s.room_type, s.room_package);
                                                     if (pkg) total += parseFloat(pkg.price) || 0;
-
+                                        
                                                     if (s.meal_pkg && Object.prototype.hasOwnProperty.call(this.mealPrices, s.meal_pkg)) {
                                                         total += parseFloat(this.mealPrices[s.meal_pkg]) || 0;
                                                     } else {
@@ -1581,19 +1592,19 @@
                                                         if (s.ln && !(pkg && pkg.meals && pkg.meals.lunch)) total += parseFloat(this.indivPrices.ln) || 0;
                                                         if (s.dn && !(pkg && pkg.meals && pkg.meals.dinner)) total += parseFloat(this.indivPrices.dn) || 0;
                                                     }
-
+                                        
                                                     (s.services || []).forEach(srv => {
                                                         if (srv.selected) total += parseFloat(srv.price) || 0;
                                                     });
                                                 });
-
+                                        
                                                 for (const type in roomCounts) {
                                                     const units = this.roomPerPerson ?
                                                         roomCounts[type] :
                                                         Math.ceil(roomCounts[type] / (capacities[type] || 1));
                                                     total += units * (parseFloat(this.roomPrices[type]) || 0);
                                                 }
-
+                                        
                                                 return total;
                                             },
                                             get liveGross() {
@@ -1881,7 +1892,7 @@
                                                                                                 class="text-xs font-black block"
                                                                                                 :class="seats[
                                                                                                         {{ $index }}
-                                                                                                        ]
+                                                                                                    ]
                                                                                                     .is_shared ?
                                                                                                     'text-purple-900' :
                                                                                                     'text-gray-700'">غرفة

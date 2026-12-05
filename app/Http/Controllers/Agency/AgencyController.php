@@ -502,8 +502,17 @@ class AgencyController extends Controller
             ->whereHas('trip', function ($query) use ($agencyId) {
                 $query->where('agency_id', $agencyId);
             })
-            ->with(['trip', 'bookingSeats.room', 'extraCharges', 'invoices', 'user', 'customServices']);
-
+            
+->with([
+    'trip',
+    'bookingSeats.room',
+    'invoices',
+    'user',
+    'customServices',
+    'modificationRequests' => fn ($q) => $q->latest(),
+    'cashReceipts',
+    'extraCharges',
+]);
         $search = trim($request->input('x_search', $request->input('search')));
 
         if (!empty($search)) {
