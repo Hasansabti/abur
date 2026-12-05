@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Agency;
 
+use App\Http\Controllers\Controller;
 use App\Models\agency\AgencySubscription;
 use App\Services\SubscriptionPaymentService;
 use Illuminate\Http\Request;
