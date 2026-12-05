@@ -250,8 +250,50 @@
             "• البرنامج والأوقات قابلة للتعديل عند الحاجة وفقًا للظروف أو تعليمات الجهة المنظمة.\n" .
             '• التسجيل في الرحلة يعني الاطلاع على الشروط والملاحظات والموافقة عليها.';
 
+        // ----- خطوات المعالج -----
+        $wizardSteps = [
+            ['id' => 'basics', 'title' => 'البيانات الأساسية', 'short' => 'الأساسيات', 'hint' => 'عنوان الرحلة، نظامها، وسيلة النقل، وصورة الغلاف.'],
+            ['id' => 'route', 'title' => 'المسار والتوقيت', 'short' => 'المسار', 'hint' => 'مدينة الانطلاق والوجهة وتواريخ الرحلة.'],
+            ['id' => 'systems', 'title' => 'أنظمة الرحلة المتقدمة', 'short' => 'الأنظمة', 'hint' => 'اشتراط عدد المسافرين، الجدولة، والباص الثاني. كلها اختيارية.'],
+            ['id' => 'extras', 'title' => 'المميزات والخدمات', 'short' => 'المميزات', 'hint' => 'مميزات الرحلة والخدمات الإضافية التي يمكن للمسافر طلبها.'],
+            ['id' => 'meals', 'title' => 'الوجبات', 'short' => 'الوجبات', 'hint' => 'فعّل الوجبات المتاحة وحدد أسعارها وباقاتها.'],
+            ['id' => 'rooms', 'title' => 'السكن والأسعار', 'short' => 'السكن', 'hint' => 'أنواع الغرف وأسعارها وخيارات الحجز.'],
+            ['id' => 'finish', 'title' => 'الدفع والتشغيل والنشر', 'short' => 'النشر', 'hint' => 'الحساب البنكي والمركبة والكابتن والشروط، ثم احفظ أو انشر.'],
+        ];
+
+        // بادئات أسماء الحقول لكل خطوة (لتحديد الخطوة التي فيها خطأ السيرفر)
+        $errorFieldMap = [
+            1 => ['title', 'trip_type', 'transport_type', 'route_type', 'cover_image', 'total_seats', 'user_id', 'private_trip_request_id', 'is_private'],
+            2 => ['from_city', 'to_city', 'departure_at', 'return_at', 'duration_days', 'duration_nights'],
+            3 => ['is_conditional', 'min_seats_required', 'threshold_deadline_at', 'is_recurring', 'recurrence_', 'overflow_'],
+            4 => ['features', 'extra_services'],
+            5 => ['bf_price_active', 'ln_price_active', 'dn_price_active', 'breakfast_price', 'lunch_price', 'dinner_price', 'price_'],
+            6 => ['room_options', 'allows_shared_rooms', 'allow_to_add_seat', 'is_security_approved', 'allow_accommodation_only', 'accommodation_only_discount', 'price'],
+            7 => ['bank_', 'iban_', 'account_number', 'old_bank_images', 'auto_split', 'vehicle_id', 'driver_id', 'notes'],
+        ];
+        $errorSteps = [];
+        foreach ($errors->keys() as $errorKey) {
+            foreach ($errorFieldMap as $stepNo => $prefixes) {
+                foreach ($prefixes as $prefix) {
+                    if (str_starts_with($errorKey, $prefix)) {
+                        $errorSteps[$stepNo] = true;
+                        continue 3;
+                    }
+                }
+            }
+        }
+        $errorSteps = array_keys($errorSteps);
+        sort($errorSteps);
+        $startStep = $errorSteps[0] ?? 1;
+
         // ----- الحالة الابتدائية لنموذج Alpine -----
         $formState = [
+            // المعالج
+            'steps' => $wizardSteps,
+            'step' => $startStep,
+            'completed' => [],
+            'errorSteps' => $errorSteps,
+
             'tripType' => old('trip_type', $trip->trip_type ?: 'one_way'),
             'transport' => old('transport_type', $trip->transport_type ?: 'bus'),
             'routeType' => old('route_type', $trip->route_type ?: 'domestic'),
@@ -289,11 +331,13 @@
                         <li>{{ $error }}</li>
                     @endforeach
                 </ul>
+                <p class="text-[11px] font-semibold mt-3 text-red-600">الخطوات التي فيها نواقص معلّمة بعلامة (!) في شريط
+                    الخطوات.</p>
             </div>
         @endif
 
         {{-- ═════════════ الهيدر ═════════════ --}}
-        <header class="rise flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
+        <header class="rise flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
             <div>
                 <h1 class="text-3xl font-black text-slate-800 flex items-center gap-3">
                     <span
@@ -310,11 +354,14 @@
 
 
         {{-- ╔══════════════════════════════════════════════════════════════╗
-             ║  2) النموذج                                                   ║
+             ║  2) النموذج (معالج خطوات)                                     ║
+             ║  novalidate: التحقق يتم يدوياً لكل خطوة حتى لا تمنع الحقول    ║
+             ║  المخفية (في خطوات أخرى) إرسال النموذج                        ║
              ╚══════════════════════════════════════════════════════════════╝ --}}
-        <form method="POST" enctype="multipart/form-data" class="stagger flex flex-col gap-6"
+        <form method="POST" enctype="multipart/form-data" novalidate class="flex flex-col gap-6"
             action="{{ isset($trip->id) ? route('agency.trips.update', $trip->id) : route('agency.trips.store') }}"
-            x-data="tripForm(@js($formState))" @submit="lock()" @pageshow.window="submitting = false">
+            x-data="tripForm(@js($formState))" @submit="onSubmit($event)" @keydown.enter="blockEnter($event)"
+            @pageshow.window="submitting = false">
 
             <div hidden>
                 @csrf
@@ -330,272 +377,310 @@
             </div>
 
 
-            {{-- ═════════════ (أ) البيانات الأساسية + الغلاف ═════════════ --}}
-            <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-                {{-- ----- العمود الأيمن (2/3) ----- --}}
-                <div class="lg:col-span-2 flex flex-col gap-6">
-
-                    {{-- كارت العميل (رحلة خاصة) --}}
-                    @if ($hasCustomer)
-                        <div
-                            class="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent p-6 rounded-[2rem] border border-amber-200/80 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-                            <div class="flex items-center gap-4">
-                                <div
-                                    class="w-14 h-14 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-2xl shadow-md shadow-amber-500/20">
-                                    👤</div>
-                                <div>
-                                    <div class="flex items-center gap-2">
-                                        <span
-                                            class="bg-amber-500 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">رحلة
-                                            خاصة مخصصة</span>
-                                        @if ($selectedRequestId)
-                                            <span class="text-xs text-amber-800 font-bold">#طلب رقم
-                                                {{ $selectedRequestId }}</span>
-                                        @endif
-                                    </div>
-                                    <h3 class="text-base font-black text-slate-800 mt-1">
-                                        {{ $targetUser->name ?? 'عميل محدد' }}</h3>
-                                    <p class="text-xs text-slate-500 font-semibold flex items-center gap-2 mt-0.5">
-                                        <span>📞 {{ $targetUser->phone ?? 'غير متوفر' }}</span>
-                                        @if (!empty($targetUser->email))
-                                            <span>• ✉️ {{ $targetUser->email }}</span>
-                                        @endif
-                                    </p>
-                                </div>
-                            </div>
-                            <div
-                                class="text-xs font-bold text-amber-800 bg-amber-100/80 px-4 py-2 rounded-xl border border-amber-200 text-center">
-                                سيتم تخصيص هذه الرحلة لهذا العميل مباشرة 🎯
-                            </div>
-                        </div>
-                    @endif
-
-                    {{-- التسمية + النظام + النقل + المسار --}}
-                    <div class="card">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-
-                            <div class="md:col-span-3">
-                                <label class="field-label">تسمية الرحلة (العنوان التسويقي)</label>
-                                <input type="text" name="title" required placeholder="مثلاً: رحلة خاصة - العائلات"
-                                    value="{{ old('title', $trip->title ?? '') }}"
-                                    class="field-input !text-lg !py-4 @error('title') is-invalid @enderror">
-                                @error('title')
-                                    <p class="field-error">{{ $message }}</p>
-                                @enderror
-                            </div>
-
-                            @foreach ($choiceGroups as [$name, $model, $label, $acc, $options])
-                                <div>
-                                    <label class="field-label">{{ $label }}</label>
-                                    <div class="grid grid-cols-2 gap-2">
-                                        @foreach ($options as [$value, $icon, $text])
-                                            <label class="opt acc-{{ $acc }}">
-                                                <input type="radio" name="{{ $name }}"
-                                                    value="{{ $value }}" x-model="{{ $model }}"
-                                                    class="opt-input sr-only">
-                                                <span
-                                                    class="opt-pill"><span>{{ $icon }}</span><span>{{ $text }}</span></span>
-                                            </label>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
+            {{-- ═════════════ شريط الخطوات ═════════════ --}}
+            <nav x-ref="stepper" aria-label="خطوات إدخال الرحلة" class="card !p-5 sm:!p-6 scroll-mt-24">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <p class="text-[11px] font-bold text-slate-400">
+                            الخطوة <span x-text="step"></span> من <span x-text="steps.length"></span>
+                        </p>
+                        <h2 class="text-lg font-black text-slate-800 mt-0.5" x-text="steps[step - 1].title"></h2>
+                        <p class="text-xs text-slate-400 font-medium mt-1" x-text="steps[step - 1].hint"></p>
                     </div>
-
-                    {{-- المسار والتوقيت --}}
-                    <div class="card">
-                        <h2 class="card-title">
-                            <span class="card-icon bg-blue-100 text-blue-600">🧭</span> المسار والتوقيت
-                        </h2>
-
-                        {{-- المدن --}}
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            @foreach ($cityFields as [$field, $label, $placeholder])
-                                <div class="relative" :class="open ? 'z-30' : 'z-10'" x-data="citySelect(@js(old($field, $trip->{$field} ?? '')))"
-                                    @click.outside="open = false" @keydown.escape="open = false">
-
-                                    <label class="field-label">{{ $label }}</label>
-
-                                    <div class="relative">
-                                        {{-- حقل مخفي بصرياً حتى يعمل required فعلياً --}}
-                                        <input type="text" name="{{ $field }}" :value="selected" required
-                                            tabindex="-1" class="absolute inset-0 w-full opacity-0 pointer-events-none"
-                                            @focus="open = true">
-
-                                        <button type="button" @click="toggle()"
-                                            class="field-input flex items-center justify-between text-right hover:bg-slate-100/80">
-                                            <span x-text="selected || '{{ $placeholder }}'"
-                                                :class="selected ? 'text-slate-800' : 'text-slate-400'"></span>
-                                            <svg class="w-4 h-4 text-slate-400 transition-transform duration-300"
-                                                :class="open && 'rotate-180 text-blue-500'" fill="none"
-                                                stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
-                                                    d="M19 9l-7 7-7-7" />
-                                            </svg>
-                                        </button>
-
-                                        <div x-show="open" x-cloak x-bind="popFx"
-                                            class="absolute top-full right-0 z-50 mt-1.5 w-full bg-white rounded-xl shadow-xl border border-slate-100 p-1.5 max-h-56 overflow-y-auto soft-scroll">
-                                            <div class="sticky top-0 bg-white pb-1.5 z-10">
-                                                <input type="text" x-ref="q" x-model="search"
-                                                    placeholder="ابحث عن مدينة..."
-                                                    class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
-                                            </div>
-                                            <div class="space-y-0.5">
-                                                <template x-for="city in filtered" :key="city">
-                                                    <button type="button" @click="pick(city)" x-text="city"
-                                                        class="w-full text-right px-2.5 py-1.5 text-xs font-bold rounded-lg transition-colors hover:bg-slate-50"
-                                                        :class="selected === city ? 'bg-blue-50 text-blue-600' :
-                                                            'text-slate-600'"></button>
-                                                </template>
-                                                <div x-show="!filtered.length"
-                                                    class="text-center py-3 text-xs text-slate-400">لا توجد نتائج 🔍</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-
-                        {{-- تاريخ الانطلاق --}}
-                        <div class="mt-5">
-                            <label for="departure_at_input" class="field-label">تاريخ الانطلاق</label>
-                            <input type="datetime-local" name="departure_at" id="departure_at_input" required
-                                x-model="departureAt" class="field-input @error('departure_at') is-invalid @enderror">
-                            @error('departure_at')
-                                <p class="field-error">⚠️ {{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        {{-- تفاصيل العودة + الأيام والليالي (تنزلق عند اختيار ذهاب وعودة) --}}
-                        <div class="reveal" :class="{ open: isRound }">
-                            <div class="reveal-inner" :inert="!isRound">
-                                <div class="mt-5 p-5 rounded-2xl bg-blue-50/40 border border-dashed border-blue-200">
-                                    <p class="text-[11px] font-black text-blue-500 mb-4 uppercase tracking-widest">تفاصيل
-                                        العودة</p>
-
-                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <div>
-                                            <label class="field-label">تاريخ العودة</label>
-                                            <input type="datetime-local" name="return_at" id="return_at_input"
-                                                x-model="returnAt" :min="departureAt" :required="isRound"
-                                                class="field-input !bg-white @error('return_at') is-invalid @enderror">
-                                            @error('return_at')
-                                                <p class="field-error">{{ $message }}</p>
-                                            @enderror
-                                        </div>
-
-                                        <div>
-                                            <label class="field-label">☀️ مدة الرحلة (أيام)</label>
-                                            <input type="number" name="duration_days" id="duration_days_input" readonly
-                                                min="1" required :value="days"
-                                                class="field-input @error('duration_days') is-invalid @enderror">
-                                            @error('duration_days')
-                                                <p class="field-error">{{ $message }}</p>
-                                            @enderror
-                                        </div>
-
-                                        <div>
-                                            <label class="field-label">🌙 عدد الليالي</label>
-                                            <input type="number" name="duration_nights" id="duration_nights_input"
-                                                readonly min="0" :value="nights"
-                                                class="field-input @error('duration_nights') is-invalid @enderror">
-                                            @error('duration_nights')
-                                                <p class="field-error">{{ $message }}</p>
-                                            @enderror
-                                        </div>
-                                    </div>
-
-                                    <p x-show="invalidReturn" x-transition class="field-error">⚠️ تاريخ العودة يجب أن يكون
-                                        بعد تاريخ الانطلاق.</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- في حالة الذهاب فقط تُرسل القيم الافتراضية (يوم واحد / صفر ليالي) --}}
-                        <template x-if="!isRound">
-                            <div hidden>
-                                <input type="hidden" name="duration_days" value="1">
-                                <input type="hidden" name="duration_nights" value="0">
-                            </div>
-                        </template>
-                    </div>
+                    <span class="text-sm font-black text-blue-600 shrink-0"
+                        x-text="Math.round(step / steps.length * 100) + '%'"></span>
                 </div>
 
-                {{-- ----- العمود الأيسر (1/3) ----- --}}
-                <div class="flex flex-col gap-6">
-
-                    {{-- صورة الغلاف --}}
-                    <div x-data="coverImage(@js($coverImageUrl))" :style="preview ? `background-image:url('${preview}')` : ''"
-                        class="relative w-full h-[220px] border-2 border-dashed border-slate-200 rounded-[2rem] overflow-hidden bg-cover bg-center hover:border-blue-300 transition-colors duration-300 group">
-                        <label
-                            class="w-full h-full flex flex-col items-center justify-center cursor-pointer p-4 transition-colors duration-300"
-                            :class="preview ? 'bg-white/30 hover:bg-white/60' : 'bg-white/80 hover:bg-slate-50'">
-                            <input type="file" name="cover_image" accept="image/*" class="sr-only"
-                                @change="pick($event)">
-                            <span x-show="!preview"
-                                class="text-4xl mb-3 group-hover:scale-110 transition-transform duration-300">🖼️</span>
-                            <span class="text-xs font-black text-slate-600 uppercase tracking-widest px-3 py-1 rounded-lg"
-                                :class="preview && 'bg-white/80'"
-                                x-text="changed ? 'تم اختيار صورة جديدة (اضغط للتغيير)' : (preview ? 'تغيير صورة الغلاف' : 'صورة الغلاف للرحلة')"></span>
-                        </label>
-                    </div>
-
-                    {{-- رحلة خاصة (VIP) --}}
-                    @if ($hasCustomer)
-                        <div class="card !p-6 flex items-center justify-between gap-3">
-                            <div class="flex items-center gap-3">
-                                <span class="card-icon bg-amber-50 text-amber-600 border border-amber-100">👑</span>
-                                <div>
-                                    <h4 class="text-xs font-black text-slate-800">تفعيل رحلة خاصة</h4>
-                                    <p class="text-[10px] text-slate-400 font-bold">رحلة خاصة غير مدرجة للعامة (VIP)</p>
-                                </div>
-                            </div>
-                            <label class="switch acc-amber">
-                                <input type="checkbox" name="is_private" value="1" class="sr-only"
-                                    {{ $bool('is_private', $trip->is_private ?? false) || $selectedUserId ? 'checked' : '' }}>
-                                <span class="switch-track"></span>
-                            </label>
-                        </div>
-                    @endif
-
-                    {{-- نوع المركبة وعدد المقاعد --}}
-                    <div class="card !p-6">
-                        <label class="field-label"
-                            x-text="transport === 'flight' ? 'نوع الطائرة وعدد المقاعد' : 'نوع المركبة وعدد المقاعد'">نوع
-                            المركبة وعدد المقاعد</label>
-                        <select name="total_seats" required @change="seats = $event.target.value"
-                            class="field-input @error('total_seats') is-invalid @enderror">
-                            <option value="" disabled :selected="!seats">اختر النوع وعدد المقاعد...</option>
-                            <template x-for="o in seatOptions" :key="o.value">
-                                <option :value="o.value" x-text="o.text" :selected="o.value == seats"></option>
-                            </template>
-                        </select>
-                        @error('total_seats')
-                            <p class="field-error">{{ $message }}</p>
-                        @enderror
-                    </div>
+                <div class="progress mt-4" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                    :aria-valuenow="Math.round(step / steps.length * 100)">
+                    <div class="progress-bar" :style="`width:${step / steps.length * 100}%`"></div>
                 </div>
-            </section>
+
+                <ol class="grid gap-1 mt-5" :style="`grid-template-columns:repeat(${steps.length},minmax(0,1fr))`">
+                    <template x-for="(s, i) in steps" :key="s.id">
+                        <li>
+                            <button type="button" @click="go(i + 1)" class="step-btn"
+                                :class="{
+                                    active: step === i + 1,
+                                    done: step !== i + 1 && completed.includes(i + 1) && !errorSteps.includes(i + 1),
+                                    error: step !== i + 1 && errorSteps.includes(i + 1)
+                                }"
+                                :aria-current="step === i + 1 ? 'step' : false" :title="s.title">
+                                <span class="step-circle" x-text="mark(i + 1)"></span>
+                                <span class="step-name hidden sm:block" x-text="s.short"></span>
+                            </button>
+                        </li>
+                    </template>
+                </ol>
+            </nav>
 
 
             {{-- ╔══════════════════════════════════════════════════════════════╗
-                 ║  (ب) أنظمة الرحلة المتقدمة                                    ║
+                 ║  الخطوة 1: البيانات الأساسية                                  ║
+                 ╚══════════════════════════════════════════════════════════════╝ --}}
+            <div class="step-panel flex flex-col gap-6" data-step="1" x-show="step === 1" x-cloak>
+                <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                    {{-- ----- العمود الأيمن (2/3) ----- --}}
+                    <div class="lg:col-span-2 flex flex-col gap-6">
+
+                        {{-- كارت العميل (رحلة خاصة) --}}
+                        @if ($hasCustomer)
+                            <div
+                                class="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent p-6 rounded-[2rem] border border-amber-200/80 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+                                <div class="flex items-center gap-4">
+                                    <div
+                                        class="w-14 h-14 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-2xl shadow-md shadow-amber-500/20">
+                                        👤</div>
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <span
+                                                class="bg-amber-500 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">رحلة
+                                                خاصة مخصصة</span>
+                                            @if ($selectedRequestId)
+                                                <span class="text-xs text-amber-800 font-bold">#طلب رقم
+                                                    {{ $selectedRequestId }}</span>
+                                            @endif
+                                        </div>
+                                        <h3 class="text-base font-black text-slate-800 mt-1">
+                                            {{ $targetUser->name ?? 'عميل محدد' }}</h3>
+                                        <p class="text-xs text-slate-500 font-semibold flex items-center gap-2 mt-0.5">
+                                            <span>📞 {{ $targetUser->phone ?? 'غير متوفر' }}</span>
+                                            @if (!empty($targetUser->email))
+                                                <span>• ✉️ {{ $targetUser->email }}</span>
+                                            @endif
+                                        </p>
+                                    </div>
+                                </div>
+                                <div
+                                    class="text-xs font-bold text-amber-800 bg-amber-100/80 px-4 py-2 rounded-xl border border-amber-200 text-center">
+                                    سيتم تخصيص هذه الرحلة لهذا العميل مباشرة 🎯
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- التسمية + النظام + النقل + المسار --}}
+                        <div class="card">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+                                <div class="md:col-span-3">
+                                    <label class="field-label">تسمية الرحلة (العنوان التسويقي)</label>
+                                    <input type="text" name="title" required placeholder="مثلاً: رحلة خاصة - العائلات"
+                                        value="{{ old('title', $trip->title ?? '') }}"
+                                        class="field-input !text-lg !py-4 @error('title') is-invalid @enderror">
+                                    @error('title')
+                                        <p class="field-error">{{ $message }}</p>
+                                    @enderror
+                                </div>
+
+                                @foreach ($choiceGroups as [$name, $model, $label, $acc, $options])
+                                    <div>
+                                        <label class="field-label">{{ $label }}</label>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            @foreach ($options as [$value, $icon, $text])
+                                                <label class="opt acc-{{ $acc }}">
+                                                    <input type="radio" name="{{ $name }}"
+                                                        value="{{ $value }}" x-model="{{ $model }}"
+                                                        class="opt-input sr-only">
+                                                    <span
+                                                        class="opt-pill"><span>{{ $icon }}</span><span>{{ $text }}</span></span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- ----- العمود الأيسر (1/3) ----- --}}
+                    <div class="flex flex-col gap-6">
+
+                        {{-- صورة الغلاف --}}
+                        <div x-data="coverImage(@js($coverImageUrl))" :style="preview ? `background-image:url('${preview}')` : ''"
+                            class="relative w-full h-[220px] border-2 border-dashed border-slate-200 rounded-[2rem] overflow-hidden bg-cover bg-center hover:border-blue-300 transition-colors duration-300 group">
+                            <label
+                                class="w-full h-full flex flex-col items-center justify-center cursor-pointer p-4 transition-colors duration-300"
+                                :class="preview ? 'bg-white/30 hover:bg-white/60' : 'bg-white/80 hover:bg-slate-50'">
+                                <input type="file" name="cover_image" accept="image/*" class="sr-only"
+                                    @change="pick($event)">
+                                <span x-show="!preview"
+                                    class="text-4xl mb-3 group-hover:scale-110 transition-transform duration-300">🖼️</span>
+                                <span
+                                    class="text-xs font-black text-slate-600 uppercase tracking-widest px-3 py-1 rounded-lg"
+                                    :class="preview && 'bg-white/80'"
+                                    x-text="changed ? 'تم اختيار صورة جديدة (اضغط للتغيير)' : (preview ? 'تغيير صورة الغلاف' : 'صورة الغلاف للرحلة')"></span>
+                            </label>
+                        </div>
+
+                        {{-- رحلة خاصة (VIP) --}}
+                        @if ($hasCustomer)
+                            <div class="card !p-6 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="card-icon bg-amber-50 text-amber-600 border border-amber-100">👑</span>
+                                    <div>
+                                        <h4 class="text-xs font-black text-slate-800">تفعيل رحلة خاصة</h4>
+                                        <p class="text-[10px] text-slate-400 font-bold">رحلة خاصة غير مدرجة للعامة (VIP)</p>
+                                    </div>
+                                </div>
+                                <label class="switch acc-amber">
+                                    <input type="checkbox" name="is_private" value="1" class="sr-only"
+                                        {{ $bool('is_private', $trip->is_private ?? false) || $selectedUserId ? 'checked' : '' }}>
+                                    <span class="switch-track"></span>
+                                </label>
+                            </div>
+                        @endif
+
+                        {{-- نوع المركبة وعدد المقاعد --}}
+                        <div class="card !p-6">
+                            <label class="field-label"
+                                x-text="transport === 'flight' ? 'نوع الطائرة وعدد المقاعد' : 'نوع المركبة وعدد المقاعد'">نوع
+                                المركبة وعدد المقاعد</label>
+                            <select name="total_seats" required @change="seats = $event.target.value"
+                                class="field-input @error('total_seats') is-invalid @enderror">
+                                <option value="" disabled :selected="!seats">اختر النوع وعدد المقاعد...</option>
+                                <template x-for="o in seatOptions" :key="o.value">
+                                    <option :value="o.value" x-text="o.text" :selected="o.value == seats"></option>
+                                </template>
+                            </select>
+                            @error('total_seats')
+                                <p class="field-error">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+
+            {{-- ╔══════════════════════════════════════════════════════════════╗
+                 ║  الخطوة 2: المسار والتوقيت                                    ║
+                 ╚══════════════════════════════════════════════════════════════╝ --}}
+            <div class="step-panel flex flex-col gap-6" data-step="2" x-show="step === 2" x-cloak>
+                <section class="card">
+                    <h2 class="card-title">
+                        <span class="card-icon bg-blue-100 text-blue-600">🧭</span> المسار والتوقيت
+                    </h2>
+
+                    {{-- المدن --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        @foreach ($cityFields as [$field, $label, $placeholder])
+                            <div class="relative" :class="open ? 'z-30' : 'z-10'" x-data="citySelect(@js(old($field, $trip->{$field} ?? '')))"
+                                @click.outside="open = false" @keydown.escape="open = false">
+
+                                <label class="field-label">{{ $label }}</label>
+
+                                <div class="relative">
+                                    {{-- حقل مخفي بصرياً حتى يعمل required فعلياً --}}
+                                    <input type="text" name="{{ $field }}" :value="selected" required
+                                        tabindex="-1" class="absolute inset-0 w-full opacity-0 pointer-events-none"
+                                        @focus="open = true">
+
+                                    <button type="button" @click="toggle()"
+                                        class="field-input flex items-center justify-between text-right hover:bg-slate-100/80">
+                                        <span x-text="selected || '{{ $placeholder }}'"
+                                            :class="selected ? 'text-slate-800' : 'text-slate-400'"></span>
+                                        <svg class="w-4 h-4 text-slate-400 transition-transform duration-300"
+                                            :class="open && 'rotate-180 text-blue-500'" fill="none"
+                                            stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                                d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+
+                                    <div x-show="open" x-cloak x-bind="popFx"
+                                        class="absolute top-full right-0 z-50 mt-1.5 w-full bg-white rounded-xl shadow-xl border border-slate-100 p-1.5 max-h-56 overflow-y-auto soft-scroll">
+                                        <div class="sticky top-0 bg-white pb-1.5 z-10">
+                                            <input type="text" x-ref="q" x-model="search"
+                                                placeholder="ابحث عن مدينة..."
+                                                class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+                                        </div>
+                                        <div class="space-y-0.5">
+                                            <template x-for="city in filtered" :key="city">
+                                                <button type="button" @click="pick(city)" x-text="city"
+                                                    class="w-full text-right px-2.5 py-1.5 text-xs font-bold rounded-lg transition-colors hover:bg-slate-50"
+                                                    :class="selected === city ? 'bg-blue-50 text-blue-600' :
+                                                        'text-slate-600'"></button>
+                                            </template>
+                                            <div x-show="!filtered.length"
+                                                class="text-center py-3 text-xs text-slate-400">لا توجد نتائج 🔍</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    {{-- تاريخ الانطلاق --}}
+                    <div class="mt-5">
+                        <label for="departure_at_input" class="field-label">تاريخ الانطلاق</label>
+                        <input type="datetime-local" name="departure_at" id="departure_at_input" required
+                            x-model="departureAt" class="field-input @error('departure_at') is-invalid @enderror">
+                        @error('departure_at')
+                            <p class="field-error">⚠️ {{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    {{-- تفاصيل العودة + الأيام والليالي (تنزلق عند اختيار ذهاب وعودة) --}}
+                    <div class="reveal" :class="{ open: isRound }">
+                        <div class="reveal-inner" :inert="!isRound">
+                            <div class="mt-5 p-5 rounded-2xl bg-blue-50/40 border border-dashed border-blue-200">
+                                <p class="text-[11px] font-black text-blue-500 mb-4 uppercase tracking-widest">تفاصيل
+                                    العودة</p>
+
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div>
+                                        <label class="field-label">تاريخ العودة</label>
+                                        <input type="datetime-local" name="return_at" id="return_at_input"
+                                            x-model="returnAt" :min="departureAt" :required="isRound"
+                                            class="field-input !bg-white @error('return_at') is-invalid @enderror">
+                                        @error('return_at')
+                                            <p class="field-error">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+
+                                    <div>
+                                        <label class="field-label">☀️ مدة الرحلة (أيام)</label>
+                                        <input type="number" name="duration_days" id="duration_days_input" readonly
+                                            min="1" required :value="days"
+                                            class="field-input @error('duration_days') is-invalid @enderror">
+                                        @error('duration_days')
+                                            <p class="field-error">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+
+                                    <div>
+                                        <label class="field-label">🌙 عدد الليالي</label>
+                                        <input type="number" name="duration_nights" id="duration_nights_input"
+                                            readonly min="0" :value="nights"
+                                            class="field-input @error('duration_nights') is-invalid @enderror">
+                                        @error('duration_nights')
+                                            <p class="field-error">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                </div>
+
+                                <p x-show="invalidReturn" x-transition class="field-error">⚠️ تاريخ العودة يجب أن يكون
+                                    بعد تاريخ الانطلاق.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- في حالة الذهاب فقط تُرسل القيم الافتراضية (يوم واحد / صفر ليالي) --}}
+                    <template x-if="!isRound">
+                        <div hidden>
+                            <input type="hidden" name="duration_days" value="1">
+                            <input type="hidden" name="duration_nights" value="0">
+                        </div>
+                    </template>
+                </section>
+            </div>
+
+
+            {{-- ╔══════════════════════════════════════════════════════════════╗
+                 ║  الخطوة 3: أنظمة الرحلة المتقدمة                              ║
                  ║  رحلة مشروطة  ←  رحلة مجدولة  ←  باص ثاني احتياطي            ║
                  ╚══════════════════════════════════════════════════════════════╝ --}}
-            <section class="flex flex-col gap-4">
-
-                {{-- عنوان المجموعة --}}
-                <div class="flex items-center gap-3 px-1">
-                    <span class="card-icon bg-slate-800 text-white">⚙️</span>
-                    <div>
-                        <h2 class="text-base font-black text-slate-800">أنظمة الرحلة المتقدمة</h2>
-                        <p class="text-[11px] text-slate-400 font-medium mt-0.5">خيارات اختيارية: اشتراط عدد المسافرين،
-                            جدولة التكرار، وباص احتياطي عند الاكتمال.</p>
-                    </div>
-                </div>
+            <div class="step-panel flex flex-col gap-4" data-step="3" x-show="step === 3" x-cloak>
 
                 {{-- تنبيه التعارض بين الباص الثاني والجدولة --}}
                 <p x-show="overflowOn" x-cloak x-transition
@@ -604,7 +689,7 @@
                 </p>
 
                 {{-- ───── 1) رحلة مشروطة ───── --}}
-                <div class="card sys-card border-amber-100 bg-gradient-to-br from-white to-amber-50/30">
+                <section class="card sys-card border-amber-100 bg-gradient-to-br from-white to-amber-50/30">
                     <div class="sys-head">
                         <div class="flex items-center gap-3">
                             <span class="card-icon bg-amber-100 text-amber-700">🎯</span>
@@ -657,10 +742,10 @@
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
 
                 {{-- ───── 2) رحلة مجدولة (تتكرر) ───── --}}
-                <div class="card sys-card border-violet-100 bg-gradient-to-br from-white to-violet-50/30"
+                <section class="card sys-card border-violet-100 bg-gradient-to-br from-white to-violet-50/30"
                     x-show="!overflowOn" x-cloak>
                     <div class="sys-head">
                         <div class="flex items-center gap-3">
@@ -670,7 +755,8 @@
                                     class="text-sm font-black text-slate-800 block cursor-pointer select-none">رحلة
                                     مجدولة (تتكرر تلقائياً)</label>
                                 <span class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">
-                                    تنشأ رحلة مستقلة لكل موعد بنفس البيانات والأسعار، وتاريخ الانطلاق أعلاه هو أول موعد.
+                                    تنشأ رحلة مستقلة لكل موعد بنفس البيانات والأسعار، وتاريخ الانطلاق في خطوة المسار هو أول
+                                    موعد.
                                 </span>
                             </div>
                         </div>
@@ -741,10 +827,10 @@
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
 
                 {{-- ───── 3) الباص الثاني الاحتياطي (للرحلات البرية فقط) ───── --}}
-                <div class="card sys-card border-sky-100 bg-gradient-to-br from-white to-sky-50/30" x-show="isBus"
+                <section class="card sys-card border-sky-100 bg-gradient-to-br from-white to-sky-50/30" x-show="isBus"
                     x-cloak>
                     <div class="sys-head">
                         <div class="flex items-center gap-3">
@@ -879,439 +965,497 @@
                             </p>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
+            </div>
 
 
-            {{-- ═════════════ (ج) المميزات ═════════════ --}}
-            <section class="card" x-data="featuresPicker(@js($customFeatures))">
-                <h2 class="card-title"><span class="card-icon bg-amber-100 text-amber-600">✨</span> مميزات الرحلة وكوادرها
-                </h2>
+            {{-- ╔══════════════════════════════════════════════════════════════╗
+                 ║  الخطوة 4: المميزات والخدمات الإضافية                         ║
+                 ╚══════════════════════════════════════════════════════════════╝ --}}
+            <div class="step-panel flex flex-col gap-6" data-step="4" x-show="step === 4" x-cloak>
 
-                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-                    @foreach ($predefinedFeatures as $featureName)
-                        <label class="opt acc-blue">
-                            <input type="checkbox" name="features[]" value="{{ $featureName }}"
-                                class="opt-input sr-only" {{ in_array($featureName, $currentFeatures) ? 'checked' : '' }}>
-                            <span class="opt-pill sm">{{ $featureName }}</span>
-                        </label>
-                    @endforeach
-                </div>
+                {{-- المميزات --}}
+                <section class="card" x-data="featuresPicker(@js($customFeatures))">
+                    <h2 class="card-title"><span class="card-icon bg-amber-100 text-amber-600">✨</span> مميزات الرحلة
+                        وكوادرها
+                    </h2>
 
-                <div class="border-t border-slate-100 pt-6">
-                    <label class="field-label">هل لديك مميزات إضافية تريد كتابتها؟</label>
-                    <div class="flex gap-2 max-w-md">
-                        <input type="text" x-model="draft" @keydown.enter.prevent="add()"
-                            placeholder="مثال: حافلات VIP حديثة، عشاء فاخر..." class="field-input !py-2.5 !text-xs">
-                        <button type="button" @click="add()"
-                            class="btn bg-slate-900 hover:bg-slate-800 text-white shrink-0">إضافة +</button>
-                    </div>
-
-                    <div class="flex flex-wrap gap-2 mt-4" x-show="items.length">
-                        <template x-for="(feature, i) in items" :key="feature + i">
-                            <div
-                                class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-[11px] font-black bg-blue-50 border border-blue-100 text-blue-700 shadow-sm">
-                                <input type="hidden" name="features[]" :value="feature">
-                                <span x-text="feature"></span>
-                                <button type="button" @click="items.splice(i, 1)"
-                                    class="text-blue-400 hover:text-blue-600 transition-colors">✕</button>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-            </section>
-
-
-            {{-- ═════════════ (د) الخدمات الإضافية ═════════════ --}}
-            <section class="card" x-data="extraServices(@js($currentExtraServices))">
-                <h2 class="card-title"><span class="card-icon bg-purple-100 text-purple-600">🧰</span> الخدمات الإضافية
-                    والطلبات الخاصة (اختياري للمسافر)</h2>
-                <p class="text-xs text-slate-500 font-medium -mt-4 mb-6">
-                    أضف الخدمات التي يمكن للمسافر طلبها ودفع قيمتها أثناء اختيار المقاعد (مثل: حضانة الأطفال، كرسي متحرك،
-                    حقائب إضافية...).
-                </p>
-
-                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100 mb-6">
-                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                        <div class="md:col-span-5">
-                            <label class="field-label">اسم الخدمة <span class="text-red-500">*</span></label>
-                            <input type="text" x-model="draft.name" @keydown.enter.prevent="add()"
-                                placeholder="مثال: خدمة حضانة الأطفال، حقيبة إضافية..."
-                                class="field-input !bg-white !py-2.5 !text-xs focus:!border-purple-500 focus:!ring-purple-500/10">
-                        </div>
-                        <div class="md:col-span-3">
-                            <label class="field-label">السعر (ر.س)</label>
-                            <input type="number" step="0.01" min="0" x-model="draft.price"
-                                @keydown.enter.prevent="add()" placeholder="0.00 (ضع 0 للمجاني)"
-                                class="field-input !bg-white !py-2.5 !text-xs focus:!border-purple-500 focus:!ring-purple-500/10">
-                        </div>
-                        <div class="md:col-span-4">
-                            <label class="field-label">وصف الخدمة (اختياري)</label>
-                            <input type="text" x-model="draft.description" @keydown.enter.prevent="add()"
-                                placeholder="مثال: رعاية الطفل طوال وقت السفر..."
-                                class="field-input !bg-white !py-2.5 !text-xs focus:!border-purple-500 focus:!ring-purple-500/10">
-                        </div>
-                    </div>
-
-                    <div class="mt-3 flex items-center justify-between gap-3">
-                        <p x-show="error" x-transition x-text="error" class="field-error !mt-0"></p>
-                        <button type="button" @click="add()"
-                            class="btn bg-purple-600 hover:bg-purple-700 text-white mr-auto">+ إضافة الخدمة للرحلة</button>
-                    </div>
-                </div>
-
-                <div x-show="services.length" class="space-y-3">
-                    <label class="field-label">الخدمات المضافة للرحلة حالياً:</label>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <template x-for="(service, i) in services" :key="service.uid">
-                            <div
-                                class="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-2xl shadow-sm hover:border-purple-300 transition-colors duration-200">
-                                <input type="hidden" :name="`extra_services[${i}][name]`" :value="service.name">
-                                <input type="hidden" :name="`extra_services[${i}][price]`" :value="service.price">
-                                <input type="hidden" :name="`extra_services[${i}][description]`"
-                                    :value="service.description">
-
-                                <div class="flex-grow pl-3">
-                                    <div class="flex items-center gap-2">
-                                        <span class="font-black text-xs text-slate-800" x-text="service.name"></span>
-                                        <span
-                                            class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-purple-50 text-purple-700 border border-purple-100"
-                                            x-text="service.price > 0 ? service.price + ' ر.س' : 'مجاناً'"></span>
-                                    </div>
-                                    <p class="text-[11px] text-slate-400 mt-1"
-                                        x-text="service.description || 'بدون وصف إضافي'"></p>
-                                </div>
-
-                                <button type="button" @click="remove(i)"
-                                    class="w-8 h-8 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 hover:text-red-600 flex items-center justify-center text-xs font-bold transition-colors shrink-0">✕</button>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-
-                <div x-show="!services.length" class="text-center py-6 border border-dashed border-slate-200 rounded-2xl">
-                    <p class="text-xs font-bold text-slate-400">لم تقم بإضافة أي خدمات إضافية لهذه الرحلة بعد.</p>
-                </div>
-            </section>
-
-
-            {{-- ═════════════ (هـ) الوجبات ═════════════ --}}
-            <section class="card">
-                <h2 class="card-title"><span class="card-icon bg-orange-100 text-orange-600">🍽️</span> إعدادات الوجبات
-                    والأسعار الخاصة</h2>
-
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-                    @foreach ($meals as [$model, $activeName, $priceName, $icon, $label, $placeholder])
-                        <div class="bg-slate-50 border border-slate-100 rounded-2xl p-5">
-                            <label class="flex items-center gap-3 cursor-pointer">
-                                <input type="hidden" name="{{ $activeName }}" value="false">
-                                <input type="checkbox" name="{{ $activeName }}" value="true"
-                                    x-model="{{ $model }}"
-                                    class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
-                                <span class="text-sm font-bold text-slate-700">{{ $icon }}
-                                    {{ $label }}</span>
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+                        @foreach ($predefinedFeatures as $featureName)
+                            <label class="opt acc-blue">
+                                <input type="checkbox" name="features[]" value="{{ $featureName }}"
+                                    class="opt-input sr-only"
+                                    {{ in_array($featureName, $currentFeatures) ? 'checked' : '' }}>
+                                <span class="opt-pill sm">{{ $featureName }}</span>
                             </label>
+                        @endforeach
+                    </div>
 
-                            <div class="reveal" :class="{ open: {{ $model }} }">
-                                <div class="reveal-inner" :inert="!{{ $model }}">
-                                    <input type="number" step="0.01" name="{{ $priceName }}"
-                                        placeholder="{{ $placeholder }}"
-                                        value="{{ old($priceName, $trip->{$priceName} ?? '') }}"
-                                        class="field-input !bg-white mt-4">
-                                </div>
-                            </div>
+                    <div class="border-t border-slate-100 pt-6">
+                        <label class="field-label">هل لديك مميزات إضافية تريد كتابتها؟</label>
+                        <div class="flex gap-2 max-w-md">
+                            <input type="text" x-model="draft" @keydown.enter.prevent="add()"
+                                placeholder="مثال: حافلات VIP حديثة، عشاء فاخر..." class="field-input !py-2.5 !text-xs">
+                            <button type="button" @click="add()"
+                                class="btn bg-slate-900 hover:bg-slate-800 text-white shrink-0">إضافة +</button>
                         </div>
-                    @endforeach
-                </div>
 
-                {{-- باقات الوجبات (تظهر عند تفعيل وجبتين أو أكثر) --}}
-                <div class="reveal" :class="{ open: mealCount >= 2 }">
-                    <div class="reveal-inner" :inert="mealCount < 2">
-                        <div class="border-t border-slate-100 pt-8 mt-8">
-                            <h3 class="text-sm font-black mb-6 flex items-center gap-3 text-emerald-700">
-                                <span class="card-icon !w-8 !h-8 bg-emerald-100 text-emerald-600">💰</span> أسعار باقات
-                                الوجبات (الخصومات)
-                            </h3>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                @foreach ($bundles as [$name, $label, $cond, $full])
-                                    <div x-show="{{ $cond }}" x-bind="viewFx"
-                                        class="rounded-2xl p-5 border {{ $full ? 'bg-blue-50 border-blue-100 md:col-span-2' : 'bg-emerald-50/50 border-emerald-100' }}">
-                                        <label
-                                            class="block text-sm font-bold mb-3 {{ $full ? 'text-blue-900' : 'text-emerald-900' }}">{{ $label }}</label>
-                                        <input type="number" step="0.01" name="{{ $name }}"
-                                            value="{{ old($name, $trip->{$name} ?? '') }}" class="field-input !bg-white">
-                                    </div>
-                                @endforeach
-                            </div>
+                        <div class="flex flex-wrap gap-2 mt-4" x-show="items.length">
+                            <template x-for="(feature, i) in items" :key="feature + i">
+                                <div
+                                    class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-[11px] font-black bg-blue-50 border border-blue-100 text-blue-700 shadow-sm">
+                                    <input type="hidden" name="features[]" :value="feature">
+                                    <span x-text="feature"></span>
+                                    <button type="button" @click="items.splice(i, 1)"
+                                        class="text-blue-400 hover:text-blue-600 transition-colors">✕</button>
+                                </div>
+                            </template>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
 
+                {{-- الخدمات الإضافية --}}
+                <section class="card" x-data="extraServices(@js($currentExtraServices))">
+                    <h2 class="card-title"><span class="card-icon bg-purple-100 text-purple-600">🧰</span> الخدمات
+                        الإضافية
+                        والطلبات الخاصة (اختياري للمسافر)</h2>
+                    <p class="text-xs text-slate-500 font-medium -mt-4 mb-6">
+                        أضف الخدمات التي يمكن للمسافر طلبها ودفع قيمتها أثناء اختيار المقاعد (مثل: حضانة الأطفال، كرسي
+                        متحرك، حقائب إضافية...).
+                    </p>
 
-            {{-- ═════════════ (و) السكن والأسعار ═════════════ --}}
-            <section class="card">
-                <h2 class="card-title"><span class="card-icon bg-emerald-100 text-emerald-600">🏨</span> توزيع السكن
-                    والأسعار التفصيلية للغرف وباقات الوجبات</h2>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                    @foreach ($roomTypes as $key => $label)
-                        <div x-data="roomPackages('{{ $key }}', @js(old("room_options.$key.packages", $roomOptions[$key]['packages'] ?? [])))"
-                            class="relative bg-slate-50/60 p-6 pt-8 rounded-3xl border border-slate-100">
-
-                            <div
-                                class="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-white border border-slate-100 rounded-full text-[10px] font-black text-slate-400">
-                                غرفة {{ $label }}
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100 mb-6">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                            <div class="md:col-span-5">
+                                <label class="field-label">اسم الخدمة <span class="text-red-500">*</span></label>
+                                <input type="text" x-model="draft.name" @keydown.enter.prevent="add()"
+                                    placeholder="مثال: خدمة حضانة الأطفال، حقيبة إضافية..."
+                                    class="field-input !bg-white !py-2.5 !text-xs focus:!border-purple-500 focus:!ring-purple-500/10">
                             </div>
-
-                            <div class="grid grid-cols-2 gap-2">
-                                <div>
-                                    <label class="text-[10px] font-bold text-slate-400 block mb-1">السعر</label>
-                                    <input type="number" min="0" name="room_options[{{ $key }}][price]"
-                                        value="{{ old("room_options.$key.price", $roomOptions[$key]['price'] ?? 0) }}"
-                                        class="field-input !bg-white !py-2 !px-3 !text-xs !text-blue-600">
-                                </div>
-                                <div>
-                                    <label class="text-[10px] font-bold text-slate-400 block mb-1">عدد الغرف</label>
-                                    <input type="number" min="0" name="room_options[{{ $key }}][count]"
-                                        value="{{ old("room_options.$key.count", $roomOptions[$key]['count'] ?? 0) }}"
-                                        class="field-input !bg-white !py-2 !px-3 !text-xs">
-                                </div>
+                            <div class="md:col-span-3">
+                                <label class="field-label">السعر (ر.س)</label>
+                                <input type="number" step="0.01" min="0" x-model="draft.price"
+                                    @keydown.enter.prevent="add()" placeholder="0.00 (ضع 0 للمجاني)"
+                                    class="field-input !bg-white !py-2.5 !text-xs focus:!border-purple-500 focus:!ring-purple-500/10">
                             </div>
+                            <div class="md:col-span-4">
+                                <label class="field-label">وصف الخدمة (اختياري)</label>
+                                <input type="text" x-model="draft.description" @keydown.enter.prevent="add()"
+                                    placeholder="مثال: رعاية الطفل طوال وقت السفر..."
+                                    class="field-input !bg-white !py-2.5 !text-xs focus:!border-purple-500 focus:!ring-purple-500/10">
+                            </div>
+                        </div>
 
-                            <div class="border-t border-slate-200/60 pt-4 mt-4">
-                                <span class="text-[10px] font-black text-slate-500 block mb-2">🍱 باقات الوجبات
-                                    المخصصة:</span>
+                        <div class="mt-3 flex items-center justify-between gap-3">
+                            <p x-show="error" x-transition x-text="error" class="field-error !mt-0"></p>
+                            <button type="button" @click="add()"
+                                class="btn bg-purple-600 hover:bg-purple-700 text-white mr-auto">+ إضافة الخدمة
+                                للرحلة</button>
+                        </div>
+                    </div>
 
-                                <div class="space-y-3">
-                                    <template x-for="(pkg, i) in packages" :key="pkg.uid">
-                                        <div
-                                            class="relative bg-white p-3 rounded-2xl border border-slate-200/60 shadow-sm space-y-2.5">
-                                            <button type="button" @click="remove(i)"
-                                                class="absolute -top-2 -left-2 w-5 h-5 bg-red-50 text-red-500 hover:bg-red-100 rounded-full flex items-center justify-center text-[10px] border border-red-100 transition-colors">✕</button>
+                    <div x-show="services.length" class="space-y-3">
+                        <label class="field-label">الخدمات المضافة للرحلة حالياً:</label>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <template x-for="(service, i) in services" :key="service.uid">
+                                <div
+                                    class="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-2xl shadow-sm hover:border-purple-300 transition-colors duration-200">
+                                    <input type="hidden" :name="`extra_services[${i}][name]`" :value="service.name">
+                                    <input type="hidden" :name="`extra_services[${i}][price]`"
+                                        :value="service.price">
+                                    <input type="hidden" :name="`extra_services[${i}][description]`"
+                                        :value="service.description">
 
-                                            <div class="grid grid-cols-2 gap-2">
-                                                <input type="text" :name="n(i, 'name')" x-model="pkg.name"
-                                                    placeholder="الاسم" class="field-input !py-2 !px-2.5 !text-[11px]">
-                                                <input type="number" :name="n(i, 'price')" x-model="pkg.price"
-                                                    placeholder="ريال"
-                                                    class="field-input !py-2 !px-2.5 !text-[11px] !text-emerald-600">
-                                            </div>
-
-                                            <div class="flex items-center gap-1">
-                                                @foreach ([['breakfast', '🍳 فطور', 'emerald'], ['lunch', '🍽️ غداء', 'amber'], ['dinner', '🌙 عشاء', 'indigo']] as [$m, $ml, $mc])
-                                                    <button type="button"
-                                                        @click="pkg.meals.{{ $m }} = !pkg.meals.{{ $m }}"
-                                                        :class="pkg.meals.{{ $m }} ?
-                                                            'bg-{{ $mc }}-50 border-{{ $mc }}-200 text-{{ $mc }}-700' :
-                                                            'bg-slate-50 border-slate-100 text-slate-400'"
-                                                        class="flex-1 py-1.5 rounded-lg border text-[9px] font-bold transition-colors duration-200">{{ $ml }}</button>
-                                                    <input type="hidden" :name="n(i, 'meals', '{{ $m }}')"
-                                                        :value="pkg.meals.{{ $m }} ? 1 : 0">
-                                                @endforeach
-                                            </div>
+                                    <div class="flex-grow pl-3">
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-black text-xs text-slate-800"
+                                                x-text="service.name"></span>
+                                            <span
+                                                class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-purple-50 text-purple-700 border border-purple-100"
+                                                x-text="service.price > 0 ? service.price + ' ر.س' : 'مجاناً'"></span>
                                         </div>
-                                    </template>
+                                        <p class="text-[11px] text-slate-400 mt-1"
+                                            x-text="service.description || 'بدون وصف إضافي'"></p>
+                                    </div>
+
+                                    <button type="button" @click="remove(i)"
+                                        class="w-8 h-8 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 hover:text-red-600 flex items-center justify-center text-xs font-bold transition-colors shrink-0">✕</button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div x-show="!services.length"
+                        class="text-center py-6 border border-dashed border-slate-200 rounded-2xl">
+                        <p class="text-xs font-bold text-slate-400">لم تقم بإضافة أي خدمات إضافية لهذه الرحلة بعد.</p>
+                    </div>
+                </section>
+            </div>
+
+
+            {{-- ╔══════════════════════════════════════════════════════════════╗
+                 ║  الخطوة 5: الوجبات                                            ║
+                 ╚══════════════════════════════════════════════════════════════╝ --}}
+            <div class="step-panel flex flex-col gap-6" data-step="5" x-show="step === 5" x-cloak>
+                <section class="card">
+                    <h2 class="card-title"><span class="card-icon bg-orange-100 text-orange-600">🍽️</span> إعدادات
+                        الوجبات
+                        والأسعار الخاصة</h2>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        @foreach ($meals as [$model, $activeName, $priceName, $icon, $label, $placeholder])
+                            <div class="bg-slate-50 border border-slate-100 rounded-2xl p-5">
+                                <label class="flex items-center gap-3 cursor-pointer">
+                                    <input type="hidden" name="{{ $activeName }}" value="false">
+                                    <input type="checkbox" name="{{ $activeName }}" value="true"
+                                        x-model="{{ $model }}"
+                                        class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                    <span class="text-sm font-bold text-slate-700">{{ $icon }}
+                                        {{ $label }}</span>
+                                </label>
+
+                                <div class="reveal" :class="{ open: {{ $model }} }">
+                                    <div class="reveal-inner" :inert="!{{ $model }}">
+                                        <input type="number" step="0.01" name="{{ $priceName }}"
+                                            placeholder="{{ $placeholder }}"
+                                            value="{{ old($priceName, $trip->{$priceName} ?? '') }}"
+                                            class="field-input !bg-white mt-4">
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    {{-- باقات الوجبات (تظهر عند تفعيل وجبتين أو أكثر) --}}
+                    <div class="reveal" :class="{ open: mealCount >= 2 }">
+                        <div class="reveal-inner" :inert="mealCount < 2">
+                            <div class="border-t border-slate-100 pt-8 mt-8">
+                                <h3 class="text-sm font-black mb-6 flex items-center gap-3 text-emerald-700">
+                                    <span class="card-icon !w-8 !h-8 bg-emerald-100 text-emerald-600">💰</span> أسعار
+                                    باقات
+                                    الوجبات (الخصومات)
+                                </h3>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    @foreach ($bundles as [$name, $label, $cond, $full])
+                                        <div x-show="{{ $cond }}" x-bind="viewFx"
+                                            class="rounded-2xl p-5 border {{ $full ? 'bg-blue-50 border-blue-100 md:col-span-2' : 'bg-emerald-50/50 border-emerald-100' }}">
+                                            <label
+                                                class="block text-sm font-bold mb-3 {{ $full ? 'text-blue-900' : 'text-emerald-900' }}">{{ $label }}</label>
+                                            <input type="number" step="0.01" name="{{ $name }}"
+                                                value="{{ old($name, $trip->{$name} ?? '') }}"
+                                                class="field-input !bg-white">
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p x-show="mealCount < 2" class="text-[11px] text-slate-400 font-medium mt-6">
+                        💡 تظهر حقول أسعار الباقات تلقائياً عند تفعيل وجبتين أو أكثر.
+                    </p>
+                </section>
+            </div>
+
+
+            {{-- ╔══════════════════════════════════════════════════════════════╗
+                 ║  الخطوة 6: السكن والأسعار                                     ║
+                 ╚══════════════════════════════════════════════════════════════╝ --}}
+            <div class="step-panel flex flex-col gap-6" data-step="6" x-show="step === 6" x-cloak>
+                <section class="card">
+                    <h2 class="card-title"><span class="card-icon bg-emerald-100 text-emerald-600">🏨</span> توزيع السكن
+                        والأسعار التفصيلية للغرف وباقات الوجبات</h2>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                        @foreach ($roomTypes as $key => $label)
+                            <div x-data="roomPackages('{{ $key }}', @js(old("room_options.$key.packages", $roomOptions[$key]['packages'] ?? [])))"
+                                class="relative bg-slate-50/60 p-6 pt-8 rounded-3xl border border-slate-100">
+
+                                <div
+                                    class="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-white border border-slate-100 rounded-full text-[10px] font-black text-slate-400">
+                                    غرفة {{ $label }}
                                 </div>
 
-                                <button type="button" @click="add()"
-                                    class="w-full mt-3 py-2 border border-dashed border-slate-300 rounded-xl text-[10px] font-bold text-slate-500 hover:text-blue-600 hover:border-blue-300 transition-colors">
-                                    ➕ إضافة باقة وجبات
-                                </button>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="text-[10px] font-bold text-slate-400 block mb-1">السعر</label>
+                                        <input type="number" min="0"
+                                            name="room_options[{{ $key }}][price]"
+                                            value="{{ old("room_options.$key.price", $roomOptions[$key]['price'] ?? 0) }}"
+                                            class="field-input !bg-white !py-2 !px-3 !text-xs !text-blue-600">
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] font-bold text-slate-400 block mb-1">عدد الغرف</label>
+                                        <input type="number" min="0"
+                                            name="room_options[{{ $key }}][count]"
+                                            value="{{ old("room_options.$key.count", $roomOptions[$key]['count'] ?? 0) }}"
+                                            class="field-input !bg-white !py-2 !px-3 !text-xs">
+                                    </div>
+                                </div>
+
+                                <div class="border-t border-slate-200/60 pt-4 mt-4">
+                                    <span class="text-[10px] font-black text-slate-500 block mb-2">🍱 باقات الوجبات
+                                        المخصصة:</span>
+
+                                    <div class="space-y-3">
+                                        <template x-for="(pkg, i) in packages" :key="pkg.uid">
+                                            <div
+                                                class="relative bg-white p-3 rounded-2xl border border-slate-200/60 shadow-sm space-y-2.5">
+                                                <button type="button" @click="remove(i)"
+                                                    class="absolute -top-2 -left-2 w-5 h-5 bg-red-50 text-red-500 hover:bg-red-100 rounded-full flex items-center justify-center text-[10px] border border-red-100 transition-colors">✕</button>
+
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <input type="text" :name="n(i, 'name')" x-model="pkg.name"
+                                                        placeholder="الاسم"
+                                                        class="field-input !py-2 !px-2.5 !text-[11px]">
+                                                    <input type="number" :name="n(i, 'price')" x-model="pkg.price"
+                                                        placeholder="ريال"
+                                                        class="field-input !py-2 !px-2.5 !text-[11px] !text-emerald-600">
+                                                </div>
+
+                                                <div class="flex items-center gap-1">
+                                                    @foreach ([['breakfast', '🍳 فطور', 'emerald'], ['lunch', '🍽️ غداء', 'amber'], ['dinner', '🌙 عشاء', 'indigo']] as [$m, $ml, $mc])
+                                                        <button type="button"
+                                                            @click="pkg.meals.{{ $m }} = !pkg.meals.{{ $m }}"
+                                                            :class="pkg.meals.{{ $m }} ?
+                                                                'bg-{{ $mc }}-50 border-{{ $mc }}-200 text-{{ $mc }}-700' :
+                                                                'bg-slate-50 border-slate-100 text-slate-400'"
+                                                            class="flex-1 py-1.5 rounded-lg border text-[9px] font-bold transition-colors duration-200">{{ $ml }}</button>
+                                                        <input type="hidden" :name="n(i, 'meals', '{{ $m }}')"
+                                                            :value="pkg.meals.{{ $m }} ? 1 : 0">
+                                                    @endforeach
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <button type="button" @click="add()"
+                                        class="w-full mt-3 py-2 border border-dashed border-slate-300 rounded-xl text-[10px] font-bold text-slate-500 hover:text-blue-600 hover:border-blue-300 transition-colors">
+                                        ➕ إضافة باقة وجبات
+                                    </button>
+                                </div>
+                                {{-- متاحة للمشاركة (تظهر فقط لو فعّلت الغرف المشتركة) --}}
+                                <div x-show="sharedRooms" x-transition class="mt-3">
+                                    <input type="hidden" name="room_options[{{ $key }}][shared]" value="0"
+                                        :disabled="!sharedRooms">
+                                    <label
+                                        class="flex items-center gap-2 px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/50 cursor-pointer hover:bg-indigo-50 transition-colors">
+                                        <input type="checkbox" name="room_options[{{ $key }}][shared]"
+                                            value="1" :disabled="!sharedRooms"
+                                            class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                            {{ old("room_options.$key.shared", $roomOptions[$key]['shared'] ?? false) ? 'checked' : '' }}>
+                                        <span class="text-[10px] font-black text-indigo-700">👥 متاحة للمشاركة</span>
+                                    </label>
+                                </div>
                             </div>
-                            {{-- متاحة للمشاركة (تظهر فقط لو فعّلت الغرف المشتركة) --}}
-                            <div x-show="sharedRooms" x-transition class="mt-3">
-                                <input type="hidden" name="room_options[{{ $key }}][shared]" value="0"
-                                    :disabled="!sharedRooms">
-                                <label
-                                    class="flex items-center gap-2 px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/50 cursor-pointer hover:bg-indigo-50 transition-colors">
-                                    <input type="checkbox" name="room_options[{{ $key }}][shared]"
-                                        value="1" :disabled="!sharedRooms"
-                                        class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                                        {{ old("room_options.$key.shared", $roomOptions[$key]['shared'] ?? false) ? 'checked' : '' }}>
-                                    <span class="text-[10px] font-black text-indigo-700">👥 متاحة للمشاركة</span>
-                                </label>
+                        @endforeach
+                    </div>
+
+                    {{-- المفاتيح --}}
+                    @foreach ($toggles as [$name, $model, $icon, $tone, $title, $desc])
+                        <div class="toggle-row">
+                            <div class="flex items-center gap-3">
+                                <span class="card-icon !w-8 !h-8 !text-sm {{ $tone }}">{{ $icon }}</span>
+                                <div>
+                                    <label for="{{ $name }}"
+                                        class="text-sm font-black text-slate-800 block cursor-pointer select-none">{{ $title }}</label>
+                                    <span
+                                        class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">{{ $desc }}</span>
+                                </div>
                             </div>
+                            <label class="switch">
+                                <input type="checkbox" name="{{ $name }}" id="{{ $name }}"
+                                    value="1" x-model="{{ $model }}" class="sr-only">
+                                <span class="switch-track"></span>
+                            </label>
                         </div>
                     @endforeach
-                </div>
 
-                {{-- المفاتيح --}}
-                @foreach ($toggles as [$name, $model, $icon, $tone, $title, $desc])
-                    <div class="toggle-row">
-                        <div class="flex items-center gap-3">
-                            <span class="card-icon !w-8 !h-8 !text-sm {{ $tone }}">{{ $icon }}</span>
-                            <div>
-                                <label for="{{ $name }}"
-                                    class="text-sm font-black text-slate-800 block cursor-pointer select-none">{{ $title }}</label>
-                                <span
-                                    class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">{{ $desc }}</span>
+                    {{-- خصم السكن فقط --}}
+                    <div class="reveal" :class="{ open: accomOnly }">
+                        <div class="reveal-inner" :inert="!accomOnly">
+                            <div class="pt-5">
+                                <label class="field-label !text-sm !text-slate-700">
+                                    قيمة الخصم المالي عند اختيار <span class="text-indigo-600">السكن فقط</span>
+                                    <span class="text-red-600 font-extrabold">(يُطبق على كل فرد داخل الغرفة)</span>
+                                </label>
+                                <input type="number" step="0.01" min="0" name="accommodation_only_discount"
+                                    placeholder="0.00"
+                                    value="{{ old('accommodation_only_discount', $trip->accommodation_only_discount ?? '0.00') }}"
+                                    class="field-input @error('accommodation_only_discount') is-invalid @enderror">
+                                @error('accommodation_only_discount')
+                                    <p class="field-error">{{ $message }}</p>
+                                @enderror
                             </div>
                         </div>
-                        <label class="switch">
-                            <input type="checkbox" name="{{ $name }}" id="{{ $name }}" value="1"
-                                x-model="{{ $model }}" class="sr-only">
-                            <span class="switch-track"></span>
-                        </label>
                     </div>
-                @endforeach
 
-                {{-- خصم السكن فقط --}}
-                <div class="reveal" :class="{ open: accomOnly }">
-                    <div class="reveal-inner" :inert="!accomOnly">
-                        <div class="pt-5">
-                            <label class="field-label !text-sm !text-slate-700">
-                                قيمة الخصم المالي عند اختيار <span class="text-indigo-600">السكن فقط</span>
-                                <span class="text-red-600 font-extrabold">(يُطبق على كل فرد داخل الغرفة)</span>
-                            </label>
-                            <input type="number" step="0.01" min="0" name="accommodation_only_discount"
-                                placeholder="0.00"
-                                value="{{ old('accommodation_only_discount', $trip->accommodation_only_discount ?? '0.00') }}"
-                                class="field-input @error('accommodation_only_discount') is-invalid @enderror">
-                            @error('accommodation_only_discount')
-                                <p class="field-error">{{ $message }}</p>
-                            @enderror
+                    {{-- سعر المقعد الإضافي --}}
+                    <div class="mt-6 pt-5 border-t border-dashed border-slate-200">
+                        <label class="field-label">سعر المقعد الإضافي (للفرد)</label>
+                        <input type="number" min="0" name="price" placeholder="ريال سعودي"
+                            :required="sharedRooms" value="{{ old('price', $trip->price ?? 0) }}"
+                            class="field-input @error('price') is-invalid @enderror">
+                        @error('price')
+                            <p class="field-error">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </section>
+            </div>
+
+
+            {{-- ╔══════════════════════════════════════════════════════════════╗
+                 ║  الخطوة 7: الدفع والتشغيل والنشر                              ║
+                 ╚══════════════════════════════════════════════════════════════╝ --}}
+            <div class="step-panel flex flex-col gap-6" data-step="7" x-show="step === 7" x-cloak>
+
+                {{-- ═════════════ البنك + المركبة والكابتن ═════════════ --}}
+                <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                    {{-- بيانات التحويل البنكي --}}
+                    <div class="card lg:col-span-2" x-data="bankAccounts(@js($savedAccounts))">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-base font-black flex items-center gap-3 text-slate-800">
+                                <span class="card-icon bg-slate-100">💳</span> بيانات التحويل البنكي
+                            </h2>
+                            <button type="button" @click="add()"
+                                class="text-[10px] font-black bg-blue-50 text-blue-600 px-4 py-2 rounded-xl hover:bg-blue-600 hover:text-white transition-all duration-200">
+                                + إضافة حساب آخر
+                            </button>
+                        </div>
+
+                        <div class="space-y-4">
+                            <template x-for="(row, i) in rows" :key="row.id">
+                                <div
+                                    class="relative grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-slate-50/60 rounded-2xl border border-slate-100">
+
+                                    <input type="text" :name="`bank_names[${i}]`" x-model="row.bank_name"
+                                        placeholder="اسم البنك" required class="field-input !bg-white">
+                                    <input type="text" :name="`iban_numbers[${i}]`" x-model="row.iban"
+                                        placeholder="الايبان SA..." required class="field-input !bg-white"
+                                        dir="ltr">
+                                    <input type="text" :name="`account_number[${i}]`" x-model="row.account_number"
+                                        placeholder="رقم الحساب" required class="field-input !bg-white"
+                                        dir="ltr">
+
+                                    <label
+                                        class="relative overflow-hidden p-4 bg-white border border-dashed border-blue-200 rounded-xl text-center cursor-pointer hover:bg-blue-50 transition-colors duration-200 bg-cover bg-center"
+                                        :style="row.preview ? `background-image:url('${row.preview}')` : ''">
+                                        <input type="hidden" :name="`old_bank_images[${i}]`" :value="row.qr_code">
+                                        <input type="file" :name="`bank_images[${i}]`" accept="image/*"
+                                            class="sr-only" @change="pick(row, $event)">
+                                        <span
+                                            class="relative z-10 text-[10px] font-black text-blue-600 pointer-events-none"
+                                            :class="row.preview && 'bg-white/90 px-2 py-1 rounded-md shadow-sm'"
+                                            x-text="row.preview ? '📎 تعديل صورة QR' : '📎 إرفاق صورة QR'"></span>
+                                    </label>
+
+                                    <button type="button" x-show="rows.length > 1" @click="remove(i)"
+                                        class="absolute -top-2 -left-2 bg-red-500 hover:bg-red-600 text-white w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shadow-md transition-colors">✕</button>
+                                </div>
+                            </template>
                         </div>
                     </div>
-                </div>
 
-                {{-- سعر المقعد الإضافي --}}
-                <div class="mt-6 pt-5 border-t border-dashed border-slate-200">
-                    <label class="field-label">سعر المقعد الإضافي (للفرد)</label>
-                    <input type="number" min="0" name="price" placeholder="ريال سعودي"
-                        :required="sharedRooms" value="{{ old('price', $trip->price ?? 0) }}"
-                        class="field-input @error('price') is-invalid @enderror">
-                    @error('price')
-                        <p class="field-error">{{ $message }}</p>
-                    @enderror
-                </div>
-            </section>
+                    {{-- المركبة والكابتن --}}
+                    <div class="card lg:col-span-1 space-y-6">
+                        <label
+                            class="flex items-center gap-3 p-4 bg-amber-50 rounded-xl border border-amber-100 cursor-pointer">
+                            <input type="checkbox" name="auto_split" value="1" class="rounded text-amber-600"
+                                {{ $bool('auto_split', $trip->auto_split ?? false) ? 'checked' : '' }}>
+                            <span class="text-[10px] font-black text-amber-800 uppercase">فصل تلقائي (نساء / رجال)</span>
+                        </label>
+
+                        <div>
+                            <h2 class="text-base font-black mb-4 flex items-center gap-3 text-slate-800">
+                                <span class="card-icon !w-8 !h-8 !text-sm bg-slate-100 text-slate-600"
+                                    x-text="transport === 'flight' ? '✈️' : '🚌'">🚌</span>
+                                المركبة المخصصة
+                            </h2>
+                            <select name="vehicle_id" class="field-input">
+                                <option value="" disabled
+                                    {{ old('vehicle_id', $trip->vehicle_id ?? null) ? '' : 'selected' }}>اختر المركبة
+                                    من
+                                    الأسطول...</option>
+                                @foreach ($vehicles as $vehicle)
+                                    <option value="{{ $vehicle->id }}"
+                                        {{ old('vehicle_id', $trip->vehicle_id ?? null) == $vehicle->id ? 'selected' : '' }}>
+                                        {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة
+                                        {{ $vehicle->total_seats }} مقعد
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <hr class="border-slate-100">
+
+                        <div>
+                            <h2 class="text-base font-black mb-4 flex items-center gap-3 text-slate-800">
+                                <span class="card-icon !w-8 !h-8 !text-sm bg-slate-100 text-slate-600">🪪</span> كابتن
+                                الرحلة
+                            </h2>
+                            <select name="driver_id" class="field-input">
+                                <option value="" disabled
+                                    {{ old('driver_id', $trip->driver_id ?? null) ? '' : 'selected' }}>اختر كابتن
+                                    الرحلة...
+                                </option>
+                                @foreach ($drivers as $driver)
+                                    <option value="{{ $driver->id }}"
+                                        {{ old('driver_id', $trip->driver_id ?? null) == $driver->id ? 'selected' : '' }}>
+                                        {{ $driver->name }} - ({{ $driver->phone }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                {{-- ═════════════ الشروط والملاحظات ═════════════ --}}
+                <section class="card !p-6">
+                    <label class="field-label">شروط الرحلة أو الملاحظات الإضافية</label>
+                    <textarea name="notes" rows="8" placeholder="اكتب شروط إلغاء الحجز، أو متطلبات إضافية هنا..."
+                        class="field-input !rounded-[1.25rem] !p-5 font-medium leading-relaxed">{{ old('notes', $trip->notes ?? $defaultNotes) }}</textarea>
+                </section>
+            </div>
 
 
-            {{-- ═════════════ (ز) البنك + المركبة والكابتن ═════════════ --}}
-            <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {{-- ═════════════ شريط التنقل والحفظ (ثابت أسفل الصفحة) ═════════════ --}}
+            <div class="sticky bottom-3 z-20">
+                <div
+                    class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-[1.5rem] bg-white/85 backdrop-blur border border-slate-200/70 shadow-lg shadow-slate-200/60">
 
-                {{-- بيانات التحويل البنكي --}}
-                <div class="card lg:col-span-2" x-data="bankAccounts(@js($savedAccounts))">
-                    <div class="flex justify-between items-center mb-6">
-                        <h2 class="text-base font-black flex items-center gap-3 text-slate-800">
-                            <span class="card-icon bg-slate-100">💳</span> بيانات التحويل البنكي
-                        </h2>
-                        <button type="button" @click="add()"
-                            class="text-[10px] font-black bg-blue-50 text-blue-600 px-4 py-2 rounded-xl hover:bg-blue-600 hover:text-white transition-all duration-200">
-                            + إضافة حساب آخر
+                    {{-- السابق --}}
+                    <button type="button" @click="prev()" :disabled="step === 1" :class="step === 1 && 'invisible'"
+                        class="btn bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-sm">
+                        <span>→</span>
+                        <span>السابق</span>
+                    </button>
+
+                    {{-- التالي (كل الخطوات عدا الأخيرة) --}}
+                    <button type="button" x-show="!isLast" @click="next()"
+                        class="btn !px-8 bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-100">
+                        <span>التالي</span>
+                        <span>←</span>
+                    </button>
+
+                    {{-- الحفظ والنشر (الخطوة الأخيرة فقط) --}}
+                    <div x-show="isLast" x-cloak class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                        <button type="submit" name="action" value="draft"
+                            :class="submitting && 'opacity-60 pointer-events-none'"
+                            class="btn w-full sm:w-auto justify-center bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-sm">
+                            <span class="text-base">📁</span>
+                            <span>{{ $trip->exists ? 'تحديث وحفظ في المسودة' : 'حفظ كمسودة جديدة' }}</span>
+                        </button>
+
+                        <button type="submit" name="action" value="publish"
+                            :class="submitting && 'opacity-60 pointer-events-none'"
+                            class="btn w-full sm:w-auto justify-center !px-8 bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-100 hover:shadow-indigo-200">
+                            <span class="text-base" x-text="submitting ? '⏳' : '🚀'">🚀</span>
+                            <span>{{ $trip->exists ? 'تحديث ونشر الرحلة الآن' : 'نشر الرحلة للمسافرين فوراً' }}</span>
                         </button>
                     </div>
-
-                    <div class="space-y-4">
-                        <template x-for="(row, i) in rows" :key="row.id">
-                            <div
-                                class="relative grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-slate-50/60 rounded-2xl border border-slate-100">
-
-                                <input type="text" :name="`bank_names[${i}]`" x-model="row.bank_name"
-                                    placeholder="اسم البنك" required class="field-input !bg-white">
-                                <input type="text" :name="`iban_numbers[${i}]`" x-model="row.iban"
-                                    placeholder="الايبان SA..." required class="field-input !bg-white" dir="ltr">
-                                <input type="text" :name="`account_number[${i}]`" x-model="row.account_number"
-                                    placeholder="رقم الحساب" required class="field-input !bg-white" dir="ltr">
-
-                                <label
-                                    class="relative overflow-hidden p-4 bg-white border border-dashed border-blue-200 rounded-xl text-center cursor-pointer hover:bg-blue-50 transition-colors duration-200 bg-cover bg-center"
-                                    :style="row.preview ? `background-image:url('${row.preview}')` : ''">
-                                    <input type="hidden" :name="`old_bank_images[${i}]`" :value="row.qr_code">
-                                    <input type="file" :name="`bank_images[${i}]`" accept="image/*" class="sr-only"
-                                        @change="pick(row, $event)">
-                                    <span class="relative z-10 text-[10px] font-black text-blue-600 pointer-events-none"
-                                        :class="row.preview && 'bg-white/90 px-2 py-1 rounded-md shadow-sm'"
-                                        x-text="row.preview ? '📎 تعديل صورة QR' : '📎 إرفاق صورة QR'"></span>
-                                </label>
-
-                                <button type="button" x-show="rows.length > 1" @click="remove(i)"
-                                    class="absolute -top-2 -left-2 bg-red-500 hover:bg-red-600 text-white w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shadow-md transition-colors">✕</button>
-                            </div>
-                        </template>
-                    </div>
                 </div>
-
-                {{-- المركبة والكابتن --}}
-                <div class="card lg:col-span-1 space-y-6">
-                    <label
-                        class="flex items-center gap-3 p-4 bg-amber-50 rounded-xl border border-amber-100 cursor-pointer">
-                        <input type="checkbox" name="auto_split" value="1" class="rounded text-amber-600"
-                            {{ $bool('auto_split', $trip->auto_split ?? false) ? 'checked' : '' }}>
-                        <span class="text-[10px] font-black text-amber-800 uppercase">فصل تلقائي (نساء / رجال)</span>
-                    </label>
-
-                    <div>
-                        <h2 class="text-base font-black mb-4 flex items-center gap-3 text-slate-800">
-                            <span class="card-icon !w-8 !h-8 !text-sm bg-slate-100 text-slate-600"
-                                x-text="transport === 'flight' ? '✈️' : '🚌'">🚌</span>
-                            المركبة المخصصة
-                        </h2>
-                        <select name="vehicle_id" class="field-input">
-                            <option value="" disabled
-                                {{ old('vehicle_id', $trip->vehicle_id ?? null) ? '' : 'selected' }}>اختر المركبة من
-                                الأسطول...</option>
-                            @foreach ($vehicles as $vehicle)
-                                <option value="{{ $vehicle->id }}"
-                                    {{ old('vehicle_id', $trip->vehicle_id ?? null) == $vehicle->id ? 'selected' : '' }}>
-                                    {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة
-                                    {{ $vehicle->total_seats }} مقعد
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <hr class="border-slate-100">
-
-                    <div>
-                        <h2 class="text-base font-black mb-4 flex items-center gap-3 text-slate-800">
-                            <span class="card-icon !w-8 !h-8 !text-sm bg-slate-100 text-slate-600">🪪</span> كابتن الرحلة
-                        </h2>
-                        <select name="driver_id" class="field-input">
-                            <option value="" disabled
-                                {{ old('driver_id', $trip->driver_id ?? null) ? '' : 'selected' }}>اختر كابتن الرحلة...
-                            </option>
-                            @foreach ($drivers as $driver)
-                                <option value="{{ $driver->id }}"
-                                    {{ old('driver_id', $trip->driver_id ?? null) == $driver->id ? 'selected' : '' }}>
-                                    {{ $driver->name }} - ({{ $driver->phone }})
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-            </section>
-
-
-            {{-- ═════════════ (ح) الشروط والملاحظات ═════════════ --}}
-            <section class="card !p-6">
-                <label class="field-label">شروط الرحلة أو الملاحظات الإضافية</label>
-                <textarea name="notes" rows="8" placeholder="اكتب شروط إلغاء الحجز، أو متطلبات إضافية هنا..."
-                    class="field-input !rounded-[1.25rem] !p-5 font-medium leading-relaxed">{{ old('notes', $trip->notes ?? $defaultNotes) }}</textarea>
-            </section>
-
-
-            {{-- ═════════════ (ط) أزرار الحفظ (شريط ثابت أسفل الصفحة) ═════════════ --}}
-            <section class="sticky bottom-3 z-20">
-                <div
-                    class="flex flex-col sm:flex-row justify-end items-center gap-3 p-3 rounded-[1.5rem] bg-white/85 backdrop-blur border border-slate-200/70 shadow-lg shadow-slate-200/60">
-
-                    <button type="submit" name="action" value="draft"
-                        :class="submitting && 'opacity-60 pointer-events-none'"
-                        class="btn w-full sm:w-auto justify-center bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-sm">
-                        <span class="text-base">📁</span>
-                        <span>{{ $trip->exists ? 'تحديث وحفظ في المسودة' : 'حفظ كمسودة جديدة' }}</span>
-                    </button>
-
-                    <button type="submit" name="action" value="publish"
-                        :class="submitting && 'opacity-60 pointer-events-none'"
-                        class="btn w-full sm:w-auto justify-center !px-8 bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-100 hover:shadow-indigo-200">
-                        <span class="text-base" x-text="submitting ? '⏳' : '🚀'">🚀</span>
-                        <span>{{ $trip->exists ? 'تحديث ونشر الرحلة الآن' : 'نشر الرحلة للمسافرين فوراً' }}</span>
-                    </button>
-                </div>
-            </section>
+            </div>
 
         </form>
 
@@ -1373,6 +1517,111 @@
     </style>
 
     <style>
+        [x-cloak] {
+            display: none !important;
+        }
+
+        /* ===== شريط الخطوات ===== */
+        .progress {
+            height: 6px;
+            border-radius: 9999px;
+            background: #f1f5f9;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            border-radius: 9999px;
+            background: #2563eb;
+            transition: width .4s cubic-bezier(.4, 0, .2, 1);
+        }
+
+        .step-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: .4rem;
+            width: 100%;
+            padding: .25rem 0;
+            cursor: pointer;
+            border-radius: .75rem;
+        }
+
+        .step-btn:focus-visible {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
+
+        .step-circle {
+            width: 2.25rem;
+            height: 2.25rem;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .85rem;
+            font-weight: 900;
+            background: #f1f5f9;
+            border: 2px solid #e2e8f0;
+            color: #64748b;
+            transition: background .25s ease, border-color .25s ease, color .25s ease, box-shadow .25s ease;
+        }
+
+        .step-name {
+            font-size: 10px;
+            font-weight: 900;
+            line-height: 1.3;
+            text-align: center;
+            color: #94a3b8;
+            transition: color .25s ease;
+        }
+
+        .step-btn:hover .step-circle {
+            border-color: #93c5fd;
+        }
+
+        .step-btn.done .step-circle {
+            background: #ecfdf5;
+            border-color: #6ee7b7;
+            color: #059669;
+        }
+
+        .step-btn.done .step-name {
+            color: #059669;
+        }
+
+        .step-btn.error .step-circle {
+            background: #fef2f2;
+            border-color: #fca5a5;
+            color: #dc2626;
+        }
+
+        .step-btn.error .step-name {
+            color: #dc2626;
+        }
+
+        .step-btn.active .step-circle {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: #fff;
+            box-shadow: 0 8px 18px -8px #2563eb;
+        }
+
+        .step-btn.active .step-name {
+            color: #1d4ed8;
+        }
+
+        /* ظهور الخطوة عند الانتقال إليها (تتلاشى فقط، بدون transform حتى لا تتأثر القوائم المنسدلة) */
+        @keyframes panelIn {
+            from {
+                opacity: 0;
+            }
+        }
+
+        .step-panel {
+            animation: panelIn .3s ease backwards;
+        }
+
         /* ===== أزرار الاختيار (radio / checkbox) ===== */
         .opt {
             position: relative;
@@ -1583,7 +1832,7 @@
             transform: translateY(0);
         }
 
-        /* ===== ظهور الأقسام تباعاً (backwards: حتى لا يبقى transform يكسر القوائم المنسدلة) ===== */
+        /* ===== ظهور الهيدر وصندوق الأخطاء ===== */
         @keyframes riseIn {
             from {
                 opacity: 0;
@@ -1593,34 +1842,6 @@
 
         .rise {
             animation: riseIn .5s cubic-bezier(.16, 1, .3, 1) backwards;
-        }
-
-        .stagger>section {
-            animation: riseIn .5s cubic-bezier(.16, 1, .3, 1) backwards;
-        }
-
-        .stagger>section:nth-of-type(2) {
-            animation-delay: .04s;
-        }
-
-        .stagger>section:nth-of-type(3) {
-            animation-delay: .08s;
-        }
-
-        .stagger>section:nth-of-type(4) {
-            animation-delay: .12s;
-        }
-
-        .stagger>section:nth-of-type(5) {
-            animation-delay: .16s;
-        }
-
-        .stagger>section:nth-of-type(6) {
-            animation-delay: .20s;
-        }
-
-        .stagger>section:nth-of-type(n+7) {
-            animation-delay: .24s;
         }
 
         /* ===== شريط التمرير ===== */
@@ -1640,6 +1861,26 @@
 
         .soft-scroll::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
+        }
+
+        /* ===== احترام تفضيل تقليل الحركة ===== */
+        @media (prefers-reduced-motion: reduce) {
+
+            .rise,
+            .step-panel {
+                animation: none !important;
+            }
+
+            .reveal,
+            .progress-bar,
+            .step-circle,
+            .switch-track,
+            .switch-track::after,
+            .opt-pill,
+            .pop-active,
+            .view-active {
+                transition: none !important;
+            }
         }
     </style>
 
@@ -1720,7 +1961,7 @@
 
         document.addEventListener('alpine:init', () => {
 
-            // ───────────── النموذج الرئيسي ─────────────
+            // ───────────── النموذج الرئيسي (المعالج) ─────────────
             Alpine.data('tripForm', (state) => ({
                 ...state,
                 submitting: false,
@@ -1738,8 +1979,108 @@
                     this.$watch('tripType', (t) => {
                         if (t !== 'round_trip') this.returnAt = '';
                     });
+
+                    // لو رجع السيرفر بأخطاء: ننزل لشريط الخطوات (وهو يفتح أول خطوة فيها خطأ)
+                    if (this.errorSteps.length) {
+                        this.$nextTick(() => this.scrollToStepper());
+                    }
                 },
 
+                // ─── المعالج ───
+                get isLast() {
+                    return this.step === this.steps.length;
+                },
+
+                // رمز الدائرة في شريط الخطوات
+                mark(n) {
+                    if (this.step === n) return n;
+                    if (this.errorSteps.includes(n)) return '!';
+                    if (this.completed.includes(n)) return '✓';
+                    return n;
+                },
+
+                scrollToStepper() {
+                    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    this.$refs.stepper?.scrollIntoView({
+                        behavior: reduce ? 'auto' : 'smooth',
+                        block: 'start'
+                    });
+                },
+
+                // حقول الخطوة القابلة للتحقق (حتى لو كانت الخطوة مخفية)
+                fieldsOf(n) {
+                    return [...this.$root.querySelectorAll(
+                        `[data-step="${n}"] :is(input, select, textarea)`
+                    )].filter(el => !el.disabled && el.type !== 'hidden');
+                },
+
+                // أول عائق يمنع الخروج من الخطوة (حقل ناقص أو تاريخ عودة غير منطقي)
+                blocker(n) {
+                    const el = this.fieldsOf(n).find(e => !e.checkValidity());
+                    if (el) return {
+                        report: () => el.reportValidity()
+                    };
+
+                    if (n === 2 && this.invalidReturn) {
+                        const r = this.$root.querySelector('#return_at_input');
+                        return {
+                            report: () => r?.focus()
+                        };
+                    }
+                    return null;
+                },
+
+                // الانتقال لخطوة: الرجوع حر، والتقدم يتطلب اكتمال الخطوات التي نتجاوزها
+                go(n) {
+                    if (n < 1 || n > this.steps.length || n === this.step) return;
+
+                    if (n > this.step) {
+                        for (let s = this.step; s < n; s++) {
+                            const b = this.blocker(s);
+                            if (b) {
+                                this.step = s;
+                                this.$nextTick(() => b.report());
+                                return;
+                            }
+                            if (!this.completed.includes(s)) this.completed.push(s);
+                        }
+                    }
+
+                    this.step = n;
+                    this.errorSteps = this.errorSteps.filter(s => s !== n);
+                    this.$nextTick(() => this.scrollToStepper());
+                },
+                next() {
+                    this.go(this.step + 1);
+                },
+                prev() {
+                    this.go(this.step - 1);
+                },
+
+                // منع Enter من إرسال النموذج بالخطأ من داخل الحقول
+                blockEnter(e) {
+                    if (e.target.tagName === 'INPUT' && e.target.type !== 'submit') e.preventDefault();
+                },
+
+                // قبل الإرسال: نتحقق من كل الخطوات، ونفتح أول خطوة فيها نقص
+                onSubmit(e) {
+                    for (let s = 1; s <= this.steps.length; s++) {
+                        const b = this.blocker(s);
+                        if (b) {
+                            e.preventDefault();
+                            this.step = s;
+                            this.$nextTick(() => {
+                                this.scrollToStepper();
+                                b.report();
+                            });
+                            return;
+                        }
+                    }
+                    // قفل مزدوج للإرسال (setTimeout حتى لا يضيع اسم الزر المضغوط)
+                    setTimeout(() => this.submitting = true, 0);
+                },
+
+                // ─── بيانات الرحلة ───
                 get isRound() {
                     return this.tripType === 'round_trip';
                 },
@@ -1778,11 +2119,6 @@
                 get mealCount() {
                     return [this.hasBreakfast, this.hasLunch, this.hasDinner].filter(Boolean)
                         .length;
-                },
-
-                // قفل مزدوج للإرسال (setTimeout حتى لا يضيع اسم الزر المضغوط)
-                lock() {
-                    setTimeout(() => this.submitting = true, 0);
                 },
             }));
 
