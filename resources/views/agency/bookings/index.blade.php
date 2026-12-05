@@ -352,7 +352,7 @@
 <template x-if="showTrackingModal">
     <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" dir="rtl"
         @click.self="showTrackingModal = false" @keydown.escape.window="showTrackingModal = false">
-        <form method="POST" action="{{ route('agency.trips.send_tracking') }}"
+        <form method="POST" action="{{ route('agency.trips.send_tracking_link') }}"
             onsubmit="return confirm('سيتم إرسال الرابط لكل عملاء الرحلة المؤكدين. متأكد؟');"
             class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl text-right space-y-4">
             @csrf
