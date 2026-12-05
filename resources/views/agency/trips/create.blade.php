@@ -159,6 +159,7 @@
             ? (json_decode($trip->room_options, true) ?:
             [])
             : $trip->room_options ?? [];
+
         // ----- الباص الثاني -----
         $overflowTrip = !empty($trip->id) ? $trip->overflowTrip : null;
         $overflowActive = $overflowTrip && !$overflowTrip->is_overflow_standby;
@@ -268,9 +269,9 @@
 
             'overflowEnabled' => $bool('overflow_enabled', $trip->overflow_enabled ?? false),
             'overflowSeats' => (string) old('overflow_total_seats', $overflowTrip->total_seats ?? ''),
-            'isRecurring'    => $bool('is_recurring', $trip->is_recurring ?? false),
-'recurrenceType' => old('recurrence_type', $trip->recurrence_type ?: 'weekly'),
-'recurrenceDays' => array_map('intval', (array) old('recurrence_days', $trip->recurrence_days ?? [])),
+            'isRecurring' => $bool('is_recurring', $trip->is_recurring ?? false),
+            'recurrenceType' => old('recurrence_type', $trip->recurrence_type ?: 'weekly'),
+            'recurrenceDays' => array_map('intval', (array) old('recurrence_days', $trip->recurrence_days ?? [])),
         ];
     @endphp
 
@@ -580,122 +581,306 @@
             </section>
 
 
-            {{-- ═════════════ (ب) رحلة مشروطة (نظام تجميع المسافرين) ═════════════ --}}
-            <section class="card border-amber-100 bg-gradient-to-br from-white to-amber-50/30">
-                <div class="flex items-center justify-between gap-4">
-                    <div class="flex items-center gap-3">
-                        <span class="card-icon bg-amber-100 text-amber-700">🎯</span>
-                        <div>
-                            <label for="is_conditional"
-                                class="text-sm font-black text-slate-800 block cursor-pointer select-none">
-                                رحلة مشروطة باكتفاء العدد (نظام تجميع المسافرين)
-                            </label>
-                            <span class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">
-                                تفعيل هذا الخيار يجعل الرحلة تتطلب حجز عدد محدد من المقاعد قبل المهلة لتأكيد الانطلاق، وفي
-                                حال عدم اكتمال العدد يُلغى الطلب تلقائياً.
-                            </span>
-                        </div>
+            {{-- ╔══════════════════════════════════════════════════════════════╗
+                 ║  (ب) أنظمة الرحلة المتقدمة                                    ║
+                 ║  رحلة مشروطة  ←  رحلة مجدولة  ←  باص ثاني احتياطي            ║
+                 ╚══════════════════════════════════════════════════════════════╝ --}}
+            <section class="flex flex-col gap-4">
+
+                {{-- عنوان المجموعة --}}
+                <div class="flex items-center gap-3 px-1">
+                    <span class="card-icon bg-slate-800 text-white">⚙️</span>
+                    <div>
+                        <h2 class="text-base font-black text-slate-800">أنظمة الرحلة المتقدمة</h2>
+                        <p class="text-[11px] text-slate-400 font-medium mt-0.5">خيارات اختيارية: اشتراط عدد المسافرين،
+                            جدولة التكرار، وباص احتياطي عند الاكتمال.</p>
                     </div>
-                    <label class="switch acc-amber">
-                        <input type="checkbox" name="is_conditional" id="is_conditional" value="1"
-                            x-model="isConditional" class="sr-only">
-                        <span class="switch-track"></span>
-                    </label>
                 </div>
 
-                <div class="reveal" :class="{ open: isConditional }">
-                    <div class="reveal-inner" :inert="!isConditional">
-                        <div class="mt-6 pt-6 border-t border-amber-100/80 grid grid-cols-1 md:grid-cols-2 gap-6">
+                {{-- تنبيه التعارض بين الباص الثاني والجدولة --}}
+                <p x-show="overflowOn" x-cloak x-transition
+                    class="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-4 py-2.5">
+                    ℹ️ الجدولة التلقائية غير متاحة أثناء تفعيل الباص الثاني الاحتياطي.
+                </p>
+
+                {{-- ───── 1) رحلة مشروطة ───── --}}
+                <div class="card sys-card border-amber-100 bg-gradient-to-br from-white to-amber-50/30">
+                    <div class="sys-head">
+                        <div class="flex items-center gap-3">
+                            <span class="card-icon bg-amber-100 text-amber-700">🎯</span>
                             <div>
-                                <label class="field-label">الحد الأدنى للمقاعد لتأكيد الرحلة <span
-                                        class="text-red-500">*</span></label>
-                                <input type="number" name="min_seats_required" min="1"
-                                    placeholder="مثلاً: 10 مقاعد" :required="isConditional"
-                                    value="{{ old('min_seats_required', $trip->min_seats_required ?? '') }}"
-                                    class="field-input focus:!border-amber-500 focus:!ring-amber-500/10 @error('min_seats_required') is-invalid @enderror">
-                                @error('min_seats_required')
-                                    <p class="field-error">{{ $message }}</p>
-                                @enderror
+                                <label for="is_conditional"
+                                    class="text-sm font-black text-slate-800 block cursor-pointer select-none">
+                                    رحلة مشروطة باكتفاء العدد (نظام تجميع المسافرين)
+                                </label>
+                                <span class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">
+                                    تتطلب الرحلة حجز عدد محدد من المقاعد قبل المهلة لتأكيد الانطلاق، وفي حال عدم اكتمال
+                                    العدد يُلغى الطلب تلقائياً.
+                                </span>
                             </div>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="sys-badge" :class="isConditional && 'on'"
+                                x-text="isConditional ? 'مفعّل' : 'معطّل'">معطّل</span>
+                            <label class="switch acc-amber">
+                                <input type="checkbox" name="is_conditional" id="is_conditional" value="1"
+                                    x-model="isConditional" class="sr-only">
+                                <span class="switch-track"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="reveal" :class="{ open: isConditional }">
+                        <div class="reveal-inner" :inert="!isConditional">
+                            <div class="mt-6 pt-6 border-t border-amber-100/80 grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="field-label">الحد الأدنى للمقاعد لتأكيد الرحلة <span
+                                            class="text-red-500">*</span></label>
+                                    <input type="number" name="min_seats_required" min="1"
+                                        placeholder="مثلاً: 10 مقاعد" :required="isConditional"
+                                        value="{{ old('min_seats_required', $trip->min_seats_required ?? '') }}"
+                                        class="field-input focus:!border-amber-500 focus:!ring-amber-500/10 @error('min_seats_required') is-invalid @enderror">
+                                    @error('min_seats_required')
+                                        <p class="field-error">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                                <div>
+                                    <label class="field-label">المهلة الزمنية لاكتمال العدد <span
+                                            class="text-red-500">*</span></label>
+                                    <input type="datetime-local" name="threshold_deadline_at" :required="isConditional"
+                                        value="{{ old('threshold_deadline_at', $dt($trip->threshold_deadline_at ?? null)) }}"
+                                        class="field-input focus:!border-amber-500 focus:!ring-amber-500/10 @error('threshold_deadline_at') is-invalid @enderror">
+                                    @error('threshold_deadline_at')
+                                        <p class="field-error">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ───── 2) رحلة مجدولة (تتكرر) ───── --}}
+                <div class="card sys-card border-violet-100 bg-gradient-to-br from-white to-violet-50/30"
+                    x-show="!overflowOn" x-cloak>
+                    <div class="sys-head">
+                        <div class="flex items-center gap-3">
+                            <span class="card-icon bg-violet-100 text-violet-700">🔁</span>
                             <div>
-                                <label class="field-label">المهلة الزمنية لاكتمال العدد <span
-                                        class="text-red-500">*</span></label>
-                                <input type="datetime-local" name="threshold_deadline_at" :required="isConditional"
-                                    value="{{ old('threshold_deadline_at', $dt($trip->threshold_deadline_at ?? null)) }}"
-                                    class="field-input focus:!border-amber-500 focus:!ring-amber-500/10 @error('threshold_deadline_at') is-invalid @enderror">
-                                @error('threshold_deadline_at')
-                                    <p class="field-error">{{ $message }}</p>
-                                @enderror
+                                <label for="is_recurring"
+                                    class="text-sm font-black text-slate-800 block cursor-pointer select-none">رحلة
+                                    مجدولة (تتكرر تلقائياً)</label>
+                                <span class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">
+                                    تنشأ رحلة مستقلة لكل موعد بنفس البيانات والأسعار، وتاريخ الانطلاق أعلاه هو أول موعد.
+                                </span>
                             </div>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="sys-badge" :class="recurringOn && 'on'"
+                                x-text="recurringOn ? 'مفعّل' : 'معطّل'">معطّل</span>
+                            <label class="switch acc-violet">
+                                <input type="checkbox" name="is_recurring" id="is_recurring" value="1"
+                                    x-model="isRecurring" :disabled="overflowOn" class="sr-only">
+                                <span class="switch-track"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="reveal" :class="{ open: recurringOn }">
+                        <div class="reveal-inner" :inert="!recurringOn">
+                            <div class="mt-6 pt-6 border-t border-violet-100/80 grid grid-cols-1 md:grid-cols-3 gap-5">
+                                <div>
+                                    <label class="field-label">نوع التكرار</label>
+                                    <div class="grid grid-cols-3 gap-2">
+                                        @foreach ([['daily', 'يومي'], ['weekly', 'أسبوعي'], ['monthly', 'شهري']] as [$v, $t])
+                                            <label class="opt acc-purple">
+                                                <input type="radio" name="recurrence_type"
+                                                    value="{{ $v }}" x-model="recurrenceType"
+                                                    class="opt-input sr-only" :disabled="!recurringOn">
+                                                <span class="opt-pill sm">{{ $t }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="field-label">كل كم <span
+                                            x-text="{daily:'يوم',weekly:'أسبوع',monthly:'شهر'}[recurrenceType]"></span></label>
+                                    <input type="number" name="recurrence_interval" min="1" max="12"
+                                        :disabled="!recurringOn"
+                                        value="{{ old('recurrence_interval', $trip->recurrence_interval ?? 1) }}"
+                                        class="field-input">
+                                </div>
+                                <div>
+                                    <label class="field-label">ينتهي التكرار في (اختياري)</label>
+                                    <input type="date" name="recurrence_ends_on" :disabled="!recurringOn"
+                                        value="{{ old('recurrence_ends_on', optional($trip->recurrence_ends_on)->format('Y-m-d') ?? ($trip->recurrence_ends_on ?? '')) }}"
+                                        class="field-input">
+                                </div>
+
+                                <div class="md:col-span-3" x-show="recurrenceType === 'weekly'" x-transition>
+                                    <label class="field-label">أيام الأسبوع</label>
+                                    <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                                        @foreach ([6 => 'السبت', 0 => 'الأحد', 1 => 'الإثنين', 2 => 'الثلاثاء', 3 => 'الأربعاء', 4 => 'الخميس', 5 => 'الجمعة'] as $v => $t)
+                                            <label class="opt acc-purple">
+                                                <input type="checkbox" name="recurrence_days[]"
+                                                    value="{{ $v }}" x-model.number="recurrenceDays"
+                                                    :disabled="!recurringOn || recurrenceType !== 'weekly'"
+                                                    class="opt-input sr-only">
+                                                <span class="opt-pill sm">{{ $t }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="field-label">كم يوم قدّام يولّد النظام الرحلات؟</label>
+                                    <input type="number" name="recurrence_horizon_days" min="7" max="365"
+                                        :disabled="!recurringOn"
+                                        value="{{ old('recurrence_horizon_days', $trip->recurrence_horizon_days ?? 60) }}"
+                                        class="field-input">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ───── 3) الباص الثاني الاحتياطي (للرحلات البرية فقط) ───── --}}
+                <div class="card sys-card border-sky-100 bg-gradient-to-br from-white to-sky-50/30" x-show="isBus"
+                    x-cloak>
+                    <div class="sys-head">
+                        <div class="flex items-center gap-3">
+                            <span class="card-icon bg-sky-100 text-sky-700">🚌</span>
+                            <div>
+                                <label for="overflow_enabled"
+                                    class="text-sm font-black text-slate-800 block cursor-pointer select-none">
+                                    باص ثاني احتياطي (يُفتح تلقائياً عند اكتمال الباص الأول)
+                                </label>
+                                <span class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">
+                                    أول ما تمتلئ مقاعد هذي الرحلة، تظهر للعملاء رحلة ثانية بنفس البيانات والأسعار على باص
+                                    آخر بمقاعده وكابتنه.
+                                </span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="sys-badge" :class="overflowOn && 'on'"
+                                x-text="overflowOn ? 'مفعّل' : 'معطّل'">معطّل</span>
+                            <label class="switch acc-sky">
+                                <input type="checkbox" name="overflow_enabled" id="overflow_enabled" value="1"
+                                    x-model="overflowEnabled"
+                                    :disabled="!isBus || {{ $overflowActive ? 'true' : 'false' }}" class="sr-only">
+                                <span class="switch-track"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    @if ($overflowTrip)
+                        <div
+                            class="mt-5 p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 {{ $overflowActive ? 'bg-emerald-50 border-emerald-100' : 'bg-amber-50 border-amber-100' }}">
+                            <div class="text-xs font-bold {{ $overflowActive ? 'text-emerald-800' : 'text-amber-800' }}">
+                                @if ($overflowActive)
+                                    ✅ الباص الثاني مفعّل (رحلة #{{ $overflowTrip->id }}) وظاهر للعملاء.
+                                    @if ($overflowHasBookings)
+                                        <span class="block font-semibold mt-1">عليه حجوزات، فما يمكن إغلاقه. عدّله من
+                                            قائمة الرحلات.</span>
+                                    @endif
+                                @else
+                                    ⏳ الباص الثاني جاهز كاحتياطي (رحلة #{{ $overflowTrip->id }}) وغير ظاهر للعملاء.
+                                    <span class="block font-semibold mt-1">يتفعّل تلقائياً عند اكتمال الباص الأول، أو
+                                        تفتحه الحين بنفسك.</span>
+                                @endif
+                            </div>
+
+                            @if ($overflowActive)
+                                @unless ($overflowHasBookings)
+                                    <button type="submit" form="overflow-close-form"
+                                        onclick="return confirm('إغلاق الباص الثاني وإرجاعه لوضع احتياطي؟')"
+                                        class="btn !py-2 !px-4 !text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shrink-0">
+                                        إغلاق الباص الثاني
+                                    </button>
+                                @endunless
+                            @else
+                                <button type="submit" form="overflow-open-form"
+                                    onclick="return confirm('فتح الباص الثاني الآن وإظهاره للعملاء؟ تأكد أنك حفظت تعديلات الرحلة أولاً.')"
+                                    class="btn !py-2 !px-4 !text-xs bg-sky-600 hover:bg-sky-700 text-white shrink-0">
+                                    🚌 فتح الباص الثاني الآن
+                                </button>
+                            @endif
+                        </div>
+                    @elseif (!empty($trip->id))
+                        <p class="mt-4 text-[11px] font-bold text-slate-400">
+                            احفظ الرحلة أولاً ليتم تجهيز الباص الثاني، وبعدها يظهر هنا زر الفتح اليدوي.
+                        </p>
+                    @endif
+
+                    <div class="reveal" :class="{ open: overflowOn }">
+                        <div class="reveal-inner" :inert="!overflowOn">
+                            <div class="mt-6 pt-6 border-t border-sky-100/80 grid grid-cols-1 md:grid-cols-3 gap-5">
+
+                                <div>
+                                    <label class="field-label">نوع الباص الثاني وعدد مقاعده <span
+                                            class="text-red-500">*</span></label>
+                                    <select name="overflow_total_seats" :required="overflowOn"
+                                        :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
+                                        @change="overflowSeats = $event.target.value"
+                                        class="field-input @error('overflow_total_seats') is-invalid @enderror">
+                                        <option value="" disabled :selected="!overflowSeats">اختر النوع وعدد
+                                            المقاعد...
+                                        </option>
+                                        <template x-for="o in seatOptions" :key="'ov' + o.value">
+                                            <option :value="o.value" x-text="o.text"
+                                                :selected="o.value == overflowSeats"></option>
+                                        </template>
+                                    </select>
+                                    @error('overflow_total_seats')
+                                        <p class="field-error">{{ $message }}</p>
+                                    @enderror
+                                </div>
+
+                                <div>
+                                    <label class="field-label">الباص الثاني من الأسطول</label>
+                                    <select name="overflow_vehicle_id"
+                                        :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
+                                        class="field-input @error('overflow_vehicle_id') is-invalid @enderror">
+                                        <option value="">يحدد لاحقاً</option>
+                                        @foreach ($vehicles as $vehicle)
+                                            <option value="{{ $vehicle->id }}"
+                                                {{ old('overflow_vehicle_id', $overflowTrip->vehicle_id ?? null) == $vehicle->id ? 'selected' : '' }}>
+                                                {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة
+                                                {{ $vehicle->total_seats }} مقعد
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('overflow_vehicle_id')
+                                        <p class="field-error">{{ $message }}</p>
+                                    @enderror
+                                </div>
+
+                                <div>
+                                    <label class="field-label">كابتن الباص الثاني</label>
+                                    <select name="overflow_driver_id"
+                                        :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
+                                        class="field-input @error('overflow_driver_id') is-invalid @enderror">
+                                        <option value="">يحدد لاحقاً</option>
+                                        @foreach ($drivers as $driver)
+                                            <option value="{{ $driver->id }}"
+                                                {{ old('overflow_driver_id', $overflowTrip->driver_id ?? null) == $driver->id ? 'selected' : '' }}>
+                                                {{ $driver->name }} - ({{ $driver->phone }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('overflow_driver_id')
+                                        <p class="field-error">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <p class="mt-4 text-[11px] text-slate-400 font-medium leading-relaxed">
+                                ℹ️ الباص الثاني يظهر عندك كمسودة "احتياطية" لين يتفعّل. غرف الفندق للباص الثاني تبدأ
+                                بعدد صفر (حتى ما تنباع نفس الغرف مرتين)، وتقدر تعدّلها بعد تفعيله.
+                            </p>
                         </div>
                     </div>
                 </div>
             </section>
-
-            <section class="card border-violet-100 bg-gradient-to-br from-white to-violet-50/30" x-show="!overflowOn" x-cloak>
-    <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-            <span class="card-icon bg-violet-100 text-violet-700">🔁</span>
-            <div>
-                <label for="is_recurring" class="text-sm font-black text-slate-800 block cursor-pointer select-none">رحلة مجدولة (تتكرر تلقائياً)</label>
-                <span class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">
-                    تنشأ رحلة مستقلة لكل موعد بنفس البيانات والأسعار، وتاريخ الانطلاق أعلاه هو أول موعد.
-                </span>
-            </div>
-        </div>
-        <label class="switch">
-            <input type="checkbox" name="is_recurring" id="is_recurring" value="1" x-model="isRecurring" class="sr-only">
-            <span class="switch-track"></span>
-        </label>
-    </div>
-
-    <div class="reveal" :class="{ open: isRecurring && !overflowOn }">
-        <div class="reveal-inner" :inert="!isRecurring">
-            <div class="mt-6 pt-6 border-t border-violet-100/80 grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div>
-                    <label class="field-label">نوع التكرار</label>
-                    <div class="grid grid-cols-3 gap-2">
-                        @foreach ([['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري']] as [$v,$t])
-                            <label class="opt acc-purple">
-                                <input type="radio" name="recurrence_type" value="{{ $v }}" x-model="recurrenceType" class="opt-input sr-only" :disabled="!isRecurring">
-                                <span class="opt-pill sm">{{ $t }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                </div>
-                <div>
-                    <label class="field-label">كل كم <span x-text="{daily:'يوم',weekly:'أسبوع',monthly:'شهر'}[recurrenceType]"></span></label>
-                    <input type="number" name="recurrence_interval" min="1" max="12" :disabled="!isRecurring"
-                           value="{{ old('recurrence_interval', $trip->recurrence_interval ?? 1) }}" class="field-input">
-                </div>
-                <div>
-                    <label class="field-label">ينتهي التكرار في (اختياري)</label>
-                    <input type="date" name="recurrence_ends_on" :disabled="!isRecurring"
-                           value="{{ old('recurrence_ends_on', optional($trip->recurrence_ends_on)->format('Y-m-d') ?? $trip->recurrence_ends_on ?? '') }}" class="field-input">
-                </div>
-
-                <div class="md:col-span-3" x-show="recurrenceType === 'weekly'" x-transition>
-                    <label class="field-label">أيام الأسبوع</label>
-                    <div class="grid grid-cols-7 gap-2">
-                        @foreach ([6=>'السبت',0=>'الأحد',1=>'الإثنين',2=>'الثلاثاء',3=>'الأربعاء',4=>'الخميس',5=>'الجمعة'] as $v => $t)
-                            <label class="opt acc-purple">
-                                <input type="checkbox" name="recurrence_days[]" value="{{ $v }}" x-model.number="recurrenceDays"
-                                       :disabled="!isRecurring || recurrenceType !== 'weekly'" class="opt-input sr-only">
-                                <span class="opt-pill sm">{{ $t }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                </div>
-
-                <div>
-                    <label class="field-label">كم يوم قدّام يولّد النظام الرحلات؟</label>
-                    <input type="number" name="recurrence_horizon_days" min="7" max="365" :disabled="!isRecurring"
-                           value="{{ old('recurrence_horizon_days', $trip->recurrence_horizon_days ?? 60) }}" class="field-input">
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
 
 
             {{-- ═════════════ (ج) المميزات ═════════════ --}}
@@ -1098,139 +1283,6 @@
                 </div>
             </section>
 
-            {{-- ═════════════ (ز-٢) الباص الثاني الاحتياطي ═════════════ --}}
-            <section class="card border-sky-100 bg-gradient-to-br from-white to-sky-50/30" x-show="isBus" x-cloak>
-                <div class="flex items-center justify-between gap-4">
-                    <div class="flex items-center gap-3">
-                        <span class="card-icon bg-sky-100 text-sky-700">🚌</span>
-                        <div>
-                            <label for="overflow_enabled"
-                                class="text-sm font-black text-slate-800 block cursor-pointer select-none">
-                                باص ثاني احتياطي (يُفتح تلقائياً عند اكتمال الباص الأول)
-                            </label>
-                            <span class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">
-                                أول ما تمتلئ مقاعد هذي الرحلة، تظهر للعملاء رحلة ثانية بنفس البيانات والأسعار على باص آخر
-                                بمقاعده وكابتنه.
-                            </span>
-                        </div>
-                    </div>
-                    <label class="switch">
-                        <input type="checkbox" name="overflow_enabled" id="overflow_enabled" value="1"
-                            x-model="overflowEnabled" :disabled="!isBus || {{ $overflowActive ? 'true' : 'false' }}"
-                            class="sr-only">
-                        <span class="switch-track"></span>
-                    </label>
-                </div>
-
-                @if ($overflowTrip)
-                    <div
-                        class="mt-5 p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3
-                {{ $overflowActive ? 'bg-emerald-50 border-emerald-100' : 'bg-amber-50 border-amber-100' }}">
-                        <div class="text-xs font-bold {{ $overflowActive ? 'text-emerald-800' : 'text-amber-800' }}">
-                            @if ($overflowActive)
-                                ✅ الباص الثاني مفعّل (رحلة #{{ $overflowTrip->id }}) وظاهر للعملاء.
-                                @if ($overflowHasBookings)
-                                    <span class="block font-semibold mt-1">عليه حجوزات، فما يمكن إغلاقه. عدّله من قائمة
-                                        الرحلات.</span>
-                                @endif
-                            @else
-                                ⏳ الباص الثاني جاهز كاحتياطي (رحلة #{{ $overflowTrip->id }}) وغير ظاهر للعملاء.
-                                <span class="block font-semibold mt-1">يتفعّل تلقائياً عند اكتمال الباص الأول، أو تفتحه
-                                    الحين بنفسك.</span>
-                            @endif
-                        </div>
-
-                        @if ($overflowActive)
-                            @unless ($overflowHasBookings)
-                                <button type="submit" form="overflow-close-form"
-                                    onclick="return confirm('إغلاق الباص الثاني وإرجاعه لوضع احتياطي؟')"
-                                    class="btn !py-2 !px-4 !text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shrink-0">
-                                    إغلاق الباص الثاني
-                                </button>
-                            @endunless
-                        @else
-                            <button type="submit" form="overflow-open-form"
-                                onclick="return confirm('فتح الباص الثاني الآن وإظهاره للعملاء؟ تأكد أنك حفظت تعديلات الرحلة أولاً.')"
-                                class="btn !py-2 !px-4 !text-xs bg-sky-600 hover:bg-sky-700 text-white shrink-0">
-                                🚌 فتح الباص الثاني الآن
-                            </button>
-                        @endif
-                    </div>
-                @elseif (!empty($trip->id))
-                    <p class="mt-4 text-[11px] font-bold text-slate-400">
-                        احفظ الرحلة أولاً ليتم تجهيز الباص الثاني، وبعدها يظهر هنا زر الفتح اليدوي.
-                    </p>
-                @endif
-
-                <div class="reveal" :class="{ open: overflowOn }">
-                    <div class="reveal-inner" :inert="!overflowOn">
-                        <div class="mt-6 pt-6 border-t border-sky-100/80 grid grid-cols-1 md:grid-cols-3 gap-5">
-
-                            <div>
-                                <label class="field-label">نوع الباص الثاني وعدد مقاعده <span
-                                        class="text-red-500">*</span></label>
-                                <select name="overflow_total_seats" :required="overflowOn"
-                                    :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
-                                    @change="overflowSeats = $event.target.value"
-                                    class="field-input @error('overflow_total_seats') is-invalid @enderror">
-                                    <option value="" disabled :selected="!overflowSeats">اختر النوع وعدد المقاعد...
-                                    </option>
-                                    <template x-for="o in seatOptions" :key="'ov' + o.value">
-                                        <option :value="o.value" x-text="o.text"
-                                            :selected="o.value == overflowSeats"></option>
-                                    </template>
-                                </select>
-                                @error('overflow_total_seats')
-                                    <p class="field-error">{{ $message }}</p>
-                                @enderror
-                            </div>
-
-                            <div>
-                                <label class="field-label">الباص الثاني من الأسطول</label>
-                                <select name="overflow_vehicle_id"
-                                    :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
-                                    class="field-input @error('overflow_vehicle_id') is-invalid @enderror">
-                                    <option value="">يحدد لاحقاً</option>
-                                    @foreach ($vehicles as $vehicle)
-                                        <option value="{{ $vehicle->id }}"
-                                            {{ old('overflow_vehicle_id', $overflowTrip->vehicle_id ?? null) == $vehicle->id ? 'selected' : '' }}>
-                                            {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة
-                                            {{ $vehicle->total_seats }} مقعد
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('overflow_vehicle_id')
-                                    <p class="field-error">{{ $message }}</p>
-                                @enderror
-                            </div>
-
-                            <div>
-                                <label class="field-label">كابتن الباص الثاني</label>
-                                <select name="overflow_driver_id"
-                                    :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
-                                    class="field-input @error('overflow_driver_id') is-invalid @enderror">
-                                    <option value="">يحدد لاحقاً</option>
-                                    @foreach ($drivers as $driver)
-                                        <option value="{{ $driver->id }}"
-                                            {{ old('overflow_driver_id', $overflowTrip->driver_id ?? null) == $driver->id ? 'selected' : '' }}>
-                                            {{ $driver->name }} - ({{ $driver->phone }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('overflow_driver_id')
-                                    <p class="field-error">{{ $message }}</p>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <p class="mt-4 text-[11px] text-slate-400 font-medium leading-relaxed">
-                            ℹ️ الباص الثاني يظهر عندك كمسودة "احتياطية" لين يتفعّل. غرف الفندق للباص الثاني تبدأ بعدد صفر
-                            (حتى ما تنباع نفس الغرف مرتين)، وتقدر تعدّلها بعد تفعيله.
-                        </p>
-                    </div>
-                </div>
-            </section>
-
 
             {{-- ═════════════ (ح) الشروط والملاحظات ═════════════ --}}
             <section class="card !p-6">
@@ -1262,6 +1314,8 @@
             </section>
 
         </form>
+
+        {{-- نماذج فتح / إغلاق الباص الثاني (خارج النموذج الرئيسي لأن النماذج المتداخلة غير مسموحة) --}}
         @if (!empty($trip->id) && $overflowTrip)
             <form id="overflow-open-form" method="POST" action="{{ route('agency.trips.overflow.open', $trip->id) }}"
                 hidden>@csrf</form>
@@ -1374,6 +1428,11 @@
             outline-offset: 2px;
         }
 
+        .opt-input:disabled+.opt-pill {
+            opacity: .55;
+            cursor: not-allowed;
+        }
+
         /* ===== مفتاح التشغيل ===== */
         .switch {
             position: relative;
@@ -1385,6 +1444,14 @@
 
         .switch.acc-amber {
             --sw: #f59e0b;
+        }
+
+        .switch.acc-violet {
+            --sw: #7c3aed;
+        }
+
+        .switch.acc-sky {
+            --sw: #0ea5e9;
         }
 
         .switch-track {
@@ -1420,6 +1487,51 @@
         .switch input:focus-visible+.switch-track {
             outline: 2px solid var(--sw);
             outline-offset: 2px;
+        }
+
+        .switch input:disabled+.switch-track {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        /* ===== بطاقات أنظمة الرحلة (مشروطة / مجدولة / باص ثاني) ===== */
+        .sys-card {
+            transition: box-shadow .25s ease, border-color .25s ease;
+        }
+
+        .sys-card:hover {
+            box-shadow: 0 10px 25px -15px rgba(15, 23, 42, .25);
+        }
+
+        .sys-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        @media (max-width: 639px) {
+            .sys-head {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+
+        .sys-badge {
+            font-size: 10px;
+            font-weight: 900;
+            padding: .2rem .65rem;
+            border-radius: 9999px;
+            background: #f1f5f9;
+            color: #94a3b8;
+            border: 1px solid #e2e8f0;
+            transition: all .25s ease;
+        }
+
+        .sys-badge.on {
+            background: #ecfdf5;
+            color: #059669;
+            border-color: #a7f3d0;
         }
 
         /* ===== الانزلاق السلس (نفس أسلوب القائمة الجانبية) ===== */
@@ -1632,12 +1744,16 @@
                     return this.tripType === 'round_trip';
                 },
 
-
                 get isBus() {
                     return this.transport === 'bus';
                 },
+                // الباص الثاني فعّال فقط للرحلات البرية
                 get overflowOn() {
                     return this.isBus && this.overflowEnabled;
+                },
+                // الجدولة فعّالة فقط إذا لم يكن الباص الثاني مفعّلاً (لا يجتمعان)
+                get recurringOn() {
+                    return this.isRecurring && !this.overflowOn;
                 },
 
                 // عدد الليالي = فرق التواريخ، والأيام = الليالي + 1
