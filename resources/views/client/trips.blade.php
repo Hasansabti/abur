@@ -260,6 +260,7 @@
                     return !in_array($trip->status, ['pending', 'rejected', 'draft', 'published']) &&
                         $trip->is_conditional;
                 });
+                $scheduledTrips = $scheduledTrips ?? collect();
 
                 $standardTrips = $availableTrips->filter(function ($trip) {
                     return !in_array($trip->status, ['pending', 'rejected', 'draft', 'published']) &&
@@ -267,7 +268,7 @@
                 });
             @endphp
 
-            @if ($availableTrips->isEmpty() || ($conditionalTrips->isEmpty() && $standardTrips->isEmpty()))
+            @if ($conditionalTrips->isEmpty() && $standardTrips->isEmpty() && $scheduledTrips->isEmpty())
                 <div class="text-center py-12 bg-white rounded-3xl border border-slate-200 shadow-sm">
                     <p class="text-slate-500 font-bold">لا توجد رحلات متاحة حالياً تطابق خيارات البحث.</p>
                 </div>
@@ -447,6 +448,84 @@
                         </div>
                     </div>
                 @endif
+
+                {{-- 🔁 الرحلات المجدولة --}}
+@if ($scheduledTrips->isNotEmpty())
+    <div class="mb-16">
+        <div class="flex items-center gap-3 mb-6 bg-gradient-to-r from-violet-500/10 via-violet-500/5 to-transparent p-4 rounded-3xl border-r-4 border-violet-500">
+            <span class="text-3xl">🔁</span>
+            <div>
+                <h2 class="text-xl md:text-3xl font-black text-slate-800 tracking-tight">الرحلات المجدولة</h2>
+                <p class="text-xs md:text-sm text-violet-700 font-bold mt-0.5">رحلات متكررة، اختر الموعد المناسب لك</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8">
+            @foreach ($scheduledTrips as $trip)
+                @php
+                    $n = (int) $trip->recurrence_interval;
+                    $recLabel = match ($trip->recurrence_type) {
+                        'daily'   => $n > 1 ? "كل {$n} أيام" : 'يومية',
+                        'weekly'  => $n > 1 ? "كل {$n} أسابيع" : 'أسبوعية',
+                        'monthly' => $n > 1 ? "كل {$n} أشهر" : 'شهرية',
+                        default   => 'مجدولة',
+                    };
+                @endphp
+
+                <div class="bg-white border border-violet-100 shadow-sm hover:shadow-xl transition-all duration-300 rounded-[2rem] overflow-hidden flex flex-col">
+                    <div class="relative h-48 md:h-56 overflow-hidden">
+                        <img src="{{ $trip->cover_image }}" alt="{{ $trip->title }}" class="w-full h-full object-cover">
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/20 to-transparent"></div>
+
+                        <span class="absolute top-4 right-4 bg-violet-600 text-white font-black text-xs px-3 py-1.5 rounded-full shadow-lg">
+                            🔁 {{ $recLabel }}
+                        </span>
+                        <span class="absolute top-4 left-4 bg-white/90 text-slate-700 font-black text-[10px] px-2.5 py-1 rounded-lg">
+                            {{ $trip->agency_name }}
+                        </span>
+                        <h3 class="absolute bottom-4 right-5 text-white font-black text-lg md:text-2xl">{{ $trip->title }}</h3>
+                    </div>
+
+                    <div class="p-5 md:p-6 flex flex-col gap-4">
+                        <div class="flex justify-between items-center gap-3">
+                            <h4 class="text-slate-800 font-extrabold text-base md:text-lg">{{ $trip->route }}</h4>
+                            <div class="bg-violet-50 px-4 py-2 rounded-xl border border-violet-100 text-left shrink-0">
+                                <p class="text-[10px] text-violet-700 font-bold">تبدأ من</p>
+                                <p class="font-black text-violet-900 text-lg">{{ $trip->prices }} <small class="text-xs">ر.س</small></p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <p class="text-[11px] font-black text-slate-500 mb-2">اختر الموعد:</p>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach ($trip->occurrences as $occ)
+                                    @php
+                                        $full = $occ->available_seats <= 0;
+                                        $url = auth()->check() ? route('client.select_seat', $occ->id) : route('client.auth.login');
+                                    @endphp
+                                    @if ($full)
+                                        <span class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-300 text-[11px] font-bold line-through">
+                                            {{ $occ->date }}
+                                        </span>
+                                    @else
+                                        <a href="{{ $url }}" class="px-3 py-2 rounded-xl border border-violet-200 bg-violet-50/60 hover:bg-violet-600 hover:text-white hover:border-violet-600 text-violet-800 text-[11px] font-black transition-colors">
+                                            {{ $occ->date }} • {{ $occ->time }}
+                                        </a>
+                                    @endif
+                                @endforeach
+                            </div>
+                            @if ($trip->occurrences_count > count($trip->occurrences))
+                                <p class="text-[10px] text-slate-400 font-bold mt-2">
+                                    + {{ $trip->occurrences_count - count($trip->occurrences) }} مواعيد أخرى، استخدم فلتر التاريخ لعرضها
+                                </p>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+@endif
 
                 {{-- 🚌 2. قسم الرحلات العامة المتاحة 🚌 --}}
                 @if ($standardTrips->isNotEmpty())

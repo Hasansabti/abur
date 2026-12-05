@@ -15,6 +15,9 @@ class RecurringTripService
         if (!$tpl->is_template || !$tpl->recurrence_type || !$tpl->departure_at) {
             return 0;
         }
+        if ($tpl->status === 'rejected') {
+        return 0;
+    }
 
         $anchor = Carbon::parse($tpl->departure_at);
         $until ??= now()->addDays($tpl->recurrence_horizon_days ?: 60)->endOfDay();
@@ -67,7 +70,7 @@ class RecurringTripService
 
             case 'monthly':
                 // نحسب من الأصل كل مرة (مو تراكمي) عشان يوم 31 ما يتحول لـ 28 للأبد
-                for ($i = 0; ; $i += $n) {
+                for ($i = 0;; $i += $n) {
                     $d = $anchor->copy()->addMonthsNoOverflow($i);
                     if ($d->gt($until)) break;
                     yield $d;
@@ -92,7 +95,8 @@ class RecurringTripService
         $c->parent_trip_id          = null;
         $c->overflow_enabled        = false;
         $c->is_overflow_standby     = false;
-        $c->status                  = 'pending';   // TODO: نفس مسار الموافقة المعتمد عندك
+        // القالب غير معتمد → الرحلة pending، معتمد → active مباشرة
+        $c->status = $tpl->status === 'active' ? 'active' : 'pending';
 
         $c->departure_at            = $dep;
         $c->arrival_at              = $shift($tpl->arrival_at);

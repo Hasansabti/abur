@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class AdminController extends Controller
 {
@@ -31,14 +32,18 @@ class AdminController extends Controller
         $pendingAgenciesCount = Agency::where('status', 'pending')->count();
 
         // تنبيه: تأكد أن اسم الحقل في جدول الرحلات هو departure_at وليس start_date
-        $activeTripsCount = Trip::where('status', 'active')->where('departure_at', '>=', now())->count();
-        $pendingTripsCount = Trip::where('status', 'pending')->count();
+        $pendingTripsCount = Trip::where('status', 'pending')->whereNull('recurrence_parent_id')->count();
+$activeTripsCount  = Trip::where('status', 'active')->where('is_template', false)->where('departure_at', '>=', now())->count();
+
 
         $onlineUsersCount = User::count();
 
         // 2. جلب القوائم بانتظار الاعتماد
-        $pendingTrips = Trip::with('agency')->whereIn('status', ['published', 'pending'])->latest()->get();
-
+        $pendingTrips = Trip::with('agency')
+            ->whereIn('status', ['published', 'pending'])
+            
+            ->whereNull('recurrence_parent_id')   // الرحلات المولّدة ما تظهر منفردة
+            ->latest()->get();
         // الوكالات المعلقة مع عدد رحلاتها (لعرضها كاملة في نافذة المراجعة)
         $pendingAgencies = Agency::withCount('trips')->where('status', 'pending')->latest()->get();
 
@@ -369,7 +374,10 @@ class AdminController extends Controller
     public function pendingTrips()
     {
         // عرض 12 رحلة في كل صفحة لتتناسب مع التقسيم (3 كروت في السطر)
-        $trips = Trip::with('agency')->latest()->paginate(12);
+       $trips = Trip::with('agency')
+    
+    ->whereNull('recurrence_parent_id')
+    ->latest()->paginate(12);
 
         return view('admin.trips.approveTrip', compact('trips'));
     }
@@ -417,12 +425,39 @@ class AdminController extends Controller
     }
 
     public function approveTrip($id)
-    {
-        $trip = Trip::findOrFail($id);
+{
+    $trip = Trip::findOrFail($id);
+
+    DB::transaction(function () use ($trip) {
         $trip->update(['status' => 'active']);
 
-        return redirect()->route('admin.trips.approveTrip')->with('success', 'تم اعتماد الرحلة بنجاح، وهي الآن متاحة للحجز في المنصة. ✅');
-    }
+        if ($trip->is_template) {
+            Trip::where('recurrence_parent_id', $trip->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'active']);
+        }
+    });
+
+    return redirect()->route('admin.trips.approveTrip')
+        ->with('success', 'تم اعتماد الرحلة بنجاح ✅');
+}
+
+public function rejectTrip($id)
+{
+    $trip = Trip::findOrFail($id);
+
+    DB::transaction(function () use ($trip) {
+        $trip->update(['status' => 'rejected']);
+
+        if ($trip->is_template) {
+            Trip::where('recurrence_parent_id', $trip->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'rejected']);
+        }
+    });
+
+    return redirect()->back()->with('success', 'تم رفض الرحلة.');
+}
 
     // حذف الرحلة بواسطة الأدمن
     public function destroyTrip($id)
@@ -453,7 +488,22 @@ class AdminController extends Controller
             'description'    => "تم حذف الرحلة ({$trip->title}) بواسطة الأدمن وتنظيف السجلات المرتبطة بها.",
             'operator_name'  => Auth::guard('admin')->user()->name ?? 'الأدمن',
         ]);
+if ($trip->is_template) {
+    $children = Trip::where('recurrence_parent_id', $trip->id)->get();
 
+    foreach ($children as $child) {
+        $hasActive = $child->bookings()
+            ->whereNotIn('status', ['cancelled', 'ملغي', 'rejected', 'مرفوض'])->exists();
+        if ($hasActive) {
+            return redirect()->back()->with('error', 'لا يمكن حذف الجدولة لوجود حجوزات على أحد مواعيدها.');
+        }
+    }
+
+    foreach ($children as $child) {
+        $child->bookings()->delete();
+        $child->delete();
+    }
+}
         // حذف الحجوزات التابعة ثم حذف الرحلة نهائياً
         $trip->bookings()->delete();
         $trip->delete();
@@ -514,13 +564,7 @@ class AdminController extends Controller
             ->with('success', 'تم اعتماد وتوثيق هوية المسافر بنجاح! 🛂');
     }
 
-    public function rejectTrip($id)
-    {
-        $trip = Trip::findOrFail($id);
-        $trip->update(['status' => 'rejected']);
-
-        return redirect()->back()->with('success', 'تم رفض الرحلة وإزالتها من قائمة الانتظار.');
-    }
+    
 
     public function adminAgency()
     {

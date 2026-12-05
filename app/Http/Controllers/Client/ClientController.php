@@ -167,8 +167,9 @@ class ClientController extends Controller
         $triptype     = $request->query('triptype');
         $sortBy       = $request->query('sort_by', 'latest');
 
-        $query = Trip::query()->with('agency.ratings');
+        $query = Trip::query()->with('agency.ratings', 'recurrenceTemplate');
         $this->applyClientVisibility($query);
+        $query->where('is_template', false);   // القالب ما يظهر للعميل أبداً
 
         // استبعاد الرحلات الخاصة وطلبات الرحلات الخاصة
         $query->where(function ($q) {
@@ -264,6 +265,10 @@ class ClientController extends Controller
                 'total_seats'           => $trip->total_seats ?? 0,
                 'available_seats'       => $trip->available_seats ?? 0,
 
+                'recurrence_parent_id' => $trip->recurrence_parent_id,
+                'recurrence_type'      => $trip->recurrenceTemplate?->recurrence_type,
+                'recurrence_interval'  => $trip->recurrenceTemplate?->recurrence_interval ?? 1,
+
                 // الباص الثاني (مفعّل من الوكالة)
                 'is_second_bus'         => !empty($trip->parent_trip_id),
                 'parent_trip_id'        => $trip->parent_trip_id ?? null,
@@ -278,10 +283,37 @@ class ClientController extends Controller
             return response()->json($availableTrips->values(), 200, [], JSON_UNESCAPED_UNICODE);
         }
 
+        $hiddenStatuses = ['pending', 'rejected', 'draft', 'published'];
+
+        $scheduledTrips = $availableTrips
+            ->filter(fn($t) => $t->recurrence_parent_id && !in_array($t->status, $hiddenStatuses))
+            ->groupBy('recurrence_parent_id')
+            ->map(function ($group) {
+                $group = $group->sortBy('departure_at')->values();
+                $first = $group->first();
+
+                $first->occurrences = $group->take(8)->map(fn($t) => (object) [
+                    'id'              => $t->id,
+                    'date'            => Carbon::parse($t->departure_at)->locale('ar')->translatedFormat('D j M'),
+                    'time'            => Carbon::parse($t->departure_at)->format('h:i A'),
+                    'available_seats' => $t->available_seats,
+                ])->all();
+                $first->occurrences_count = $group->count();
+
+                return $first;
+            })
+            ->sortBy('departure_at')
+            ->values();
+
+        // المجدولة تطلع من القوائم العادية
+        $availableTrips = $availableTrips->filter(fn($t) => !$t->recurrence_parent_id)->values();
+
         return view('client.trips', [
             'availableTrips' => $availableTrips,
+            'scheduledTrips' => $scheduledTrips,
             'selectedType'   => $selectedType,
             'agencies'       => $agencies,
+
         ]);
     }
 
