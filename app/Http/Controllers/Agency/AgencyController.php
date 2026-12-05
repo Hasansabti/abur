@@ -113,6 +113,78 @@ class AgencyController extends Controller
         // نرسل مرة وحدة فقط عند الانتقال إلى (مدفوع + مؤكد) لتجنب تكرار الإيميل
         return $isBoth && !$wasBoth;
     }
+//ارسال ايميل لموقع الحافلة
+    public function sendTrackingLink(Request $request)
+{
+    $agencyId = $this->getAgencyId();
+
+    $data = $request->validate([
+        'trip_id'      => 'required|exists:trips,id',
+        'tracking_url' => 'required|url|max:500',
+        'message'      => 'nullable|string|max:500',
+    ]);
+
+    $trip = Trip::where('id', $data['trip_id'])->where('agency_id', $agencyId)->firstOrFail();
+
+    $bookings = Booking::with('user')
+        ->where('trip_id', $trip->id)
+        ->whereIn('status', ['confirmed', 'approved'])
+        ->get();
+
+    $sent = 0;
+    $failed = 0;
+    $noEmail = 0;
+    $alreadyDone = [];
+
+    foreach ($bookings as $booking) {
+        $email = $booking->customer_email ?: $booking->user?->email;
+
+        if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL) || $email === 'agency-guest@abur.com') {
+            $noEmail++;
+            continue;
+        }
+
+        $key = strtolower($email);
+        if (isset($alreadyDone[$key])) {
+            continue; // نفس الإيميل في أكثر من حجز: يوصله مرة وحدة
+        }
+        $alreadyDone[$key] = true;
+
+        try {
+            Mail::to($email)->send(new \App\Mail\TripTrackingLinkMail(
+                $trip,
+                $booking,
+                $data['tracking_url'],
+                $data['message'] ?? null
+            ));
+            $sent++;
+        } catch (\Throwable $e) {
+            $failed++;
+            Log::error("فشل إرسال رابط الحافلة للحجز #{$booking->id}: " . $e->getMessage());
+        }
+    }
+
+    AuditLog::create([
+        'agency_id'      => $agencyId,
+        'trip_id'        => $trip->id,
+        'action_type'    => 'update',
+        'category'       => 'booking',
+        'amount_changed' => 0,
+        'seats_changed'  => 0,
+        'description'    => "إرسال رابط موقع الحافلة لعملاء الرحلة ({$trip->title}): تم {$sent}، فشل {$failed}، بدون إيميل {$noEmail}.",
+        'operator_name'  => $this->getOperatorName(),
+    ]);
+
+    $msg = "تم إرسال رابط الحافلة إلى {$sent} عميل.";
+    if ($noEmail > 0) {
+        $msg .= " ({$noEmail} حجز بدون إيميل صالح، تواصل معهم عبر SMS أو واتساب)";
+    }
+    if ($failed > 0) {
+        $msg .= " فشل الإرسال لعدد {$failed}.";
+    }
+
+    return back()->with($sent > 0 ? 'success' : 'error', $sent > 0 ? $msg : 'لم يتم إرسال أي رسالة. ' . $msg);
+}
 
     // =========================================================================
     // 1. AUTHENTICATION & DASHBOARD (إدارة الحسابات ولوحة التحكم)

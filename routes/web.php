@@ -138,6 +138,8 @@ Route::prefix('agency')->name('agency.')->group(function () {
             // === 3. الحجوزات والبيان الأمني (صلاحية: bookings) ===
             Route::middleware('permission:bookings')->group(function () {
                 Route::get('/bookings', [AgencyController::class, 'indexBooking'])->name('bookings.index');
+                Route::post('/trips/send-tracking-link', [AgencyController::class, 'sendTrackingLink'])
+    ->name('agency.trips.send_tracking');
                 Route::get('/addbookings', [BookingController::class, 'index'])->name('addbookings');
                 Route::post('/trips/storeBooking', [AgencyController::class, 'storeAgencyBooking'])->name('trips.storeBooking');
                 Route::post('/trips/addstoreBooking', [BookingController::class, 'storeAgencyBooking'])->name('trips.addstoreBooking');
@@ -268,7 +270,7 @@ Route::get('/extra-charge/{token}/return', [PaymentController::class, 'extraChar
         Route::match(['get', 'post'], '/checkout', [ClientController::class, 'checkout'])->name('checkout');
         Route::post('/booking/store', [ClientController::class, 'storeBooking'])->name('booking.store');
 
-       
+
     });
 
     // ============================================================
@@ -447,7 +449,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 //     // إصلاح: تم تحديد الحارس المخصص auth:driver بدلاً من auth العام لحماية لوحة السائق من دخول العملاء
 //     Route::middleware(['auth:driver', 'prevent-back'])->group(function () {
 //         Route::get('/dashboard', [DriverController::class, 'dashboardDriver'])->name('dashboard');
-//         Route::get('/passinger', [DriverController::class, 'passinger'])->name('passinger'); 
+//         Route::get('/passinger', [DriverController::class, 'passinger'])->name('passinger');
 //     });
 // });
 

@@ -132,6 +132,8 @@
 
     <div class="space-y-8" x-data="{
         filterStatus: 'all',
+        showTrackingModal: false,
+
         searchQuery: @js(request('search') ?? request('x_search', ''))
     }">
 
@@ -195,6 +197,10 @@
             </div>
 
             <div class="flex gap-3 flex-wrap">
+                <button type="button" @click="showTrackingModal = true"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-2xl text-sm font-black transition active:scale-95">
+                    🚌 إرسال رابط الحافلة
+                </button>
                 <div class="bg-green-50 px-4 py-2 rounded-2xl border border-green-100 flex items-center gap-2">
                     <span class="text-green-600 font-black text-sm">{{ $confirmedCount ?? 0 }} مؤكد</span>
                 </div>
@@ -342,7 +348,53 @@
                 </button>
             </div>
         </form>
+{{-- نافذة إرسال رابط الحافلة لعملاء رحلة --}}
+<template x-if="showTrackingModal">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" dir="rtl"
+        @click.self="showTrackingModal = false" @keydown.escape.window="showTrackingModal = false">
+        <form method="POST" action="{{ route('agency.trips.send_tracking') }}"
+            onsubmit="return confirm('سيتم إرسال الرابط لكل عملاء الرحلة المؤكدين. متأكد؟');"
+            class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl text-right space-y-4">
+            @csrf
+            <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+                <h3 class="font-black text-gray-800">🚌 إرسال رابط موقع الحافلة</h3>
+                <button type="button" @click="showTrackingModal = false"
+                    class="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
+            </div>
 
+            <div>
+                <label class="block text-[11px] font-black text-gray-500 mb-1">الرحلة</label>
+                <select name="trip_id" required
+                    class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
+                    <option value="">اختر الرحلة...</option>
+                    @foreach ($trips as $t)
+                        <option value="{{ $t->id }}" @selected((string) request('trip_id') === (string) $t->id)>{{ $t->title }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-black text-gray-500 mb-1">رابط موقع الحافلة</label>
+                <input type="url" name="tracking_url" required dir="ltr" placeholder="https://..."
+                    class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-black text-gray-500 mb-1">رسالة إضافية (اختياري)</label>
+                <textarea name="message" rows="3" maxlength="500"
+                    class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="مثال: الحافلة انطلقت، تقدر تتابعها من هنا."></textarea>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" @click="showTrackingModal = false"
+                    class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl">إلغاء</button>
+                <button type="submit"
+                    class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl">إرسال للعملاء</button>
+            </div>
+        </form>
+    </div>
+</template>
         {{-- الجدول الرئيسي --}}
         <div class="bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-x-auto text-right" dir="rtl">
             <table class="w-full border-collapse min-w-[1150px]">
@@ -1132,8 +1184,7 @@
                                             </template>
                                             <template x-if="actionModal==='points'">
                                                 <input type="number" min="1" x-model.number="pointsAmount"
-                                                    class="w-full border rounded-xl p-2 text-xs"
-                                                    placeholder="عدد النقاط">
+                                                    class="w-full border rounded-xl p-2 text-xs" placeholder="عدد النقاط">
                                             </template>
                                             <p x-show="customerLink" class="text-[10px] break-all bg-slate-50 p-2 rounded"
                                                 x-text="customerLink"></p>
@@ -1179,7 +1230,8 @@
                                                         <td class="rc-head-contact">
                                                             @if (!empty($agencyObj?->phone))
                                                                 <div>أرقام التواصل: <span
-                                                                        dir="ltr">{{ $agencyObj->phone }}</span></div>
+                                                                        dir="ltr">{{ $agencyObj->phone }}</span>
+                                                                </div>
                                                             @endif
                                                             @if (!empty($agencyObj?->email))
                                                                 <div dir="ltr">{{ $agencyObj->email }}</div>
@@ -1565,7 +1617,8 @@
                                         <div
                                             class="bg-white w-full max-w-2xl rounded-[2rem] p-6 shadow-2xl border border-gray-50 text-right overflow-y-auto max-h-[90vh] custom-scrollbar">
 
-                                            <div class="flex justify-between items-center border-b border-gray-100 pb-4 mb-4">
+                                            <div
+                                                class="flex justify-between items-center border-b border-gray-100 pb-4 mb-4">
                                                 <h3 class="font-black text-gray-800 text-lg">تعديل الحجز
                                                     #BK-{{ $booking->id }}</h3>
                                                 <button type="button" @click="showEditModal = false"
@@ -1573,11 +1626,13 @@
                                             </div>
 
                                             {{-- سجل التعديلات (يُجلب عند فتح النافذة فقط) --}}
-                                            <div class="mb-4" x-data="{ logs: [], loaded: false }"
-                                                x-init="fetch('{{ route('agency.bookings.changes', $booking) }}')
-                                                    .then(r => r.json())
-                                                    .then(d => { logs = d.data || d; loaded = true; })
-                                                    .catch(() => loaded = true);">
+                                            <div class="mb-4" x-data="{ logs: [], loaded: false }" x-init="fetch('{{ route('agency.bookings.changes', $booking) }}')
+                                                .then(r => r.json())
+                                                .then(d => {
+                                                    logs = d.data || d;
+                                                    loaded = true;
+                                                })
+                                                .catch(() => loaded = true);">
                                                 <h4 class="text-xs font-black mb-2">سجل التعديلات</h4>
                                                 <div class="max-h-40 overflow-y-auto text-[11px] border rounded-xl">
                                                     <template x-for="log in logs" :key="log.id">
@@ -1593,7 +1648,8 @@
                                             </div>
 
                                             {{-- السعر الإجمالي (قبل خصم العمولة والمدفوع نقداً) --}}
-                                            <div class="mb-4 bg-blue-600 text-white p-4 rounded-2xl shadow-md shadow-blue-100">
+                                            <div
+                                                class="mb-4 bg-blue-600 text-white p-4 rounded-2xl shadow-md shadow-blue-100">
                                                 <div class="flex justify-between items-center">
                                                     <span class="text-xs font-black">💰 السعر الإجمالي:</span>
                                                     <span class="text-xl font-black"><span
@@ -1757,7 +1813,9 @@
                                                                                 (string) $seatLabel($seat),
                                                                             );
                                                                             $isUnv =
-                                                                                isset($unverifiedByBooking[$booking->id]) &&
+                                                                                isset(
+                                                                                    $unverifiedByBooking[$booking->id],
+                                                                                ) &&
                                                                                 collect($unverified)->contains(
                                                                                     'national_id',
                                                                                     trim(
@@ -1767,12 +1825,14 @@
                                                                         @endphp
 
                                                                         <div class="p-5 rounded-[2rem] border transition-all duration-300 shadow-inner space-y-4 mr-3 ml-1"
-                                                                            :class="seats[{{ $index }}].room_type === 'additional' ?
+                                                                            :class="seats[{{ $index }}]
+                                                                                .room_type === 'additional' ?
                                                                                 'bg-amber-50/40 border-amber-300' :
                                                                                 'bg-gray-50/80 border-gray-200'">
 
                                                                             <div class="flex justify-between items-center border-b pb-3"
-                                                                                :class="seats[{{ $index }}].room_type === 'additional' ?
+                                                                                :class="seats[{{ $index }}]
+                                                                                    .room_type === 'additional' ?
                                                                                     'border-amber-200/60' :
                                                                                     'border-gray-200/60'">
                                                                                 <div>
@@ -1810,7 +1870,8 @@
                                                                                     نوع الغرفة وتفاصيل الإقامة</label>
 
                                                                                 <div class="flex items-center justify-between p-3 rounded-xl border transition-all duration-200"
-                                                                                    :class="seats[{{ $index }}].is_shared ?
+                                                                                    :class="seats[{{ $index }}]
+                                                                                        .is_shared ?
                                                                                         'bg-purple-50 border-purple-300' :
                                                                                         'bg-gray-50 border-gray-200'">
                                                                                     <div class="flex items-center gap-2">
@@ -1818,7 +1879,10 @@
                                                                                         <div>
                                                                                             <span
                                                                                                 class="text-xs font-black block"
-                                                                                                :class="seats[{{ $index }}].is_shared ?
+                                                                                                :class="seats[
+                                                                                                        {{ $index }}
+                                                                                                        ]
+                                                                                                    .is_shared ?
                                                                                                     'text-purple-900' :
                                                                                                     'text-gray-700'">غرفة
                                                                                                 مشتركة</span>
@@ -1848,11 +1912,14 @@
                                                                                             $cleanKey = strtolower(
                                                                                                 trim($roomKey),
                                                                                             );
-                                                                                            if ($cleanKey === 'shared') {
+                                                                                            if (
+                                                                                                $cleanKey === 'shared'
+                                                                                            ) {
                                                                                                 continue;
                                                                                             }
                                                                                             $roomPrice =
-                                                                                                $roomDetails['price'] ?? 0;
+                                                                                                $roomDetails['price'] ??
+                                                                                                0;
                                                                                         @endphp
                                                                                         <label
                                                                                             class="relative block cursor-pointer select-none">
@@ -2012,7 +2079,8 @@
                                                                                             <input type="hidden"
                                                                                                 :name="'seats[{{ $seat->id }}][extra_services][' +
                                                                                                 sIdx + '][selected]'"
-                                                                                                :value="service.selected ? '1' : '0'">
+                                                                                                :value="service.selected ? '1' :
+                                                                                                    '0'">
 
                                                                                             <div
                                                                                                 class="flex items-center gap-2">
@@ -2039,8 +2107,7 @@
                                                 @endif
 
                                                 {{-- حالة الحجز والدفع --}}
-                                                <div
-                                                    class="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-4">
+                                                <div class="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-4">
                                                     <div>
                                                         <label
                                                             class="block text-[11px] font-black text-gray-500 mb-1">تحديث
