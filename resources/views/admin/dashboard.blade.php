@@ -843,7 +843,7 @@
                                     ✖ رفض الرحلة
                                 </button>
                             </form>
-                            <form action="{{ route('admin.trips.approve', $trip->id) }}" method="POST"
+                            <form action="{{ route('admin.approve', $trip->id) }}" method="POST"
                                 onsubmit="return confirm('{{ $trip->is_template ? 'اعتماد الرحلة المجدولة يعتمد كل مواعيدها. متأكد؟' : 'اعتماد ونشر هذه الرحلة؟' }}')">
                                 @csrf
                                 <button type="submit"
