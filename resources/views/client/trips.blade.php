@@ -687,11 +687,7 @@
                                                 {{ in_array($trip->trip_type, ['round_trip', 'ذهاب وعودة']) ? 'ذهاب وعودة' : 'ذهاب فقط' }}
                                             </span>
 
-                                            <button type="button" @click.stop="fav = !fav" title="أضف للمفضلة"
-                                                class="absolute top-2.5 left-2.5 w-8 h-8 md:w-9 md:h-9 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm transition-transform active:scale-75"
-                                                :class="fav ? 'heart-pop' : ''">
-                                                <span class="text-base md:text-lg" x-text="fav ? '❤️' : '🤍'"></span>
-                                            </button>
+                                            
 
                                             <div class="hidden md:flex absolute inset-0 items-center justify-center bg-slate-900/30 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
                                                 <span class="bg-white text-slate-800 font-black text-sm px-5 py-2.5 rounded-full shadow-xl translate-y-3 group-hover:translate-y-0 transition-transform duration-300">
