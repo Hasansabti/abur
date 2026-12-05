@@ -90,14 +90,13 @@
         x-effect="document.body.style.overflow = (reviewTrip || reviewAgency || reviewUser || imagePreview) ? 'hidden' : ''"
         @keydown.escape.window="if (imagePreview) { imagePreview = null } else { reviewTrip = null; reviewAgency = null; reviewUser = null }">
 
-        {{-- رسائل النجاح والخطأ (حذفها إذا كان الـ layout يعرضها مسبقاً) --}}
-        @if (session('success') || session('error'))
+        {{-- @if (session('success') || session('error'))
             <div x-data="{ show: true }" x-init="setTimeout(() => show = false, 5000)" x-show="show" x-transition
                 class="fixed top-5 left-1/2 -translate-x-1/2 z-[80] max-w-md w-[90%] px-5 py-3 rounded-2xl shadow-xl text-sm font-bold text-center
                     {{ session('success') ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white' }}">
                 {{ session('success') ?? session('error') }}
             </div>
-        @endif
+        @endif --}}
 
         <!-- هيدر ترحيبي علوي -->
         <div
