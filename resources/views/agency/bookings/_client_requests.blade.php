@@ -65,7 +65,8 @@
     </div>
 @endforeach
 
-@if ($booking->payment_status === 'paid' && !in_array($booking->status, ['cancelled', 'requestC']))
+{{-- يظهر دائماً (حتى لو في طلبات دفع سابقة) إلا للحجوزات الملغية أو طلبات الإلغاء --}}
+@if (!in_array($booking->status, ['cancelled', 'requestC']))
     <form method="POST" action="{{ route('agency.bookings.extra_charge.store', $booking->id) }}"
         class="mt-3 p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-2">
         @csrf

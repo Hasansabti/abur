@@ -79,6 +79,39 @@ class AgencyController extends Controller
 
         return 'نظام الوكالة الآلي';
     }
+    /**
+     * إرسال إيميل "تم تأكيد حجزك" للمسافر الذي دفع بتحويل بنكي
+     * بعد أن تعدّل الوكالة حالة الدفع إلى مدفوع وحالة الحجز إلى مؤكد.
+     */
+    private function sendBookingConfirmedEmail(Booking $booking): void
+    {
+        $email = $booking->customer_email ?: $booking->user?->email;
+
+        if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL) || $email === 'agency-guest@abur.com') {
+            return;
+        }
+
+        try {
+            Mail::to($email)->send(new \App\Mail\BookingConfirmedMail($booking->loadMissing(['trip', 'bookingSeats'])));
+        } catch (\Throwable $e) {
+            Log::error("فشل إرسال إيميل تأكيد الحجز #{$booking->id}: " . $e->getMessage());
+        }
+    }
+
+
+    private function shouldNotifyBankConfirmation(Booking $booking, string $oldStatus, string $oldPaymentStatus): bool
+    {
+        $isBank = in_array(strtolower((string) $booking->payment_method), ['bank', 'bank_transfer'], true);
+        if (!$isBank || $booking->booked_by_agency) {
+            return false;
+        }
+
+        $wasBoth = $oldPaymentStatus === 'paid' && in_array($oldStatus, ['confirmed', 'approved'], true);
+        $isBoth  = $booking->payment_status === 'paid' && in_array($booking->status, ['confirmed', 'approved'], true);
+
+        // نرسل مرة وحدة فقط عند الانتقال إلى (مدفوع + مؤكد) لتجنب تكرار الإيميل
+        return $isBoth && !$wasBoth;
+    }
 
     // =========================================================================
     // 1. AUTHENTICATION & DASHBOARD (إدارة الحسابات ولوحة التحكم)
@@ -449,7 +482,7 @@ class AgencyController extends Controller
 
         abort_unless($agencyId && $tripAgencyId == $agencyId, 403);
 
-        if ($booking->payment_status !== 'paid' || in_array($booking->status, ['cancelled', 'requestC'])) {
+        if (in_array($booking->status, ['cancelled', 'requestC'])) {
             return back()->with('error', 'لا يمكن إنشاء فاتورة إضافية لهذا الحجز.');
         }
 
@@ -466,7 +499,7 @@ class AgencyController extends Controller
             'description' => $data['description'],
             'token'       => Str::random(40),
             'status'      => 'pending',
-            'created_by' => $this->getOperatorName(),
+            'created_by'  => $this->getOperatorName(),
         ]);
 
         if ($booking->agency_note_status === 'pending') {
@@ -545,8 +578,9 @@ class AgencyController extends Controller
             'seats.*.extra_services.*.name'         => 'nullable|string',
             'seats.*.extra_services.*.price'        => 'nullable|numeric',
         ]);
+        $notifyConfirmed = false;
 
-        DB::transaction(function () use ($request, $id) {
+        DB::transaction(function () use ($request, $id, $notifyConfirmed) {
             $booking = Booking::with(['trip', 'bookingSeats'])->findOrFail($id);
 
             $oldTotalAmount   = $booking->total_amount;
@@ -723,6 +757,7 @@ class AgencyController extends Controller
 
                         $seat->extra_services = !empty($savedExtraServices) ? $savedExtraServices : null;
                         $seat->save();
+                        $notifyConfirmed = $this->shouldNotifyBankConfirmation($booking, $oldStatus, $oldPaymentStatus);
 
                         if ($seat->trip_room_id) {
                             $cap = $capacities[$newRoomType] ?? 1;
@@ -811,71 +846,79 @@ class AgencyController extends Controller
                 ['source' => 'agency']
             );
         });
-
+        if ($notifyConfirmed) {
+            $this->sendBookingConfirmedEmail(Booking::find($id));
+        }
         return redirect()->back()->with('success', 'تم تحديث الحجز بنجاح.');
     }
 
     public function updateBookingStatus(Request $request, $id, \App\Services\BookingSettlement $settlement)
-    {
-        $request->validate([
-            'status'         => 'required|in:pending,confirmed,cancelled,completed',
-            'payment_status' => 'required|in:unpaid,paid,failed,refunded',
+{
+    $request->validate([
+        'status'         => 'required|in:pending,confirmed,cancelled,completed',
+        'payment_status' => 'required|in:unpaid,paid,failed,refunded',
+    ]);
+
+    $agencyId = $this->getAgencyId();
+    $booking = Booking::where('id', $id)
+        ->whereHas('trip', function ($query) use ($agencyId) {
+            $query->where('agency_id', $agencyId);
+        })
+        ->firstOrFail();
+
+    $oldStatus        = $booking->status;
+    $oldPaymentStatus = $booking->payment_status;
+    $newPaymentStatus = $request->payment_status;
+
+    DB::transaction(function () use ($booking, $request, $settlement, $oldPaymentStatus, $newPaymentStatus) {
+        $booking->update([
+            'status'         => $request->status,
+            'payment_status' => $newPaymentStatus,
         ]);
 
-        $agencyId = $this->getAgencyId();
-        $booking = Booking::where('id', $id)
-            ->whereHas('trip', function ($query) use ($agencyId) {
-                $query->where('agency_id', $agencyId);
-            })
-            ->firstOrFail();
-
-        $oldPaymentStatus = $booking->payment_status;
-        $newPaymentStatus = $request->payment_status;
-
-        DB::transaction(function () use ($booking, $request, $settlement, $oldPaymentStatus, $newPaymentStatus) {
-            $booking->update([
-                'status'         => $request->status,
-                'payment_status' => $newPaymentStatus,
-            ]);
-
-            if ($newPaymentStatus === 'paid' && $oldPaymentStatus !== 'paid' && !$booking->booked_by_agency) {
-                // حجز عميل تأكد دفعه (تحويل بنكي): تسوية العمولة وإضافة المستحق للمحفظة
-                $settlement->settle($booking);
-            } elseif ($oldPaymentStatus === 'paid' && in_array($newPaymentStatus, ['unpaid', 'failed', 'refunded'], true)) {
-                // تراجع عن الدفع أو استرداد: عكس الحركة والعمولة
-                $settlement->reverse($booking);
-            }
-        });
-
-        $desc = "تحديث حالة الحجز رقم (#{$booking->id}) إلى [{$request->status}] وحالة الدفع إلى [{$newPaymentStatus}].";
-        $actionType = 'update';
-        $category = 'booking';
-        $amountChanged = 0;
-
-        if ($newPaymentStatus === 'refunded') {
-            $actionType = 'decrease';
-            $category = 'money';
-            $amountChanged = -$booking->total_amount;
-            $desc = "تم رد وإرجاع المبلغ المالي بالكامل بقيمة ({$booking->total_amount}) للحجز رقم (#{$booking->id}) نظير إلغاء أو تسوية الطلب.";
-        } elseif ($newPaymentStatus === 'paid') {
-            $actionType = 'increase';
-            $category = 'money';
-            $amountChanged = $booking->total_amount;
+        if ($newPaymentStatus === 'paid' && $oldPaymentStatus !== 'paid' && !$booking->booked_by_agency) {
+            // حجز عميل تأكد دفعه (تحويل بنكي): تسوية العمولة وإضافة المستحق للمحفظة
+            $settlement->settle($booking);
+        } elseif ($oldPaymentStatus === 'paid' && in_array($newPaymentStatus, ['unpaid', 'failed', 'refunded'], true)) {
+            // تراجع عن الدفع أو استرداد: عكس الحركة والعمولة
+            $settlement->reverse($booking);
         }
+    });
 
-        AuditLog::create([
-            'agency_id'      => $agencyId,
-            'trip_id'        => $booking->trip_id,
-            'action_type'    => $actionType,
-            'category'       => $category,
-            'amount_changed' => $amountChanged ?: 0,
-            'seats_changed'  => 0,
-            'description'    => $desc,
-            'operator_name'  => $this->getOperatorName(),
-        ]);
-
-        return redirect()->back()->with('success', 'تم تحديث حالة الحجز بنجاح! 🎉');
+    // إيميل ثاني للمسافر: تم تأكيد حجزك (تحويل بنكي)
+    if ($this->shouldNotifyBankConfirmation($booking->fresh(), $oldStatus, $oldPaymentStatus)) {
+        $this->sendBookingConfirmedEmail($booking->fresh());
     }
+
+    $desc = "تحديث حالة الحجز رقم (#{$booking->id}) إلى [{$request->status}] وحالة الدفع إلى [{$newPaymentStatus}].";
+    $actionType = 'update';
+    $category = 'booking';
+    $amountChanged = 0;
+
+    if ($newPaymentStatus === 'refunded') {
+        $actionType = 'decrease';
+        $category = 'money';
+        $amountChanged = -$booking->total_amount;
+        $desc = "تم رد وإرجاع المبلغ المالي بالكامل بقيمة ({$booking->total_amount}) للحجز رقم (#{$booking->id}) نظير إلغاء أو تسوية الطلب.";
+    } elseif ($newPaymentStatus === 'paid') {
+        $actionType = 'increase';
+        $category = 'money';
+        $amountChanged = $booking->total_amount;
+    }
+
+    AuditLog::create([
+        'agency_id'      => $agencyId,
+        'trip_id'        => $booking->trip_id,
+        'action_type'    => $actionType,
+        'category'       => $category,
+        'amount_changed' => $amountChanged ?: 0,
+        'seats_changed'  => 0,
+        'description'    => $desc,
+        'operator_name'  => $this->getOperatorName(),
+    ]);
+
+    return redirect()->back()->with('success', 'تم تحديث حالة الحجز بنجاح! 🎉');
+}
 
     public function editBooking($id)
     {
