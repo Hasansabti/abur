@@ -456,9 +456,15 @@
                 @endif
 
                 {{-- ═══════════════════════════════════════════════
-                     B) المجدولة — شريط تقويم تفاعلي + لوحة موعد مختار
+                     B) المجدولة — سلايدر عريض: صورة كبيرة + تقويم تفاعلي لكل رحلة
                      ═══════════════════════════════════════════════ --}}
                 @if ($scheduledTrips->isNotEmpty())
+                    @php
+                        $schedSearch = $scheduledTrips
+                            ->map(fn($t) => $t->title . ' ' . $t->route . ' ' . $agencyName($t))
+                            ->values();
+                    @endphp
+
                     <section id="scheduled-trips" class="mb-14 scroll-mt-28" x-show="tab === 'all' || tab === 'scheduled'"
                         x-transition.opacity.duration.300ms>
                         <div class="flex items-center gap-3 mb-5">
@@ -467,174 +473,225 @@
                             </span>
                             <div>
                                 <h2 class="text-xl md:text-2xl font-black text-slate-800">الرحلات المجدولة</h2>
-                                <p class="text-xs md:text-sm text-violet-700 font-bold mt-0.5">رحلات متكررة، اختر الموعد من التقويم وشوف المقاعد</p>
+                                <p class="text-xs md:text-sm text-violet-700 font-bold mt-0.5">رحلات متكررة، تنقّل بين الرحلات واختر الموعد من التقويم</p>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                            @foreach ($scheduledTrips as $trip)
-                                @php
-                                    $n = (int) $trip->recurrence_interval;
-                                    $recLabel = match ($trip->recurrence_type) {
-                                        'daily' => $n > 1 ? "كل {$n} أيام" : 'يومية',
-                                        'weekly' => $n > 1 ? "كل {$n} أسابيع" : 'أسبوعية',
-                                        'monthly' => $n > 1 ? "كل {$n} أشهر" : 'شهرية',
-                                        default => 'مجدولة',
-                                    };
-                                    $logo = $agencyLogo($trip);
-                                    $extra = ($trip->occurrences_count ?? 0) - count($trip->occurrences);
-                                    $search = $trip->title . ' ' . $trip->route . ' ' . $agencyName($trip);
+                        {{-- السلايدر: idx = الرحلة الظاهرة، ويتوقف التشغيل التلقائي عند أول تفاعل --}}
+                        <div x-data="{
+                                idx: 0,
+                                total: {{ $scheduledTrips->count() }},
+                                searches: @js($schedSearch),
+                                auto: true,
+                                hover: false,
+                                tx: 0,
+                                go(i) { this.idx = (i + this.total) % this.total },
+                                next() { this.go(this.idx + 1) },
+                                prev() { this.go(this.idx - 1) },
+                                stopAuto() { this.auto = false },
+                                tick() { if (this.auto && !this.hover && !document.hidden && this.total > 1) this.next() }
+                            }"
+                            x-init="setInterval(() => tick(), 7000);
+                                $watch('q', () => { const i = searches.findIndex(s => match(s)); if (i > -1) idx = i; })"
+                            x-show="searches.some(s => match(s))" @mouseenter="hover = true" @mouseleave="hover = false">
 
-                                    $occData = collect($trip->occurrences)
-                                        ->map(function ($occ) use ($arMonths, $arDays) {
-                                            try {
-                                                $c = \Carbon\Carbon::parse($occ->date);
-                                                $parts = ['day' => $c->day, 'month' => $arMonths[$c->month - 1], 'wd' => $arDays[$c->dayOfWeek]];
-                                            } catch (\Throwable $e) {
-                                                $parts = ['day' => (string) $occ->date, 'month' => '', 'wd' => ''];
-                                            }
-                                            return $parts + [
-                                                'date' => (string) $occ->date,
-                                                'time' => (string) $occ->time,
-                                                'seats' => (int) $occ->available_seats,
-                                                'total' => isset($occ->total_seats) ? (int) $occ->total_seats : null,
-                                                'url' => auth()->check() ? route('client.select_seat', $occ->id) : route('client.auth.login'),
-                                            ];
-                                        })
-                                        ->values();
-                                    $firstFree = $occData->search(fn($o) => $o['seats'] > 0);
-                                    $firstFree = $firstFree === false ? -1 : $firstFree;
-                                @endphp
+                            <div class="relative overflow-hidden rounded-[2rem] md:rounded-[2.5rem] shadow-xl border border-violet-100 bg-white"
+                                @touchstart.passive="tx = $event.touches[0].clientX"
+                                @touchend.passive="const dx = $event.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) { stopAuto(); dx > 0 ? next() : prev(); }">
 
-                                <div class="reveal h-full" style="--d: {{ $loop->index * 100 }}ms" data-s="{{ $search }}"
-                                    x-show="match($el.dataset.s)">
-                                    <article
-                                        x-data="{
-                                            occ: @js($occData),
-                                            sel: {{ $firstFree }},
-                                            pulse: false,
-                                            get cur() { return this.sel >= 0 ? this.occ[this.sel] : null },
-                                            pick(i) {
-                                                if (this.occ[i].seats <= 0) return;
-                                                this.sel = i; this.pulse = true;
-                                                setTimeout(() => this.pulse = false, 450);
-                                            },
-                                            scrollStrip(px) { this.$refs.strip.scrollBy({ left: px, behavior: 'smooth' }) }
-                                        }"
-                                        class="h-full bg-white border border-violet-100 rounded-[2rem] overflow-hidden shadow-sm hover:shadow-2xl hover:shadow-violet-500/15 transition-shadow duration-300 flex flex-col">
+                                <div class="flex transition-transform duration-[800ms] ease-[cubic-bezier(.22,1,.36,1)]" dir="rtl"
+                                    :style="`transform: translateX(${idx * 100}%)`">
 
-                                        {{-- رأس بصورة متحركة --}}
-                                        <header class="relative h-36 md:h-40 overflow-hidden group">
-                                            <img src="{{ $trip->cover_image }}" alt="{{ $trip->title }}" loading="lazy"
-                                                class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-[1400ms]">
-                                            <div class="absolute inset-0 bg-gradient-to-t from-violet-950/85 via-violet-900/30 to-violet-600/10"></div>
-                                            <span class="absolute top-3 right-3 flex items-center gap-1.5 bg-white/95 text-violet-700 font-black text-[11px] px-3 py-1.5 rounded-full shadow-lg">
-                                                <span class="inline-block spin-slow">🔁</span> {{ $recLabel }}
-                                            </span>
-                                            <span class="absolute top-3 left-3 flex items-center gap-1.5 bg-black/35 backdrop-blur-md text-white font-bold text-[10px] px-2.5 py-1 rounded-full">
-                                                @if ($logo)
-                                                    <img src="{{ $logo }}" class="w-4 h-4 rounded-full object-cover" alt="">
-                                                @endif
-                                                {{ $agencyName($trip) }}
-                                            </span>
-                                            <div class="absolute bottom-3 right-4 left-4 flex items-end justify-between gap-3">
-                                                <div class="min-w-0">
-                                                    <h3 class="text-white font-black text-lg md:text-xl truncate">{{ $trip->title }}</h3>
-                                                    <p class="text-violet-100 font-bold text-xs truncate">{{ $trip->route }}</p>
-                                                </div>
-                                                <div class="text-left shrink-0 bg-white/15 backdrop-blur-md border border-white/20 rounded-xl px-3 py-1.5">
-                                                    <p class="text-[9px] text-violet-100 font-bold">تبدأ من</p>
-                                                    <p class="font-black text-white text-base leading-none">{{ $trip->prices }} <small class="text-[10px]">ر.س</small></p>
-                                                </div>
-                                            </div>
-                                        </header>
+                                    @foreach ($scheduledTrips as $trip)
+                                        @php
+                                            $slideIndex = $loop->index;
+                                            $n = (int) $trip->recurrence_interval;
+                                            $recLabel = match ($trip->recurrence_type) {
+                                                'daily' => $n > 1 ? "كل {$n} أيام" : 'يومية',
+                                                'weekly' => $n > 1 ? "كل {$n} أسابيع" : 'أسبوعية',
+                                                'monthly' => $n > 1 ? "كل {$n} أشهر" : 'شهرية',
+                                                default => 'مجدولة',
+                                            };
+                                            $logo = $agencyLogo($trip);
+                                            $extra = ($trip->occurrences_count ?? 0) - count($trip->occurrences);
 
-                                        <div class="p-4 md:p-5 flex flex-col gap-4 flex-1">
-                                            {{-- شريط التقويم --}}
-                                            <div>
-                                                <div class="flex items-center justify-between mb-2">
-                                                    <p class="text-xs font-black text-slate-500">📅 اختر موعدك</p>
-                                                    <div class="flex gap-1.5">
-                                                        <button type="button" @click="scrollStrip(-200)"
-                                                            class="w-7 h-7 rounded-full bg-violet-50 hover:bg-violet-600 hover:text-white text-violet-700 text-xs font-black transition-colors">‹</button>
-                                                        <button type="button" @click="scrollStrip(200)"
-                                                            class="w-7 h-7 rounded-full bg-violet-50 hover:bg-violet-600 hover:text-white text-violet-700 text-xs font-black transition-colors">›</button>
-                                                    </div>
-                                                </div>
+                                            $occData = collect($trip->occurrences)
+                                                ->map(function ($occ) use ($arMonths, $arDays) {
+                                                    try {
+                                                        $c = \Carbon\Carbon::parse($occ->date);
+                                                        $parts = ['day' => $c->day, 'month' => $arMonths[$c->month - 1], 'wd' => $arDays[$c->dayOfWeek]];
+                                                    } catch (\Throwable $e) {
+                                                        $parts = ['day' => (string) $occ->date, 'month' => '', 'wd' => ''];
+                                                    }
+                                                    return $parts + [
+                                                        'date' => (string) $occ->date,
+                                                        'time' => (string) $occ->time,
+                                                        'seats' => (int) $occ->available_seats,
+                                                        'total' => isset($occ->total_seats) ? (int) $occ->total_seats : null,
+                                                        'url' => auth()->check() ? route('client.select_seat', $occ->id) : route('client.auth.login'),
+                                                    ];
+                                                })
+                                                ->values();
+                                            $firstFree = $occData->search(fn($o) => $o['seats'] > 0);
+                                            $firstFree = $firstFree === false ? -1 : $firstFree;
+                                        @endphp
 
-                                                <div x-ref="strip" class="flex gap-2.5 overflow-x-auto snap-x snap-mandatory no-scrollbar py-2 px-1 -mx-1">
-                                                    @foreach ($occData as $i => $o)
-                                                        @if ($o['seats'] <= 0)
-                                                            <div class="date-tile snap-start bg-slate-100 text-slate-300 cursor-not-allowed relative">
-                                                                <span class="text-[10px] font-bold">{{ $o['wd'] }}</span>
-                                                                <span class="text-2xl font-black leading-none line-through">{{ $o['day'] }}</span>
-                                                                <span class="text-[10px] font-bold">{{ $o['month'] }}</span>
-                                                                <span class="absolute -top-1 -left-1 bg-red-100 text-red-500 text-[8px] font-black px-1.5 py-0.5 rounded-full">مكتمل</span>
-                                                            </div>
-                                                        @else
-                                                            <button type="button" @click="pick({{ $i }})"
-                                                                class="date-tile snap-start"
-                                                                :class="sel === {{ $i }} ? 'bg-gradient-to-b from-violet-600 to-purple-700 text-white shadow-lg shadow-violet-500/40 -translate-y-1 scale-105' : 'bg-violet-50 text-violet-900 hover:bg-violet-100 hover:-translate-y-0.5'">
-                                                                <span class="text-[10px] font-bold opacity-80">{{ $o['wd'] }}</span>
-                                                                <span class="text-2xl font-black leading-none">{{ $o['day'] }}</span>
-                                                                <span class="text-[10px] font-bold opacity-80">{{ $o['month'] }}</span>
-                                                            </button>
+                                        <div class="w-full shrink-0 min-w-0">
+                                            <article
+                                                x-data="{
+                                                    occ: @js($occData),
+                                                    sel: {{ $firstFree }},
+                                                    pulse: false,
+                                                    get cur() { return this.sel >= 0 ? this.occ[this.sel] : null },
+                                                    pick(i) {
+                                                        if (this.occ[i].seats <= 0) return;
+                                                        this.sel = i; this.pulse = true;
+                                                        setTimeout(() => this.pulse = false, 450);
+                                                    },
+                                                    scrollStrip(px) { this.$refs.strip.scrollBy({ left: px, behavior: 'smooth' }) }
+                                                }"
+                                                class="grid grid-cols-1 md:grid-cols-5">
+
+                                                {{-- الصورة الكبيرة (3/5) --}}
+                                                <div class="relative md:col-span-3 h-64 sm:h-80 md:h-auto md:min-h-[27rem] overflow-hidden group">
+                                                    <img src="{{ $trip->cover_image }}" alt="{{ $trip->title }}" loading="lazy"
+                                                        class="absolute inset-0 w-full h-full object-cover"
+                                                        :class="idx === {{ $slideIndex }} ? 'kenburns' : ''">
+                                                    <div class="absolute inset-0 bg-gradient-to-t from-violet-950/90 via-violet-900/25 to-transparent"></div>
+                                                    <div class="absolute inset-0 bg-gradient-to-l from-violet-950/35 to-transparent"></div>
+
+                                                    <span class="absolute top-4 right-4 flex items-center gap-1.5 bg-white/95 text-violet-700 font-black text-xs px-3.5 py-2 rounded-full shadow-lg">
+                                                        <span class="inline-block spin-slow">🔁</span> {{ $recLabel }}
+                                                    </span>
+
+                                                    <span class="absolute top-4 left-4 flex items-center gap-1.5 bg-black/35 backdrop-blur-md text-white font-bold text-[11px] px-3 py-1.5 rounded-full">
+                                                        @if ($logo)
+                                                            <img src="{{ $logo }}" class="w-5 h-5 rounded-full object-cover" alt="">
                                                         @endif
-                                                    @endforeach
-                                                </div>
-                                            </div>
+                                                        {{ $agencyName($trip) }}
+                                                    </span>
 
-                                            {{-- لوحة الموعد المختار --}}
-                                            <div class="mt-auto rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 text-white p-4 transition-transform duration-300"
-                                                :class="pulse ? 'scale-[1.025]' : 'scale-100'">
-                                                <template x-if="cur">
-                                                    <div class="flex flex-col gap-3">
-                                                        <div class="flex items-start justify-between gap-3">
-                                                            <div>
-                                                                <p class="font-black text-base"
-                                                                    x-text="cur.month ? (cur.wd + ' ' + cur.day + ' ' + cur.month) : cur.date"></p>
-                                                                <p class="text-violet-100 text-xs font-bold mt-0.5" x-text="'🕐 الانطلاق ' + cur.time"></p>
-                                                            </div>
-                                                            <span class="text-[11px] font-black px-2.5 py-1 rounded-full"
-                                                                :class="cur.seats <= 3 ? 'bg-amber-400 text-amber-950 animate-pulse' : 'bg-white/20 text-white'"
-                                                                x-text="cur.seats <= 3 ? 'آخر المقاعد 🔥' : 'متاح ✓'"></span>
+                                                    {{-- أسهم التنقل --}}
+                                                    @if ($scheduledTrips->count() > 1)
+                                                        <button type="button" @click="stopAuto(); prev()" aria-label="السابق"
+                                                            class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 md:w-12 md:h-12 rounded-full bg-white/85 hover:bg-violet-600 text-slate-700 hover:text-white backdrop-blur-md flex items-center justify-center transition-all shadow-lg z-10 active:scale-90">➔</button>
+                                                        <button type="button" @click="stopAuto(); next()" aria-label="التالي"
+                                                            class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 md:w-12 md:h-12 rounded-full bg-white/85 hover:bg-violet-600 text-slate-700 hover:text-white backdrop-blur-md flex items-center justify-center transition-all shadow-lg z-10 active:scale-90">⬅</button>
+                                                    @endif
+
+                                                    <div class="absolute bottom-0 inset-x-0 p-5 md:p-8 flex items-end justify-between gap-4">
+                                                        <div class="min-w-0">
+                                                            <h3 class="text-white font-black text-2xl md:text-4xl leading-tight drop-shadow">{{ $trip->title }}</h3>
+                                                            <p class="text-violet-100 font-bold text-sm md:text-lg mt-1.5">{{ $trip->route }}</p>
                                                         </div>
-
-                                                        <div>
-                                                            <div class="flex justify-between text-[11px] font-bold text-violet-100 mb-1">
-                                                                <span x-text="cur.seats + ' مقعد متبقي'"></span>
-                                                                <span x-show="cur.total" x-text="'من ' + cur.total"></span>
-                                                            </div>
-                                                            <div class="h-2 rounded-full bg-white/20 overflow-hidden">
-                                                                <div class="h-full rounded-full bg-gradient-to-r from-emerald-300 to-emerald-400 transition-all duration-700"
-                                                                    :style="`width: ${cur.total ? Math.min(100, Math.round(cur.seats / cur.total * 100)) : 100}%`"></div>
-                                                            </div>
+                                                        <div class="shrink-0 text-center bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-2.5">
+                                                            <p class="text-[10px] text-violet-100 font-bold">تبدأ من</p>
+                                                            <p class="font-black text-white text-xl md:text-2xl leading-none">{{ $trip->prices }} <small class="text-xs">ر.س</small></p>
                                                         </div>
-
-                                                        <a :href="cur.url"
-                                                            class="cta-shine relative overflow-hidden text-center bg-white text-violet-700 hover:bg-violet-50 font-black text-sm py-2.5 rounded-xl shadow-md transition-all active:scale-[0.97]">
-                                                            احجز هذا الموعد 🎟️
-                                                        </a>
                                                     </div>
-                                                </template>
-                                                <template x-if="!cur">
-                                                    <p class="text-center font-black text-sm py-3">كل المواعيد مكتملة حالياً 😔</p>
-                                                </template>
-                                            </div>
+                                                </div>
 
-                                            @if ($extra > 0)
-                                                <p class="text-[11px] text-slate-400 font-bold -mt-1">+ {{ $extra }} مواعيد أخرى، استخدم فلتر التاريخ لعرضها</p>
-                                            @endif
+                                                {{-- المواعيد (2/5) --}}
+                                                <div class="md:col-span-2 p-5 md:p-7 flex flex-col gap-4 bg-gradient-to-b from-violet-50/70 to-white">
+                                                    <div>
+                                                        <div class="flex items-center justify-between mb-2">
+                                                            <p class="text-sm font-black text-slate-700">📅 اختر موعدك</p>
+                                                            <div class="flex gap-1.5">
+                                                                <button type="button" @click="scrollStrip(-200)"
+                                                                    class="w-8 h-8 rounded-full bg-white border border-violet-100 hover:bg-violet-600 hover:text-white text-violet-700 text-sm font-black transition-colors">‹</button>
+                                                                <button type="button" @click="scrollStrip(200)"
+                                                                    class="w-8 h-8 rounded-full bg-white border border-violet-100 hover:bg-violet-600 hover:text-white text-violet-700 text-sm font-black transition-colors">›</button>
+                                                            </div>
+                                                        </div>
+
+                                                        <div x-ref="strip" class="flex gap-2.5 overflow-x-auto snap-x snap-mandatory no-scrollbar py-2 px-1 -mx-1">
+                                                            @foreach ($occData as $i => $o)
+                                                                @if ($o['seats'] <= 0)
+                                                                    <div class="date-tile snap-start bg-slate-100 text-slate-300 cursor-not-allowed relative">
+                                                                        <span class="text-[10px] font-bold">{{ $o['wd'] }}</span>
+                                                                        <span class="text-2xl font-black leading-none line-through">{{ $o['day'] }}</span>
+                                                                        <span class="text-[10px] font-bold">{{ $o['month'] }}</span>
+                                                                        <span class="absolute -top-1 -left-1 bg-red-100 text-red-500 text-[8px] font-black px-1.5 py-0.5 rounded-full">مكتمل</span>
+                                                                    </div>
+                                                                @else
+                                                                    <button type="button" @click="stopAuto(); pick({{ $i }})"
+                                                                        class="date-tile snap-start"
+                                                                        :class="sel === {{ $i }} ? 'bg-gradient-to-b from-violet-600 to-purple-700 text-white shadow-lg shadow-violet-500/40 -translate-y-1 scale-105' : 'bg-white border border-violet-100 text-violet-900 hover:bg-violet-100 hover:-translate-y-0.5'">
+                                                                        <span class="text-[10px] font-bold opacity-80">{{ $o['wd'] }}</span>
+                                                                        <span class="text-2xl font-black leading-none">{{ $o['day'] }}</span>
+                                                                        <span class="text-[10px] font-bold opacity-80">{{ $o['month'] }}</span>
+                                                                    </button>
+                                                                @endif
+                                                            @endforeach
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="mt-auto rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 text-white p-4 md:p-5 transition-transform duration-300 shadow-lg shadow-violet-500/20"
+                                                        :class="pulse ? 'scale-[1.025]' : 'scale-100'">
+                                                        <template x-if="cur">
+                                                            <div class="flex flex-col gap-3.5">
+                                                                <div class="flex items-start justify-between gap-3">
+                                                                    <div>
+                                                                        <p class="font-black text-lg"
+                                                                            x-text="cur.month ? (cur.wd + ' ' + cur.day + ' ' + cur.month) : cur.date"></p>
+                                                                        <p class="text-violet-100 text-xs font-bold mt-0.5" x-text="'🕐 الانطلاق ' + cur.time"></p>
+                                                                    </div>
+                                                                    <span class="text-[11px] font-black px-2.5 py-1 rounded-full"
+                                                                        :class="cur.seats <= 3 ? 'bg-amber-400 text-amber-950 animate-pulse' : 'bg-white/20 text-white'"
+                                                                        x-text="cur.seats <= 3 ? 'آخر المقاعد 🔥' : 'متاح ✓'"></span>
+                                                                </div>
+
+                                                                <div>
+                                                                    <div class="flex justify-between text-[11px] font-bold text-violet-100 mb-1">
+                                                                        <span x-text="cur.seats + ' مقعد متبقي'"></span>
+                                                                        <span x-show="cur.total" x-text="'من ' + cur.total"></span>
+                                                                    </div>
+                                                                    <div class="h-2 rounded-full bg-white/20 overflow-hidden">
+                                                                        <div class="h-full rounded-full bg-gradient-to-r from-emerald-300 to-emerald-400 transition-all duration-700"
+                                                                            :style="`width: ${cur.total ? Math.min(100, Math.round(cur.seats / cur.total * 100)) : 100}%`"></div>
+                                                                    </div>
+                                                                </div>
+
+                                                                <a :href="cur.url"
+                                                                    class="cta-shine relative overflow-hidden text-center bg-white text-violet-700 hover:bg-violet-50 font-black text-sm py-3 rounded-xl shadow-md transition-all active:scale-[0.97]">
+                                                                    احجز هذا الموعد 🎟️
+                                                                </a>
+                                                            </div>
+                                                        </template>
+                                                        <template x-if="!cur">
+                                                            <p class="text-center font-black text-sm py-3">كل المواعيد مكتملة حالياً 😔</p>
+                                                        </template>
+                                                    </div>
+
+                                                    @if ($extra > 0)
+                                                        <p class="text-[11px] text-slate-400 font-bold -mt-2">+ {{ $extra }} مواعيد أخرى، استخدم فلتر التاريخ لعرضها</p>
+                                                    @endif
+                                                </div>
+                                            </article>
                                         </div>
-                                    </article>
+                                    @endforeach
                                 </div>
-                            @endforeach
+                            </div>
+
+                            {{-- شريط الرحلات المصغّر للتنقل السريع --}}
+                            @if ($scheduledTrips->count() > 1)
+                                <div class="flex gap-2.5 overflow-x-auto no-scrollbar mt-4 pb-1">
+                                    @foreach ($scheduledTrips as $t)
+                                        <button type="button" @click="stopAuto(); go({{ $loop->index }})"
+                                            class="shrink-0 flex items-center gap-2.5 rounded-2xl p-1.5 pl-4 border transition-all duration-300"
+                                            :class="idx === {{ $loop->index }} ? 'bg-violet-600 text-white border-violet-600 shadow-lg shadow-violet-500/30 scale-[1.03]' : 'bg-white/90 border-violet-100 text-slate-700 hover:bg-violet-50'">
+                                            <img src="{{ $t->cover_image }}" alt="" loading="lazy" class="w-11 h-11 rounded-xl object-cover">
+                                            <span class="text-xs font-black max-w-[8.5rem] truncate">{{ $t->title }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
                     </section>
                 @endif
 
                 {{-- ═══════════════════════════════════════════════
-                     C) العادية — صورة تتكبّر + قلب مفضلة + ميلان وإضاءة
+                     C) العادية — صورة تتكبّر + ميلان وإضاءة
                      ═══════════════════════════════════════════════ --}}
                 @if ($standardTrips->isNotEmpty())
                     <section id="standard-trips" class="scroll-mt-28" x-show="tab === 'all' || tab === 'standard'"
@@ -674,7 +731,7 @@
 
                                 <div class="reveal h-full" style="--d: {{ ($loop->index % 6) * 80 }}ms" data-s="{{ $search }}"
                                     x-show="match($el.dataset.s)">
-                                    <article data-tilt x-data="{ fav: false }" @click="window.location.href = '{{ $detailsUrl }}'"
+                                    <article data-tilt @click="window.location.href = '{{ $detailsUrl }}'"
                                         class="glare cursor-pointer group h-full flex flex-col bg-white border border-slate-200/80 rounded-[1.5rem] md:rounded-[2rem] overflow-hidden shadow-sm hover:shadow-2xl hover:shadow-blue-500/10">
 
                                         <div class="relative overflow-hidden" :class="viewType === 'grid' ? 'h-28 sm:h-40 md:h-52' : 'h-44 md:h-52'">
@@ -686,8 +743,6 @@
                                                 {{ $trip->transport_type === 'flight' ? '✈️' : '🚌' }}
                                                 {{ in_array($trip->trip_type, ['round_trip', 'ذهاب وعودة']) ? 'ذهاب وعودة' : 'ذهاب فقط' }}
                                             </span>
-
-                                            
 
                                             <div class="hidden md:flex absolute inset-0 items-center justify-center bg-slate-900/30 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
                                                 <span class="bg-white text-slate-800 font-black text-sm px-5 py-2.5 rounded-full shadow-xl translate-y-3 group-hover:translate-y-0 transition-transform duration-300">
@@ -821,7 +876,7 @@
 
         /* تبويبات */
         .tab-pill { flex-shrink: 0; padding: .6rem 1rem; border-radius: 1rem; font-size: .8rem; font-weight: 800; transition: all .25s ease; white-space: nowrap; }
-        .stat-chip { display: flex; flex-direction: column; align-items: center; min-width: 78px; padding: .5rem .9rem; background: rgba(255,255,255,.85); border: 1px solid; border-radius: 1.1rem; backdrop-blur: 8px; box-shadow: 0 4px 14px rgba(15, 23, 42, .06); }
+        .stat-chip { display: flex; flex-direction: column; align-items: center; min-width: 78px; padding: .5rem .9rem; background: rgba(255,255,255,.85); border: 1px solid; border-radius: 1.1rem; backdrop-filter: blur(8px); box-shadow: 0 4px 14px rgba(15, 23, 42, .06); }
 
         /* حركات */
         .float-a { animation: floatA 4s ease-in-out infinite; }
@@ -831,10 +886,8 @@
         .spin-slow { animation: spin 6s linear infinite; }
         .pulse-soft { animation: pulseSoft 2.4s ease-in-out infinite; }
         @keyframes pulseSoft { 0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, .45); } 50% { box-shadow: 0 0 0 12px rgba(249, 115, 22, 0); } }
-        .heart-pop { animation: heartPop .4s cubic-bezier(.34, 1.56, .64, 1); }
-        @keyframes heartPop { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
 
-        .kenburns { animation: kb 7s ease-out forwards; }
+        .kenburns { animation: kb 8s ease-out forwards; }
         @keyframes kb { from { transform: scale(1); } to { transform: scale(1.14); } }
         .slide-progress { animation: prog 5s linear forwards; transform-origin: right; }
         @keyframes prog { from { transform: scaleX(0); } to { transform: scaleX(1); } }
