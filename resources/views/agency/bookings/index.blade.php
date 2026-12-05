@@ -523,6 +523,7 @@ const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
                                 <input type="checkbox" :value="p.seat_id" x-model="selected" :disabled="!p.has_email"
                                     class="w-4 h-4 rounded text-indigo-600 border-gray-300">
                                 <span class="font-bold text-gray-800 flex-1" x-text="p.name"></span>
+                                <span class="text-[10px] text-gray-400" x-show="p.owner && p.owner !== p.name" x-text="'(حجز: ' + p.owner + ')'"></span>
                                 <span class="text-[10px] text-gray-400 font-bold" x-text="'مقعد ' + p.seat"></span>
                                 <span x-show="!p.has_email"
                                     class="text-[10px] bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md font-bold">بدون إيميل</span>

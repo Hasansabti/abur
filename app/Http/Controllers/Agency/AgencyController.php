@@ -196,9 +196,9 @@ class AgencyController extends Controller
     }
 
     /** مسافرو الرحلة الأساسيون (بدون المقاعد الإضافية) في الحجوزات المؤكدة */
-    private function eligibleSeats(Trip $trip)
+private function eligibleSeats(Trip $trip)
 {
-    return BookingSeat::with('booking')
+    return BookingSeat::with('booking.user')
         ->where('trip_id', $trip->id)
         ->where(fn($q) => $q->whereNull('is_extra')->orWhere('is_extra', 0))
         ->whereNull('parent_seat_id')
@@ -207,19 +207,24 @@ class AgencyController extends Controller
 }
 
     private function resolveEmail($seat, $usersMap): ?string
-    {
-        $e = trim((string) ($seat->booking->customer_email ?? ''));
+{
+    $booking = $seat->booking;
+
+    $candidates = [
+        $booking->customer_email ?? null,       // إيميل الحجز
+        $booking->user?->email,                 // إيميل صاحب الحساب (الأهم لحجوزات العملاء)
+        $usersMap->get($seat->passenger_national_id)?->email, // احتياطي
+    ];
+
+    foreach ($candidates as $e) {
+        $e = trim((string) $e);
         if ($e !== '' && $e !== 'agency-guest@abur.com' && filter_var($e, FILTER_VALIDATE_EMAIL)) {
             return $e;
         }
-
-        $u = $usersMap->get($seat->passenger_national_id);
-        if ($u && filter_var($u->email, FILTER_VALIDATE_EMAIL)) {
-            return $u->email;
-        }
-
-        return null;
     }
+
+    return null;
+}
 
     private function usersMap($seats)
     {
@@ -241,6 +246,7 @@ class AgencyController extends Controller
                 'seat'       => trim((string) $s->seat_number, '[]" '),
                 'booking_id' => $s->booking_id,
                 'has_email'  => (bool) $email,
+                'owner' => $s->booking->customer_name,
             ];
         })->values();
 
