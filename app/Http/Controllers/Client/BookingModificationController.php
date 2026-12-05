@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Client;
 
+use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingModificationRequest;
 use App\Services\BookingModificationService;
