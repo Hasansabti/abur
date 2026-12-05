@@ -183,4 +183,6 @@ class Booking extends Model
             $q->whereNull('room_type')->orWhere('room_type', '!=', 'additional');
         });
     }
+
+    public function modificationRequests(): HasMany { return $this->hasMany(BookingModificationRequest::class); }
 }

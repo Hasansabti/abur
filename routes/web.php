@@ -10,8 +10,9 @@ use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Admin\MoyasarReconciliationController;
+use App\Http\Controllers\Agency\AgencyModificationController;
 
-
+use App\Http\Controllers\Client\BookingModificationController;
 use App\Http\Controllers\Client\ClientController;
 use App\Http\Controllers\Client\PaymentController;
 use App\Http\Controllers\Client\TicketController;
@@ -134,6 +135,11 @@ Route::prefix('agency')->name('agency.')->group(function () {
                 // تعيين ومسح طاقم الرحلة
                 Route::post('/trips/{trip}/assign-resources', [AgencyTripController::class, 'assignResources'])->name('trips.assign-resources');
                 Route::delete('/trips/{trip}/staff/{staff}', [AgencyTripController::class, 'removeStaff'])->name('trips.staff.destroy');
+
+                Route::get('modifications',               [AgencyModificationController::class, 'index'])->name('agency.modifications.index');
+Route::post('modifications/{id}/quote',   [AgencyModificationController::class, 'quote'])->name('agency.modifications.quote');
+Route::post('modifications/{id}/reject',  [AgencyModificationController::class, 'reject'])->name('agency.modifications.reject');
+Route::post('modifications/{id}/confirm-receipt', [AgencyModificationController::class, 'confirmReceipt'])->name('agency.modifications.confirm');
             });
 
             // === 3. الحجوزات والبيان الأمني (صلاحية: bookings) ===
@@ -303,6 +309,11 @@ Route::get('/extra-charge/{token}/return', [PaymentController::class, 'extraChar
 
         // Route::get('/my-bookings', [ClientController::class, 'myBookings'])->name('my_bookings');
         Route::get('/profile', [ClientController::class, 'profile'])->name('profile');
+
+            Route::post('bookings/{booking}/modifications', [BookingModificationController::class, 'store']);
+    Route::post('modifications/{mod}/accept',  [BookingModificationController::class, 'accept']);
+    Route::post('modifications/{mod}/decline', [BookingModificationController::class, 'decline']);
+    Route::post('modifications/{mod}/receipt', [BookingModificationController::class, 'uploadReceipt']);
 
         // مسار استقبال طلبات تعديل الحجز
         Route::put('/update-booking-request', [ClientController::class, 'updateBookingRequest'])
