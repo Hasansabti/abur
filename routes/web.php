@@ -138,8 +138,8 @@ Route::prefix('agency')->name('agency.')->group(function () {
             // === 3. الحجوزات والبيان الأمني (صلاحية: bookings) ===
             Route::middleware('permission:bookings')->group(function () {
                 Route::get('/bookings', [AgencyController::class, 'indexBooking'])->name('bookings.index');
-                Route::post('/trips/send_tracking_link', [AgencyController::class, 'sendTrackingLink'])
-    ->name('agency.trips.send_tracking');
+                Route::post('/trips/send-tracking-link', [AgencyController::class, 'sendTrackingLink'])
+    ->name('trips.send_tracking');
                 Route::get('/addbookings', [BookingController::class, 'index'])->name('addbookings');
                 Route::post('/trips/storeBooking', [AgencyController::class, 'storeAgencyBooking'])->name('trips.storeBooking');
                 Route::post('/trips/addstoreBooking', [BookingController::class, 'storeAgencyBooking'])->name('trips.addstoreBooking');
