@@ -21,6 +21,7 @@ class BookingExtraCharge extends Model
         'created_by',
         'reject_reason',
         'rejected_at',
+        'paid_method'
     ];
 
     protected function casts(): array
