@@ -137,16 +137,16 @@ Route::prefix('agency')->name('agency.')->group(function () {
                 Route::delete('/trips/{trip}/staff/{staff}', [AgencyTripController::class, 'removeStaff'])->name('trips.staff.destroy');
 
                 Route::get('modifications',               [AgencyModificationController::class, 'index'])->name('agency.modifications.index');
-Route::post('modifications/{id}/quote',   [AgencyModificationController::class, 'quote'])->name('agency.modifications.quote');
-Route::post('modifications/{id}/reject',  [AgencyModificationController::class, 'reject'])->name('agency.modifications.reject');
-Route::post('modifications/{id}/confirm-receipt', [AgencyModificationController::class, 'confirmReceipt'])->name('agency.modifications.confirm');
+                Route::post('modifications/{id}/quote',   [AgencyModificationController::class, 'quote'])->name('agency.modifications.quote');
+                Route::post('modifications/{id}/reject',  [AgencyModificationController::class, 'reject'])->name('agency.modifications.reject');
+                Route::post('modifications/{id}/confirm-receipt', [AgencyModificationController::class, 'confirmReceipt'])->name('agency.modifications.confirm');
             });
 
             // === 3. الحجوزات والبيان الأمني (صلاحية: bookings) ===
             Route::middleware('permission:bookings')->group(function () {
                 Route::get('/bookings', [AgencyController::class, 'indexBooking'])->name('bookings.index');
                 Route::post('/trips/send-tracking-link', [AgencyController::class, 'sendTrackingLink'])
-    ->name('trips.send_tracking');
+                    ->name('trips.send_tracking');
 
                 Route::get('/addbookings', [BookingController::class, 'index'])->name('addbookings');
                 Route::post('/trips/storeBooking', [AgencyController::class, 'storeAgencyBooking'])->name('trips.storeBooking');
@@ -263,13 +263,13 @@ Route::prefix('client')->name('client.')->group(function () {
     Route::post('/rate/{agency}', [RatingAgencyController::class, 'store'])->name('rate.store');
 
     Route::get('/extra-charge/{token}/pay', [PaymentController::class, 'extraChargePay'])
-    ->middleware('throttle:20,1')
-    ->name('extra_charge.pay');
-     // العودة من دفع الفاتورة الإضافية (ميسر) - الاسم النهائي: client.extra_charge.return
-        // التحقق يتم عبر التوكن + استعلام ميسر مباشرة
-Route::get('/extra-charge/{token}/return', [PaymentController::class, 'extraChargeReturn'])
-    ->middleware('throttle:20,1')
-    ->name('extra_charge.return');
+        ->middleware('throttle:20,1')
+        ->name('extra_charge.pay');
+    // العودة من دفع الفاتورة الإضافية (ميسر) - الاسم النهائي: client.extra_charge.return
+    // التحقق يتم عبر التوكن + استعلام ميسر مباشرة
+    Route::get('/extra-charge/{token}/return', [PaymentController::class, 'extraChargeReturn'])
+        ->middleware('throttle:20,1')
+        ->name('extra_charge.return');
     // ============================================================
     // مجموعة 1: صفحات الحجز (بدون prevent-back عشان زر الرجوع يشتغل)
     // ============================================================
@@ -277,8 +277,6 @@ Route::get('/extra-charge/{token}/return', [PaymentController::class, 'extraChar
         Route::get('/select-seat/{id}', [ClientController::class, 'selectSeat'])->name('select_seat');
         Route::match(['get', 'post'], '/checkout', [ClientController::class, 'checkout'])->name('checkout');
         Route::post('/booking/store', [ClientController::class, 'storeBooking'])->name('booking.store');
-
-
     });
 
     // ============================================================
@@ -311,13 +309,12 @@ Route::get('/extra-charge/{token}/return', [PaymentController::class, 'extraChar
         Route::get('/profile', [ClientController::class, 'profile'])->name('profile');
 
         Route::get('/{booking}/modification-options', [BookingModificationController::class, 'options'])
-    ->name('modifications.options');
-Route::post('/{booking}/modifications', [BookingModificationController::class, 'store'])
-    ->name('modifications.store');
-            Route::post('bookings/{booking}/modifications', [BookingModificationController::class, 'store']);
-    Route::post('modifications/{mod}/accept',  [BookingModificationController::class, 'accept']);
-    Route::post('modifications/{mod}/decline', [BookingModificationController::class, 'decline']);
-    Route::post('modifications/{mod}/receipt', [BookingModificationController::class, 'uploadReceipt']);
+            ->name('modifications.options');
+        Route::post('/{booking}/modifications', [BookingModificationController::class, 'store'])
+            ->name('modifications.store');
+        Route::post('modifications/{mod}/accept',  [BookingModificationController::class, 'accept']);
+        Route::post('modifications/{mod}/decline', [BookingModificationController::class, 'decline']);
+        Route::post('modifications/{mod}/receipt', [BookingModificationController::class, 'uploadReceipt']);
 
         // مسار استقبال طلبات تعديل الحجز
         Route::put('/update-booking-request', [ClientController::class, 'updateBookingRequest'])
