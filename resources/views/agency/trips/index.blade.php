@@ -154,158 +154,173 @@
 
                 {{-- جدول الرحلات الرئيسي --}}
                 <div class="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-right border-collapse">
-                            <thead>
-                                <tr
-                                    class="bg-slate-50 border-b border-slate-100 text-slate-400 text-[11px] font-black uppercase tracking-wider">
-                                    <th class="p-6">معرف الرحلة</th>
-                                    <th class="p-6">عنوان / مسار الرحلة</th>
-                                    <th class="p-6">نوع النقل</th>
-                                    <th class="p-6">تاريخ ووقت المغادرة</th>
-                                    <th class="p-6">المدة</th>
-                                    <th class="p-6">المقاعد المباعة</th>
-                                    <th class="p-6">حالة الرحلة</th>
-                                    <th class="p-6 text-center">إجراءات التحكم</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-50 text-sm font-bold text-slate-700">
-                                @forelse($trips as $t)
-                                    <tr class="hover:bg-slate-50/50 transition-colors">
-                                        <td class="p-6 text-slate-400 text-xs font-mono">#{{ $t->id }}</td>
-                                        <td class="p-6">
-                                            <div class="font-black text-slate-800">{{ $t->title }}</div>
-                                        </td>
-                                        <td class="p-6">
-                                            @if ($t->transport_type === 'flight')
-                                                <span
-                                                    class="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-full text-[10px] font-black">✈️
-                                                    طيران</span>
-                                            @else
-                                                <span
-                                                    class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-100 text-amber-600 rounded-full text-[10px] font-black">🚌
-                                                    حافلة برية</span>
-                                            @endif
-                                        </td>
-                                        <td class="p-6">
-                                            <div class="text-slate-700">{{ $t->date }}</div>
-                                            <div class="text-slate-400 text-[11px] font-medium mt-0.5">
-                                                {{ $t->departure_at }}</div>
-                                        </td>
-                                        <td class="p-6 text-slate-500">{{ $t->days }} أيام</td>
-                                        <td class="p-6">
-                                            <div class="flex items-center gap-2">
-                                                <div class="w-24 bg-slate-100 h-2 rounded-full overflow-hidden">
-                                                    @php
-                                                        $percentage =
-                                                            $t->total_seats > 0
-                                                                ? (($t->total_seats - $t->available_seats) /
-                                                                        $t->total_seats) *
-                                                                    100
-                                                                : 0;
-                                                    @endphp
-                                                    <div class="bg-blue-600 h-full rounded-full"
-                                                        style="width: {{ $percentage }}%"></div>
-                                                </div>
-                                                <span
-                                                    class="text-xs font-black text-slate-800">{{ $t->total_seats - $t->available_seats }}
-                                                    / {{ $t->total_seats }}</span>
-                                            </div>
-                                        </td>
-                                        <td class="p-6">
-                                            @if ($t->status === 'active')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-emerald-50 border border-emerald-100 text-emerald-600">●
-                                                    في الطريق</span>
-                                            @elseif ($t->status === 'completed' || $t->status === 'تمت الرحلة')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-blue-50 border border-blue-100 text-blue-600">●
-                                                    تمت الرحلة</span>
-                                            @elseif ($t->status === 'approved')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-emerald-50 border border-emerald-100 text-emerald-600">●
-                                                    معتمدة</span>
-                                            @elseif($t->status === 'pending' || $t->status === 'published')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-amber-50 border border-amber-100 text-amber-600">●
-                                                    قيد المراجعة</span>
-                                            @elseif($t->status === 'draft')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-slate-100 border border-slate-200 text-slate-600">●
-                                                    مسودة</span>
-                                            @elseif($t->status === 'cancellation_requested')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-orange-50 border border-orange-100 text-orange-600">●
-                                                    تم طلب إلغاء الرحلة</span>
-                                            @elseif($t->status === 'cancelled')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-rose-50 border border-rose-100 text-rose-600">●
-                                                    ملغاة</span>
-                                            @else
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-rose-50 border border-rose-100 text-rose-600">●
-                                                    مرفوضة</span>
-                                            @endif
-                                        </td>
+    <div class="overflow-x-auto">
+        <table class="w-full text-right border-collapse">
+            <thead>
+                <tr class="bg-slate-50 border-b border-slate-100 text-slate-400 text-[11px] font-black uppercase tracking-wider">
+                    <th class="p-6">معرف الرحلة</th>
+                    <th class="p-6">عنوان / مسار الرحلة</th>
+                    <th class="p-6">نوع النقل</th>
+                    <th class="p-6">تاريخ ووقت المغادرة</th>
+                    <th class="p-6">المدة</th>
+                    <th class="p-6">المقاعد المباعة</th>
+                    <th class="p-6">حالة الرحلة</th>
+                    <th class="p-6 text-center">إجراءات التحكم</th>
+                </tr>
+            </thead>
 
-                                        <td class="p-6 text-center">
-                                            <div class="flex items-center justify-center gap-1.5">
+            <tbody class="divide-y divide-slate-50 text-sm font-bold text-slate-700">
+                @forelse ($trips as $t)
+                    @php
+                        $soldSeats = $t->total_seats - $t->available_seats;
+                        $percentage = $t->total_seats > 0 ? ($soldSeats / $t->total_seats) * 100 : 0;
+                    @endphp
 
+                    <tr class="hover:bg-slate-50/50 transition-colors">
 
+                        {{-- معرف الرحلة --}}
+                        <td class="p-6 text-slate-400 text-xs font-mono">#{{ $t->id }}</td>
 
+                        {{-- عنوان الرحلة + تنبيه التخصيص --}}
+                        <td class="p-6">
+                            <div class="font-black text-slate-800">{{ $t->title }}</div>
 
-                                                <a href="{{ route('agency.trips.edit', $t->id) }}"
-                                                    class="p-2.5 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded-xl transition-all active:scale-95 text-xs font-black inline-flex items-center gap-1">
-                                                    ✏️ تعديل
-                                                </a>
-                                                <button
-                                                    @click="qrUrl = '{{ route('client.rate.public', ['agency' => $t->agency_id]) }}?trip_id={{ $t->id }}'; qrTitle = '{{ $t->title }}'; qrModal = true"
-                                                    type="button"
-                                                    class="p-2.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-xl transition-all active:scale-95 text-xs font-black inline-flex items-center gap-1">
-                                                    📱 QR التقييم
-                                                </button>
+                            @if ($t->needs_resources)
+                                <span
+                                    class="inline-flex items-center gap-1 mt-2 text-[10px] font-black text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                    ⚠️ يحتاج تخصيص باص/سائق
+                                </span>
+                            @endif
+                        </td>
 
-                                                <button
-                                                    @click="deleteUrl = '{{ route('agency.trips.request-cancellation', $t->id) }}'; deleteModal = true"
-                                                    type="button"
-                                                    class="p-2.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-xl transition-all active:scale-95 text-xs font-black inline-flex items-center gap-1">
-                                                    🚫 طلب إلغاء
-                                                </button>
-                                            </div>
-                                           
-                                        </td>
-                                         @if ($t->needs_resources)
-                                                <span
-                                                    class="text-[10px] font-black text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                                                    ⚠️ يحتاج تخصيص باص/سائق
-                                                </span>
-                                            @endif
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="8" class="p-12 text-center text-slate-400 font-bold">
-                                            <div class="text-3xl mb-2">📭</div> لا توجد أي رحلات مسجلة مطابقة للبحث حالياً.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
+                        {{-- نوع النقل --}}
+                        <td class="p-6">
+                            @if ($t->transport_type === 'flight')
+                                <span
+                                    class="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-full text-[10px] font-black">
+                                    ✈️ طيران
+                                </span>
+                            @else
+                                <span
+                                    class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-100 text-amber-600 rounded-full text-[10px] font-black">
+                                    🚌 حافلة برية
+                                </span>
+                            @endif
+                        </td>
 
-                    {{-- قسم الترقيم والباجينيشن (Pagination Links) --}}
-                    @if ($trips->hasPages())
-                        <div
-                            class="p-6 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4">
-                            <div class="text-xs text-slate-500 font-bold">
-                                عرض من {{ $trips->firstItem() ?? 0 }} إلى {{ $trips->lastItem() ?? 0 }} من إجمالي
-                                {{ $trips->total() }} رحلة
+                        {{-- تاريخ ووقت المغادرة --}}
+                        <td class="p-6">
+                            <div class="text-slate-700">{{ $t->date }}</div>
+                            <div class="text-slate-400 text-[11px] font-medium mt-0.5">{{ $t->departure_at }}</div>
+                        </td>
+
+                        {{-- المدة --}}
+                        <td class="p-6 text-slate-500">{{ $t->days }} أيام</td>
+
+                        {{-- المقاعد المباعة --}}
+                        <td class="p-6">
+                            <div class="flex items-center gap-2">
+                                <div class="w-24 bg-slate-100 h-2 rounded-full overflow-hidden">
+                                    <div class="bg-blue-600 h-full rounded-full" style="width: {{ $percentage }}%"></div>
+                                </div>
+                                <span class="text-xs font-black text-slate-800">
+                                    {{ $soldSeats }} / {{ $t->total_seats }}
+                                </span>
                             </div>
-                            <div>
-                                {{ $trips->links() }}
+                        </td>
+
+                        {{-- حالة الرحلة --}}
+                        <td class="p-6">
+                            @if ($t->status === 'active')
+                                <span
+                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-emerald-50 border border-emerald-100 text-emerald-600">
+                                    ● في الطريق
+                                </span>
+                            @elseif ($t->status === 'completed' || $t->status === 'تمت الرحلة')
+                                <span
+                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-blue-50 border border-blue-100 text-blue-600">
+                                    ● تمت الرحلة
+                                </span>
+                            @elseif ($t->status === 'approved')
+                                <span
+                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-emerald-50 border border-emerald-100 text-emerald-600">
+                                    ● معتمدة
+                                </span>
+                            @elseif ($t->status === 'pending' || $t->status === 'published')
+                                <span
+                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-amber-50 border border-amber-100 text-amber-600">
+                                    ● قيد المراجعة
+                                </span>
+                            @elseif ($t->status === 'draft')
+                                <span
+                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-slate-100 border border-slate-200 text-slate-600">
+                                    ● مسودة
+                                </span>
+                            @elseif ($t->status === 'cancellation_requested')
+                                <span
+                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-orange-50 border border-orange-100 text-orange-600">
+                                    ● تم طلب إلغاء الرحلة
+                                </span>
+                            @elseif ($t->status === 'cancelled')
+                                <span
+                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-rose-50 border border-rose-100 text-rose-600">
+                                    ● ملغاة
+                                </span>
+                            @else
+                                <span
+                                    class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black bg-rose-50 border border-rose-100 text-rose-600">
+                                    ● مرفوضة
+                                </span>
+                            @endif
+                        </td>
+
+                        {{-- إجراءات التحكم --}}
+                        <td class="p-6 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <a href="{{ route('agency.trips.edit', $t->id) }}"
+                                    class="p-2.5 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded-xl transition-all active:scale-95 text-xs font-black inline-flex items-center gap-1">
+                                    ✏️ تعديل
+                                </a>
+
+                                <button type="button"
+                                    @click="qrUrl = '{{ route('client.rate.public', ['agency' => $t->agency_id]) }}?trip_id={{ $t->id }}'; qrTitle = '{{ $t->title }}'; qrModal = true"
+                                    class="p-2.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-xl transition-all active:scale-95 text-xs font-black inline-flex items-center gap-1">
+                                    📱 QR التقييم
+                                </button>
+
+                                <button type="button"
+                                    @click="deleteUrl = '{{ route('agency.trips.request-cancellation', $t->id) }}'; deleteModal = true"
+                                    class="p-2.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-xl transition-all active:scale-95 text-xs font-black inline-flex items-center gap-1">
+                                    🚫 طلب إلغاء
+                                </button>
                             </div>
-                        </div>
-                    @endif
-                </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="8" class="p-12 text-center text-slate-400 font-bold">
+                            <div class="text-3xl mb-2">📭</div>
+                            لا توجد أي رحلات مسجلة مطابقة للبحث حالياً.
+                        </td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    {{-- قسم الترقيم والباجينيشن (Pagination Links) --}}
+    @if ($trips->hasPages())
+        <div class="p-6 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="text-xs text-slate-500 font-bold">
+                عرض من {{ $trips->firstItem() ?? 0 }} إلى {{ $trips->lastItem() ?? 0 }} من إجمالي
+                {{ $trips->total() }} رحلة
+            </div>
+            <div>
+                {{ $trips->links() }}
+            </div>
+        </div>
+    @endif
+</div>
 
             </div>
         </main>
