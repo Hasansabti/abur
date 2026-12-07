@@ -2286,6 +2286,19 @@
                                             </template>
                                         </div>
                                     </div>
+                                    <div x-show="passengerMeals[activeModalSeat]?.wants_meal" x-transition
+    x-data="{ r: { regular: 0, actual: 0 } }"
+    x-effect="r = calcMeals(activeModalSeat, passengerMeals[activeModalSeat])"
+    class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 space-y-1">
+    <div class="flex justify-between">
+        <span>مجموع الوجبات</span>
+        <span x-text="r.actual + ' ر.س'"></span>
+    </div>
+    <div class="flex justify-between text-emerald-600" x-show="r.regular > r.actual">
+        <span>✨ السعر الخاص للباقة (وفرت)</span>
+        <span x-text="'-' + (r.regular - r.actual) + ' ر.س'"></span>
+    </div>
+</div>
                                 </div>
                             </div>
 

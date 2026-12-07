@@ -49,7 +49,11 @@ function bookingManager(config) {
         prefilledSeats: config.prefilledSeats || [],
         prefilledPassengers: config.prefilledPassengers || {},
 
-        serviceOptionsRaw: config.extra_services,
+        serviceOptionsRaw: (() => {
+    let s = config.extra_services;
+    if (typeof s === 'string') { try { s = JSON.parse(s); } catch (e) { s = []; } }
+    return Array.isArray(s) ? s : Object.values(s || {});
+})(),
         passengerServices: {},
 
         showAlertModal: false,
@@ -1070,13 +1074,13 @@ function bookingManager(config) {
         },
 
         getPassengerServicesDetails(seat) {
-            if (!seat || !this.passengerServices?.[seat] || !this.serviceOptionsRaw) return [];
-            const selectedKeys = this.passengerServices[seat];
-            return this.serviceOptionsRaw.filter(service => {
-                let key = service.id !== undefined ? service.id : service.name;
-                return selectedKeys.some(k => String(k) === String(key));
-            });
-        },
+    if (!seat || !this.passengerServices?.[seat] || !Array.isArray(this.serviceOptionsRaw)) return [];
+    const selectedKeys = this.passengerServices[seat];
+    return this.serviceOptionsRaw.filter(service => {
+        let key = service.id !== undefined ? service.id : service.name;
+        return selectedKeys.some(k => String(k) === String(key));
+    });
+},
 
         increaseRoom(type) {
             if (!this.isLoggedIn) {
