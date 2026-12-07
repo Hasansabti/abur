@@ -555,8 +555,6 @@ class AgencyController extends Controller
         $totalAvailableSeats = $trips->where('status', '!=', 'completed')->sum('available_seats');
 
 
-        $systemNotifications = $agency->notifications()->latest()->limit(15)->get();
-        $unreadCount         = $agency->unreadNotifications()->count();
         return view('agency.dashboard', compact(
             'trips',
             'drivers',
