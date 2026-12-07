@@ -120,7 +120,8 @@ class AgencyTripController extends Controller
                 'auto_split'           => $trip->auto_split,
                 'room_options'         => is_array($trip->room_options) ? $trip->room_options : (json_decode($trip->room_options, true) ?: []),
 
-
+                'needs_resources'   => $trip->recurrence_parent_id && (!$trip->vehicle_id || !$trip->driver_id),
+                'recurrence_parent_id' => $trip->recurrence_parent_id,
 
                 'overflow_enabled' => $trip->overflow_enabled,
                 'parent_trip_id'   => $trip->parent_trip_id,
@@ -275,8 +276,6 @@ class AgencyTripController extends Controller
             'features'             => $features,
             'halfSeats'            => $halfSeats,
             'layoutConfig'         => $layoutConfig,
-            'needs_resources'   => $trip->recurrence_parent_id && (!$trip->vehicle_id || !$trip->driver_id),
-            'recurrence_parent_id' => $trip->recurrence_parent_id,
         ]);
     }
     public function stopRecurrence($id)
@@ -1672,23 +1671,23 @@ class AgencyTripController extends Controller
         }
     }
     public function conflictsWith(Trip $trip, string $column): bool
-    {
-        $dep = Carbon::parse($trip->departure_at);
-        $ret = $trip->return_at ? Carbon::parse($trip->return_at) : null;
-        [$start, $end] = $this->busyWindow($dep, $ret, (int) $trip->duration_days);
+{
+    $dep = Carbon::parse($trip->departure_at);
+    $ret = $trip->return_at ? Carbon::parse($trip->return_at) : null;
+    [$start, $end] = $this->busyWindow($dep, $ret, (int) $trip->duration_days);
 
-        return Trip::where('agency_id', $trip->agency_id)
-            ->where($column, $trip->{$column})
-            ->where('id', '!=', $trip->id)
-            ->where('is_template', false)
-            ->whereNotIn('status', ['cancelled', 'rejected', 'draft'])
-            ->where('departure_at', '<', $end)
-            ->whereRaw(
-                'COALESCE(return_at, DATE_ADD(departure_at, INTERVAL GREATEST(COALESCE(duration_days, 1) - 1, 0) DAY), DATE_ADD(departure_at, INTERVAL 12 HOUR)) > ?',
-                [$start]
-            )
-            ->exists();
-    }
+    return Trip::where('agency_id', $trip->agency_id)
+        ->where($column, $trip->{$column})
+        ->where('id', '!=', $trip->id)
+        ->where('is_template', false)
+        ->whereNotIn('status', ['cancelled', 'rejected', 'draft'])
+        ->where('departure_at', '<', $end)
+        ->whereRaw(
+            'COALESCE(return_at, DATE_ADD(departure_at, INTERVAL GREATEST(COALESCE(duration_days, 1) - 1, 0) DAY), DATE_ADD(departure_at, INTERVAL 12 HOUR)) > ?',
+            [$start]
+        )
+        ->exists();
+}
     /**
      * إزالة كادر مساعد محدد من الرحلة
      */
