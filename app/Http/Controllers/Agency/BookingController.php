@@ -111,31 +111,22 @@ class BookingController extends Controller
                     ->where('passenger_name', 'not like', '%إغلاق%')
                     ->where('seat_number', 'not like', '%H%');
             }]);
-            if ($tab === 'scheduled') {
-    $query->whereNotNull('recurrence_parent_id')->orderBy('departure_at', 'asc');
-} else {
-    $tab = 'regular';
-    $query->whereNull('recurrence_parent_id')->latest();
-}
-
-if (!empty($search)) {
-    $query->where(function ($q) use ($search) {
-        $q->where('title', 'like', "%{$search}%")
-          ->orWhere('id', 'like', "%{$search}%")
-          ->orWhereHas('recurrenceParent', fn($p) => $p->where('title', 'like', "%{$search}%"));
-    });
-}
-
-$trips = $query->paginate(10)->withQueryString();
+        if ($tab === 'scheduled') {
+            $query->whereNotNull('recurrence_parent_id')->orderBy('departure_at', 'asc');
+        } else {
+            $tab = 'regular';
+            $query->whereNull('recurrence_parent_id')->latest();
+        }
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('id', 'like', "%{$search}%");
+                    ->orWhere('id', 'like', "%{$search}%")
+                    ->orWhereHas('recurrenceParent', fn ($p) => $p->where('title', 'like', "%{$search}%"));
             });
         }
 
-        $trips = $query->latest()->paginate(10)->withQueryString();
+        $trips = $query->paginate(10)->withQueryString();
 
         $trips->through(function ($trip) {
             $bookedCount = $trip->booking_seats_count ?? 0;
