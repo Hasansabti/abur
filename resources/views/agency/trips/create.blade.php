@@ -827,8 +827,7 @@
 
                 {{-- ───── 2) رحلة مجدولة (تتكرر) ───── --}}
                 @if ($isRecurringChild)
-                    <div
-                        class="p-4 rounded-2xl border border-violet-100 bg-violet-50/50 text-xs font-bold text-violet-800">
+                    <div>
 
                     </div>
                 @else
