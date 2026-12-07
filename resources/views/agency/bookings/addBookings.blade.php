@@ -65,10 +65,35 @@
                     </script>
                 @endif
 
+                @php
+                    $isScheduledTab = ($tab ?? 'regular') === 'scheduled';
+                    $bookingFilters = array_filter([
+                        'search' => request('search'),
+                        'selected_trip_id' => request('selected_trip_id'),
+                    ]);
+                @endphp
+
+                {{-- تبويبات: الرحلات العادية / الرحلات المجدولة --}}
+                <div class="flex items-center gap-2">
+                    <a href="{{ route('agency.addbookings', array_merge($bookingFilters, ['tab' => 'regular'])) }}"
+                        class="px-5 py-2.5 rounded-2xl text-xs font-black transition-all inline-flex items-center gap-2
+                        {{ !$isScheduledTab ? 'bg-slate-900 text-white shadow-md' : 'bg-white text-slate-500 border border-slate-100 hover:bg-slate-100' }}">
+                        🚍 الرحلات العادية
+                        <span class="px-2 py-0.5 rounded-full text-[10px] {{ !$isScheduledTab ? 'bg-white/20' : 'bg-slate-100' }}">{{ $regularCount ?? 0 }}</span>
+                    </a>
+                    <a href="{{ route('agency.addbookings', array_merge($bookingFilters, ['tab' => 'scheduled'])) }}"
+                        class="px-5 py-2.5 rounded-2xl text-xs font-black transition-all inline-flex items-center gap-2
+                        {{ $isScheduledTab ? 'bg-slate-900 text-white shadow-md' : 'bg-white text-slate-500 border border-slate-100 hover:bg-slate-100' }}">
+                        🗓️ الرحلات المجدولة
+                        <span class="px-2 py-0.5 rounded-full text-[10px] {{ $isScheduledTab ? 'bg-white/20' : 'bg-slate-100' }}">{{ $scheduledCount ?? 0 }}</span>
+                    </a>
+                </div>
+
                 {{-- شريط البحث والفلترة --}}
                 <div class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm">
-                    <form action="{{ route('agency.bookings.index') }}" method="GET"
+                    <form action="{{ route('agency.addbookings') }}" method="GET"
                         class="flex flex-col md:flex-row gap-3 items-end justify-between">
+                        <input type="hidden" name="tab" value="{{ $tab ?? 'regular' }}">
                         @if (request('selected_trip_id'))
                             <input type="hidden" name="selected_trip_id" value="{{ request('selected_trip_id') }}">
                         @endif
@@ -90,7 +115,7 @@
                                 بحث
                             </button>
                             @if (request('search'))
-                                <a href="{{ route('agency.trips.index', request()->only('selected_trip_id')) }}"
+                                <a href="{{ route('agency.addbookings', array_filter(['tab' => $tab ?? 'regular', 'selected_trip_id' => request('selected_trip_id')])) }}"
                                     class="px-4 py-2.5 bg-slate-100 text-slate-600 font-bold text-xs rounded-2xl hover:bg-slate-200 transition-all">
                                     إلغاء البحث ✖
                                 </a>
@@ -168,7 +193,14 @@
 
                             {{-- تفاصيل الرحلة المسار والاسم --}}
                             <div class="space-y-2">
-                                <h4 class="text-base font-black text-slate-800 leading-snug">{{ $t->title }}</h4>
+                                <h4 class="text-base font-black text-slate-800 leading-snug">
+                                    {{ !empty($t->is_scheduled) ? ($t->display_name ?: $t->title) : $t->title }}
+                                </h4>
+                                @if (!empty($t->is_scheduled))
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-black">
+                                        🔁 {{ $t->day_name }} {{ $t->date }}
+                                    </span>
+                                @endif
                                 <div
                                     class="flex items-center justify-between bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs text-slate-600 font-bold">
                                     <div class="flex items-center gap-1">
@@ -217,7 +249,7 @@
                             {{-- زر الإجراء المخصص للوكالة --}}
                             <div class="pt-2">
                                 @if ($t->transport_type == 'bus' || $t->transport_type == 'flight')
-                                    <a href="{{ route('agency.addbookings', array_merge(request()->query(), ['selected_trip_id' => $t->id])) }}"
+                                    <a href="{{ route('agency.addbookings', array_merge(request()->query(), ['tab' => $tab ?? 'regular', 'selected_trip_id' => $t->id])) }}"
                                         class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-black text-xs transition-all shadow-md shadow-blue-100 flex items-center justify-center gap-2 active:scale-95">
                                         <span>🎫</span> إدارة وحجز المسافرين
                                     </a>
@@ -229,7 +261,9 @@
                         <div
                             class="col-span-full bg-white rounded-3xl p-12 text-center text-slate-400 font-bold border border-slate-100">
                             <div class="text-4xl mb-3">📭</div>
-                            <p class="text-sm">لا توجد أي رحلات مسجلة مطابقة للبحث حالياً.</p>
+                            <p class="text-sm">
+                                {{ ($tab ?? 'regular') === 'scheduled' ? 'لا توجد رحلات مجدولة مطابقة للبحث حالياً.' : 'لا توجد أي رحلات مسجلة مطابقة للبحث حالياً.' }}
+                            </p>
                         </div>
                     @endforelse
                 </div>

@@ -16,6 +16,15 @@
         ];
         $defaultStatus = ['مرفوضة', 'bg-rose-50 border-rose-100 text-rose-600'];
         $isScheduledTab = ($tab ?? 'regular') === 'scheduled';
+
+        $employee = auth('employee')->user();
+        $employeePerms = $employee?->permissions ?? [];
+        if (is_string($employeePerms)) {
+            $employeePerms = json_decode($employeePerms, true) ?? [];
+        }
+        $canAddBooking = !auth('employee')->check()
+            || ($employee->role ?? null) === 'admin'
+            || in_array('bookings', (array) $employeePerms, true);
     @endphp
 
     {{-- الحاوية الرئيسية للتحكم بالصفحة والمودالات العامة --}}
@@ -215,6 +224,13 @@
 
                                     {{-- الإجراءات --}}
                                     <div class="flex items-center gap-1.5 shrink-0">
+                                        @if ($canAddBooking && !in_array($t->status, ['cancelled', 'draft', 'cancellation_requested'], true))
+                                            <a href="{{ route('agency.addbookings', ['tab' => 'scheduled', 'selected_trip_id' => $t->id]) }}"
+                                                title="إضافة حجز"
+                                                class="p-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl transition-all active:scale-95 text-xs font-black inline-flex items-center gap-1">
+                                                🎫 حجز
+                                            </a>
+                                        @endif
                                         <a href="{{ route('agency.trips.edit', $t->id) }}"
                                             class="p-2.5 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded-xl transition-all active:scale-95 text-xs font-black inline-flex items-center gap-1">
                                             ✏️ {{ $t->needs_resources ? 'تخصيص' : 'تعديل' }}
