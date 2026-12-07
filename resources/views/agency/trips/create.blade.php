@@ -829,8 +829,7 @@
                 @if ($isRecurringChild)
                     <div
                         class="p-4 rounded-2xl border border-violet-100 bg-violet-50/50 text-xs font-bold text-violet-800">
-                        🔁 هذه الرحلة مولّدة تلقائياً من رحلة مجدولة، لذلك لا يمكن تحويلها إلى رحلة مجدولة.
-                        لتغيير الجدولة عدّل الرحلة الأصلية.
+
                     </div>
                 @else
                     <section class="card sys-card border-violet-100 bg-gradient-to-br from-white to-violet-50/30">
@@ -916,148 +915,147 @@
                             </div>
                         </div>
                     </section>
-@endif
+                @endif
 
-                    {{-- ───── 3) الباص الثاني الاحتياطي (للرحلات البرية فقط) ───── --}}
-                    <section class="card sys-card border-sky-100 bg-gradient-to-br from-white to-sky-50/30" x-show="isBus"
-                        x-cloak>
-                        <div class="sys-head">
-                            <div class="flex items-center gap-3">
-                                <span class="card-icon bg-sky-100 text-sky-700">🚌</span>
-                                <div>
-                                    <label for="overflow_enabled"
-                                        class="text-sm font-black text-slate-800 block cursor-pointer select-none">
-                                        باص ثاني احتياطي (يُفتح تلقائياً عند اكتمال الباص الأول)
-                                    </label>
-                                    <span class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">
-                                        أول ما تمتلئ مقاعد هذي الرحلة، تظهر للعملاء رحلة ثانية بنفس البيانات والأسعار على
-                                        باص
-                                        آخر بمقاعده وكابتنه.
-                                    </span>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-3 shrink-0">
-                                <span class="sys-badge" :class="overflowOn && 'on'"
-                                    x-text="overflowOn ? 'مفعّل' : 'معطّل'">معطّل</span>
-                                <label class="switch acc-sky">
-                                    <input type="checkbox" name="overflow_enabled" id="overflow_enabled" value="1"
-                                        x-model="overflowEnabled"
-                                        :disabled="!isBus || recurringOn || {{ $overflowActive ? 'true' : 'false' }}"
-                                        class="sr-only">
-                                    <span class="switch-track"></span>
+                {{-- ───── 3) الباص الثاني الاحتياطي (للرحلات البرية فقط) ───── --}}
+                <section class="card sys-card border-sky-100 bg-gradient-to-br from-white to-sky-50/30" x-show="isBus"
+                    x-cloak>
+                    <div class="sys-head">
+                        <div class="flex items-center gap-3">
+                            <span class="card-icon bg-sky-100 text-sky-700">🚌</span>
+                            <div>
+                                <label for="overflow_enabled"
+                                    class="text-sm font-black text-slate-800 block cursor-pointer select-none">
+                                    باص ثاني احتياطي (يُفتح تلقائياً عند اكتمال الباص الأول)
                                 </label>
+                                <span class="text-[11px] text-slate-400 block font-medium mt-0.5 leading-relaxed">
+                                    أول ما تمتلئ مقاعد هذي الرحلة، تظهر للعملاء رحلة ثانية بنفس البيانات والأسعار على
+                                    باص
+                                    آخر بمقاعده وكابتنه.
+                                </span>
                             </div>
                         </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="sys-badge" :class="overflowOn && 'on'"
+                                x-text="overflowOn ? 'مفعّل' : 'معطّل'">معطّل</span>
+                            <label class="switch acc-sky">
+                                <input type="checkbox" name="overflow_enabled" id="overflow_enabled" value="1"
+                                    x-model="overflowEnabled"
+                                    :disabled="!isBus || recurringOn || {{ $overflowActive ? 'true' : 'false' }}"
+                                    class="sr-only">
+                                <span class="switch-track"></span>
+                            </label>
+                        </div>
+                    </div>
 
-                        @if ($overflowTrip)
-                            <div
-                                class="mt-5 p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 {{ $overflowActive ? 'bg-emerald-50 border-emerald-100' : 'bg-amber-50 border-amber-100' }}">
-                                <div
-                                    class="text-xs font-bold {{ $overflowActive ? 'text-emerald-800' : 'text-amber-800' }}">
-                                    @if ($overflowActive)
-                                        ✅ الباص الثاني مفعّل (رحلة #{{ $overflowTrip->id }}) وظاهر للعملاء.
-                                        @if ($overflowHasBookings)
-                                            <span class="block font-semibold mt-1">عليه حجوزات، فما يمكن إغلاقه. عدّله من
-                                                قائمة الرحلات.</span>
-                                        @endif
-                                    @else
-                                        ⏳ الباص الثاني جاهز كاحتياطي (رحلة #{{ $overflowTrip->id }}) وغير ظاهر للعملاء.
-                                        <span class="block font-semibold mt-1">يتفعّل تلقائياً عند اكتمال الباص الأول، أو
-                                            تفتحه الحين بنفسك.</span>
-                                    @endif
-                                </div>
-
+                    @if ($overflowTrip)
+                        <div
+                            class="mt-5 p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 {{ $overflowActive ? 'bg-emerald-50 border-emerald-100' : 'bg-amber-50 border-amber-100' }}">
+                            <div class="text-xs font-bold {{ $overflowActive ? 'text-emerald-800' : 'text-amber-800' }}">
                                 @if ($overflowActive)
-                                    @unless ($overflowHasBookings)
-                                        <button type="submit" form="overflow-close-form"
-                                            onclick="return confirm('إغلاق الباص الثاني وإرجاعه لوضع احتياطي؟')"
-                                            class="btn !py-2 !px-4 !text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shrink-0">
-                                            إغلاق الباص الثاني
-                                        </button>
-                                    @endunless
+                                    ✅ الباص الثاني مفعّل (رحلة #{{ $overflowTrip->id }}) وظاهر للعملاء.
+                                    @if ($overflowHasBookings)
+                                        <span class="block font-semibold mt-1">عليه حجوزات، فما يمكن إغلاقه. عدّله من
+                                            قائمة الرحلات.</span>
+                                    @endif
                                 @else
-                                    <button type="submit" form="overflow-open-form"
-                                        onclick="return confirm('فتح الباص الثاني الآن وإظهاره للعملاء؟ تأكد أنك حفظت تعديلات الرحلة أولاً.')"
-                                        class="btn !py-2 !px-4 !text-xs bg-sky-600 hover:bg-sky-700 text-white shrink-0">
-                                        🚌 فتح الباص الثاني الآن
-                                    </button>
+                                    ⏳ الباص الثاني جاهز كاحتياطي (رحلة #{{ $overflowTrip->id }}) وغير ظاهر للعملاء.
+                                    <span class="block font-semibold mt-1">يتفعّل تلقائياً عند اكتمال الباص الأول، أو
+                                        تفتحه الحين بنفسك.</span>
                                 @endif
                             </div>
-                        @elseif (!empty($trip->id))
-                            <p class="mt-4 text-[11px] font-bold text-slate-400">
-                                احفظ الرحلة أولاً ليتم تجهيز الباص الثاني، وبعدها يظهر هنا زر الفتح اليدوي.
-                            </p>
-                        @endif
 
-                        <div class="reveal" :class="{ open: overflowOn }">
-                            <div class="reveal-inner" :inert="!overflowOn">
-                                <div class="mt-6 pt-6 border-t border-sky-100/80 grid grid-cols-1 md:grid-cols-3 gap-5">
+                            @if ($overflowActive)
+                                @unless ($overflowHasBookings)
+                                    <button type="submit" form="overflow-close-form"
+                                        onclick="return confirm('إغلاق الباص الثاني وإرجاعه لوضع احتياطي؟')"
+                                        class="btn !py-2 !px-4 !text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shrink-0">
+                                        إغلاق الباص الثاني
+                                    </button>
+                                @endunless
+                            @else
+                                <button type="submit" form="overflow-open-form"
+                                    onclick="return confirm('فتح الباص الثاني الآن وإظهاره للعملاء؟ تأكد أنك حفظت تعديلات الرحلة أولاً.')"
+                                    class="btn !py-2 !px-4 !text-xs bg-sky-600 hover:bg-sky-700 text-white shrink-0">
+                                    🚌 فتح الباص الثاني الآن
+                                </button>
+                            @endif
+                        </div>
+                    @elseif (!empty($trip->id))
+                        <p class="mt-4 text-[11px] font-bold text-slate-400">
+                            احفظ الرحلة أولاً ليتم تجهيز الباص الثاني، وبعدها يظهر هنا زر الفتح اليدوي.
+                        </p>
+                    @endif
 
-                                    <div>
-                                        <label class="field-label">نوع الباص الثاني وعدد مقاعده <span
-                                                class="text-red-500">*</span></label>
-                                        <select name="overflow_total_seats" :required="overflowOn"
-                                            :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
-                                            @change="overflowSeats = $event.target.value"
-                                            class="field-input @error('overflow_total_seats') is-invalid @enderror">
-                                            <option value="" disabled :selected="!overflowSeats">اختر النوع وعدد
-                                                المقاعد...
-                                            </option>
-                                            <template x-for="o in seatOptions" :key="'ov' + o.value">
-                                                <option :value="o.value" x-text="o.text"
-                                                    :selected="o.value == overflowSeats"></option>
-                                            </template>
-                                        </select>
-                                        @error('overflow_total_seats')
-                                            <p class="field-error">{{ $message }}</p>
-                                        @enderror
-                                    </div>
+                    <div class="reveal" :class="{ open: overflowOn }">
+                        <div class="reveal-inner" :inert="!overflowOn">
+                            <div class="mt-6 pt-6 border-t border-sky-100/80 grid grid-cols-1 md:grid-cols-3 gap-5">
 
-                                    <div>
-                                        <label class="field-label">الباص الثاني من الأسطول</label>
-                                        <select name="overflow_vehicle_id"
-                                            :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
-                                            class="field-input @error('overflow_vehicle_id') is-invalid @enderror">
-                                            <option value="">يحدد لاحقاً</option>
-                                            @foreach ($vehicles as $vehicle)
-                                                <option value="{{ $vehicle->id }}"
-                                                    {{ old('overflow_vehicle_id', $overflowTrip->vehicle_id ?? null) == $vehicle->id ? 'selected' : '' }}>
-                                                    {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة
-                                                    {{ $vehicle->total_seats }} مقعد
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                        @error('overflow_vehicle_id')
-                                            <p class="field-error">{{ $message }}</p>
-                                        @enderror
-                                    </div>
-
-                                    <div>
-                                        <label class="field-label">كابتن الباص الثاني</label>
-                                        <select name="overflow_driver_id"
-                                            :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
-                                            class="field-input @error('overflow_driver_id') is-invalid @enderror">
-                                            <option value="">يحدد لاحقاً</option>
-                                            @foreach ($drivers as $driver)
-                                                <option value="{{ $driver->id }}"
-                                                    {{ old('overflow_driver_id', $overflowTrip->driver_id ?? null) == $driver->id ? 'selected' : '' }}>
-                                                    {{ $driver->name }} - ({{ $driver->phone }})
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                        @error('overflow_driver_id')
-                                            <p class="field-error">{{ $message }}</p>
-                                        @enderror
-                                    </div>
+                                <div>
+                                    <label class="field-label">نوع الباص الثاني وعدد مقاعده <span
+                                            class="text-red-500">*</span></label>
+                                    <select name="overflow_total_seats" :required="overflowOn"
+                                        :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
+                                        @change="overflowSeats = $event.target.value"
+                                        class="field-input @error('overflow_total_seats') is-invalid @enderror">
+                                        <option value="" disabled :selected="!overflowSeats">اختر النوع وعدد
+                                            المقاعد...
+                                        </option>
+                                        <template x-for="o in seatOptions" :key="'ov' + o.value">
+                                            <option :value="o.value" x-text="o.text"
+                                                :selected="o.value == overflowSeats"></option>
+                                        </template>
+                                    </select>
+                                    @error('overflow_total_seats')
+                                        <p class="field-error">{{ $message }}</p>
+                                    @enderror
                                 </div>
 
-                                <p class="mt-4 text-[11px] text-slate-400 font-medium leading-relaxed">
-                                    ℹ️ الباص الثاني يظهر عندك كمسودة "احتياطية" لين يتفعّل. غرف الفندق للباص الثاني تبدأ
-                                    بعدد صفر (حتى ما تنباع نفس الغرف مرتين)، وتقدر تعدّلها بعد تفعيله.
-                                </p>
+                                <div>
+                                    <label class="field-label">الباص الثاني من الأسطول</label>
+                                    <select name="overflow_vehicle_id"
+                                        :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
+                                        class="field-input @error('overflow_vehicle_id') is-invalid @enderror">
+                                        <option value="">يحدد لاحقاً</option>
+                                        @foreach ($vehicles as $vehicle)
+                                            <option value="{{ $vehicle->id }}"
+                                                {{ old('overflow_vehicle_id', $overflowTrip->vehicle_id ?? null) == $vehicle->id ? 'selected' : '' }}>
+                                                {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة
+                                                {{ $vehicle->total_seats }} مقعد
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('overflow_vehicle_id')
+                                        <p class="field-error">{{ $message }}</p>
+                                    @enderror
+                                </div>
+
+                                <div>
+                                    <label class="field-label">كابتن الباص الثاني</label>
+                                    <select name="overflow_driver_id"
+                                        :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
+                                        class="field-input @error('overflow_driver_id') is-invalid @enderror">
+                                        <option value="">يحدد لاحقاً</option>
+                                        @foreach ($drivers as $driver)
+                                            <option value="{{ $driver->id }}"
+                                                {{ old('overflow_driver_id', $overflowTrip->driver_id ?? null) == $driver->id ? 'selected' : '' }}>
+                                                {{ $driver->name }} - ({{ $driver->phone }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('overflow_driver_id')
+                                        <p class="field-error">{{ $message }}</p>
+                                    @enderror
+                                </div>
                             </div>
+
+                            <p class="mt-4 text-[11px] text-slate-400 font-medium leading-relaxed">
+                                ℹ️ الباص الثاني يظهر عندك كمسودة "احتياطية" لين يتفعّل. غرف الفندق للباص الثاني تبدأ
+                                بعدد صفر (حتى ما تنباع نفس الغرف مرتين)، وتقدر تعدّلها بعد تفعيله.
+                            </p>
                         </div>
-                    </section>
+                    </div>
+                </section>
             </div>
 
 
