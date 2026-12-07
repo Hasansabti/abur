@@ -34,6 +34,13 @@ class Agency extends Authenticatable
         'max_booking_commission',
         'whatsapp_monthly_limit',
         'whatsapp_extra_rate',
+
+        'cr_document_path',
+        'license_number',
+        'license_expiry_date',
+        'license_document_path',
+
+        'pending_license_number', 'pending_license_expiry_date', 'pending_license_document_path', 'license_status'
     ];
 
     protected $hidden = [
@@ -267,6 +274,4 @@ class Agency extends Authenticatable
             'services'      => round($this->ratings->avg('services_rating'), 1),
         ];
     }
-
-    
 }

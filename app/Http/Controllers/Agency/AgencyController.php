@@ -331,7 +331,15 @@ private function eligibleSeats(Trip $trip)
             'commercial_id'  => ['required', 'string', 'max:50'],
             'cr_expiry_date' => ['required', 'date', 'after:today'],
             'status'         => ['nullable', 'string', 'max:50'],
+                'cr_document'          => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+    'license_number'       => ['required', 'string', 'max:50'],
+    'license_expiry_date'  => ['required', 'date', 'after:today'],
+    'license_document'     => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ]);
+
+        $crDocPath      = $request->file('cr_document')->store('agency_documents/cr', 'public');
+$licenseDocPath = $request->file('license_document')->store('agency_documents/license', 'public');
+
 
         $iconAPath = null;
         if ($request->hasFile('iconA')) {
@@ -349,6 +357,11 @@ private function eligibleSeats(Trip $trip)
             'commercial_id'  => $request->commercial_id,
             'cr_expiry_date' => $request->cr_expiry_date,
             'status'         => 'pending',
+                'cr_document_path'      => $crDocPath,
+    'license_number'        => $request->license_number,
+    'license_expiry_date'   => $request->license_expiry_date,
+    'license_document_path' => $licenseDocPath,
+    'status'                => 'pending',
         ]);
 
         auth()->guard('agency')->login($agency);

@@ -231,6 +231,36 @@
                                 class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">👁️</button>
                         </div>
                     </div>
+                    <!-- صورة السجل التجاري -->
+<div class="md:col-span-2">
+    <label class="block text-sm font-bold text-slate-700 mb-1.5">صورة السجل التجاري <span class="text-rose-500">*</span></label>
+    <input type="file" name="cr_document" accept=".jpg,.jpeg,.png,.pdf" required
+        class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl px-4 py-3 text-sm text-slate-900 file:ml-3 file:rounded-xl file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-indigo-600 focus:bg-white focus:border-indigo-500 outline-none transition-all duration-200">
+    <p class="text-xs text-slate-400 mt-1">JPG / PNG / PDF - حتى 5 ميجا</p>
+</div>
+
+<!-- رقم ترخيص المزاولة -->
+<div class="md:col-span-1">
+    <label class="block text-sm font-bold text-slate-700 mb-1.5">رقم ترخيص المزاولة</label>
+    <input type="text" name="license_number" value="{{ old('license_number') }}" required
+        placeholder="رقم الترخيص" inputmode="numeric"
+        oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+        class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-500 outline-none transition-all duration-200">
+</div>
+
+<!-- تاريخ انتهاء الترخيص -->
+<div class="md:col-span-1">
+    <label class="block text-sm font-bold text-slate-700 mb-1.5">تاريخ انتهاء الترخيص</label>
+    <input type="date" name="license_expiry_date" value="{{ old('license_expiry_date') }}" required
+        class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl px-4 py-3 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none transition-all duration-200 text-right">
+</div>
+
+<!-- صورة الترخيص -->
+<div class="md:col-span-2">
+    <label class="block text-sm font-bold text-slate-700 mb-1.5">صورة ترخيص المزاولة <span class="text-rose-500">*</span></label>
+    <input type="file" name="license_document" accept=".jpg,.jpeg,.png,.pdf" required
+        class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl px-4 py-3 text-sm text-slate-900 file:ml-3 file:rounded-xl file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-indigo-600 focus:bg-white focus:border-indigo-500 outline-none transition-all duration-200">
+</div>
 
                     <button type="submit"
                         class="md:col-span-2 py-4 bg-indigo-600 text-white rounded-2xl font-bold text-base hover:bg-indigo-700 transition-all duration-200 mt-2 shadow-lg shadow-indigo-500/30">
