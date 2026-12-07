@@ -320,14 +320,6 @@ class AgencyTripController extends Controller
         return view('agency.trips.create', compact('drivers', 'vehicles', 'trip', 'bankAccounts'));
     }
 
-   <?php
-
-// الدوال المعدّلة: store + updateTrip + 3 دوال مساعدة خاصة (private)
-// تأكد أن الـ imports التالية موجودة أعلى الكلاس كما في ملفك الأصلي:
-// use Illuminate\Http\Request;
-// use Illuminate\Validation\Rule;
-// use Illuminate\Support\Facades\Storage;
-// use App\Models\{Agency, Trip, BookingSeat, AuditLog};
 
     // ------------------------------------------------------------------
     // معالجة إنشاء الرحلة
