@@ -52,7 +52,7 @@ private function busyWindow(Carbon $dep, ?Carbon $return, ?int $days): array
 }
 
 /** هل المورد (سائق أو مركبة) مشغول برحلة ثانية تتقاطع مع هذه النافذة؟ */
-private function isBusy(string $column, $resourceId, Carbon $start, Carbon $end, int $agencyId): bool
+private function isBusy(string $column, $resourceId, Carbon $start, Carbon $end, int $agencyId, ?int $exceptTripId = null): bool
 {
     if (!$resourceId) {
         return false;
@@ -60,6 +60,7 @@ private function isBusy(string $column, $resourceId, Carbon $start, Carbon $end,
 
     return Trip::where('agency_id', $agencyId)
         ->where($column, $resourceId)
+        ->when($exceptTripId, fn ($q) => $q->where('id', '!=', $exceptTripId))
         ->where('is_template', false)
         ->whereNotIn('status', ['cancelled', 'rejected', 'draft'])
         ->where('departure_at', '<', $end)
@@ -68,6 +69,23 @@ private function isBusy(string $column, $resourceId, Carbon $start, Carbon $end,
             [$start]
         )
         ->exists();
+}
+
+/**
+ * هل السائق أو المركبة المعيّنان على هذه الرحلة مشغولان برحلة أخرى تتقاطع مع موعدها؟
+ * يستثني الرحلة نفسها حتى لا تتعارض مع تعيينها الحالي.
+ */
+public function conflictsWith(Trip $trip, string $column): bool
+{
+    if (!in_array($column, ['driver_id', 'driver2_id', 'driver_2_id', 'vehicle_id'], true)) {
+        throw new \InvalidArgumentException('عمود غير مدعوم لفحص التعارض.');
+    }
+
+    $dep = Carbon::parse($trip->departure_at);
+    $ret = $trip->return_at ? Carbon::parse($trip->return_at) : null;
+    [$start, $end] = $this->busyWindow($dep, $ret, (int) $trip->duration_days);
+
+    return $this->isBusy($column, $trip->{$column}, $start, $end, (int) $trip->agency_id, $trip->id);
 }
 
     private function dates(Trip $t, Carbon $anchor, Carbon $until): Generator
