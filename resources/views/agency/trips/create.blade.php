@@ -314,6 +314,9 @@
             'isRecurring' => $bool('is_recurring', $trip->is_recurring ?? false),
             'recurrenceType' => old('recurrence_type', $trip->recurrence_type ?: 'weekly'),
             'recurrenceDays' => array_map('intval', (array) old('recurrence_days', $trip->recurrence_days ?? [])),
+
+            'isEdit' => isset($trip->id),
+            'dirty'  => false,
         ];
     @endphp
 
@@ -358,6 +361,7 @@
         <form method="POST" enctype="multipart/form-data" novalidate class="flex flex-col gap-6"
             action="{{ isset($trip->id) ? route('agency.trips.update', $trip->id) : route('agency.trips.store') }}"
             x-data="tripForm(@js($formState))" @submit="onSubmit($event)" @keydown.enter="blockEnter($event)"
+            @input="dirty = true" @change="dirty = true"
             @pageshow.window="submitting = false">
 
             <div hidden>
@@ -680,10 +684,11 @@
             <div class="step-panel flex flex-col gap-4" data-step="3" x-show="step === 3" x-cloak>
 
                 {{-- تنبيه التعارض بين الباص الثاني والجدولة --}}
-                <p x-show="overflowOn" x-cloak x-transition
-                    class="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-4 py-2.5">
-                    ℹ️ الجدولة التلقائية غير متاحة أثناء تفعيل الباص الثاني الاحتياطي.
-                </p>
+                <p x-show="overflowOn || recurringOn" x-cloak x-transition
+    class="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-4 py-2.5">
+    <span x-show="overflowOn">ℹ️ الجدولة التلقائية غير متاحة أثناء تفعيل الباص الثاني الاحتياطي.</span>
+    <span x-show="recurringOn">ℹ️ الباص الثاني غير متاح للرحلة المجدولة. وتقدر تفعّله لاحقاً على أي رحلة مولّدة بشكل فردي.</span>
+</p>
 
                 {{-- ───── 1) رحلة مشروطة ───── --}}
                 <section class="card sys-card border-amber-100 bg-gradient-to-br from-white to-amber-50/30">
@@ -742,8 +747,7 @@
                 </section>
 
                 {{-- ───── 2) رحلة مجدولة (تتكرر) ───── --}}
-                <section class="card sys-card border-violet-100 bg-gradient-to-br from-white to-violet-50/30"
-                    x-show="!overflowOn" x-cloak>
+                <section class="card sys-card border-violet-100 bg-gradient-to-br from-white to-violet-50/30">
                     <div class="sys-head">
                         <div class="flex items-center gap-3">
                             <span class="card-icon bg-violet-100 text-violet-700">🔁</span>
@@ -849,7 +853,7 @@
                             <label class="switch acc-sky">
                                 <input type="checkbox" name="overflow_enabled" id="overflow_enabled" value="1"
                                     x-model="overflowEnabled"
-                                    :disabled="!isBus || {{ $overflowActive ? 'true' : 'false' }}" class="sr-only">
+                                    :disabled="!isBus || recurringOn || {{ $overflowActive ? 'true' : 'false' }}" class="sr-only">
                                 <span class="switch-track"></span>
                             </label>
                         </div>
@@ -1003,7 +1007,7 @@
                                     class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-[11px] font-black bg-blue-50 border border-blue-100 text-blue-700 shadow-sm">
                                     <input type="hidden" name="features[]" :value="feature">
                                     <span x-text="feature"></span>
-                                    <button type="button" @click="items.splice(i, 1)"
+                                    <button type="button" @click="items.splice(i, 1); $dispatch('input')"
                                         class="text-blue-400 hover:text-blue-600 transition-colors">✕</button>
                                 </div>
                             </template>
@@ -1213,7 +1217,7 @@
                                                 <div class="flex items-center gap-1">
                                                     @foreach ([['breakfast', '🍳 فطور', 'emerald'], ['lunch', '🍽️ غداء', 'amber'], ['dinner', '🌙 عشاء', 'indigo']] as [$m, $ml, $mc])
                                                         <button type="button"
-                                                            @click="pkg.meals.{{ $m }} = !pkg.meals.{{ $m }}"
+                                                            @click="pkg.meals.{{ $m }} = !pkg.meals.{{ $m }}; $dispatch('input')"
                                                             :class="pkg.meals.{{ $m }} ?
                                                                 'bg-{{ $mc }}-50 border-{{ $mc }}-200 text-{{ $mc }}-700' :
                                                                 'bg-slate-50 border-slate-100 text-slate-400'"
@@ -1436,7 +1440,7 @@
                     </button>
 
                     {{-- الحفظ والنشر (الخطوة الأخيرة فقط) --}}
-                    <div x-show="isLast" x-cloak class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                    <div x-show="isLast || (isEdit && dirty)" x-cloak class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                         <button type="submit" name="action" value="draft"
                             :class="submitting && 'opacity-60 pointer-events-none'"
                             class="btn w-full sm:w-auto justify-center bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-sm">
@@ -2134,10 +2138,11 @@
                     if (this.open) this.$nextTick(() => this.$refs.q?.focus());
                 },
                 pick(city) {
-                    this.selected = city;
-                    this.open = false;
-                    this.search = '';
-                },
+    this.selected = city;
+    this.open = false;
+    this.search = '';
+    this.$dispatch('input');
+},
             }));
 
             // ───────────── صورة الغلاف ─────────────
@@ -2157,10 +2162,11 @@
                 items,
                 draft: '',
                 add() {
-                    const v = this.draft.trim();
-                    if (v && !this.items.includes(v)) this.items.push(v);
-                    this.draft = '';
-                },
+    const v = this.draft.trim();
+    if (v && !this.items.includes(v)) this.items.push(v);
+    this.draft = '';
+    this.$dispatch('input');
+},
             }));
 
             // ───────────── الخدمات الإضافية ─────────────
@@ -2192,14 +2198,16 @@
                         description: this.draft.description.trim(),
                     });
                     this.draft = {
-                        name: '',
-                        price: '',
-                        description: ''
-                    };
-                },
-                remove(i) {
-                    this.services.splice(i, 1);
-                },
+    name: '',
+    price: '',
+    description: ''
+};
+this.$dispatch('input');
+},
+remove(i) {
+    this.services.splice(i, 1);
+    this.$dispatch('input');
+},
             }));
 
             // ───────────── باقات وجبات كل نوع غرفة ─────────────
@@ -2218,11 +2226,13 @@
                 return {
                     packages: (items || []).map(make),
                     add() {
-                        this.packages.push(make());
-                    },
-                    remove(i) {
-                        this.packages.splice(i, 1);
-                    },
+    this.packages.push(make());
+    this.$dispatch('input');
+},
+remove(i) {
+    this.packages.splice(i, 1);
+    this.$dispatch('input');
+},
                     // اسم الحقل: room_options[type][packages][i][a][b]
                     n(i, ...parts) {
                         return `room_options[${type}][packages][${i}]` + parts.map(p => `[${p}]`).join('');
@@ -2241,13 +2251,14 @@
                     preview: r.qr_url ?? '',
                 });
                 return {
-                    rows: items.map(make),
                     add() {
-                        this.rows.push(make());
-                    },
-                    remove(i) {
-                        if (this.rows.length > 1) this.rows.splice(i, 1);
-                    },
+    this.rows.push(make());
+    this.$dispatch('input');
+},
+remove(i) {
+    if (this.rows.length > 1) this.rows.splice(i, 1);
+    this.$dispatch('input');
+},
                     pick(row, e) {
                         const file = e.target.files?.[0];
                         if (file) row.preview = URL.createObjectURL(file);

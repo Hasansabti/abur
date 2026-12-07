@@ -431,8 +431,11 @@ class AgencyTripController extends Controller
             'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ]);
 
-        $data['overflow_enabled'] = $request->boolean('overflow_enabled') && ($data['transport_type'] ?? '') === 'bus';
-        unset($data['overflow_total_seats'], $data['overflow_vehicle_id'], $data['overflow_driver_id']);
+        if ($request->boolean('is_recurring') && $data['overflow_enabled']) {
+            return redirect()->back()->withInput()->withErrors([
+                'is_recurring' => 'لا يمكن الجمع بين الرحلة المجدولة والباص الثاني الاحتياطي. اختر أحدهما.',
+            ]);
+        }
 
         // تحديد حالة الرحلة بناءً على الزر
         $data['status'] = $isDraft ? 'draft' : 'pending';
@@ -462,7 +465,7 @@ class AgencyTripController extends Controller
             $data['min_seats_required'] = null;
             $data['threshold_deadline_at'] = null;
         }
-        $data['is_recurring'] = $request->boolean('is_recurring') && !$data['overflow_enabled'];
+        $data['is_recurring'] = $request->boolean('is_recurring');
 
         if (!$data['is_recurring']) {
             $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
@@ -758,9 +761,11 @@ class AgencyTripController extends Controller
         // إذا الباص الثاني تفعّل فعلاً وصار له حجوزات، نبقي الخيار مفعّلاً ولا نلمسه
         $hasActiveOverflow = Trip::where('parent_trip_id', $trip->id)->where('is_overflow_standby', false)->exists();
 
-        $data['overflow_enabled'] = $hasActiveOverflow
-            ? true
-            : ($request->boolean('overflow_enabled') && ($data['transport_type'] ?? $trip->transport_type) === 'bus');
+        if ($request->boolean('is_recurring') && $data['overflow_enabled']) {
+            return redirect()->back()->withInput()->withErrors([
+                'is_recurring' => 'لا يمكن الجمع بين الرحلة المجدولة والباص الثاني الاحتياطي. اختر أحدهما.',
+            ]);
+        }
 
         if (!$isDraft) {
             $subError = app(\App\Services\SubscriptionService::class)->publishError(
@@ -796,7 +801,7 @@ class AgencyTripController extends Controller
             $data['threshold_deadline_at'] = null;
         }
 
-        $data['is_recurring'] = $request->boolean('is_recurring') && !$data['overflow_enabled'];
+        $data['is_recurring'] = $request->boolean('is_recurring');
 
         if (!$data['is_recurring']) {
             $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
