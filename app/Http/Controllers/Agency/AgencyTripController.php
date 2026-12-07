@@ -1695,24 +1695,7 @@ class AgencyTripController extends Controller
             return redirect()->back()->with('error', 'حدث خطأ أثناء الحفظ: ' . $e->getMessage());
         }
     }
-    public function conflictsWith(Trip $trip, string $column): bool
-    {
-        $dep = Carbon::parse($trip->departure_at);
-        $ret = $trip->return_at ? Carbon::parse($trip->return_at) : null;
-        [$start, $end] = $this->busyWindow($dep, $ret, (int) $trip->duration_days);
 
-        return Trip::where('agency_id', $trip->agency_id)
-            ->where($column, $trip->{$column})
-            ->where('id', '!=', $trip->id)
-            ->where('is_template', false)
-            ->whereNotIn('status', ['cancelled', 'rejected', 'draft'])
-            ->where('departure_at', '<', $end)
-            ->whereRaw(
-                'COALESCE(return_at, DATE_ADD(departure_at, INTERVAL GREATEST(COALESCE(duration_days, 1) - 1, 0) DAY), DATE_ADD(departure_at, INTERVAL 12 HOUR)) > ?',
-                [$start]
-            )
-            ->exists();
-    }
     /**
      * إزالة كادر مساعد محدد من الرحلة
      */
