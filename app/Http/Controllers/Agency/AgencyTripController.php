@@ -66,218 +66,235 @@ class AgencyTripController extends Controller
         return 'نظام الوكالة الآلي';
     }
     //عرض الرحلات
-    public function indexTrip(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
-        $search = $request->query('search');
+    <?php
 
-        // بناء استعلام الرحلات
-        $query = Trip::where('agency_id', $agencyId)
-            ->where('is_template', false)
-            ->where('is_overflow_standby', false)
-            ->with('overflowTrip')
-            ->withCount(['bookingSeats' => function ($query) {
-                $query->where('room_type', '!=', 'blocked')
-                    ->where('passenger_name', 'not like', '%مغلق%')
-                    ->where('passenger_name', 'not like', '%حظر%')
-                    ->where('passenger_name', 'not like', '%إغلاق%')
-                    ->where('seat_number', 'not like', 'H%');
-            }]);
+public function indexTrip(Request $request)
+{
+    $agencyId = $this->getAgencyId();
+    $search   = $request->query('search');
+    $tab      = $request->query('tab', 'regular'); // regular | scheduled
 
-        // إضافة فلتر البحث (حسب اسم الرحلة أو المعرف ID)
-        if (!empty($search)) {
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('id', 'like', "%{$search}%");
-            });
-        }
+    // الاستعلام الأساسي المشترك
+    $baseQuery = Trip::where('agency_id', $agencyId)
+        ->where('is_template', false)
+        ->where('is_overflow_standby', false);
 
-        // جلب النتائج مع الباجينيشن (10 رحلات لكل صفحة) والاحتفاظ بـ Query String
-        $trips = $query->latest()->paginate(10)->withQueryString();
+    // عدادات التبويبات (ما تتأثر بالبحث)
+    $regularCount   = (clone $baseQuery)->whereNull('recurrence_parent_id')->count();
+    $scheduledCount = (clone $baseQuery)->whereNotNull('recurrence_parent_id')->count();
 
-        // تحويل وتنسيق عناصر الصفحة الحالية بدون كسر كائن الـ Paginator
-        $trips->through(function ($trip) {
-            $bookedCount = $trip->booking_seats_count ?? 0;
-            $availableSeats = $trip->total_seats - $bookedCount;
+    // استعلام القائمة
+    $query = (clone $baseQuery)
+        ->with('overflowTrip')
+        ->withCount(['bookingSeats' => function ($q) {
+            $q->where('room_type', '!=', 'blocked')
+                ->where('passenger_name', 'not like', '%مغلق%')
+                ->where('passenger_name', 'not like', '%حظر%')
+                ->where('passenger_name', 'not like', '%إغلاق%')
+                ->where('seat_number', 'not like', 'H%');
+        }]);
 
-            return (object)[
-                'id'                   => $trip->id,
-                'agency_id'            => $trip->agency_id,
-                'title'                => $trip->title,
-                'date'                 => Carbon::parse($trip->departure_at)->format('Y-m-d'),
-                'departure_at'         => Carbon::parse($trip->departure_at)->format('h:i A'),
-                'days'                 => $trip->duration_days ?? 1,
-                'price'                => $trip->price,
-                'booked_count'         => $bookedCount,
-                'available_seats'      => $availableSeats < 0 ? 0 : $availableSeats,
-                'total_seats'          => $trip->total_seats,
-                'status'               => $trip->status,
-                'transport_type'       => $trip->transport_type,
-                'allows_shared_rooms'  => $trip->allows_shared_rooms,
-                'allow_to_add_seat'    => $trip->allow_to_add_seat,
-                'is_private'           => $trip->is_private,
-                'is_security_approved' => $trip->is_security_approved,
-                'auto_split'           => $trip->auto_split,
-                'room_options'         => is_array($trip->room_options) ? $trip->room_options : (json_decode($trip->room_options, true) ?: []),
-
-                'needs_resources'   => $trip->recurrence_parent_id && (!$trip->vehicle_id || !$trip->driver_id),
-                'recurrence_parent_id' => $trip->recurrence_parent_id,
-
-                'overflow_enabled' => $trip->overflow_enabled,
-                'parent_trip_id'   => $trip->parent_trip_id,
-                'overflowTrip'     => $trip->overflowTrip,
-            ];
-        });
-
-        $trip = null;
-        $booked_seats_details = [];
-        $booked_seats = [];
-        $mealOptions = [];
-        $roomOptions = [];
-        $features = [];
-        $mealPrices = [];
-        $halfSeats = 0;
-        $layoutConfig = [];
-
-        if ($request->has('selected_trip_id')) {
-            $selectedId = $request->query('selected_trip_id');
-            $trip = Trip::with('agency')->where('agency_id', $agencyId)->find($selectedId);
-
-            if ($trip) {
-                $bookedSeatsData = BookingSeat::with('booking')->where('trip_id', $selectedId)->get();
-                $booked_seats = $bookedSeatsData->pluck('seat_number')->toArray();
-                $nationalIds = $bookedSeatsData->pluck('passenger_national_id')->filter()->unique()->toArray();
-
-                $usersMap = User::whereIn('national_id', $nationalIds)->get()->keyBy('national_id');
-
-                $totalSeats = $trip->total_seats ?? 50;
-                $isFlight = $trip->transport_type === 'flight';
-
-                if ($isFlight) {
-                    $halfSeats = ceil($totalSeats / 2);
-                    $layoutConfig = [];
-                    $seatsRemaining = $totalSeats;
-                    while ($seatsRemaining > 0) {
-                        if ($seatsRemaining >= 6) {
-                            $layoutConfig[] = 'SSS.SSS';
-                            $seatsRemaining -= 6;
-                        } else {
-                            $rowStr = '';
-                            for ($i = 0; $i < $seatsRemaining; $i++) {
-                                if ($i == 3) $rowStr .= '.';
-                                $rowStr .= 'S';
-                            }
-                            $layoutConfig[] = $rowStr;
-                            $seatsRemaining = 0;
-                        }
-                    }
-                } else {
-                    $halfSeats = ceil($totalSeats / 2);
-                    $layoutConfig = [
-                        '...SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS...',
-                        'SS...',
-                        'SS...',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SSSSS'
-                    ];
-                }
-
-                $femaleCount = 0;
-                $maleCount = 0;
-
-                foreach ($bookedSeatsData as $seat) {
-                    $associatedUser = $usersMap->get($seat->passenger_national_id);
-                    $gender = ($associatedUser && $associatedUser->gender) ? $associatedUser->gender : ($seat->gender ?: 'male');
-
-                    if ($gender === 'female') {
-                        $femaleCount++;
-                    } else {
-                        $maleCount++;
-                    }
-
-                    $seatMealOptions = is_array($seat->meal_options)
-                        ? $seat->meal_options
-                        : (json_decode($seat->meal_options, true) ?: []);
-
-                    $packageName = $seatMealOptions['package_name'] ?? 'الباقة الأساسية';
-
-                    $seatMeals = [];
-                    if ($seat->with_breakfast == 1) $seatMeals[] = 'breakfast';
-                    if ($seat->with_lunch == 1) $seatMeals[] = 'lunch';
-                    if ($seat->with_dinner == 1) $seatMeals[] = 'dinner';
-
-                    $booked_seats_details[$seat->seat_number] = [
-                        'id'               => $seat->id,
-                        'name'             => $seat->passenger_name ?? 'راكب مسجل',
-                        'identity'         => $seat->passenger_national_id ?? '',
-                        'gender'           => $gender,
-                        'assignment'       => $seat->room_type ?? 'shared',
-                        'package_name'     => $packageName,
-                        'meals'            => $seatMeals,
-                        'qr_code'          => $seat->qr_code_path ? asset('storage/' . $seat->qr_code_path) : null,
-                        'booking_price'    => floatval($seat->booking->total_amount ?? 0),
-                        'base_price'       => floatval($trip->price ?? 0),
-                        'breakfast_price'  => floatval($seat->with_breakfast ? ($seat->breakfast_price ?? 0) : 0),
-                        'lunch_price'      => floatval($seat->with_lunch ? ($seat->lunch_price ?? 0) : 0),
-                        'dinner_price'     => floatval($seat->with_dinner ? ($seat->dinner_price ?? 0) : 0),
-                    ];
-                }
-
-                if (isset($trip->auto_split) && $trip->auto_split == 1 && !$trip->is_security_approved) {
-                    $defaultBoundary = intval($trip->split_boundary ?: 28);
-                    $availableMaleSeats = $defaultBoundary;
-                    $availableFemaleSeats = $totalSeats - $defaultBoundary;
-
-                    if ($femaleCount >= ($availableFemaleSeats * 0.80)) {
-                        $trip->split_boundary = max(5, $defaultBoundary - 5);
-                    } elseif ($maleCount >= ($availableMaleSeats * 0.80)) {
-                        $trip->split_boundary = min($totalSeats - 5, $defaultBoundary + 5);
-                    }
-                }
-
-                $mealOptions = is_array($trip->meal_options) ? $trip->meal_options : (json_decode($trip->meal_options, true) ?: []);
-                $roomOptions = is_array($trip->room_options) ? $trip->room_options : (json_decode($trip->room_options, true) ?: []);
-
-                $trip->room_prices = [
-                    'single' => floatval($roomOptions['single']['price'] ?? ($trip->price_single ?? $trip->price)),
-                    'double' => floatval($roomOptions['double']['price'] ?? ($trip->price_double ?? ($trip->price * 2))),
-                    'triple' => floatval($roomOptions['triple']['price'] ?? ($trip->price_triple ?? ($trip->price * 3))),
-                    'quad'   => floatval($roomOptions['quad']['price']   ?? ($trip->price_quad   ?? ($trip->price * 4))),
-                ];
-
-                $mealPrices = [
-                    'breakfast' => floatval($mealOptions['individual']['breakfast']['price'] ?? ($trip->price_breakfast ?? 0)),
-                    'lunch'     => floatval($mealOptions['individual']['lunch']['price']    ?? ($trip->price_lunch    ?? 0)),
-                    'dinner'    => floatval($mealOptions['individual']['dinner']['price']   ?? ($trip->price_dinner   ?? 0)),
-                ];
-
-                $rawFeatures = is_array($trip->features) ? $trip->features : json_decode($trip->features, true);
-                $features = !empty($rawFeatures) ? array_unique($rawFeatures) : [];
-            }
-        }
-
-        return view('agency.trips.index', [
-            'trips'                => $trips,
-            'trip'                 => $trip,
-            'booked_seats_details' => $booked_seats_details,
-            'meal_options'         => $mealOptions,
-            'meal_prices'          => $mealPrices,
-            'room_options'         => $roomOptions,
-            'booked_seats'         => $booked_seats,
-            'features'             => $features,
-            'halfSeats'            => $halfSeats,
-            'layoutConfig'         => $layoutConfig,
-        ]);
+    if ($tab === 'scheduled') {
+        // المجدولة: الأقرب موعداً أولاً
+        $query->whereNotNull('recurrence_parent_id')->orderBy('departure_at', 'asc');
+    } else {
+        $tab = 'regular';
+        $query->whereNull('recurrence_parent_id')->latest();
     }
+
+    if (!empty($search)) {
+        $query->where(function ($q) use ($search) {
+            $q->where('title', 'like', "%{$search}%")
+                ->orWhere('id', 'like', "%{$search}%");
+        });
+    }
+
+    $trips = $query->paginate(10)->withQueryString();
+
+    $trips->through(function ($t) {
+        $bookedCount    = $t->booking_seats_count ?? 0;
+        $availableSeats = $t->total_seats - $bookedCount;
+
+        return (object) [
+            'id'                   => $t->id,
+            'agency_id'            => $t->agency_id,
+            'title'                => $t->title,
+            'date'                 => Carbon::parse($t->departure_at)->format('Y-m-d'),
+            'departure_at'         => Carbon::parse($t->departure_at)->format('h:i A'),
+            'days'                 => $t->duration_days ?? 1,
+            'price'                => $t->price,
+            'booked_count'         => $bookedCount,
+            'available_seats'      => max($availableSeats, 0),
+            'total_seats'          => $t->total_seats,
+            'status'               => $t->status,
+            'transport_type'       => $t->transport_type,
+            'allows_shared_rooms'  => $t->allows_shared_rooms,
+            'allow_to_add_seat'    => $t->allow_to_add_seat,
+            'is_private'           => $t->is_private,
+            'is_security_approved' => $t->is_security_approved,
+            'auto_split'           => $t->auto_split,
+            'room_options'         => is_array($t->room_options) ? $t->room_options : (json_decode($t->room_options, true) ?: []),
+            'overflow_enabled'     => $t->overflow_enabled,
+            'parent_trip_id'       => $t->parent_trip_id,
+            'overflowTrip'         => $t->overflowTrip,
+            'recurrence_parent_id' => $t->recurrence_parent_id,
+            'needs_resources'      => $t->recurrence_parent_id && (!$t->vehicle_id || !$t->driver_id),
+        ];
+    });
+
+    $trip                 = null;
+    $booked_seats_details = [];
+    $booked_seats         = [];
+    $mealOptions          = [];
+    $roomOptions          = [];
+    $features             = [];
+    $mealPrices           = [];
+    $halfSeats            = 0;
+    $layoutConfig         = [];
+
+    if ($request->has('selected_trip_id')) {
+        $selectedId = $request->query('selected_trip_id');
+        $trip = Trip::with('agency')->where('agency_id', $agencyId)->find($selectedId);
+
+        if ($trip) {
+            $bookedSeatsData = BookingSeat::with('booking')->where('trip_id', $selectedId)->get();
+            $booked_seats    = $bookedSeatsData->pluck('seat_number')->toArray();
+            $nationalIds     = $bookedSeatsData->pluck('passenger_national_id')->filter()->unique()->toArray();
+
+            $usersMap = User::whereIn('national_id', $nationalIds)->get()->keyBy('national_id');
+
+            $totalSeats = $trip->total_seats ?? 50;
+            $isFlight   = $trip->transport_type === 'flight';
+
+            if ($isFlight) {
+                $halfSeats      = ceil($totalSeats / 2);
+                $layoutConfig   = [];
+                $seatsRemaining = $totalSeats;
+                while ($seatsRemaining > 0) {
+                    if ($seatsRemaining >= 6) {
+                        $layoutConfig[] = 'SSS.SSS';
+                        $seatsRemaining -= 6;
+                    } else {
+                        $rowStr = '';
+                        for ($i = 0; $i < $seatsRemaining; $i++) {
+                            if ($i == 3) $rowStr .= '.';
+                            $rowStr .= 'S';
+                        }
+                        $layoutConfig[] = $rowStr;
+                        $seatsRemaining = 0;
+                    }
+                }
+            } else {
+                $halfSeats    = ceil($totalSeats / 2);
+                $layoutConfig = [
+                    '...SS',
+                    'SS.SS',
+                    'SS.SS',
+                    'SS.SS',
+                    'SS.SS',
+                    'SS.SS',
+                    'SS.SS',
+                    'SS...',
+                    'SS...',
+                    'SS...',
+                    'SS.SS',
+                    'SS.SS',
+                    'SS.SS',
+                    'SSSSS',
+                ];
+            }
+
+            $femaleCount = 0;
+            $maleCount   = 0;
+
+            foreach ($bookedSeatsData as $seat) {
+                $associatedUser = $usersMap->get($seat->passenger_national_id);
+                $gender = ($associatedUser && $associatedUser->gender) ? $associatedUser->gender : ($seat->gender ?: 'male');
+
+                if ($gender === 'female') {
+                    $femaleCount++;
+                } else {
+                    $maleCount++;
+                }
+
+                $seatMealOptions = is_array($seat->meal_options)
+                    ? $seat->meal_options
+                    : (json_decode($seat->meal_options, true) ?: []);
+
+                $packageName = $seatMealOptions['package_name'] ?? 'الباقة الأساسية';
+
+                $seatMeals = [];
+                if ($seat->with_breakfast == 1) $seatMeals[] = 'breakfast';
+                if ($seat->with_lunch == 1)     $seatMeals[] = 'lunch';
+                if ($seat->with_dinner == 1)    $seatMeals[] = 'dinner';
+
+                $booked_seats_details[$seat->seat_number] = [
+                    'id'              => $seat->id,
+                    'name'            => $seat->passenger_name ?? 'راكب مسجل',
+                    'identity'        => $seat->passenger_national_id ?? '',
+                    'gender'          => $gender,
+                    'assignment'      => $seat->room_type ?? 'shared',
+                    'package_name'    => $packageName,
+                    'meals'           => $seatMeals,
+                    'qr_code'         => $seat->qr_code_path ? asset('storage/' . $seat->qr_code_path) : null,
+                    'booking_price'   => floatval($seat->booking->total_amount ?? 0),
+                    'base_price'      => floatval($trip->price ?? 0),
+                    'breakfast_price' => floatval($seat->with_breakfast ? ($seat->breakfast_price ?? 0) : 0),
+                    'lunch_price'     => floatval($seat->with_lunch ? ($seat->lunch_price ?? 0) : 0),
+                    'dinner_price'    => floatval($seat->with_dinner ? ($seat->dinner_price ?? 0) : 0),
+                ];
+            }
+
+            if (isset($trip->auto_split) && $trip->auto_split == 1 && !$trip->is_security_approved) {
+                $defaultBoundary      = intval($trip->split_boundary ?: 28);
+                $availableMaleSeats   = $defaultBoundary;
+                $availableFemaleSeats = $totalSeats - $defaultBoundary;
+
+                if ($femaleCount >= ($availableFemaleSeats * 0.80)) {
+                    $trip->split_boundary = max(5, $defaultBoundary - 5);
+                } elseif ($maleCount >= ($availableMaleSeats * 0.80)) {
+                    $trip->split_boundary = min($totalSeats - 5, $defaultBoundary + 5);
+                }
+            }
+
+            $mealOptions = is_array($trip->meal_options) ? $trip->meal_options : (json_decode($trip->meal_options, true) ?: []);
+            $roomOptions = is_array($trip->room_options) ? $trip->room_options : (json_decode($trip->room_options, true) ?: []);
+
+            $trip->room_prices = [
+                'single' => floatval($roomOptions['single']['price'] ?? ($trip->price_single ?? $trip->price)),
+                'double' => floatval($roomOptions['double']['price'] ?? ($trip->price_double ?? ($trip->price * 2))),
+                'triple' => floatval($roomOptions['triple']['price'] ?? ($trip->price_triple ?? ($trip->price * 3))),
+                'quad'   => floatval($roomOptions['quad']['price']   ?? ($trip->price_quad   ?? ($trip->price * 4))),
+            ];
+
+            $mealPrices = [
+                'breakfast' => floatval($mealOptions['individual']['breakfast']['price'] ?? ($trip->price_breakfast ?? 0)),
+                'lunch'     => floatval($mealOptions['individual']['lunch']['price']     ?? ($trip->price_lunch     ?? 0)),
+                'dinner'    => floatval($mealOptions['individual']['dinner']['price']    ?? ($trip->price_dinner    ?? 0)),
+            ];
+
+            $rawFeatures = is_array($trip->features) ? $trip->features : json_decode($trip->features, true);
+            $features    = !empty($rawFeatures) ? array_unique($rawFeatures) : [];
+        }
+    }
+
+    return view('agency.trips.index', [
+        'trips'                => $trips,
+        'trip'                 => $trip,
+        'tab'                  => $tab,
+        'regularCount'         => $regularCount,
+        'scheduledCount'       => $scheduledCount,
+        'booked_seats_details' => $booked_seats_details,
+        'meal_options'         => $mealOptions,
+        'meal_prices'          => $mealPrices,
+        'room_options'         => $roomOptions,
+        'booked_seats'         => $booked_seats,
+        'features'             => $features,
+        'halfSeats'            => $halfSeats,
+        'layoutConfig'         => $layoutConfig,
+        'recurrence_parent_id' => $trip?->recurrence_parent_id,
+    ]);
+}
     public function stopRecurrence($id)
     {
         $tpl = Trip::where('id', $id)->where('agency_id', $this->getAgencyId())
