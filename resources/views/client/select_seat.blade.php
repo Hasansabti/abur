@@ -1055,7 +1055,7 @@
                                             </span>
                                             <span x-show="passengerSeats[seat] && passengerSeats[seat].length > 0"
                                                 class="bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold text-[10px] whitespace-nowrap shadow-sm flex items-center gap-1"
-                                                x-text="'تم التسكين (' + passengerSeats[seat].join('، ') + ') ✓'">
+                                                x-text="'تم التسكين (' + (passengerSeats[seat] || []).join('، ') + ') ✓'"
                                             </span>
                                         </div>
                                     </template>
