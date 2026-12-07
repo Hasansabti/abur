@@ -431,7 +431,11 @@ class AgencyTripController extends Controller
             'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ]);
 
-        if ($request->boolean('is_recurring') && $data['overflow_enabled']) {
+        if (
+            $request->boolean('is_recurring')
+            && $request->boolean('overflow_enabled')
+            && ($data['transport_type'] ?? '') === 'bus'
+        ) {
             return redirect()->back()->withInput()->withErrors([
                 'is_recurring' => 'لا يمكن الجمع بين الرحلة المجدولة والباص الثاني الاحتياطي. اختر أحدهما.',
             ]);
@@ -758,7 +762,19 @@ class AgencyTripController extends Controller
             'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ]);
 
-        // إذا الباص الثاني تفعّل فعلاً وصار له حجوزات، نبقي الخيار مفعّلاً ولا نلمسه
+        $willBeBus = ($data['transport_type'] ?? $trip->transport_type) === 'bus';
+        $hasActiveOverflowNow = Trip::where('parent_trip_id', $trip->id)
+            ->where('is_overflow_standby', false)->exists();
+
+        if (
+            $request->boolean('is_recurring')
+            && $willBeBus
+            && ($request->boolean('overflow_enabled') || $hasActiveOverflowNow)
+        ) {
+            return redirect()->back()->withInput()->withErrors([
+                'is_recurring' => 'لا يمكن الجمع بين الرحلة المجدولة والباص الثاني الاحتياطي. اختر أحدهما.',
+            ]);
+        }
         $hasActiveOverflow = Trip::where('parent_trip_id', $trip->id)->where('is_overflow_standby', false)->exists();
 
         if ($request->boolean('is_recurring') && $data['overflow_enabled']) {
