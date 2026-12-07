@@ -18,9 +18,14 @@
             'additional' => 'مقعد إضافي',
         ];
         $roomIcons = ['single' => '👤', 'double' => '👥', 'triple' => '👨‍👩‍👦', 'quad' => '👨‍👩‍👧‍👦'];
-        $tripLabel = fn($t) => $t->title
-    . ($t->departure_at ? ' — ' . \Carbon\Carbon::parse($t->departure_at)->format('Y-m-d H:i') : '')
-    . ' (#' . $t->id . ')';
+        $tripLabel = function ($t) {
+            $time = $t->departure_at ? ' ' . \Carbon\Carbon::parse($t->departure_at)->format('H:i') : '';
+            $name = $t->recurrence_parent_id
+                ? '🔁 ' . $t->schedule_name . $time
+                : $t->title .
+                    ($t->departure_at ? ' — ' . \Carbon\Carbon::parse($t->departure_at)->format('Y-m-d H:i') : '');
+            return $name . ' (#' . $t->id . ')';
+        };
 
         // مساعدات صغيرة
         $decode = fn($v) => is_string($v) ? json_decode($v, true) ?? [] : $v ?? [];
@@ -158,7 +163,8 @@
             this.$watch('showTrackingModal', v => lockBody(v ? 1 : -1));
             this.$watch('showMessageModal', v => lockBody(v ? 1 : -1));
         }
-    }" @keydown.escape.window="showTrackingModal = false; showMessageModal = false">
+    }"
+        @keydown.escape.window="showTrackingModal = false; showMessageModal = false">
 
         {{-- تنبيهات النجاح والخطأ --}}
         @if (session('success') || session('error'))
@@ -291,10 +297,15 @@
                 searchTrip: '',
                 selectedId: @js((string) request('trip_id', '')),
                 trips: @js(
-    collect([['id' => '', 'title' => 'كل الرحلات']])
-        ->concat($trips->map(fn($t) => ['id' => (string) $t->id, 'title' => $tripLabel($t)]))
-        ->values(),
+    collect([['id' => '', 'title' => 'كل الرحلات', 'scheduled' => false]])
+        ->concat($trips->map(fn($t) => [
+            'id' => (string) $t->id,
+            'title' => $tripLabel($t),
+            'scheduled' => (bool) $t->recurrence_parent_id,
+        ]))->values()
 ),
+get regularTrips()   { return this.filteredTrips.filter(t => !t.scheduled); },
+get scheduledTrips() { return this.filteredTrips.filter(t => t.scheduled); },
                 get selectedTitle() {
                     return (this.trips.find(t => t.id === this.selectedId) || this.trips[0]).title;
                 },
@@ -326,15 +337,28 @@
                     </div>
 
                     <div class="p-2 overflow-y-auto space-y-1 flex-1 custom-scrollbar">
-                        <template x-for="trip in filteredTrips" :key="trip.id">
-                            <button type="button"
-                                @click="selectedId = trip.id; open = false; $nextTick(() => $refs.mainFilterForm.submit())"
-                                class="w-full text-right px-3 py-2 text-sm rounded-xl text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors flex items-center justify-between"
-                                :class="selectedId === trip.id ? 'bg-blue-50 text-blue-600 font-bold' : ''">
-                                <span x-text="trip.title"></span>
-                                <span x-show="selectedId === trip.id" class="text-blue-500 text-xs">✓</span>
-                            </button>
-                        </template>
+                        <template x-for="trip in regularTrips" :key="trip.id">
+    <button type="button"
+        @click="selectedId = trip.id; open = false; $nextTick(() => $refs.mainFilterForm.submit())"
+        class="w-full text-right px-3 py-2 text-sm rounded-xl text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors flex items-center justify-between"
+        :class="selectedId === trip.id ? 'bg-blue-50 text-blue-600 font-bold' : ''">
+        <span x-text="trip.title"></span>
+        <span x-show="selectedId === trip.id" class="text-blue-500 text-xs">✓</span>
+    </button>
+</template>
+
+<div x-show="scheduledTrips.length" class="pt-2 mt-2 border-t border-gray-100">
+    <p class="px-3 py-1 text-[10px] font-black text-indigo-500">🔁 الرحلات المجدولة</p>
+</div>
+<template x-for="trip in scheduledTrips" :key="trip.id">
+    <button type="button"
+        @click="selectedId = trip.id; open = false; $nextTick(() => $refs.mainFilterForm.submit())"
+        class="w-full text-right px-3 py-2 text-sm rounded-xl text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 transition-colors flex items-center justify-between"
+        :class="selectedId === trip.id ? 'bg-indigo-50 text-indigo-600 font-bold' : ''">
+        <span x-text="trip.title"></span>
+        <span x-show="selectedId === trip.id" class="text-indigo-500 text-xs">✓</span>
+    </button>
+</template>
                         <div x-show="filteredTrips.length === 0" class="text-center text-xs text-gray-400 py-3">
                             لا توجد رحلات مطابقة للبحث
                         </div>
@@ -432,39 +456,39 @@
             <div x-show="showMessageModal" x-transition.opacity.duration.200ms style="display: none;"
                 class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 overscroll-contain"
                 dir="rtl" @click.self="showMessageModal = false">
-                <form method="POST" action="{{ route('agency.trips.send_message') }}"
-                    x-data="{
-                        tripId: @js((string) request('trip_id', '')),
-                        mode: 'all',
-                        loading: false,
-                        passengers: [],
-                        selected: [],
-                        search: '',
-                        async load() {
-                            this.passengers = []; this.selected = [];
-                            if (!this.tripId) return;
-                            this.loading = true;
-                            try {
-                                const url = @js(route('agency.trips.passengers', ['trip' => '__ID__'])).replace('__ID__', this.tripId);
-                                const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
-                                const d = await r.json();
-                                this.passengers = d.data || [];
-                            } catch (e) { this.passengers = []; }
-                            this.loading = false;
-                        },
-                        get filtered() {
-                            const q = this.search.toLowerCase();
-                            return this.passengers.filter(p => !q || (p.name || '').toLowerCase().includes(q) || String(p.seat).includes(q));
-                        },
-                        get withEmail() { return this.passengers.filter(p => p.has_email); },
-                        get allSelected() { return this.withEmail.length > 0 && this.selected.length === this.withEmail.length; },
-                        toggleAll() {
-                            this.selected = this.allSelected ? [] : this.withEmail.map(p => p.seat_id);
-                        },
-                        get targetCount() {
-                            return this.mode === 'all' ? this.withEmail.length : this.selected.length;
-                        }
-                    }"
+                <form method="POST" action="{{ route('agency.trips.send_message') }}" x-data="{
+                    tripId: @js((string) request('trip_id', '')),
+                    mode: 'all',
+                    loading: false,
+                    passengers: [],
+                    selected: [],
+                    search: '',
+                    async load() {
+                        this.passengers = [];
+                        this.selected = [];
+                        if (!this.tripId) return;
+                        this.loading = true;
+                        try {
+                            const url = @js(route('agency.trips.passengers', ['trip' => '__ID__'])).replace('__ID__', this.tripId);
+                            const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                            const d = await r.json();
+                            this.passengers = d.data || [];
+                        } catch (e) { this.passengers = []; }
+                        this.loading = false;
+                    },
+                    get filtered() {
+                        const q = this.search.toLowerCase();
+                        return this.passengers.filter(p => !q || (p.name || '').toLowerCase().includes(q) || String(p.seat).includes(q));
+                    },
+                    get withEmail() { return this.passengers.filter(p => p.has_email); },
+                    get allSelected() { return this.withEmail.length > 0 && this.selected.length === this.withEmail.length; },
+                    toggleAll() {
+                        this.selected = this.allSelected ? [] : this.withEmail.map(p => p.seat_id);
+                    },
+                    get targetCount() {
+                        return this.mode === 'all' ? this.withEmail.length : this.selected.length;
+                    }
+                }"
                     x-init="$watch('showMessageModal', v => { if (v && tripId) load(); });
                     $watch('tripId', () => { if (showMessageModal) load(); });"
                     onsubmit="return confirm('سيتم إرسال الرسالة بالإيميل للمسافرين المحددين. متأكد؟');"
@@ -1050,7 +1074,6 @@
                             }
                         @endphp
 
-                        {{-- إعطاء لون خلفية خفيف باللون الأحمر للصف عندما تكون الحالة طلب إلغاء --}}
                         {{--
                             إدارة النوافذ لكل صف:
                               modal   = النافذة الظاهرة الآن (edit | invoice | cash | action | null)
@@ -1058,8 +1081,7 @@
                               go(name) تفتح، close() تغلق، والنوافذ نفسها تُنقل إلى body عبر x-teleport
                         --}}
                         <tr class="transition-colors {{ $booking->status === 'requestC' ? 'bg-red-50/70 hover:bg-red-100/70 border-r-4 border-r-red-500' : 'hover:bg-gray-50/30' }}"
-                            x-show="visible" @keydown.escape.window="modal && close()"
-                            x-data="{
+                            x-show="visible" @keydown.escape.window="modal && close()" x-data="{
                                 modal: null,
                                 mounted: { edit: false, invoice: false, cash: false, action: false },
                                 _t: null,
@@ -1165,11 +1187,19 @@
 
                             {{-- الرحلة --}}
                             <td class="p-4">
-                                <p class="text-xs font-bold text-gray-700">{{ $trip->title ?? 'رحلة غير محددة' }}</p>
-                                <p class="text-[10px] text-gray-400 italic">
-                                    بتاريخ: {{ $booking->created_at?->format('Y-m-d') ?? 'غير متوفر' }}
-                                </p>
-                            </td>
+    @if ($trip?->recurrence_parent_id)
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 mb-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-black">🔁 رحلة مجدولة</span>
+        <p class="text-xs font-bold text-gray-700">{{ $trip->recurrenceParent?->title ?? $trip->title }}</p>
+        <p class="text-[10px] font-black text-indigo-600">
+            {{ \Carbon\Carbon::parse($trip->departure_at)->locale('ar')->translatedFormat('l d/m/Y — h:i A') }}
+        </p>
+    @else
+        <p class="text-xs font-bold text-gray-700">{{ $trip->title ?? 'رحلة غير محددة' }}</p>
+    @endif
+    <p class="text-[10px] text-gray-400 italic">
+        بتاريخ: {{ $booking->created_at?->format('Y-m-d') ?? 'غير متوفر' }}
+    </p>
+</td>
 
                             {{-- طلب التعديل --}}
                             <td class="p-4 space-y-2">
@@ -1387,7 +1417,7 @@
                                         @scroll.window="showActions=false"
                                         :style="'top:' + menuTop + 'px;left:' + menuLeft + 'px'" style="display:none"
                                         class="fixed z-[60] w-52 bg-white border border-gray-100 rounded-xl shadow-xl text-right text-xs font-bold overflow-hidden divide-y divide-gray-50">
-                                        
+
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
                                             @click="openAction('sms')">💬 إرسال SMS</button>
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
@@ -1881,8 +1911,7 @@
                                                             {{-- تفاصيل الدفعة --}}
                                                             <table>
                                                                 <tr>
-                                                                    <th colspan="7"
-                                                                        style="background:#777;color:#fff">
+                                                                    <th colspan="7" style="background:#777;color:#fff">
                                                                         تفاصيل المبلغ المستلم</th>
                                                                 </tr>
                                                                 <tr>
@@ -2097,20 +2126,18 @@
                                                 </div>
 
                                                 {{-- سجل التعديلات (يُجلب عند فتح النافذة فقط) --}}
-                                                <div class="mb-4" x-data="{ logs: [], loaded: false }"
-                                                    x-init="fetch('{{ route('agency.bookings.changes', $booking) }}')
-                                                        .then(r => r.json())
-                                                        .then(d => {
-                                                            logs = d.data || d;
-                                                            loaded = true;
-                                                        })
-                                                        .catch(() => loaded = true);">
+                                                <div class="mb-4" x-data="{ logs: [], loaded: false }" x-init="fetch('{{ route('agency.bookings.changes', $booking) }}')
+                                                    .then(r => r.json())
+                                                    .then(d => {
+                                                        logs = d.data || d;
+                                                        loaded = true;
+                                                    })
+                                                    .catch(() => loaded = true);">
                                                     <h4 class="text-xs font-black mb-2">سجل التعديلات</h4>
                                                     <div class="max-h-40 overflow-y-auto text-[11px] border rounded-xl">
                                                         <template x-for="log in logs" :key="log.id">
                                                             <div class="p-2 border-b">
-                                                                <span class="font-black"
-                                                                    x-text="log.performed_by"></span>
+                                                                <span class="font-black" x-text="log.performed_by"></span>
                                                                 — <span x-text="log.action"></span>
                                                                 <span class="text-slate-400"
                                                                     x-text="log.created_at"></span>
@@ -2133,8 +2160,8 @@
                                                     <div x-show="Math.abs(liveGross - savedGross) > 0.004"
                                                         style="display: none;"
                                                         class="mt-2 text-[11px] font-bold text-blue-100">
-                                                        المبلغ المحفوظ سابقاً: <span
-                                                            x-text="savedGross.toFixed(2)"></span> ر.س
+                                                        المبلغ المحفوظ سابقاً: <span x-text="savedGross.toFixed(2)"></span>
+                                                        ر.س
                                                     </div>
                                                     @if ($extraPaidTotal > 0)
                                                         <div
@@ -2166,8 +2193,7 @@
 
                                                 {{-- تحذير المرافقين غير الموثقين --}}
                                                 @if (count($unverified) > 0)
-                                                    <div
-                                                        class="mb-4 bg-rose-50 border-2 border-rose-200 rounded-2xl p-4">
+                                                    <div class="mb-4 bg-rose-50 border-2 border-rose-200 rounded-2xl p-4">
                                                         <h4
                                                             class="text-xs font-black text-rose-900 flex items-center gap-1.5 mb-2">
                                                             ⚠️ مرافقون غير موثقين في هذا الحجز
@@ -2249,8 +2275,7 @@
                                                     @method('PUT')
 
                                                     {{-- بيانات العميل --}}
-                                                    <div
-                                                        class="bg-blue-50/40 p-4 rounded-2xl border border-blue-100/50">
+                                                    <div class="bg-blue-50/40 p-4 rounded-2xl border border-blue-100/50">
                                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                             <div>
                                                                 <label
@@ -2492,8 +2517,7 @@
                                                                                                 @php $mKey = trim($mName); @endphp
                                                                                                 <label
                                                                                                     class="relative flex cursor-pointer select-none">
-                                                                                                    <input
-                                                                                                        type="radio"
+                                                                                                    <input type="radio"
                                                                                                         name="seats[{{ $seat->id }}][meal_package]"
                                                                                                         value="{{ $mKey }}"
                                                                                                         x-model="seats[{{ $index }}].meal_pkg"
@@ -2518,8 +2542,7 @@
                                                                                             إضافة وجبات فردية (إذا لم
                                                                                             تختر
                                                                                             باقة):</label>
-                                                                                        <div
-                                                                                            class="flex flex-wrap gap-4">
+                                                                                        <div class="flex flex-wrap gap-4">
                                                                                             @foreach ([['bf', 'breakfast', '🥐 فطور', $bfPrice], ['ln', 'lunch', '🍲 غداء', $lnPrice], ['dn', 'dinner', '🍖 عشاء', $dnPrice]] as [$field, $mealKey, $mealLabel, $mealPrice])
                                                                                                 <label
                                                                                                     class="flex items-center gap-2 cursor-pointer select-none group"
@@ -2529,8 +2552,7 @@
                                                                                                             '{{ $mealKey }}'
                                                                                                         )
                                                                                                     }">
-                                                                                                    <input
-                                                                                                        type="checkbox"
+                                                                                                    <input type="checkbox"
                                                                                                         name="seats[{{ $seat->id }}][{{ $field }}]"
                                                                                                         value="1"
                                                                                                         x-model="seats[{{ $index }}].{{ $field }}"
@@ -2579,13 +2601,13 @@
                                                                                                 <input type="hidden"
                                                                                                     :name="'seats[{{ $seat->id }}][extra_services][' +
                                                                                                     sIdx + '][selected]'"
-                                                                                                    :value="service.selected ? '1' :
+                                                                                                    :value="service.selected ?
+                                                                                                        '1' :
                                                                                                         '0'">
 
                                                                                                 <div
                                                                                                     class="flex items-center gap-2">
-                                                                                                    <input
-                                                                                                        type="checkbox"
+                                                                                                    <input type="checkbox"
                                                                                                         x-model="service.selected"
                                                                                                         class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-gray-300">
                                                                                                     <span
@@ -2641,15 +2663,18 @@
                                                                         لم يتم الدفع</option>
                                                                     <option value="unpaid" @selected($booking->payment_status == 'unpaid')>⭕
                                                                         غير مدفوع</option>
-                                                                    <option value="partial" @selected($booking->payment_status == 'partial')>🟠
+                                                                    <option value="partial" @selected($booking->payment_status == 'partial')>
+                                                                        🟠
                                                                         دفع جزئي</option>
                                                                     <option value="paid" @selected($booking->payment_status == 'paid')>💵
                                                                         مدفوع (من العميل)</option>
-                                                                    <option value="paidof" @selected($booking->payment_status == 'paidof')>🏛️
+                                                                    <option value="paidof" @selected($booking->payment_status == 'paidof')>
+                                                                        🏛️
                                                                         مدفوع (من وكالة)</option>
                                                                     <option value="failed" @selected($booking->payment_status == 'failed')>🚫
                                                                         فشل الدفع</option>
-                                                                    <option value="refunded" @selected($booking->payment_status == 'refunded')>↩️
+                                                                    <option value="refunded" @selected($booking->payment_status == 'refunded')>
+                                                                        ↩️
                                                                         تم الاسترجاع</option>
                                                                 </select>
                                                             </div>

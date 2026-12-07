@@ -127,12 +127,12 @@ class Trip extends Model
             'extra_bed_price' => 'decimal:2',
 
             'is_recurring' => 'boolean',
-        'is_template' => 'boolean',
-        'recurrence_days' => 'array',
-        'recurrence_ends_on' => 'date',
-        'recurrence_generated_until' => 'date',
-        'recurrence_interval' => 'integer',
-        'recurrence_horizon_days' => 'integer',
+            'is_template' => 'boolean',
+            'recurrence_days' => 'array',
+            'recurrence_ends_on' => 'date',
+            'recurrence_generated_until' => 'date',
+            'recurrence_interval' => 'integer',
+            'recurrence_horizon_days' => 'integer',
         ];
     }
 
@@ -148,14 +148,14 @@ class Trip extends Model
         });
     }
     public function occurrences()
-{
-    return $this->hasMany(Trip::class, 'recurrence_parent_id');
-}
+    {
+        return $this->hasMany(Trip::class, 'recurrence_parent_id');
+    }
 
-public function recurrenceTemplate()
-{
-    return $this->belongsTo(Trip::class, 'recurrence_parent_id');
-}
+    public function recurrenceTemplate()
+    {
+        return $this->belongsTo(Trip::class, 'recurrence_parent_id');
+    }
 
     // --- منطق ودوال حساب حالة الرحلة ---
 
@@ -415,16 +415,41 @@ public function recurrenceTemplate()
             });
     }
     public function scopeAlternativesFor($query, Trip $current)
+    {
+        return $query->where('agency_id', $current->agency_id)
+            ->where('is_template', false)
+            ->where('is_private', false)
+            ->where('status', 'active')
+            ->where('transport_type', $current->transport_type)
+            ->where('from_city', $current->from_city)
+            ->where('to_city', $current->to_city)
+            ->where('id', '!=', $current->id)
+            ->where('available_seats', '>', 0)
+            ->where('departure_at', '>', now());
+    }
+    // App\Models\Trip
+public function recurrenceParent()
 {
-    return $query->where('agency_id', $current->agency_id)
-        ->where('is_template', false)
-        ->where('is_private', false)
-        ->where('status', 'active')
-        ->where('transport_type', $current->transport_type)
-        ->where('from_city', $current->from_city)
-        ->where('to_city', $current->to_city)
-        ->where('id', '!=', $current->id)
-        ->where('available_seats', '>', 0)
-        ->where('departure_at', '>', now());
+    return $this->belongsTo(Trip::class, 'recurrence_parent_id');
+}
+
+public function getIsScheduledAttribute(): bool
+{
+    return !is_null($this->recurrence_parent_id);
+}
+
+/** اسم الرحلة المجدولة: «اسم الرحلة الأم — يوم التاريخ» */
+public function getScheduleNameAttribute(): string
+{
+    if (!$this->recurrence_parent_id) {
+        return (string) $this->title;
+    }
+
+    $parent = $this->recurrenceParent?->title ?: $this->title;
+    $date   = $this->departure_at
+        ? Carbon::parse($this->departure_at)->locale('ar')->translatedFormat('l d/m/Y')
+        : 'بدون تاريخ';
+
+    return "{$parent} — {$date}";
 }
 }

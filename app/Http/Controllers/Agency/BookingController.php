@@ -93,9 +93,17 @@ class BookingController extends Controller
     {
         $agencyId = $this->getAgencyId();
         $search = $request->query('search');
+        $tab    = $request->query('tab', 'regular');   // regular | scheduled
+        $baseQuery = Trip::where('agency_id', $agencyId)
+            ->where('is_template', false)
+            ->where('is_overflow_standby', false);
+        $regularCount   = (clone $baseQuery)->whereNull('recurrence_parent_id')->count();
+        $scheduledCount = (clone $baseQuery)->whereNotNull('recurrence_parent_id')->count();
+
 
         // بناء استعلام الرحلات
-        $query = Trip::where('agency_id', $agencyId)
+        $query = (clone $baseQuery)
+            ->with('recurrenceParent:id,title')
             ->withCount(['bookingSeats' => function ($query) {
                 $query->where('room_type', '!=', 'blocked')
                     ->where('passenger_name', 'not like', '%مغلق%')
@@ -103,6 +111,22 @@ class BookingController extends Controller
                     ->where('passenger_name', 'not like', '%إغلاق%')
                     ->where('seat_number', 'not like', '%H%');
             }]);
+            if ($tab === 'scheduled') {
+    $query->whereNotNull('recurrence_parent_id')->orderBy('departure_at', 'asc');
+} else {
+    $tab = 'regular';
+    $query->whereNull('recurrence_parent_id')->latest();
+}
+
+if (!empty($search)) {
+    $query->where(function ($q) use ($search) {
+        $q->where('title', 'like', "%{$search}%")
+          ->orWhere('id', 'like', "%{$search}%")
+          ->orWhereHas('recurrenceParent', fn($p) => $p->where('title', 'like', "%{$search}%"));
+    });
+}
+
+$trips = $query->paginate(10)->withQueryString();
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -119,7 +143,12 @@ class BookingController extends Controller
 
             return (object)[
                 'id'                  => $trip->id,
-                'title'               => $trip->title,
+                'title'                => $trip->title,
+'display_name'         => $trip->schedule_name,
+'is_scheduled'         => (bool) $trip->recurrence_parent_id,
+'parent_title'         => $trip->recurrenceParent?->title,
+'recurrence_parent_id' => $trip->recurrence_parent_id,
+'day_name'             => Carbon::parse($trip->departure_at)->locale('ar')->translatedFormat('l'),
                 'date'                => Carbon::parse($trip->departure_at)->format('Y-m-d'),
                 'departure_at'        => Carbon::parse($trip->departure_at)->format('h:i A'),
                 'days'                => $trip->duration_days ?? 1,
@@ -349,6 +378,9 @@ class BookingController extends Controller
             'features'             => $features,
             'halfSeats'            => $halfSeats,
             'layoutConfig'         => $layoutConfig,
+            'tab'                  => $tab,
+            'regularCount'        => $regularCount,
+            'scheduledCount'     => $scheduledCount
         ]);
     }
 

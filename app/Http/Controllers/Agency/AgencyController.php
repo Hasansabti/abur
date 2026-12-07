@@ -627,6 +627,7 @@ private function eligibleSeats(Trip $trip)
         $trips = Trip::where('agency_id', $agencyId)
     ->where('is_template', false)
     ->where('is_overflow_standby', false)
+    ->with('recurrenceParent:id,title')          // ← جديد
     ->orderByDesc('departure_at')
     ->get();
 
@@ -636,7 +637,7 @@ private function eligibleSeats(Trip $trip)
             })
 
             ->with([
-                'trip',
+                'trip.recurrenceParent:id,title',        // ← بدل 'trip'
                 'bookingSeats.room',
                 'invoices',
                 'user',
