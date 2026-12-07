@@ -223,6 +223,8 @@
             </div>
             
             <div class="flex flex-wrap items-center gap-2.5">
+                @include('agency.partials.notification-center')
+
                 @unless ($isPending)
                     <button type="button"
                             @click="openIfActive('bus', 'عذراً، لا يمكنك إضافة مركبات للأسطول حتى يتم اعتماد حساب وكالتك من قبل الإدارة.')"
@@ -250,7 +252,6 @@
                 @endif
             </div>
         </header>
-@include('agency.partials.notification-center')
 
         {{-- ═════════════ باقة الاشتراك ═════════════ --}}
         @if ($hasSubscriptions && $plan)

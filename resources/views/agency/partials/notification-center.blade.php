@@ -7,101 +7,113 @@
     ];
     $counts     = collect($alerts)->countBy('level');
     $actionable = ($counts['danger'] ?? 0) + ($counts['warning'] ?? 0);
+    $badgeColor = ($counts['danger'] ?? 0) > 0 ? 'bg-rose-500' : 'bg-amber-500';
 @endphp
 
-<section class="card overflow-hidden" x-data="{ tab: 'alerts', level: 'all' }">
+<div class="relative" x-data="{ open: false, tab: 'alerts', level: 'all' }"
+     @click.outside="open = false" @keydown.escape.window="open = false">
 
-    <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-xl relative">
-                🔔
-                @if ($actionable > 0)
-                    <span class="absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">{{ $actionable }}</span>
+    {{-- زر الجرس --}}
+    <button type="button" @click="open = !open"
+            :class="open ? 'bg-slate-200' : 'bg-slate-100 hover:bg-slate-200'"
+            class="btn relative text-slate-700 border border-slate-200 shadow-none !px-4">
+        <span class="text-base">🔔</span>
+        <span>التنبيهات</span>
+        @if ($actionable > 0)
+            <span class="min-w-[18px] h-[18px] px-1 rounded-full {{ $badgeColor }} text-white text-[10px] font-black flex items-center justify-center">{{ $actionable }}</span>
+        @endif
+    </button>
+
+    {{-- القائمة المنسدلة --}}
+    <div x-show="open" x-cloak x-transition.opacity.duration.150ms
+         class="fixed inset-x-4 top-24 sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:mt-2 sm:w-[22rem] z-50 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
+
+        {{-- تبويبات صغيرة --}}
+        <div class="flex items-center gap-1 p-2 border-b border-slate-100 bg-slate-50/70 text-[11px] font-black">
+            <button type="button" @click="tab = 'alerts'"
+                    :class="tab === 'alerts' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'"
+                    class="px-3 py-1.5 rounded-lg transition-all">تحتاج إجراء ({{ count($alerts) }})</button>
+            <button type="button" @click="tab = 'activity'"
+                    :class="tab === 'activity' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'"
+                    class="px-3 py-1.5 rounded-lg transition-all">آخر النشاطات</button>
+        </div>
+
+        <div class="max-h-80 overflow-y-auto soft-scroll">
+
+            {{-- ═════ التنبيهات ═════ --}}
+            <div x-show="tab === 'alerts'" class="p-2.5 space-y-1.5">
+                @if (count($alerts))
+                    <div class="flex flex-wrap gap-1.5 pb-1">
+                        <button type="button" @click="level = 'all'"
+                                :class="level === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'"
+                                class="pill !border-0 cursor-pointer">الكل</button>
+                        @foreach ($lv as $key => [$bg, $text, $dot, $label])
+                            @if (($counts[$key] ?? 0) > 0)
+                                <button type="button" @click="level = '{{ $key }}'"
+                                        :class="level === '{{ $key }}' ? 'ring-2 ring-slate-900/20' : ''"
+                                        class="pill cursor-pointer {{ $bg }} {{ $text }}">
+                                    <span class="w-1.5 h-1.5 rounded-full {{ $dot }}"></span>{{ $label }} {{ $counts[$key] }}
+                                </button>
+                            @endif
+                        @endforeach
+                    </div>
+
+                    @foreach ($alerts as $a)
+                        @php
+                            [$bg, $text, $dot] = $lv[$a['level']];
+                            $rowClass = "flex items-center gap-2.5 px-3 py-2.5 rounded-xl border w-full text-right transition-colors hover:brightness-95 {$bg}";
+                        @endphp
+
+                        <div x-show="level === 'all' || level === '{{ $a['level'] }}'">
+                            @if ($a['url'])
+                                <a href="{{ $a['url'] }}" class="{{ $rowClass }}">
+                            @elseif ($a['action'])
+                                <button type="button" @click="open = false; {{ $a['action'] }}" class="{{ $rowClass }}">
+                            @else
+                                <div class="{{ $rowClass }}">
+                            @endif
+
+                                <span class="text-base shrink-0">{{ $a['icon'] }}</span>
+                                <span class="flex-1 min-w-0">
+                                    <span class="flex items-center gap-1.5">
+                                        <span class="text-xs font-black {{ $text }} truncate">{{ $a['title'] }}</span>
+                                        @if ($a['count'] > 0)
+                                            <span class="text-[10px] font-black px-1.5 rounded bg-white/70 {{ $text }}">{{ $a['count'] }}</span>
+                                        @endif
+                                    </span>
+                                    <span class="block text-[10px] font-bold text-slate-500 line-clamp-1">{{ $a['text'] }}</span>
+                                </span>
+                                @if ($a['url'] || $a['action'])
+                                    <span class="text-slate-400 text-xs shrink-0">‹</span>
+                                @endif
+
+                            @if ($a['url'])
+                                </a>
+                            @elseif ($a['action'])
+                                </button>
+                            @else
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
+                @else
+                    <div class="py-8 text-center">
+                        <p class="text-3xl mb-1">✅</p>
+                        <p class="text-xs font-black text-slate-500">ما في شي يحتاج إجراء</p>
+                    </div>
                 @endif
             </div>
-            <div>
-                <h2 class="text-base font-black text-slate-800">مركز التنبيهات والإجراءات</h2>
-                <p class="text-[11px] font-bold text-slate-400">
-                    {{ $actionable ? "عندك {$actionable} أمر يحتاج متابعة" : 'كل شي تمام، ما في شي يحتاج إجراء' }}
-                </p>
+
+            {{-- ═════ آخر النشاطات ═════ --}}
+            <div x-show="tab === 'activity'" x-cloak class="p-3 space-y-3">
+                @forelse ($recentActivity->take(6) as $log)
+                    <div class="border-r-2 border-slate-200 pr-3">
+                        <p class="text-[11px] font-bold text-slate-700 leading-relaxed line-clamp-2">{{ $log->description }}</p>
+                        <p class="text-[10px] font-bold text-slate-400 mt-0.5">{{ $log->operator_name }} • {{ $log->created_at->diffForHumans() }}</p>
+                    </div>
+                @empty
+                    <p class="py-8 text-center text-xs font-black text-slate-400">لا توجد نشاطات بعد</p>
+                @endforelse
             </div>
         </div>
-
-        <div class="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl text-xs font-black">
-            @foreach ([['alerts', 'تحتاج إجراء', $actionable], ['activity', 'آخر النشاطات', 0]] as [$k, $label, $badge])
-                <button type="button" @click="tab = '{{ $k }}'"
-                        :class="tab === '{{ $k }}' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-                        class="px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5">
-                    <span>{{ $label }}</span>
-                    @if ($badge > 0)
-                        <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-rose-500 text-white">{{ $badge }}</span>
-                    @endif
-                </button>
-            @endforeach
-        </div>
     </div>
-
-    <div class="max-h-[440px] overflow-y-auto soft-scroll">
-
-        <div x-show="tab === 'alerts'" class="p-5 sm:p-6 space-y-3">
-            @if (count($alerts))
-                <div class="flex flex-wrap gap-2 mb-1">
-                    <button type="button" @click="level = 'all'"
-                            :class="level === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'"
-                            class="pill !border-0 cursor-pointer">الكل ({{ count($alerts) }})</button>
-                    @foreach ($lv as $key => [$bg, $text, $dot, $label])
-                        @if (($counts[$key] ?? 0) > 0)
-                            <button type="button" @click="level = '{{ $key }}'"
-                                    :class="level === '{{ $key }}' ? 'ring-2 ring-slate-900/20' : ''"
-                                    class="pill cursor-pointer {{ $bg }} {{ $text }}">
-                                <span class="w-1.5 h-1.5 rounded-full {{ $dot }}"></span>{{ $label }} ({{ $counts[$key] }})
-                            </button>
-                        @endif
-                    @endforeach
-                </div>
-
-                @foreach ($alerts as $a)
-                    @php [$bg, $text, $dot] = $lv[$a['level']]; @endphp
-                    <div x-show="level === 'all' || level === '{{ $a['level'] }}'"
-                         class="flex items-start gap-3 p-4 rounded-2xl border {{ $bg }}">
-                        <span class="text-xl shrink-0 mt-0.5">{{ $a['icon'] }}</span>
-                        <div class="flex-1 min-w-0">
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <p class="text-sm font-black {{ $text }}">{{ $a['title'] }}</p>
-                                @if ($a['count'] > 0)
-                                    <span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-white/70 {{ $text }}">{{ $a['count'] }}</span>
-                                @endif
-                            </div>
-                            <p class="text-[11px] font-bold text-slate-600 mt-0.5 leading-relaxed">{{ $a['text'] }}</p>
-                        </div>
-
-                        @if ($a['url'])
-                            <a href="{{ $a['url'] }}" class="btn !py-2 !px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-none shrink-0">{{ $a['cta'] ?? 'فتح' }}</a>
-                        @elseif ($a['action'])
-                            <button type="button" @click="{{ $a['action'] }}" class="btn !py-2 !px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-none shrink-0">{{ $a['cta'] ?? 'فتح' }}</button>
-                        @endif
-                    </div>
-                @endforeach
-            @else
-                <div class="py-12 text-center">
-                    <p class="text-4xl mb-2">✅</p>
-                    <p class="text-sm font-black text-slate-500">ما في شي يحتاج إجراء حالياً</p>
-                </div>
-            @endif
-        </div>
-
-        <div x-show="tab === 'activity'" x-cloak class="p-5 sm:p-6">
-            <ol class="relative border-r-2 border-slate-100 pr-5 space-y-5">
-                @forelse ($recentActivity as $log)
-                    <li class="relative">
-                        <span class="absolute -right-[27px] top-1 w-3 h-3 rounded-full bg-slate-300 border-2 border-white"></span>
-                        <p class="text-xs font-bold text-slate-700 leading-relaxed">{{ $log->description }}</p>
-                        <p class="text-[10px] font-bold text-slate-400 mt-1">{{ $log->operator_name }} • {{ $log->created_at->diffForHumans() }}</p>
-                    </li>
-                @empty
-                    <li class="py-10 text-center text-sm font-black text-slate-400 list-none">لا توجد نشاطات بعد</li>
-                @endforelse
-            </ol>
-        </div>
-    </div>
-</section>
