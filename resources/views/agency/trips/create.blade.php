@@ -2185,18 +2185,16 @@
                     return this.isRecurring && !this.overflowOn;
                 },
 
-                // عدد الليالي = فرق التواريخ، والأيام = الليالي + 1
-                get nights() {
-    if (!this.isRound) return 0;
-    const a = dayIndex(this.departureAt),
-        b = dayIndex(this.returnAt);
-    return (a === null || b === null || b <= a) ? 0 : Math.max(0, (b - a) - 1);
-},
+                // الأيام = فرق التواريخ + 1، والليالي = الأيام - 2 (لا تقل عن صفر)
 get days() {
     if (!this.isRound) return 1;
     const a = dayIndex(this.departureAt),
         b = dayIndex(this.returnAt);
     return (a === null || b === null || b < a) ? 1 : (b - a) + 1;
+},
+get nights() {
+    if (!this.isRound) return 0;
+    return Math.max(0, this.days - 2);
 },
 
                 get invalidReturn() {
