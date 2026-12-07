@@ -755,11 +755,23 @@ class AgencyTripController extends Controller
             $data['threshold_deadline_at'] = null;
         }
 
-        $data['is_recurring'] = $request->boolean('is_recurring');
-        if (!$data['is_recurring']) {
-            $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
-        } elseif ($data['recurrence_type'] !== 'weekly') {
-            $data['recurrence_days'] = null;
+        if ($trip->recurrence_parent_id) {
+            // رحلة مولّدة: ممنوع تفعيل الجدولة عليها، ولا نلمس حقول التكرار المحفوظة
+            $data['is_recurring'] = false;
+            unset(
+                $data['recurrence_type'],
+                $data['recurrence_interval'],
+                $data['recurrence_days'],
+                $data['recurrence_ends_on'],
+                $data['recurrence_horizon_days']
+            );
+        } else {
+            $data['is_recurring'] = $request->boolean('is_recurring');
+            if (!$data['is_recurring']) {
+                $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
+            } elseif ($data['recurrence_type'] !== 'weekly') {
+                $data['recurrence_days'] = null;
+            }
         }
 
         $data['allow_accommodation_only']    = $request->has('allow_accommodation_only');
@@ -932,7 +944,7 @@ class AgencyTripController extends Controller
             $data['price_all_meals'] = null;
         }
 
-        $f = fn ($v) => is_null($v) ? null : (float) $v;
+        $f = fn($v) => is_null($v) ? null : (float) $v;
 
         $data['meal_options'] = [
             'individual' => [
@@ -949,8 +961,13 @@ class AgencyTripController extends Controller
         ];
 
         unset(
-            $data['breakfast_price'], $data['lunch_price'], $data['dinner_price'],
-            $data['price_bf_ln'], $data['price_ln_dn'], $data['price_bf_dn'], $data['price_all_meals']
+            $data['breakfast_price'],
+            $data['lunch_price'],
+            $data['dinner_price'],
+            $data['price_bf_ln'],
+            $data['price_ln_dn'],
+            $data['price_bf_dn'],
+            $data['price_all_meals']
         );
 
         return $data;
