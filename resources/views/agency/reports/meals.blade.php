@@ -8,7 +8,7 @@
             <p class="text-xs text-slate-500 font-bold mt-1">الأشخاص الفعليون فقط — بدون المقاعد الإضافية</p>
         </div>
         <div class="flex gap-2">
-            <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black">تصدير Excel</a>
+            <a href="{{ request()->fullUrlWithQuery(['export' => 'xls']) }}" download="meals-report.xls" class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black">تصدير Excel</a>
             <button onclick="window.print()" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-black">طباعة</button>
         </div>
     </div>

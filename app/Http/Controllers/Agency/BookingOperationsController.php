@@ -528,31 +528,63 @@ public function printCashReceipt($id)
 
         $trips = \App\Models\Trip::where('agency_id', $agencyId)->latest()->get(['id', 'title']);
 
-        if ($request->get('export') === 'csv') {
-            $filename = 'meals-report-' . now()->format('YmdHis') . '.csv';
-            $headers = ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => "attachment; filename=\"$filename\""];
-            $callback = function () use ($rows) {
-                $out = fopen('php://output', 'w');
-                fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
-                fputcsv($out, ['الحجز', 'الراكب', 'الرحلة', 'الباقة', 'إفطار', 'غداء', 'عشاء', 'السعر']);
-                foreach ($rows as $row) {
-                    fputcsv($out, [
-                        $row->booking_id,
-                        $row->passenger_name,
-                        $row->booking?->trip?->title,
-                        $row->meal_options['package_name'] ?? '',
-                        $row->with_breakfast ? 'نعم' : 'لا',
-                        $row->with_lunch ? 'نعم' : 'لا',
-                        $row->with_dinner ? 'نعم' : 'لا',
-                        $row->meal_options['package_price'] ?? 0,
-                    ]);
-                }
-                fclose($out);
-            };
-            return response()->stream($callback, 200, $headers);
+        if (in_array($request->get('export'), ['csv', 'xls', 'excel'], true)) {
+            return $this->mealsExcelResponse($rows);
         }
 
         return view('agency.reports.meals', compact('rows', 'summary', 'trips'));
+    }
+
+    private function mealsExcelResponse($rows)
+    {
+        $headers = ['#', 'الحجز', 'الراكب', 'الرحلة', 'الفندق', 'الباقة', 'إفطار', 'غداء', 'عشاء', 'السعر'];
+        $tableRows = [$headers];
+
+        foreach ($rows as $i => $row) {
+            $options = is_array($row->meal_options) ? $row->meal_options : [];
+            $tableRows[] = [
+                (string) ($i + 1),
+                '#' . $row->booking_id,
+                (string) $row->passenger_name,
+                (string) ($row->booking?->trip?->title ?? ''),
+                (string) ($row->booking?->trip?->hotel_name ?? ''),
+                (string) ($options['package_name'] ?? ''),
+                $row->with_breakfast ? 'مشمول' : 'غير مشمول',
+                $row->with_lunch ? 'مشمول' : 'غير مشمول',
+                $row->with_dinner ? 'مشمول' : 'غير مشمول',
+                number_format((float) ($options['package_price'] ?? 0), 2, '.', ''),
+            ];
+        }
+
+        $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            . "<?mso-application progid=\"Excel.Sheet\"?>\n"
+            . '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"'
+            . ' xmlns:o="urn:schemas-microsoft-com:office:office"'
+            . ' xmlns:x="urn:schemas-microsoft-com:office:excel"'
+            . ' xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"'
+            . ' xmlns:html="http://www.w3.org/TR/REC-html40">'
+            . '<Worksheet ss:Name="Meals" ss:RightToLeft="1"><Table>';
+
+        foreach ($tableRows as $line) {
+            $xml .= '<Row>';
+            foreach ($line as $cell) {
+                $xml .= '<Cell><Data ss:Type="String">'
+                    . htmlspecialchars((string) $cell, ENT_XML1 | ENT_QUOTES, 'UTF-8')
+                    . '</Data></Cell>';
+            }
+            $xml .= '</Row>';
+        }
+
+        $xml .= '</Table></Worksheet></Workbook>';
+
+        $filename = 'meals-report-' . now()->format('Ymd-His') . '.xls';
+
+        return response($xml, 200, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            'Pragma' => 'no-cache',
+        ]);
     }
 
     public function roomsExport(Request $request)

@@ -354,6 +354,7 @@
                 const href = a.getAttribute('href');
                 if (!href || href.startsWith('#') || /^(javascript|mailto|tel):/.test(href)) return;
                 if (a.origin !== location.origin) return;
+                if (new URL(a.href, location.href).searchParams.has('export')) return;
 
                 show();
             });
