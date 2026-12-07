@@ -250,7 +250,7 @@
                 @endif
             </div>
         </header>
-
+@include('agency.partials.notification-center')
 
         {{-- ═════════════ باقة الاشتراك ═════════════ --}}
         @if ($hasSubscriptions && $plan)

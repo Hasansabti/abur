@@ -196,35 +196,35 @@ class AgencyController extends Controller
     }
 
     /** مسافرو الرحلة الأساسيون (بدون المقاعد الإضافية) في الحجوزات المؤكدة */
-private function eligibleSeats(Trip $trip)
-{
-    return BookingSeat::with('booking.user')
-        ->where('trip_id', $trip->id)
-        ->where(fn($q) => $q->whereNull('is_extra')->orWhere('is_extra', 0))
-        ->whereNull('parent_seat_id')
-        ->whereHas('booking', fn($q) => $q->whereIn('status', ['confirmed', 'approved']))
-        ->get();
-}
-
-    private function resolveEmail($seat, $usersMap): ?string
-{
-    $booking = $seat->booking;
-
-    $candidates = [
-        $booking->customer_email ?? null,       // إيميل الحجز
-        $booking->user?->email,                 // إيميل صاحب الحساب (الأهم لحجوزات العملاء)
-        $usersMap->get($seat->passenger_national_id)?->email, // احتياطي
-    ];
-
-    foreach ($candidates as $e) {
-        $e = trim((string) $e);
-        if ($e !== '' && $e !== 'agency-guest@abur.com' && filter_var($e, FILTER_VALIDATE_EMAIL)) {
-            return $e;
-        }
+    private function eligibleSeats(Trip $trip)
+    {
+        return BookingSeat::with('booking.user')
+            ->where('trip_id', $trip->id)
+            ->where(fn($q) => $q->whereNull('is_extra')->orWhere('is_extra', 0))
+            ->whereNull('parent_seat_id')
+            ->whereHas('booking', fn($q) => $q->whereIn('status', ['confirmed', 'approved']))
+            ->get();
     }
 
-    return null;
-}
+    private function resolveEmail($seat, $usersMap): ?string
+    {
+        $booking = $seat->booking;
+
+        $candidates = [
+            $booking->customer_email ?? null,       // إيميل الحجز
+            $booking->user?->email,                 // إيميل صاحب الحساب (الأهم لحجوزات العملاء)
+            $usersMap->get($seat->passenger_national_id)?->email, // احتياطي
+        ];
+
+        foreach ($candidates as $e) {
+            $e = trim((string) $e);
+            if ($e !== '' && $e !== 'agency-guest@abur.com' && filter_var($e, FILTER_VALIDATE_EMAIL)) {
+                return $e;
+            }
+        }
+
+        return null;
+    }
 
     private function usersMap($seats)
     {
@@ -331,14 +331,14 @@ private function eligibleSeats(Trip $trip)
             'commercial_id'  => ['required', 'string', 'max:50'],
             'cr_expiry_date' => ['required', 'date', 'after:today'],
             'status'         => ['nullable', 'string', 'max:50'],
-                'cr_document'          => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-    'license_number'       => ['required', 'string', 'max:50'],
-    'license_expiry_date'  => ['required', 'date', 'after:today'],
-    'license_document'     => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'cr_document'          => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'license_number'       => ['required', 'string', 'max:50'],
+            'license_expiry_date'  => ['required', 'date', 'after:today'],
+            'license_document'     => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ]);
 
         $crDocPath      = $request->file('cr_document')->store('agency_documents/cr', 'public');
-$licenseDocPath = $request->file('license_document')->store('agency_documents/license', 'public');
+        $licenseDocPath = $request->file('license_document')->store('agency_documents/license', 'public');
 
 
         $iconAPath = null;
@@ -357,11 +357,11 @@ $licenseDocPath = $request->file('license_document')->store('agency_documents/li
             'commercial_id'  => $request->commercial_id,
             'cr_expiry_date' => $request->cr_expiry_date,
             'status'         => 'pending',
-                'cr_document_path'      => $crDocPath,
-    'license_number'        => $request->license_number,
-    'license_expiry_date'   => $request->license_expiry_date,
-    'license_document_path' => $licenseDocPath,
-    'status'                => 'pending',
+            'cr_document_path'      => $crDocPath,
+            'license_number'        => $request->license_number,
+            'license_expiry_date'   => $request->license_expiry_date,
+            'license_document_path' => $licenseDocPath,
+            'status'                => 'pending',
         ]);
 
         auth()->guard('agency')->login($agency);
@@ -554,6 +554,9 @@ $licenseDocPath = $request->file('license_document')->store('agency_documents/li
 
         $totalAvailableSeats = $trips->where('status', '!=', 'completed')->sum('available_seats');
 
+
+        $systemNotifications = $agency->notifications()->latest()->limit(15)->get();
+        $unreadCount         = $agency->unreadNotifications()->count();
         return view('agency.dashboard', compact(
             'trips',
             'drivers',
@@ -565,7 +568,10 @@ $licenseDocPath = $request->file('license_document')->store('agency_documents/li
             'agency',
             'totalEarnings',
             'availableBalance',
-            'pendingBalance'
+            'pendingBalance',
+            'alerts',
+            'recentActivity'
+
         ));
     }
     /**
@@ -638,11 +644,11 @@ $licenseDocPath = $request->file('license_document')->store('agency_documents/li
     {
         $agencyId = $this->getAgencyId();
         $trips = Trip::where('agency_id', $agencyId)
-    ->where('is_template', false)
-    ->where('is_overflow_standby', false)
-    ->with('recurrenceParent:id,title')          // ← جديد
-    ->orderByDesc('departure_at')
-    ->get();
+            ->where('is_template', false)
+            ->where('is_overflow_standby', false)
+            ->with('recurrenceParent:id,title')   
+            ->orderByDesc('departure_at')
+            ->get();
 
         $bookingsQuery = Booking::query()
             ->whereHas('trip', function ($query) use ($agencyId) {
@@ -685,6 +691,22 @@ $licenseDocPath = $request->file('license_document')->store('agency_documents/li
         $confirmedCount = (clone $bookingsQuery)->where('status', 'confirmed')->count();
         $pendingCount   = (clone $bookingsQuery)->where('status', 'pending')->count();
 
+        foreach (['status', 'payment_status'] as $f) {
+    if ($request->filled($f)) {
+        $bookingsQuery->where($f, $request->input($f));
+    }
+}
+if ($request->boolean('bank')) {
+    $bookingsQuery->whereIn('payment_method', ['bank', 'bank_transfer'])
+        ->where(fn($q) => $q->whereNull('booked_by_agency')->orWhere('booked_by_agency', false));
+}
+if ($request->boolean('note'))   $bookingsQuery->where('agency_note_status', 'pending');
+if ($request->boolean('edit'))   $bookingsQuery->whereNotNull('edit_notes')->where('edit_notes', '!=', '')->where('edit_notes', '!=', 'done');
+if ($request->boolean('locked')) $bookingsQuery->where('is_locked', true);
+if ($request->boolean('soon_unpaid')) {
+    $bookingsQuery->where('status', 'confirmed')->whereIn('payment_status', ['partial', 'unpaid'])
+        ->whereHas('trip', fn($q) => $q->whereBetween('departure_at', [now(), now()->addDays(3)]));
+}
         $bookings = $bookingsQuery->latest()->paginate(10)->withQueryString();
 
         // توحيد مصفوفة room_type لجميع المقاعد ليفهمها Alpine.js كـ "shared"
@@ -1903,10 +1925,10 @@ $licenseDocPath = $request->file('license_document')->store('agency_documents/li
     {
         $agencyId = $this->getAgencyId();
         $trips = Trip::where('agency_id', $agencyId)
-    ->where('is_template', false)
-    ->where('is_overflow_standby', false)
-    ->orderByDesc('departure_at')
-    ->get();
+            ->where('is_template', false)
+            ->where('is_overflow_standby', false)
+            ->orderByDesc('departure_at')
+            ->get();
         $selectedTripId = $request->input('trip_id');
 
         $unassignedMales = collect();
