@@ -120,6 +120,9 @@ class AgencyTripController extends Controller
                 'auto_split'           => $trip->auto_split,
                 'room_options'         => is_array($trip->room_options) ? $trip->room_options : (json_decode($trip->room_options, true) ?: []),
 
+                'needs_resources'   => $trip->recurrence_parent_id && (!$trip->vehicle_id || !$trip->driver_id),
+                'recurrence_parent_id' => $trip->recurrence_parent_id,
+
                 'overflow_enabled' => $trip->overflow_enabled,
                 'parent_trip_id'   => $trip->parent_trip_id,
                 'overflowTrip'     => $trip->overflowTrip,
@@ -276,13 +279,13 @@ class AgencyTripController extends Controller
         ]);
     }
     public function stopRecurrence($id)
-{
-    $tpl = Trip::where('id', $id)->where('agency_id', $this->getAgencyId())
-        ->where('is_template', true)->firstOrFail();
+    {
+        $tpl = Trip::where('id', $id)->where('agency_id', $this->getAgencyId())
+            ->where('is_template', true)->firstOrFail();
 
-    $tpl->update(['recurrence_ends_on' => today()]);
-    return back()->with('success', 'تم إيقاف توليد رحلات جديدة. الرحلات الحالية ما تأثرت.');
-}
+        $tpl->update(['recurrence_ends_on' => today()]);
+        return back()->with('success', 'تم إيقاف توليد رحلات جديدة. الرحلات الحالية ما تأثرت.');
+    }
 
 
     //صفحة انشاء الرحلة
@@ -404,12 +407,12 @@ class AgencyTripController extends Controller
             'overflow_driver_id'   => ['nullable', 'exists:drivers,id', 'different:driver_id'],
 
             'is_recurring'            => ['nullable', 'boolean'],
-'recurrence_type'         => [Rule::requiredIf(!$isDraft && $request->boolean('is_recurring')), 'nullable', 'in:daily,weekly,monthly'],
-'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
-'recurrence_days'         => ['nullable', 'array'],
-'recurrence_days.*'       => ['integer', 'between:0,6'],
-'recurrence_ends_on'      => ['nullable', 'date', 'after:departure_at'],
-'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
+            'recurrence_type'         => [Rule::requiredIf(!$isDraft && $request->boolean('is_recurring')), 'nullable', 'in:daily,weekly,monthly'],
+            'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
+            'recurrence_days'         => ['nullable', 'array'],
+            'recurrence_days.*'       => ['integer', 'between:0,6'],
+            'recurrence_ends_on'      => ['nullable', 'date', 'after:departure_at'],
+            'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ]);
 
         $data['overflow_enabled'] = $request->boolean('overflow_enabled') && ($data['transport_type'] ?? '') === 'bus';
@@ -445,11 +448,11 @@ class AgencyTripController extends Controller
         }
         $data['is_recurring'] = $request->boolean('is_recurring') && !$data['overflow_enabled'];
 
-if (!$data['is_recurring']) {
-    $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
-} elseif ($data['recurrence_type'] !== 'weekly') {
-    $data['recurrence_days'] = null;
-}
+        if (!$data['is_recurring']) {
+            $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
+        } elseif ($data['recurrence_type'] !== 'weekly') {
+            $data['recurrence_days'] = null;
+        }
 
         // 🔄 معالجة الحقول الخاصة بالسكن
         $data['allow_accommodation_only'] = $request->has('allow_accommodation_only');
@@ -594,9 +597,9 @@ if (!$data['is_recurring']) {
         // إنشاء الرحلة
         $trip = Trip::create($data)->load('agency');
         if ($trip->is_recurring && !$isDraft) {
-    $trip->update(['is_template' => true]);
-    app(\App\Services\RecurringTripService::class)->generate($trip);
-}
+            $trip->update(['is_template' => true]);
+            app(\App\Services\RecurringTripService::class)->generate($trip);
+        }
         $this->syncOverflowTrip($trip, $request);
 
         // 🆕 تحديث حالة طلب الرحلة الخاصة لـ "مقبولة" إذا كانت مرتبطة بطلب خاص
@@ -728,12 +731,12 @@ if (!$data['is_recurring']) {
             }],
 
             'is_recurring'            => ['nullable', 'boolean'],
-'recurrence_type'         => [Rule::requiredIf(!$isDraft && $request->boolean('is_recurring')), 'nullable', 'in:daily,weekly,monthly'],
-'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
-'recurrence_days'         => ['nullable', 'array'],
-'recurrence_days.*'       => ['integer', 'between:0,6'],
-'recurrence_ends_on'      => ['nullable', 'date', 'after:departure_at'],
-'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
+            'recurrence_type'         => [Rule::requiredIf(!$isDraft && $request->boolean('is_recurring')), 'nullable', 'in:daily,weekly,monthly'],
+            'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
+            'recurrence_days'         => ['nullable', 'array'],
+            'recurrence_days.*'       => ['integer', 'between:0,6'],
+            'recurrence_ends_on'      => ['nullable', 'date', 'after:departure_at'],
+            'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ]);
 
         // إذا الباص الثاني تفعّل فعلاً وصار له حجوزات، نبقي الخيار مفعّلاً ولا نلمسه
@@ -779,11 +782,11 @@ if (!$data['is_recurring']) {
 
         $data['is_recurring'] = $request->boolean('is_recurring') && !$data['overflow_enabled'];
 
-if (!$data['is_recurring']) {
-    $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
-} elseif ($data['recurrence_type'] !== 'weekly') {
-    $data['recurrence_days'] = null;
-}
+        if (!$data['is_recurring']) {
+            $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
+        } elseif ($data['recurrence_type'] !== 'weekly') {
+            $data['recurrence_days'] = null;
+        }
 
         $data['allow_accommodation_only'] = $request->has('allow_accommodation_only');
         $data['accommodation_only_discount'] = $request->input('accommodation_only_discount') ?? 0.00;
@@ -928,9 +931,9 @@ if (!$data['is_recurring']) {
 
         $trip->save();
         if ($trip->is_recurring && !$isDraft && !$trip->recurrence_parent_id) {
-    if (!$trip->is_template) $trip->update(['is_template' => true]);
-    app(\App\Services\RecurringTripService::class)->generate($trip);
-}
+            if (!$trip->is_template) $trip->update(['is_template' => true]);
+            app(\App\Services\RecurringTripService::class)->generate($trip);
+        }
 
         $this->syncOverflowTrip($trip, $request);
         $trip->openOverflowIfFull(); // لو التعديل خفّض السعة وصارت الرحلة ممتلئة
@@ -964,29 +967,29 @@ if (!$data['is_recurring']) {
         return redirect()->route('agency.dashboard')->with('success', $actionMsg);
     }
     /**
- * إذا فعّلت الوكالة الغرف المشتركة لازم تحدد نوعاً واحداً على الأقل، وبسعر.
- */
-private function sharedRoomsError(array $rooms, bool $allowsShared): ?string
-{
-    if (!$allowsShared) {
+     * إذا فعّلت الوكالة الغرف المشتركة لازم تحدد نوعاً واحداً على الأقل، وبسعر.
+     */
+    private function sharedRoomsError(array $rooms, bool $allowsShared): ?string
+    {
+        if (!$allowsShared) {
+            return null;
+        }
+
+        $labels   = ['single' => 'الفردية', 'double' => 'الثنائية', 'triple' => 'الثلاثية', 'quad' => 'الرباعية'];
+        $selected = array_keys(array_filter($rooms, fn($r) => !empty($r['shared'])));
+
+        if (empty($selected)) {
+            return 'فعّلت الغرف المشتركة، حدد نوع غرفة واحد على الأقل متاحاً للمشاركة.';
+        }
+
+        foreach ($selected as $type) {
+            if (($rooms[$type]['price'] ?? 0) <= 0) {
+                return 'حدد سعراً للغرفة ' . ($labels[$type] ?? $type) . ' قبل تفعيلها كغرفة مشتركة.';
+            }
+        }
+
         return null;
     }
-
-    $labels   = ['single' => 'الفردية', 'double' => 'الثنائية', 'triple' => 'الثلاثية', 'quad' => 'الرباعية'];
-    $selected = array_keys(array_filter($rooms, fn($r) => !empty($r['shared'])));
-
-    if (empty($selected)) {
-        return 'فعّلت الغرف المشتركة، حدد نوع غرفة واحد على الأقل متاحاً للمشاركة.';
-    }
-
-    foreach ($selected as $type) {
-        if (($rooms[$type]['price'] ?? 0) <= 0) {
-            return 'حدد سعراً للغرفة ' . ($labels[$type] ?? $type) . ' قبل تفعيلها كغرفة مشتركة.';
-        }
-    }
-
-    return null;
-}
     /**
      * إنشاء/تحديث الباص الثاني الاحتياطي بناءً على بيانات الرحلة الأم.
      * - إذا الباص الثاني تفعّل وصار فيه حجوزات: ما نلمسه (نحمي أسعار وحجوزات الركاب).
@@ -1596,6 +1599,16 @@ private function sharedRoomsError(array $rooms, bool $allowsShared): ?string
                     $trip->vehicle_id = null;
                 }
 
+                $svc = app(\App\Services\RecurringTripService::class);
+
+                foreach (['driver_id' => 'السائق', 'driver2_id' => 'السائق الثاني', 'vehicle_id' => 'المركبة'] as $col => $label) {
+                    $field = $col === 'driver2_id' ? $driver2Field : $col;
+
+                    if ($trip->{$field} && $svc->conflictsWith($trip, $field)) {
+                        throw new \RuntimeException("{$label} مشغول برحلة أخرى تتقاطع مع موعد هذه الرحلة.");
+                    }
+                }
+
                 // حفظ التغييرات على الرحلة
                 $trip->save();
 
@@ -1657,6 +1670,24 @@ private function sharedRoomsError(array $rooms, bool $allowsShared): ?string
             return redirect()->back()->with('error', 'حدث خطأ أثناء الحفظ: ' . $e->getMessage());
         }
     }
+    public function conflictsWith(Trip $trip, string $column): bool
+{
+    $dep = Carbon::parse($trip->departure_at);
+    $ret = $trip->return_at ? Carbon::parse($trip->return_at) : null;
+    [$start, $end] = $this->busyWindow($dep, $ret, (int) $trip->duration_days);
+
+    return Trip::where('agency_id', $trip->agency_id)
+        ->where($column, $trip->{$column})
+        ->where('id', '!=', $trip->id)
+        ->where('is_template', false)
+        ->whereNotIn('status', ['cancelled', 'rejected', 'draft'])
+        ->where('departure_at', '<', $end)
+        ->whereRaw(
+            'COALESCE(return_at, DATE_ADD(departure_at, INTERVAL GREATEST(COALESCE(duration_days, 1) - 1, 0) DAY), DATE_ADD(departure_at, INTERVAL 12 HOUR)) > ?',
+            [$start]
+        )
+        ->exists();
+}
     /**
      * إزالة كادر مساعد محدد من الرحلة
      */

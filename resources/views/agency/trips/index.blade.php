@@ -272,6 +272,12 @@
                                                     🚫 طلب إلغاء
                                                 </button>
                                             </div>
+                                            @if ($trip->needs_resources)
+                                                <span
+                                                    class="text-[10px] font-black text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                                    ⚠️ يحتاج تخصيص باص/سائق
+                                                </span>
+                                            @endif
                                         </td>
                                     </tr>
                                 @empty

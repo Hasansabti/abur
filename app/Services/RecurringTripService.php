@@ -17,7 +17,7 @@ class RecurringTripService
         }
         if ($tpl->status === 'rejected') {
         return 0;
-    }
+        }
 
         $anchor = Carbon::parse($tpl->departure_at);
         $until ??= now()->addDays($tpl->recurrence_horizon_days ?: 60)->endOfDay();
@@ -42,6 +42,33 @@ class RecurringTripService
 
         return $created;
     }
+    /** نافذة انشغال الرحلة: من الانطلاق إلى العودة، أو 12 ساعة للذهاب فقط */
+private function busyWindow(Carbon $dep, ?Carbon $return, ?int $days): array
+{
+    $end = $return
+        ?: ($days > 1 ? $dep->copy()->addDays($days - 1)->endOfDay() : $dep->copy()->addHours(12));
+
+    return [$dep->copy(), $end];
+}
+
+/** هل المورد (سائق أو مركبة) مشغول برحلة ثانية تتقاطع مع هذه النافذة؟ */
+private function isBusy(string $column, $resourceId, Carbon $start, Carbon $end, int $agencyId): bool
+{
+    if (!$resourceId) {
+        return false;
+    }
+
+    return Trip::where('agency_id', $agencyId)
+        ->where($column, $resourceId)
+        ->where('is_template', false)
+        ->whereNotIn('status', ['cancelled', 'rejected', 'draft'])
+        ->where('departure_at', '<', $end)
+        ->whereRaw(
+            'COALESCE(return_at, DATE_ADD(departure_at, INTERVAL GREATEST(COALESCE(duration_days, 1) - 1, 0) DAY), DATE_ADD(departure_at, INTERVAL 12 HOUR)) > ?',
+            [$start]
+        )
+        ->exists();
+}
 
     private function dates(Trip $t, Carbon $anchor, Carbon $until): Generator
     {
@@ -105,6 +132,20 @@ class RecurringTripService
 
         $c->available_seats         = $tpl->total_seats;
         $c->title                   = $tpl->title;
+        $return = $c->return_at ? Carbon::parse($c->return_at) : null;
+[$start, $end] = $this->busyWindow($dep, $return, (int) $tpl->duration_days);
+
+$c->vehicle_id = $this->isBusy('vehicle_id', $tpl->vehicle_id, $start, $end, $tpl->agency_id)
+    ? null : $tpl->vehicle_id;
+
+$c->driver_id = $this->isBusy('driver_id', $tpl->driver_id, $start, $end, $tpl->agency_id)
+    ? null : $tpl->driver_id;
+
+// السائق الثاني: نفس الفحص
+if ($tpl->driver2_id) {
+    $c->driver2_id = $this->isBusy('driver2_id', $tpl->driver2_id, $start, $end, $tpl->agency_id)
+        ? null : $tpl->driver2_id;
+}
 
         // نسخ مستقل للصور (نفس فكرة copyPublicFile)
         $c->cover_image = $this->copyFile($tpl->cover_image, 'trips_covers');
