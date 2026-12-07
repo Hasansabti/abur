@@ -555,6 +555,11 @@ class AgencyController extends Controller
         $totalAvailableSeats = $trips->where('status', '!=', 'completed')->sum('available_seats');
 
 
+        $isOwner = !auth('employee')->check();
+
+        $alerts         = app(\App\Services\AgencyAlertsService::class)->build($agency, $isOwner);
+        $recentActivity = AuditLog::where('agency_id', $agencyId)->latest()->limit(10)->get();
+
         return view('agency.dashboard', compact(
             'trips',
             'drivers',
@@ -569,7 +574,6 @@ class AgencyController extends Controller
             'pendingBalance',
             'alerts',
             'recentActivity'
-
         ));
     }
     /**
@@ -644,7 +648,7 @@ class AgencyController extends Controller
         $trips = Trip::where('agency_id', $agencyId)
             ->where('is_template', false)
             ->where('is_overflow_standby', false)
-            ->with('recurrenceParent:id,title')   
+            ->with('recurrenceParent:id,title')
             ->orderByDesc('departure_at')
             ->get();
 
@@ -690,21 +694,21 @@ class AgencyController extends Controller
         $pendingCount   = (clone $bookingsQuery)->where('status', 'pending')->count();
 
         foreach (['status', 'payment_status'] as $f) {
-    if ($request->filled($f)) {
-        $bookingsQuery->where($f, $request->input($f));
-    }
-}
-if ($request->boolean('bank')) {
-    $bookingsQuery->whereIn('payment_method', ['bank', 'bank_transfer'])
-        ->where(fn($q) => $q->whereNull('booked_by_agency')->orWhere('booked_by_agency', false));
-}
-if ($request->boolean('note'))   $bookingsQuery->where('agency_note_status', 'pending');
-if ($request->boolean('edit'))   $bookingsQuery->whereNotNull('edit_notes')->where('edit_notes', '!=', '')->where('edit_notes', '!=', 'done');
-if ($request->boolean('locked')) $bookingsQuery->where('is_locked', true);
-if ($request->boolean('soon_unpaid')) {
-    $bookingsQuery->where('status', 'confirmed')->whereIn('payment_status', ['partial', 'unpaid'])
-        ->whereHas('trip', fn($q) => $q->whereBetween('departure_at', [now(), now()->addDays(3)]));
-}
+            if ($request->filled($f)) {
+                $bookingsQuery->where($f, $request->input($f));
+            }
+        }
+        if ($request->boolean('bank')) {
+            $bookingsQuery->whereIn('payment_method', ['bank', 'bank_transfer'])
+                ->where(fn($q) => $q->whereNull('booked_by_agency')->orWhere('booked_by_agency', false));
+        }
+        if ($request->boolean('note'))   $bookingsQuery->where('agency_note_status', 'pending');
+        if ($request->boolean('edit'))   $bookingsQuery->whereNotNull('edit_notes')->where('edit_notes', '!=', '')->where('edit_notes', '!=', 'done');
+        if ($request->boolean('locked')) $bookingsQuery->where('is_locked', true);
+        if ($request->boolean('soon_unpaid')) {
+            $bookingsQuery->where('status', 'confirmed')->whereIn('payment_status', ['partial', 'unpaid'])
+                ->whereHas('trip', fn($q) => $q->whereBetween('departure_at', [now(), now()->addDays(3)]));
+        }
         $bookings = $bookingsQuery->latest()->paginate(10)->withQueryString();
 
         // توحيد مصفوفة room_type لجميع المقاعد ليفهمها Alpine.js كـ "shared"
