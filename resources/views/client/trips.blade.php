@@ -795,7 +795,7 @@
                                                 @endif
                                                 @if ($days > 0)
                                                     <span class="inline-flex items-center gap-1 bg-indigo-50 px-2 py-1 rounded-lg text-[10px] md:text-xs text-indigo-700 font-bold border border-indigo-200/60">
-                                                        ⏳ {{ $days }} أيام / {{ max(0, $days - 1) }} ليالٍ
+                                                        ⏳ {{ $days }} أيام / {{ $trip->duration_nights }} ليالٍ
                                                     </span>
                                                 @endif
                                             </div>

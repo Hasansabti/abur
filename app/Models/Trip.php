@@ -149,6 +149,11 @@ class Trip extends Model
             }
         });
     }
+
+    public function getDurationNightsAttribute(): int
+{
+    return max(0, (int) $this->duration_days - 2);
+}
     public function occurrences()
     {
         return $this->hasMany(Trip::class, 'recurrence_parent_id');
