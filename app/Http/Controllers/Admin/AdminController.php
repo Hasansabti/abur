@@ -11,6 +11,7 @@ use App\Models\TripSeatLog;
 use App\Models\User;
 use App\Models\AuditLog;
 
+use Illuminate\Validation\Rule;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -503,7 +504,7 @@ class AdminController extends Controller
             'description'    => "تم حذف الرحلة ({$trip->title}) بواسطة الأدمن وتنظيف السجلات المرتبطة بها.",
             'operator_name'  => Auth::guard('admin')->user()->name ?? 'الأدمن',
         ]);
-        
+
         // حذف الحجوزات التابعة ثم حذف الرحلة نهائياً
         $trip->bookings()->delete();
         $trip->delete();
@@ -575,7 +576,9 @@ class AdminController extends Controller
         $topAgency = Agency::withCount('trips')->orderBy('trips_count', 'desc')->first();
         $topAgencyName = $topAgency ? $topAgency->name : 'لا يوجد حالياً';
 
-        return view('admin.agencies.index', compact('agencies', 'activeCount', 'pendingCount', 'topAgencyName'));
+        $crPendingCount = Agency::where('cr_status', 'pending')->count();
+
+        return view('admin.agencies.index', compact('agencies', 'activeCount', 'pendingCount', 'topAgencyName', 'crPendingCount'));
     }
 
     public function approveAgency($id)
@@ -588,59 +591,64 @@ class AdminController extends Controller
             ->with('success', "تم اعتماد وتفعيل حساب ({$agency->name}) بنجاح! 🎉");
     }
     public function updateAgency(Request $request, $id)
-{
-    $agency = Agency::findOrFail($id);
+    {
+        $agency = Agency::findOrFail($id);
 
-    $data = $request->validate([
-        'name'                     => 'required|string|max:255',
-        'commercial_name'          => 'nullable|string|max:255',
-        'email'                    => 'required|email|max:255|unique:agencies,email,' . $agency->id,
-        'phone'                    => 'nullable|string|max:20',
-        'ibanA'                    => 'nullable|string|max:34',
-        'status'                   => 'required|in:active,pending,blocked',
+        $data = $request->validate([
+            'name'                     => 'required|string|max:255',
+            'commercial_name'          => 'nullable|string|max:255',
+            'email'                    => 'required|email|max:255|unique:agencies,email,' . $agency->id,
+            'phone'                    => 'nullable|string|max:20',
+            'ibanA'                    => 'nullable|string|max:34',
+            'status'                   => 'required|in:active,pending,blocked',
 
-        'commercial_id'            => 'nullable|string|max:50',
-        'cr_expiry_date'           => 'nullable|date',
-        'cr_document'              => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+            'commercial_id'            => 'nullable|string|max:50',
+            'cr_expiry_date'           => 'nullable|date',
+            'cr_document'              => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
 
-        'license_number'           => 'nullable|string|max:50',
-        'license_expiry_date'      => 'nullable|date',
-        'license_document'         => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+            'license_number'           => 'nullable|string|max:50',
+            'license_expiry_date'      => 'nullable|date',
+            'license_document'         => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
 
-        'commission_per_passenger' => 'nullable|numeric|min:0',
-        'min_booking_commission'   => 'nullable|numeric|min:0',
-        'max_booking_commission'   => 'nullable|numeric|min:0|gte:min_booking_commission',
-    ], [
-        'email.unique'           => 'البريد الإلكتروني مستخدم لوكالة أخرى.',
-        'max_booking_commission.gte' => 'الحد الأعلى للعمولة يجب أن يكون أكبر من أو يساوي الحد الأدنى.',
-        'cr_document.mimes'      => 'وثيقة السجل يجب أن تكون صورة أو PDF.',
-        'license_document.mimes' => 'وثيقة الترخيص يجب أن تكون صورة أو PDF.',
-    ]);
+            'commission_per_passenger' => 'nullable|numeric|min:0',
+            'min_booking_commission'   => 'nullable|numeric|min:0',
+            'max_booking_commission' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                Rule::when($request->filled('min_booking_commission'), 'gte:min_booking_commission'),
+            ],
+        ], [
+            'email.unique'           => 'البريد الإلكتروني مستخدم لوكالة أخرى.',
+            'max_booking_commission.gte' => 'الحد الأعلى للعمولة يجب أن يكون أكبر من أو يساوي الحد الأدنى.',
+            'cr_document.mimes'      => 'وثيقة السجل يجب أن تكون صورة أو PDF.',
+            'license_document.mimes' => 'وثيقة الترخيص يجب أن تكون صورة أو PDF.',
+        ]);
 
-    if (filled($data['ibanA'] ?? null)) {
-        $data['ibanA'] = strtoupper(str_replace(' ', '', $data['ibanA']));
-    }
-
-    // رفع الملفات واستبدال القديم
-    $uploads = [
-        ['cr_document',      'cr_document_path',      'agencies/cr'],
-        ['license_document', 'license_document_path', 'agencies/license'],
-    ];
-
-    foreach ($uploads as [$input, $column, $dir]) {
-        if ($request->hasFile($input)) {
-            if ($agency->$column) {
-                Storage::disk('public')->delete($agency->$column);
-            }
-            $data[$column] = $request->file($input)->store($dir, 'public');
+        if (filled($data['ibanA'] ?? null)) {
+            $data['ibanA'] = strtoupper(str_replace(' ', '', $data['ibanA']));
         }
-        unset($data[$input]);
+
+        // رفع الملفات واستبدال القديم
+        $uploads = [
+            ['cr_document',      'cr_document_path',      'agencies/cr'],
+            ['license_document', 'license_document_path', 'agencies/license'],
+        ];
+
+        foreach ($uploads as [$input, $column, $dir]) {
+            if ($request->hasFile($input)) {
+                if ($agency->$column) {
+                    Storage::disk('public')->delete($agency->$column);
+                }
+                $data[$column] = $request->file($input)->store($dir, 'public');
+            }
+            unset($data[$input]);
+        }
+
+        $agency->update($data);
+
+        return redirect()->back()->with('success', "تم تحديث بيانات ({$agency->name}) بنجاح ✅");
     }
-
-    $agency->update($data);
-
-    return redirect()->back()->with('success', "تم تحديث بيانات ({$agency->name}) بنجاح ✅");
-}
 
     public function blockAgency($id)
     {
@@ -657,6 +665,11 @@ class AdminController extends Controller
         $agency = Agency::findOrFail($id);
         if ($agency->commercial_image && file_exists(public_path($agency->commercial_image))) {
             @unlink(public_path($agency->commercial_image));
+        }
+        foreach (['cr_document_path', 'license_document_path'] as $col) {
+            if ($agency->$col) {
+                Storage::disk('public')->delete($agency->$col);
+            }
         }
 
         $agency->delete();

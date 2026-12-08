@@ -80,8 +80,23 @@
             ],
         ];
 
+        // شعار الوكالة مع بديل إيموجي إذا فشل التحميل (يُستخدم في البطاقة والنافذة)
+        $logoHtml = function ($agency) use ($resolveStorage) {
+            $url = $resolveStorage($agency->iconA);
+            $box = 'w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center text-xl shrink-0';
+            if (!$url) {
+                return '<div class="' . $box . '">🏢</div>';
+            }
+            return '<img src="' . e($url) . '" alt="' . e($agency->name) . '" '
+                . 'class="w-12 h-12 rounded-2xl object-cover border border-slate-200 shrink-0" '
+                . 'onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'' . $box . '\',textContent:\'🏢\'}))">';
+        };
+
         $statusLabels = ['active' => 'نشطة', 'pending' => 'قيد الانضمام', 'blocked' => 'محظورة'];
-        $crPendingCount = $agencies->where('cr_status', 'pending')->count();
+
+        // العدّاد يأتي من الكنترولر (إجمالي كل الصفحات)، مع احتياط للصفحة الحالية
+        $crPendingCount = $crPendingCount ?? $agencies->where('cr_status', 'pending')->count();
+
         $inp =
             'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none';
         $openId = (int) old('_agency_id');
@@ -225,9 +240,7 @@
                         {{-- الرأس --}}
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div
-                                    class="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center text-xl shrink-0">
-                                    🏢</div>
+                                {!! $logoHtml($agency) !!}
                                 <div class="min-w-0">
                                     <h3 class="font-black text-slate-900 text-base leading-snug truncate">
                                         {{ $agency->name }}</h3>
@@ -450,16 +463,7 @@
                     {{-- الرأس --}}
                     <div class="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/80 shrink-0">
                         <div class="flex items-center gap-3">
-                            @php $logo = $resolveStorage($agency->iconA); @endphp
-                            @if ($logo)
-                                <img src="{{ $logo }}" alt="{{ $agency->name }}"
-                                    class="w-12 h-12 rounded-2xl object-cover border border-slate-200 shrink-0"
-                                    onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center text-xl shrink-0',textContent:'🏢'}))">
-                            @else
-                                <div
-                                    class="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center text-xl shrink-0">
-                                    🏢</div>
-                            @endif
+                            {!! $logoHtml($agency) !!}
                             <div>
                                 <h3 class="text-base font-black text-slate-900">{{ $agency->name }}</h3>
                                 <p class="text-[11px] font-semibold text-slate-400"
@@ -485,13 +489,13 @@
                             <p class="text-xs font-black text-slate-500 mb-2">بيانات الوكالة</p>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                                 @foreach ([
-            'اسم الوكالة' => $agency->name,
-            'صاحب الوكالة / الاسم التجاري' => $agency->commercial_name,
-            'البريد الإلكتروني' => $agency->email,
-            'رقم الجوال' => $agency->phone,
-            'الآيبان (IBAN)' => $agency->ibanA,
-            'الحالة' => $statusLabels[$agency->status] ?? $agency->status,
-        ] as $label => $value)
+                                    'اسم الوكالة' => $agency->name,
+                                    'صاحب الوكالة / الاسم التجاري' => $agency->commercial_name,
+                                    'البريد الإلكتروني' => $agency->email,
+                                    'رقم الجوال' => $agency->phone,
+                                    'الآيبان (IBAN)' => $agency->ibanA,
+                                    'الحالة' => $statusLabels[$agency->status] ?? $agency->status,
+                                ] as $label => $value)
                                     <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
                                         <p class="text-[10px] font-bold text-slate-400 mb-0.5">{{ $label }}</p>
                                         <p dir="auto" class="font-black text-slate-800 break-words">
@@ -558,10 +562,10 @@
                             <p class="text-xs font-black text-slate-500 mb-2">إعدادات العمولة</p>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
                                 @foreach ([
-            'عمولة المسافر' => $agency->commission_per_passenger,
-            'الحد الأدنى' => $agency->min_booking_commission,
-            'الحد الأعلى' => $agency->max_booking_commission,
-        ] as $label => $value)
+                                    'عمولة المسافر' => $agency->commission_per_passenger,
+                                    'الحد الأدنى' => $agency->min_booking_commission,
+                                    'الحد الأعلى' => $agency->max_booking_commission,
+                                ] as $label => $value)
                                     <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
                                         <p class="text-[10px] font-bold text-slate-400 mb-0.5">{{ $label }}</p>
                                         <p class="font-black text-slate-800">{{ filled($value) ? $value . ' ر.س' : '—' }}
