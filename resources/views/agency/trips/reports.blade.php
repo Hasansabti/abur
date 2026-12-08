@@ -624,6 +624,8 @@
                                 <div style="font-size: 8px; color: #64748b; margin-top: 3px; font-weight: bold;">السجل
                                     التجاري: <span
                                         style="font-family: monospace;">{{ $agency->commercial_id ?? '---' }}</span></div>
+                                <div style="font-size: 8px; color: #64748b; font-weight: bold;">ترخيص السياحة: <span
+                                        style="font-family: monospace;">{{ $agency->license_number ?: '---' }}</span></div>
                                 <div style="font-size: 8px; color: #64748b; font-weight: bold;">الهاتف: <span
                                         dir="ltr"
                                         style="font-family: monospace;">{{ $agency->phone ?? '---' }}</span></div>
@@ -864,6 +866,16 @@
                                         <td
                                             style="padding: 6px; font-family: monospace; font-weight: bold; text-align: right; padding-right: 8px;">
                                             {{ $agency->commercial_id ?? '---' }}
+                                        </td>
+                                    </tr>
+                                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                                        <td
+                                            style="padding: 6px; font-weight: 800; background: #f8fafc; border-left: 1.5px solid #e2e8f0; text-align: center;">
+                                            ترخيص السياحة
+                                        </td>
+                                        <td
+                                            style="padding: 6px; font-family: monospace; font-weight: bold; text-align: right; padding-right: 8px;">
+                                            {{ $agency->license_number ?: '---' }}
                                         </td>
                                     </tr>
                                     <tr style="border-bottom: 1px solid #e2e8f0;">

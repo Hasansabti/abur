@@ -169,6 +169,7 @@
         $crInfo = [
             ['رقم السجل التجاري (CR)', $agency->commercial_id, false],
             ['تاريخ انتهاء السجل', $crExpiry ? \Carbon\Carbon::parse($crExpiry)->format('Y-m-d') : null, false],
+            ['ترخيص السياحة', $agency->license_number, false],
         ];
     @endphp
 
@@ -924,6 +925,12 @@
                                     <input type="text" name="commercial_id"
                                         value="{{ old('commercial_id', $agency->commercial_id ?? '') }}" required
                                         class="field-input">
+                                </div>
+                                <div>
+                                    <label class="field-label">ترخيص السياحة</label>
+                                    <input type="text" name="license_number"
+                                        value="{{ old('license_number', $agency->license_number ?? '') }}"
+                                        placeholder="رقم ترخيص السياحة" class="field-input">
                                 </div>
                                 <div>
                                     <label class="field-label">تاريخ انتهاء السجل الجديد</label>
