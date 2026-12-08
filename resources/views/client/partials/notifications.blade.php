@@ -1,63 +1,64 @@
 @php
     $urgent = $notifications->where('action_required', true)->count();
     $lv = [
-        'danger'  => ['border-rose-400 bg-rose-50/60',     'bg-rose-100'],
-        'warning' => ['border-amber-400 bg-amber-50/60',   'bg-amber-100'],
-        'success' => ['border-emerald-400',                'bg-emerald-100'],
-        'info'    => ['border-sky-400',                    'bg-sky-100'],
+        'danger'  => ['border-rose-400 bg-rose-50/50',   'bg-rose-100'],
+        'warning' => ['border-amber-400 bg-amber-50/50', 'bg-amber-100'],
+        'success' => ['border-emerald-400',              'bg-emerald-100'],
+        'info'    => ['border-sky-300',                  'bg-sky-100'],
     ];
 @endphp
 
-<section class="mb-6 bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden"
-    x-data="{ nOpen: true, nFilter: 'all' }">
+<section class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden"
+    x-data="{ nOpen: window.innerWidth >= 1024 || {{ $urgent ? 'true' : 'false' }} }">
 
-    <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 cursor-pointer"
-        @click="nOpen = !nOpen">
-        <div class="flex items-center gap-2">
-            <span class="text-lg">🔔</span>
-            <h2 class="text-sm font-black text-slate-900">الإشعارات</h2>
-            @if ($urgent)
-                <span class="text-[10px] font-black bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full animate-pulse">
-                    {{ $urgent }} تحتاج إجراء
+    <button type="button" @click="nOpen = !nOpen"
+        class="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-right">
+        <span class="flex items-center gap-2">
+            <span>🔔</span>
+            <span class="text-sm font-black text-slate-900">الإشعارات</span>
+            @if ($notifications->count())
+                <span class="min-w-[20px] h-5 px-1.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-black flex items-center justify-center">
+                    {{ $notifications->count() }}
                 </span>
             @endif
-        </div>
-        <div class="flex gap-1.5" @click.stop>
-            <button type="button" @click="nFilter = 'all'"
-                :class="nFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'"
-                class="px-3 py-1.5 rounded-full text-[11px] font-bold transition">الكل ({{ $notifications->count() }})</button>
-            <button type="button" @click="nFilter = 'todo'"
-                :class="nFilter === 'todo' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'"
-                class="px-3 py-1.5 rounded-full text-[11px] font-bold transition">تحتاج إجراء</button>
-        </div>
-    </div>
+            @if ($urgent)
+                <span class="text-[10px] font-black bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full animate-pulse">
+                    {{ $urgent }} مطلوب
+                </span>
+            @endif
+        </span>
+        <svg class="w-4 h-4 text-slate-400 transition-transform" :class="nOpen ? 'rotate-180' : ''"
+            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+        </svg>
+    </button>
 
-    <div x-show="nOpen" x-transition class="max-h-[420px] overflow-y-auto divide-y divide-slate-100">
+    <div x-show="nOpen" x-transition x-cloak
+        class="border-t border-slate-100 max-h-[340px] overflow-y-auto divide-y divide-slate-100">
+
         @forelse ($notifications as $nt)
-            <article class="flex gap-3 p-4 border-r-4 {{ $lv[$nt['level']][0] ?? '' }}"
-                x-show="nFilter === 'all' || {{ $nt['action_required'] ? 'true' : 'false' }}">
-
-                <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-lg {{ $lv[$nt['level']][1] ?? 'bg-slate-100' }}">
+            <article class="flex gap-2.5 p-3 border-r-[3px] {{ $lv[$nt['level']][0] ?? '' }}">
+                <div class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-sm {{ $lv[$nt['level']][1] ?? 'bg-slate-100' }}">
                     {{ $nt['icon'] }}
                 </div>
 
                 <div class="flex-1 min-w-0">
-                    <div class="flex items-baseline justify-between gap-2">
-                        <h4 class="text-[13px] font-black text-slate-900">{{ $nt['title'] }}</h4>
+                    <div class="flex items-start justify-between gap-2">
+                        <h4 class="text-xs font-black text-slate-900 leading-snug">{{ $nt['title'] }}</h4>
                         <time class="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
-                            {{ $nt['at']->locale('ar')->diffForHumans() }}
+                            {{ $nt['at']->locale('ar')->diffForHumans(null, true, true) }}
                         </time>
                     </div>
-                    <p class="text-xs font-semibold text-slate-600 mt-1 leading-relaxed">{{ $nt['body'] }}</p>
+                    <p class="text-[11px] font-semibold text-slate-600 mt-0.5 leading-relaxed">{{ $nt['body'] }}</p>
 
                     @if (!empty($nt['actions']))
-                        <div class="flex flex-wrap gap-2 mt-3">
+                        <div class="flex flex-wrap gap-1.5 mt-2">
                             @foreach ($nt['actions'] as $a)
                                 @php
-                                    $btn = 'px-4 py-2 rounded-xl text-xs font-black transition active:scale-95 ' .
+                                    $btn = 'px-3 py-1.5 rounded-lg text-[11px] font-black transition active:scale-95 ' .
                                         (($a['style'] ?? 'ghost') === 'primary'
-                                            ? 'bg-sky-600 hover:bg-sky-700 text-white shadow-sm shadow-sky-600/20'
-                                            : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200');
+                                            ? 'bg-sky-600 hover:bg-sky-700 text-white'
+                                            : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200');
                                     $m = $a['method'] ?? 'get';
                                 @endphp
 
@@ -87,7 +88,7 @@
                 </div>
             </article>
         @empty
-            <div class="py-10 text-center text-xs font-bold text-slate-400">✨ ما عندك إشعارات حالياً</div>
+            <div class="py-8 text-center text-[11px] font-bold text-slate-400">✨ ما عندك إشعارات حالياً</div>
         @endforelse
     </div>
 </section>
