@@ -252,30 +252,20 @@
 
 
         {{-- ═════════════ الهيدر + الإجراءات السريعة ═════════════ --}}
-        {{-- ═════════════ الهيدر + الإجراءات السريعة ═════════════ --}}
-        <header class="card p-6 space-y-5">
+        <header class="card p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
 
-            {{-- الصف الأول: العنوان (يمين) + التنبيهات (يسار) --}}
-            <div class="flex items-center justify-between gap-4">
-                <div class="flex items-center gap-4 min-w-0">
-                    <div
-                        class="w-14 h-14 bg-slate-900 rounded-2xl flex items-center justify-center text-2xl shadow-lg shadow-slate-200 shrink-0">
-                        📊</div>
-                    <div class="min-w-0">
-                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">مركز القيادة
-                            والتحكم</h1>
-                        <p class="text-[11px] text-slate-400 font-bold mt-0.5">لوحة إدارة المبيعات، الأسطول، والرحلات
-                            المباشرة</p>
-                    </div>
-                </div>
-
-                <div class="relative shrink-0">
-                    @include('agency.partials.notification-center')
+            <div class="flex items-center gap-4">
+                <div
+                    class="w-14 h-14 bg-slate-900 rounded-2xl flex items-center justify-center text-2xl shadow-lg shadow-slate-200 shrink-0">
+                    📊</div>
+                <div>
+                    <h1 class="text-2xl font-black text-slate-900 tracking-tight leading-tight">مركز القيادة والتحكم</h1>
+                    <p class="text-[11px] text-slate-400 font-bold mt-0.5">لوحة إدارة المبيعات، الأسطول، والرحلات المباشرة
+                    </p>
                 </div>
             </div>
 
-            {{-- الصف الثاني: الإجراءات السريعة --}}
-            <div class="flex flex-wrap items-center gap-2.5 pt-5 border-t border-slate-100">
+            <div class="flex flex-wrap items-center gap-2.5">
                 @unless ($isPending)
                     <button type="button"
                         @click="openIfActive('bus', 'عذراً، لا يمكنك إضافة مركبات للأسطول حتى يتم اعتماد حساب وكالتك من قبل الإدارة.')"
@@ -297,10 +287,15 @@
 
                 @if ($canManageSettings)
                     <button type="button" @click="openModal('settings')"
-                        class="btn bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 shadow-none sm:mr-auto">
+                        class="btn bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 shadow-none">
                         <span class="text-base">⚙️</span><span>إعدادات الوكالة والسجل</span>
                     </button>
                 @endif
+
+                {{-- الجرس: آخر عنصر، بنفس ارتفاع الأزرار --}}
+                <div class="notif-slot">
+                    @include('agency.partials.notification-center')
+                </div>
             </div>
         </header>
 
@@ -1319,6 +1314,25 @@
                 top: 100vh;
                 transform: translateX(0) rotate(360deg);
             }
+        }
+
+        /* توحيد زر الجرس مع أزرار الهيدر */
+        .notif-slot>button,
+        .notif-slot>div>button {
+            height: 48px;
+            min-width: 48px;
+            padding-inline: .75rem;
+            border-radius: .75rem;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .notif-slot>button:hover,
+        .notif-slot>div>button:hover {
+            background: #e2e8f0;
         }
     </style>
 
