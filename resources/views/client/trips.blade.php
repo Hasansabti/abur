@@ -516,22 +516,39 @@
                                             $extra = ($trip->occurrences_count ?? 0) - count($trip->occurrences);
 
                                             $occData = collect($trip->occurrences)
-                                                ->map(function ($occ) use ($arMonths, $arDays) {
-                                                    try {
-                                                        $c = \Carbon\Carbon::parse($occ->date);
-                                                        $parts = ['day' => $c->day, 'month' => $arMonths[$c->month - 1], 'wd' => $arDays[$c->dayOfWeek]];
-                                                    } catch (\Throwable $e) {
-                                                        $parts = ['day' => (string) $occ->date, 'month' => '', 'wd' => ''];
-                                                    }
-                                                    return $parts + [
-                                                        'date' => (string) $occ->date,
-                                                        'time' => (string) $occ->time,
-                                                        'seats' => (int) $occ->available_seats,
-                                                        'total' => isset($occ->total_seats) ? (int) $occ->total_seats : null,
-                                                        'url' => auth()->check() ? route('client.select_seat', $occ->id) : route('client.auth.login'),
-                                                    ];
-                                                })
-                                                ->values();
+    ->map(function ($occ) use ($arMonths, $arDays) {
+        // نفضّل departure_at لأنه تاريخ كامل، وإلا نجرّب date بعدة صيغ
+        $raw = $occ->departure_at ?? $occ->date ?? null;
+        $c = null;
+
+        if ($raw instanceof \Carbon\CarbonInterface) {
+            $c = $raw;
+        } else {
+            $str = trim((string) $raw);
+            foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'd/m/Y', 'd-m-Y', 'Y/m/d'] as $f) {
+                try {
+                    $c = \Carbon\Carbon::createFromFormat($f, $str);
+                    if ($c) break;
+                } catch (\Throwable $e) {}
+            }
+            if (!$c) {
+                try { $c = \Carbon\Carbon::parse($str); } catch (\Throwable $e) {}
+            }
+        }
+
+        $parts = $c
+            ? ['day' => $c->day, 'month' => $arMonths[$c->month - 1], 'wd' => $arDays[$c->dayOfWeek]]
+            : ['day' => '—', 'month' => '', 'wd' => ''];
+
+        return $parts + [
+            'date' => (string) $occ->date,
+            'time' => (string) $occ->time,
+            'seats' => (int) $occ->available_seats,
+            'total' => isset($occ->total_seats) ? (int) $occ->total_seats : null,
+            'url' => auth()->check() ? route('client.select_seat', $occ->id) : route('client.auth.login'),
+        ];
+    })
+    ->values();
                                             $firstFree = $occData->search(fn($o) => $o['seats'] > 0);
                                             $firstFree = $firstFree === false ? -1 : $firstFree;
                                         @endphp
@@ -872,8 +889,8 @@
         @keyframes pop { to { transform: scale(1); } }
 
         /* بلاطات التقويم */
-        .date-tile { flex: 0 0 auto; width: 64px; padding: 10px 4px; border-radius: 1rem; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: all .25s cubic-bezier(.34, 1.56, .64, 1); }
-
+.date-tile { flex: 0 0 64px; width: 64px; min-width: 64px; overflow: hidden; padding: 10px 4px; border-radius: 1rem; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: all .25s cubic-bezier(.34, 1.56, .64, 1); }
+.date-tile > span { white-space: nowrap; max-width: 100%; text-align: center; }
         /* تبويبات */
         .tab-pill { flex-shrink: 0; padding: .6rem 1rem; border-radius: 1rem; font-size: .8rem; font-weight: 800; transition: all .25s ease; white-space: nowrap; }
         .stat-chip { display: flex; flex-direction: column; align-items: center; min-width: 78px; padding: .5rem .9rem; background: rgba(255,255,255,.85); border: 1px solid; border-radius: 1.1rem; backdrop-filter: blur(8px); box-shadow: 0 4px 14px rgba(15, 23, 42, .06); }

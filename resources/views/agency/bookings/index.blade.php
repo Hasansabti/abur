@@ -298,14 +298,19 @@
                 selectedId: @js((string) request('trip_id', '')),
                 trips: @js(
     collect([['id' => '', 'title' => 'كل الرحلات', 'scheduled' => false]])
-        ->concat($trips->map(fn($t) => [
-            'id' => (string) $t->id,
-            'title' => $tripLabel($t),
-            'scheduled' => (bool) $t->recurrence_parent_id,
-        ]))->values()
+        ->concat(
+            $trips->map(
+                fn($t) => [
+                    'id' => (string) $t->id,
+                    'title' => $tripLabel($t),
+                    'scheduled' => (bool) $t->recurrence_parent_id,
+                ],
+            ),
+        )
+        ->values(),
 ),
-get regularTrips()   { return this.filteredTrips.filter(t => !t.scheduled); },
-get scheduledTrips() { return this.filteredTrips.filter(t => t.scheduled); },
+                get regularTrips() { return this.filteredTrips.filter(t => !t.scheduled); },
+                get scheduledTrips() { return this.filteredTrips.filter(t => t.scheduled); },
                 get selectedTitle() {
                     return (this.trips.find(t => t.id === this.selectedId) || this.trips[0]).title;
                 },
@@ -338,27 +343,27 @@ get scheduledTrips() { return this.filteredTrips.filter(t => t.scheduled); },
 
                     <div class="p-2 overflow-y-auto space-y-1 flex-1 custom-scrollbar">
                         <template x-for="trip in regularTrips" :key="trip.id">
-    <button type="button"
-        @click="selectedId = trip.id; open = false; $nextTick(() => $refs.mainFilterForm.submit())"
-        class="w-full text-right px-3 py-2 text-sm rounded-xl text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors flex items-center justify-between"
-        :class="selectedId === trip.id ? 'bg-blue-50 text-blue-600 font-bold' : ''">
-        <span x-text="trip.title"></span>
-        <span x-show="selectedId === trip.id" class="text-blue-500 text-xs">✓</span>
-    </button>
-</template>
+                            <button type="button"
+                                @click="selectedId = trip.id; open = false; $nextTick(() => $refs.mainFilterForm.submit())"
+                                class="w-full text-right px-3 py-2 text-sm rounded-xl text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors flex items-center justify-between"
+                                :class="selectedId === trip.id ? 'bg-blue-50 text-blue-600 font-bold' : ''">
+                                <span x-text="trip.title"></span>
+                                <span x-show="selectedId === trip.id" class="text-blue-500 text-xs">✓</span>
+                            </button>
+                        </template>
 
-<div x-show="scheduledTrips.length" class="pt-2 mt-2 border-t border-gray-100">
-    <p class="px-3 py-1 text-[10px] font-black text-indigo-500">🔁 الرحلات المجدولة</p>
-</div>
-<template x-for="trip in scheduledTrips" :key="trip.id">
-    <button type="button"
-        @click="selectedId = trip.id; open = false; $nextTick(() => $refs.mainFilterForm.submit())"
-        class="w-full text-right px-3 py-2 text-sm rounded-xl text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 transition-colors flex items-center justify-between"
-        :class="selectedId === trip.id ? 'bg-indigo-50 text-indigo-600 font-bold' : ''">
-        <span x-text="trip.title"></span>
-        <span x-show="selectedId === trip.id" class="text-indigo-500 text-xs">✓</span>
-    </button>
-</template>
+                        <div x-show="scheduledTrips.length" class="pt-2 mt-2 border-t border-gray-100">
+                            <p class="px-3 py-1 text-[10px] font-black text-indigo-500">🔁 الرحلات المجدولة</p>
+                        </div>
+                        <template x-for="trip in scheduledTrips" :key="trip.id">
+                            <button type="button"
+                                @click="selectedId = trip.id; open = false; $nextTick(() => $refs.mainFilterForm.submit())"
+                                class="w-full text-right px-3 py-2 text-sm rounded-xl text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 transition-colors flex items-center justify-between"
+                                :class="selectedId === trip.id ? 'bg-indigo-50 text-indigo-600 font-bold' : ''">
+                                <span x-text="trip.title"></span>
+                                <span x-show="selectedId === trip.id" class="text-indigo-500 text-xs">✓</span>
+                            </button>
+                        </template>
                         <div x-show="filteredTrips.length === 0" class="text-center text-xs text-gray-400 py-3">
                             لا توجد رحلات مطابقة للبحث
                         </div>
@@ -1187,19 +1192,22 @@ get scheduledTrips() { return this.filteredTrips.filter(t => t.scheduled); },
 
                             {{-- الرحلة --}}
                             <td class="p-4">
-    @if ($trip?->recurrence_parent_id)
-        <span class="inline-flex items-center gap-1 px-2 py-0.5 mb-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-black">🔁 رحلة مجدولة</span>
-        <p class="text-xs font-bold text-gray-700">{{ $trip->recurrenceParent?->title ?? $trip->title }}</p>
-        <p class="text-[10px] font-black text-indigo-600">
-            {{ \Carbon\Carbon::parse($trip->departure_at)->locale('ar')->translatedFormat('l d/m/Y — h:i A') }}
-        </p>
-    @else
-        <p class="text-xs font-bold text-gray-700">{{ $trip->title ?? 'رحلة غير محددة' }}</p>
-    @endif
-    <p class="text-[10px] text-gray-400 italic">
-        بتاريخ: {{ $booking->created_at?->format('Y-m-d') ?? 'غير متوفر' }}
-    </p>
-</td>
+                                @if ($trip?->recurrence_parent_id)
+                                    <span
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 mb-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-black">🔁
+                                        رحلة مجدولة</span>
+                                    <p class="text-xs font-bold text-gray-700">
+                                        {{ $trip->recurrenceParent?->title ?? $trip->title }}</p>
+                                    <p class="text-[10px] font-black text-indigo-600">
+                                        {{ \Carbon\Carbon::parse($trip->departure_at)->locale('ar')->translatedFormat('l d/m/Y — h:i A') }}
+                                    </p>
+                                @else
+                                    <p class="text-xs font-bold text-gray-700">{{ $trip->title ?? 'رحلة غير محددة' }}</p>
+                                @endif
+                                <p class="text-[10px] text-gray-400 italic">
+                                    بتاريخ: {{ $booking->created_at?->format('Y-m-d') ?? 'غير متوفر' }}
+                                </p>
+                            </td>
 
                             {{-- طلب التعديل --}}
                             <td class="p-4 space-y-2">
@@ -2105,8 +2113,8 @@ get scheduledTrips() { return this.filteredTrips.filter(t => t.scheduled); },
                                                         return Math.max(0, Math.round((saved + this.rawCalc - this.baseCalc) * 100) / 100);
                                                     },
                                                     get liveTotalAmount() {
-    return Math.round((this.liveGross + (parseFloat(this.extraPaid) || 0)) * 100) / 100;
-},
+                                                        return Math.round((this.liveGross + (parseFloat(this.extraPaid) || 0)) * 100) / 100;
+                                                    },
                                                     get liveNet() {
                                                         const cash = parseFloat(this.cash_paid) || 0;
                                                         const commission = parseFloat(this.platform_commission) || 0;
@@ -2150,30 +2158,42 @@ get scheduledTrips() { return this.filteredTrips.filter(t => t.scheduled); },
                                                 </div>
 
                                                 {{-- السعر الإجمالي (شامل المدفوعات الإضافية) --}}
-<div class="mb-4 bg-blue-600 text-white p-4 rounded-2xl shadow-md shadow-blue-100">
-    <div class="flex justify-between items-center">
-        <span class="text-xs font-black">💰 السعر الإجمالي:</span>
-        <span class="text-xl font-black"><span x-text="liveTotalAmount.toFixed(2)"></span> ر.س</span>
-    </div>
-    <div x-show="Math.abs(liveGross - savedGross) > 0.004" style="display: none;"
-        class="mt-2 text-[11px] font-bold text-blue-100">
-        المبلغ المحفوظ سابقاً: <span x-text="savedGross.toFixed(2)"></span> ر.س
-    </div>
-    @if ($extraPaidTotal > 0)
-        <div class="mt-2 pt-2 border-t border-white/20 text-[11px] font-bold text-blue-100 space-y-0.5">
-            <div>قيمة الحجز: <span x-text="liveGross.toFixed(2)"></span> ر.س</div>
-            <div>+ مدفوعات إضافية مسددة: {{ number_format($extraPaidTotal, 2) }} ر.س</div>
-        </div>
-    @endif
-    <div x-show="(parseFloat(cash_paid) || 0) > 0 || (parseFloat(platform_commission) || 0) > 0 || extraPaid > 0"
-        style="display: none;"
-        class="mt-3 pt-3 border-t border-white/20 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold text-blue-100">
-        <div>مدفوع نقداً: <span x-text="(parseFloat(cash_paid) || 0).toFixed(2)"></span></div>
-        <div>عمولة المنصة: <span x-text="(parseFloat(platform_commission) || 0).toFixed(2)"></span></div>
-        <div>الصافي: <span x-text="liveNet.toFixed(2)"></span></div>
-        <div class="text-white">الصافي مع الإضافي: <span x-text="liveNetWithExtra.toFixed(2)"></span></div>
-    </div>
-</div>
+                                                <div
+                                                    class="mb-4 bg-blue-600 text-white p-4 rounded-2xl shadow-md shadow-blue-100">
+                                                    <div class="flex justify-between items-center">
+                                                        <span class="text-xs font-black">💰 السعر الإجمالي:</span>
+                                                        <span class="text-xl font-black"><span
+                                                                x-text="liveTotalAmount.toFixed(2)"></span> ر.س</span>
+                                                    </div>
+                                                    <div x-show="Math.abs(liveGross - savedGross) > 0.004"
+                                                        style="display: none;"
+                                                        class="mt-2 text-[11px] font-bold text-blue-100">
+                                                        المبلغ المحفوظ سابقاً: <span x-text="savedGross.toFixed(2)"></span>
+                                                        ر.س
+                                                    </div>
+                                                    @if ($extraPaidTotal > 0)
+                                                        <div
+                                                            class="mt-2 pt-2 border-t border-white/20 text-[11px] font-bold text-blue-100 space-y-0.5">
+                                                            <div>قيمة الحجز: <span x-text="liveGross.toFixed(2)"></span>
+                                                                ر.س</div>
+                                                            <div>+ مدفوعات إضافية مسددة:
+                                                                {{ number_format($extraPaidTotal, 2) }} ر.س</div>
+                                                        </div>
+                                                    @endif
+                                                    <div x-show="(parseFloat(cash_paid) || 0) > 0 || (parseFloat(platform_commission) || 0) > 0 || extraPaid > 0"
+                                                        style="display: none;"
+                                                        class="mt-3 pt-3 border-t border-white/20 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold text-blue-100">
+                                                        <div>مدفوع نقداً: <span
+                                                                x-text="(parseFloat(cash_paid) || 0).toFixed(2)"></span>
+                                                        </div>
+                                                        <div>عمولة المنصة: <span
+                                                                x-text="(parseFloat(platform_commission) || 0).toFixed(2)"></span>
+                                                        </div>
+                                                        <div>الصافي: <span x-text="liveNet.toFixed(2)"></span></div>
+                                                        <div class="text-white">الصافي مع الإضافي: <span
+                                                                x-text="liveNetWithExtra.toFixed(2)"></span></div>
+                                                    </div>
+                                                </div>
 
                                                 {{-- تحذير المرافقين غير الموثقين --}}
                                                 @if (count($unverified) > 0)
