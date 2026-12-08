@@ -2105,8 +2105,8 @@ get scheduledTrips() { return this.filteredTrips.filter(t => t.scheduled); },
                                                         return Math.max(0, Math.round((saved + this.rawCalc - this.baseCalc) * 100) / 100);
                                                     },
                                                     get liveTotalAmount() {
-                                                        return this.liveGross;
-                                                    },
+    return Math.round((this.liveGross + (parseFloat(this.extraPaid) || 0)) * 100) / 100;
+},
                                                     get liveNet() {
                                                         const cash = parseFloat(this.cash_paid) || 0;
                                                         const commission = parseFloat(this.platform_commission) || 0;
@@ -2149,47 +2149,31 @@ get scheduledTrips() { return this.filteredTrips.filter(t => t.scheduled); },
                                                     </div>
                                                 </div>
 
-                                                {{-- السعر الإجمالي (قبل خصم العمولة والمدفوع نقداً) --}}
-                                                <div
-                                                    class="mb-4 bg-blue-600 text-white p-4 rounded-2xl shadow-md shadow-blue-100">
-                                                    <div class="flex justify-between items-center">
-                                                        <span class="text-xs font-black">💰 السعر الإجمالي:</span>
-                                                        <span class="text-xl font-black"><span
-                                                                x-text="liveTotalAmount.toFixed(2)"></span> ر.س</span>
-                                                    </div>
-                                                    <div x-show="Math.abs(liveGross - savedGross) > 0.004"
-                                                        style="display: none;"
-                                                        class="mt-2 text-[11px] font-bold text-blue-100">
-                                                        المبلغ المحفوظ سابقاً: <span x-text="savedGross.toFixed(2)"></span>
-                                                        ر.س
-                                                    </div>
-                                                    @if ($extraPaidTotal > 0)
-                                                        <div
-                                                            class="mt-2 pt-2 border-t border-white/20 text-[11px] font-bold text-blue-100 space-y-0.5">
-                                                            <div>+ مدفوعات إضافية مسددة:
-                                                                {{ number_format($extraPaidTotal, 2) }} ر.س</div>
-                                                            <div class="text-white">
-                                                                الإجمالي مع الإضافي:
-                                                                <span
-                                                                    x-text="(liveTotalAmount + {{ $extraPaidTotal }}).toFixed(2)"></span>
-                                                                ر.س
-                                                            </div>
-                                                        </div>
-                                                    @endif
-                                                    <div x-show="(parseFloat(cash_paid) || 0) > 0 || (parseFloat(platform_commission) || 0) > 0 || extraPaid > 0"
-                                                        style="display: none;"
-                                                        class="mt-3 pt-3 border-t border-white/20 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold text-blue-100">
-                                                        <div>مدفوع نقداً: <span
-                                                                x-text="(parseFloat(cash_paid) || 0).toFixed(2)"></span>
-                                                        </div>
-                                                        <div>عمولة المنصة: <span
-                                                                x-text="(parseFloat(platform_commission) || 0).toFixed(2)"></span>
-                                                        </div>
-                                                        <div>الصافي: <span x-text="liveNet.toFixed(2)"></span></div>
-                                                        <div class="text-white">الصافي مع الإضافي: <span
-                                                                x-text="liveNetWithExtra.toFixed(2)"></span></div>
-                                                    </div>
-                                                </div>
+                                                {{-- السعر الإجمالي (شامل المدفوعات الإضافية) --}}
+<div class="mb-4 bg-blue-600 text-white p-4 rounded-2xl shadow-md shadow-blue-100">
+    <div class="flex justify-between items-center">
+        <span class="text-xs font-black">💰 السعر الإجمالي:</span>
+        <span class="text-xl font-black"><span x-text="liveTotalAmount.toFixed(2)"></span> ر.س</span>
+    </div>
+    <div x-show="Math.abs(liveGross - savedGross) > 0.004" style="display: none;"
+        class="mt-2 text-[11px] font-bold text-blue-100">
+        المبلغ المحفوظ سابقاً: <span x-text="savedGross.toFixed(2)"></span> ر.س
+    </div>
+    @if ($extraPaidTotal > 0)
+        <div class="mt-2 pt-2 border-t border-white/20 text-[11px] font-bold text-blue-100 space-y-0.5">
+            <div>قيمة الحجز: <span x-text="liveGross.toFixed(2)"></span> ر.س</div>
+            <div>+ مدفوعات إضافية مسددة: {{ number_format($extraPaidTotal, 2) }} ر.س</div>
+        </div>
+    @endif
+    <div x-show="(parseFloat(cash_paid) || 0) > 0 || (parseFloat(platform_commission) || 0) > 0 || extraPaid > 0"
+        style="display: none;"
+        class="mt-3 pt-3 border-t border-white/20 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold text-blue-100">
+        <div>مدفوع نقداً: <span x-text="(parseFloat(cash_paid) || 0).toFixed(2)"></span></div>
+        <div>عمولة المنصة: <span x-text="(parseFloat(platform_commission) || 0).toFixed(2)"></span></div>
+        <div>الصافي: <span x-text="liveNet.toFixed(2)"></span></div>
+        <div class="text-white">الصافي مع الإضافي: <span x-text="liveNetWithExtra.toFixed(2)"></span></div>
+    </div>
+</div>
 
                                                 {{-- تحذير المرافقين غير الموثقين --}}
                                                 @if (count($unverified) > 0)
