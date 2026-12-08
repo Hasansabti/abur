@@ -120,32 +120,62 @@
                 <p class="text-slate-500 font-bold text-xs md:text-base mt-2">اختر رحلتك، وشوف المقاعد تنحجز لحظة بلحظة</p>
 
                 @if ($totalCount > 0)
-                    <div class="grid grid-cols-3 gap-2.5 md:gap-4 mt-5 max-w-md md:max-w-xl mx-auto">
+                    @php
+                        // نفس ألوان أيقونات عناوين الأقسام أسفل الصفحة لتناسق الشكل
+                        $heroStats = [
+                            [
+                                'tab' => 'conditional',
+                                'id' => 'conditional-trips',
+                                'count' => $conditionalTrips->count(),
+                                'icon' => '⏳',
+                                'label' => 'مشروطة',
+                                'grad' => 'from-amber-400 to-orange-500',
+                                'shadow' => 'shadow-orange-500/30',
+                                'hover' => 'hover:bg-amber-50 dark:hover:bg-slate-800',
+                                'active' => 'bg-amber-50 ring-2 ring-amber-300 dark:bg-slate-800',
+                            ],
+                            [
+                                'tab' => 'scheduled',
+                                'id' => 'scheduled-trips',
+                                'count' => $scheduledTrips->count(),
+                                'icon' => '🔁',
+                                'label' => 'مجدولة',
+                                'grad' => 'from-violet-500 to-purple-600',
+                                'shadow' => 'shadow-violet-500/30',
+                                'hover' => 'hover:bg-violet-50 dark:hover:bg-slate-800',
+                                'active' => 'bg-violet-50 ring-2 ring-violet-300 dark:bg-slate-800',
+                            ],
+                            [
+                                'tab' => 'standard',
+                                'id' => 'standard-trips',
+                                'count' => $standardTrips->count(),
+                                'icon' => '🚌',
+                                'label' => 'متاحة',
+                                'grad' => 'from-blue-500 to-indigo-600',
+                                'shadow' => 'shadow-blue-500/30',
+                                'hover' => 'hover:bg-blue-50 dark:hover:bg-slate-800',
+                                'active' => 'bg-blue-50 ring-2 ring-blue-300 dark:bg-slate-800',
+                            ],
+                        ];
+                    @endphp
 
-                        {{-- مشروطة --}}
-                        <div class="stat-chip stat-amber">
-                            <span class="stat-icon">⏳</span>
-                            <span class="stat-num"
-                                data-count="{{ $conditionalTrips->count() }}">{{ $conditionalTrips->count() }}</span>
-                            <span class="stat-label">مشروطة</span>
-                        </div>
-
-                        {{-- مجدولة --}}
-                        <div class="stat-chip stat-violet">
-                            <span class="stat-icon">🔁</span>
-                            <span class="stat-num"
-                                data-count="{{ $scheduledTrips->count() }}">{{ $scheduledTrips->count() }}</span>
-                            <span class="stat-label">مجدولة</span>
-                        </div>
-
-                        {{-- متاحة --}}
-                        <div class="stat-chip stat-blue">
-                            <span class="stat-icon">🚌</span>
-                            <span class="stat-num"
-                                data-count="{{ $standardTrips->count() }}">{{ $standardTrips->count() }}</span>
-                            <span class="stat-label">متاحة</span>
-                        </div>
-
+                    <div
+                        class="grid grid-cols-3 gap-1.5 max-w-sm md:max-w-lg mx-auto mt-6 p-1.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md rounded-[1.75rem] border border-slate-200/80 dark:border-slate-700 shadow-lg">
+                        @foreach ($heroStats as $s)
+                            <button type="button" {{ $s['count'] > 0 ? '' : 'disabled' }}
+                                @click="tab = '{{ $s['tab'] }}'; $nextTick(() => document.getElementById('{{ $s['id'] }}')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))"
+                                :class="tab === '{{ $s['tab'] }}' ? '{{ $s['active'] }}' : ''"
+                                class="h-[6.25rem] md:h-28 flex flex-col items-center justify-center gap-1.5 rounded-[1.4rem] transition-all duration-300 {{ $s['hover'] }} disabled:opacity-45 disabled:cursor-default disabled:hover:bg-transparent active:scale-[0.97]">
+                                <span
+                                    class="w-9 h-9 md:w-11 md:h-11 rounded-xl bg-gradient-to-br {{ $s['grad'] }} text-white text-base md:text-xl flex items-center justify-center shadow-md {{ $s['shadow'] }}">
+                                    {{ $s['icon'] }}
+                                </span>
+                                <span class="text-xl md:text-2xl font-black text-slate-800 dark:text-slate-100 leading-none"
+                                    data-count="{{ $s['count'] }}">{{ $s['count'] }}</span>
+                                <span
+                                    class="text-[11px] md:text-xs font-bold text-slate-500 dark:text-slate-400 leading-none">{{ $s['label'] }}</span>
+                            </button>
+                        @endforeach
                     </div>
                 @endif
             </div>
@@ -1233,95 +1263,6 @@
             font-weight: 800;
             transition: all .25s ease;
             white-space: nowrap;
-        }
-
-        .stat-chip {
-            --c: 37, 99, 235;
-            /* اللون الأساسي (RGB) */
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: .15rem;
-            height: 5.5rem;
-            /* نفس الارتفاع للكل */
-            padding: .5rem;
-            border-radius: 1.25rem;
-            border: 1px solid rgba(var(--c), .25);
-            background: linear-gradient(160deg, rgba(var(--c), .12) 0%, rgba(var(--c), .03) 100%), #fff;
-            color: rgb(var(--c));
-            box-shadow: 0 6px 16px -10px rgba(var(--c), .55);
-            transition: transform .25s ease, box-shadow .25s ease;
-            overflow: hidden;
-        }
-
-        .stat-chip:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 14px 24px -12px rgba(var(--c), .6);
-        }
-
-        .stat-amber {
-            --c: 217, 119, 6;
-        }
-
-        .stat-violet {
-            --c: 124, 58, 237;
-        }
-
-        .stat-blue {
-            --c: 37, 99, 235;
-        }
-
-        .stat-icon {
-            width: 1.75rem;
-            height: 1.75rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: .95rem;
-            border-radius: .65rem;
-            background: rgba(var(--c), .14);
-        }
-
-        .stat-num {
-            font-size: 1.5rem;
-            line-height: 1.1;
-            font-weight: 900;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .stat-label {
-            font-size: .7rem;
-            font-weight: 800;
-            opacity: .85;
-        }
-
-        @media (min-width: 768px) {
-            .stat-chip {
-                height: 6.5rem;
-            }
-
-            .stat-icon {
-                width: 2.1rem;
-                height: 2.1rem;
-                font-size: 1.1rem;
-            }
-
-            .stat-num {
-                font-size: 1.9rem;
-            }
-
-            .stat-label {
-                font-size: .8rem;
-            }
-        }
-
-        /* الوضع الليلي */
-        .dark .stat-chip {
-            background: linear-gradient(160deg, rgba(var(--c), .18) 0%, rgba(var(--c), .06) 100%), #0f172a;
-            border-color: rgba(var(--c), .35);
-            color: rgb(var(--c));
         }
 
         /* حركات */
