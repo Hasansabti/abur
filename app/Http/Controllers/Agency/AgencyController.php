@@ -2386,26 +2386,33 @@ class AgencyController extends Controller
                 })->values();
 
             // ===== خريطة المقاعد للكروكي =====
-            $seatMap = [];
-            foreach ($trip->bookings as $b) {
-                $st = strtolower((string) $b->status);
-                if (in_array($st, $excluded)) continue;
+            // ===== خريطة المقاعد للكروكي =====
+$seatMap = [];
+foreach ($trip->bookings as $b) {
+    $st = strtolower((string) $b->status);
+    if (in_array($st, $excluded)) continue;
 
-                foreach ($b->bookingSeats as $s) {
-                    $raw  = $s->seat_number;
-                    $nums = is_array($raw) ? $raw : [trim((string) $raw, '[]" ')];
+    foreach ($b->bookingSeats as $s) {
+        $raw  = $s->seat_number;
+        $nums = is_array($raw) ? $raw : [trim((string) $raw, '[]" ')];
+        $pName = trim(str_replace('(مقعد إضافي)', '', (string) ($s->passenger_name ?? $b->customer_name)));
 
-                    foreach ($nums as $n) {
-                        $n = trim((string) $n);
-                        if ($n === '' || str_starts_with(strtoupper($n), 'H')) continue;
+        $isLocked = $st === 'locked'
+            || in_array($s->room_type, ['blocked', 'closed'], true)
+            || str_contains($pName, 'مغلق');
 
-                        $seatMap[$n] = [
-                            'name'   => trim(str_replace('(مقعد إضافي)', '', (string) ($s->passenger_name ?? $b->customer_name))),
-                            'locked' => $st === 'locked',
-                        ];
-                    }
-                }
-            }
+        foreach ($nums as $n) {
+            $n = trim((string) $n);
+            if ($n === '' || str_starts_with(strtoupper($n), 'H')) continue;
+
+            $seatMap[$n] = [
+                'name'   => $pName,
+                'gender' => strtolower((string) ($s->gender ?? 'male')),
+                'locked' => $isLocked,
+            ];
+        }
+    }
+}
 
             return [
                 'id'             => $trip->id,
