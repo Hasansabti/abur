@@ -8,6 +8,15 @@
     @endphp
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        function limitNationalId(value) {
+            return String(value ?? '')
+                .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+                .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+                .replace(/\D/g, '')
+                .slice(0, 10);
+        }
+    </script>
     @if(session('success') || session('error') || $errors->any())
 <div x-data="{ open: true }" 
      x-show="open" 
@@ -1091,9 +1100,11 @@
                                     value="{{ old('driver_phone', $driver1?->phone) }}" placeholder="رقم الجوال"
                                     dir="ltr"
                                     class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <input type="text" name="driver_national_id"
+                                <input type="text" name="driver_national_id" inputmode="numeric" maxlength="10"
+                                    pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
                                     value="{{ old('driver_national_id', $driver1?->national_id) }}"
-                                    placeholder="الهوية / الإقامة"
+                                    placeholder="الهوية — 10 خانات" dir="ltr"
+                                    oninput="this.value = limitNationalId(this.value)"
                                     class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                             </div>
                         </div>
@@ -1144,9 +1155,11 @@
                                     value="{{ old('driver2_phone', $driver2?->phone) }}" placeholder="رقم الجوال"
                                     dir="ltr"
                                     class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <input type="text" name="driver2_national_id"
+                                <input type="text" name="driver2_national_id" inputmode="numeric" maxlength="10"
+                                    pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
                                     value="{{ old('driver2_national_id', $driver2?->national_id) }}"
-                                    placeholder="الهوية / الإقامة"
+                                    placeholder="الهوية — 10 خانات" dir="ltr"
+                                    oninput="this.value = limitNationalId(this.value)"
                                     class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                             </div>
                         </div>
@@ -1282,7 +1295,10 @@
                                         class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                                     <input type="text" name="staff_phone" placeholder="رقم الجوال" dir="ltr"
                                         class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                    <input type="text" name="staff_national_id" placeholder="الهوية / الإقامة"
+                                    <input type="text" name="staff_national_id" inputmode="numeric" maxlength="10"
+                                        pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
+                                        placeholder="الهوية — 10 خانات" dir="ltr"
+                                        oninput="this.value = limitNationalId(this.value)"
                                         class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                                     <select name="staff_role"
                                         class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
@@ -1315,7 +1331,11 @@
                                             x-model="staffItem.phone" placeholder="رقم الجوال" dir="ltr"
                                             class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                                         <input type="text" :name="`new_staff[${index}][national_id]`"
-                                            x-model="staffItem.national_id" placeholder="الهوية / الإقامة"
+                                            inputmode="numeric" maxlength="10" pattern="[0-9]{10}"
+                                            title="رقم الهوية 10 أرقام" dir="ltr"
+                                            :value="staffItem.national_id"
+                                            @input="staffItem.national_id = limitNationalId($event.target.value)"
+                                            placeholder="الهوية — 10 خانات"
                                             class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                                         <select :name="`new_staff[${index}][role]`" x-model="staffItem.role"
                                             class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
