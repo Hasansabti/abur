@@ -1547,6 +1547,8 @@
                                                                     <div class="rc-small">السجل التجاري:
                                                                         {{ $agencyObj->commercial_register }}</div>
                                                                 @endif
+                                                                <div class="rc-small">ترخيص السياحة:
+                                                                    {{ $agencyObj->license_number ?: '---' }}</div>
                                                             </td>
                                                         </tr>
                                                     </table>
@@ -1867,6 +1869,9 @@
                                                                                 {{ $agencyObj->commercial_register }}
                                                                             </div>
                                                                         @endif
+                                                                        <div class="rc-small">ترخيص السياحة:
+                                                                            {{ $agencyObj->license_number ?: '---' }}
+                                                                        </div>
                                                                     </td>
                                                                 </tr>
                                                             </table>

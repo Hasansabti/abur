@@ -135,6 +135,7 @@ class InvoiceService
             'booking_id' => $booking->id,
             'agency' => [
                 'name' => $booking->agency->name ?? $booking->agency->commercial_name ?? '',
+                'license_number' => $booking->agency->license_number ?? '',
             ],
             'customer' => [
                 'name' => $booking->customer_name,

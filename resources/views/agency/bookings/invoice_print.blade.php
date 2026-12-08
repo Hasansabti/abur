@@ -14,10 +14,17 @@
     </style>
 </head>
 <body>
-    @php $snap = $invoice->snapshot ?? []; @endphp
+    @php
+        $snap = $invoice->snapshot ?? [];
+        $tourismLicense = $snap['agency']['license_number'] ?? '';
+        if ($tourismLicense === '') {
+            $tourismLicense = $invoice->booking?->agency?->license_number ?: '---';
+        }
+    @endphp
     <h1>فاتورة {{ $invoice->invoice_number }}</h1>
     <p class="muted">تاريخ الإصدار: {{ $invoice->issued_at?->format('Y-m-d H:i') }}</p>
     <p>الوكالة: {{ $snap['agency']['name'] ?? '' }}</p>
+    <p>ترخيص السياحة: {{ $tourismLicense }}</p>
     <p>العميل: {{ $snap['customer']['name'] ?? '' }} — {{ $snap['customer']['phone'] ?? '' }}</p>
     <p>الحجز: #{{ $invoice->booking_id }} — الرحلة: {{ $snap['trip']['title'] ?? '' }}</p>
 

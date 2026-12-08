@@ -247,7 +247,7 @@ class BookingOperationsController extends Controller
 
     public function printInvoice(Request $request, $invoice)
     {
-        $invoice = \App\Models\BookingInvoice::with(['booking.trip', 'items'])->findOrFail($invoice);
+        $invoice = \App\Models\BookingInvoice::with(['booking.trip', 'booking.agency', 'items'])->findOrFail($invoice);
         $this->assertAgencyBooking($invoice->booking);
 
         if ($request->boolean('pdf')) {

@@ -597,6 +597,7 @@ class AgencyController extends Controller
             'commercial_id'   => 'required|string|max:50',
             'cr_expiry_date'  => 'required|date',
             'cr_document'     => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'license_number'  => 'nullable|string|max:50',
         ]);
 
         $dataToUpdate = [
@@ -605,6 +606,7 @@ class AgencyController extends Controller
             'commercial_name' => $validated['commercial_name'],
             'email'           => $validated['email'],
             'phone'           => $validated['phone'],
+            'license_number'  => $validated['license_number'] ?? null,
         ];
 
         // التحقق هل تم إدخال رقم سجل جديد أو تاريخ جديد أو إرفاق ملف جديد
@@ -634,6 +636,7 @@ $fieldLabels = [
     'commercial_name' => 'الاسم التجاري',
     'email'           => 'البريد الإلكتروني',
     'phone'           => 'رقم الجوال',
+    'license_number'  => 'ترخيص السياحة',
 ];
 $changedFields = [];
 foreach ($fieldLabels as $field => $label) {
