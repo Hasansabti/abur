@@ -2713,7 +2713,7 @@ class ClientController extends Controller
             }
             return $seatsArr;
         };
-
+dd($booking->room_bed_types, $primarySeats->pluck('room_type'));
         foreach ($primarySeats as $seatRelation) {
             $seatRelation->decrypted_national_id = $seatRelation->passenger_national_id ?? '---';
 
@@ -2745,17 +2745,17 @@ class ClientController extends Controller
             }
 
             if ($childSeats->isNotEmpty() || $seatRelation->is_extra) {
-    $seatRelation->room_name_ar .= ' (شامل مقعد إضافي ➕)';
-}
+                $seatRelation->room_name_ar .= ' (شامل مقعد إضافي ➕)';
+            }
 
-// نوع السرير للغرفة (للغرف الخاصة فقط، مثل double_1)
-$seatRelation->bed_type_ar = null;
-if (!empty($typeKey) && !in_array($roomType, ['shared', 'additional'], true) && !str_contains((string) $roomType, 'shared')) {
-    $bedId = $bookedBedTypes[$roomType] ?? null;
-    if ($bedId) {
-        $seatRelation->bed_type_ar = $bedLabels[$typeKey][$bedId] ?? null;
-    }
-}
+            // نوع السرير للغرفة (للغرف الخاصة فقط، مثل double_1)
+            $seatRelation->bed_type_ar = null;
+            if (!empty($typeKey) && !in_array($roomType, ['shared', 'additional'], true) && !str_contains((string) $roomType, 'shared')) {
+                $bedId = $bookedBedTypes[$roomType] ?? null;
+                if ($bedId) {
+                    $seatRelation->bed_type_ar = $bedLabels[$typeKey][$bedId] ?? null;
+                }
+            }
 
             $seatRoomOpts = is_string($seatRelation->room_options) ? json_decode($seatRelation->room_options, true) : $seatRelation->room_options;
             $matchedPackageName = $seatRoomOpts['package_name'] ?? null;
@@ -2843,8 +2843,8 @@ if (!empty($typeKey) && !in_array($roomType, ['shared', 'additional'], true) && 
             $seatRelation->formatted_services = array_values($uniqueServices);
         }
         // أنواع الأسرّة المختارة وقت الحجز + أسماؤها بالعربي
-$bookedBedTypes = $this->safeJsonParse($booking->room_bed_types);
-$bedLabels      = \App\Support\BedTypes::all(); // [room_type => [bed_id => label]]
+        $bookedBedTypes = $this->safeJsonParse($booking->room_bed_types);
+        $bedLabels      = \App\Support\BedTypes::all(); // [room_type => [bed_id => label]]
 
         $booking->setRelation('bookingSeats', $primarySeats);
 
