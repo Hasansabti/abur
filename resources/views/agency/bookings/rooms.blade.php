@@ -1130,20 +1130,21 @@
                                                                 </span>
                                                             </div>
                                                         </div>
-                                                    </div>
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                </div>
-                            @else
-                                <div
-                                    class="bg-slate-50 border border-dashed border-slate-200 rounded-3xl p-8 text-center space-y-2">
-                                    <span class="text-2xl block">🏨</span>
-                                    <p class="text-xs font-bold text-slate-400">لا توجد غرف مسكنة حالياً للرحلة.</p>
-                                </div>
+                                                    </div> {{-- نهاية p-3 (الرقم والملاحظات) --}}
+                                                </div> {{-- نهاية البطاقة --}}
+                                            @endforeach {{-- حلقة $block --}}
+                                        </div> {{-- نهاية الحاوية --}}
+                                    @endforeach {{-- حلقة $cardBlocks ← كانت ناقصة --}}
+                                </div> {{-- نهاية الـ grid --}}
+                            </div> {{-- نهاية max-h scroll --}}
+                        @else
+                            <div
+                                class="bg-slate-50 border border-dashed border-slate-200 rounded-3xl p-8 text-center space-y-2">
+                                <span class="text-2xl block">🏨</span>
+                                <p class="text-xs font-bold text-slate-400">لا توجد غرف مسكنة حالياً للرحلة.</p>
+                            </div>
                         @endif
                     </div>
-
                     {{-- كشف تفاصيل حجوزات غرف العملاء --}}
                     <div id="private-rooms-table">
                         <h2 class="text-sm font-black text-slate-800 flex items-center gap-1.5 mb-3">
