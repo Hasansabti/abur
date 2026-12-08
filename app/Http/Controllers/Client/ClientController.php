@@ -294,6 +294,8 @@ class ClientController extends Controller
 
                 $first->occurrences = $group->take(8)->map(fn($t) => (object) [
                     'id'              => $t->id,
+                    'departure_at'    => Carbon::parse($t->departure_at)->toDateTimeString(), // ← الجديد
+
                     'date'            => Carbon::parse($t->departure_at)->locale('ar')->translatedFormat('D j M'),
                     'time'            => Carbon::parse($t->departure_at)->format('h:i A'),
                     'available_seats' => $t->available_seats,
