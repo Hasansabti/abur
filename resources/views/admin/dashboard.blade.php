@@ -68,14 +68,14 @@
         ];
 
         $resolveDisplayPrice = function ($trip) use ($arr) {
-    $lowestRoomPrice = collect($arr($trip->room_options))
-        ->pluck('price')
-        ->map(fn($p) => (float) $p)
-        ->filter(fn($p) => $p > 0)
-        ->min();
+            $lowestRoomPrice = collect($arr($trip->room_options))
+                ->pluck('price')
+                ->map(fn($p) => (float) $p)
+                ->filter(fn($p) => $p > 0)
+                ->min();
 
-    return $lowestRoomPrice ?? (float) ($trip->price ?? 0);
-};
+            return $lowestRoomPrice ?? (float) ($trip->price ?? 0);
+        };
     @endphp
 
     <div class="container mx-auto px-4 py-8" x-data="{
@@ -284,9 +284,10 @@
                                     </div>
 
                                     <div class="flex items-center gap-4 mt-3 flex-wrap">
-                                        <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100/50">
-    يبدأ من {{ number_format($resolveDisplayPrice($trip)) }} ر.س
-</span>
+                                        <span
+                                            class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100/50">
+                                            يبدأ من {{ number_format($resolveDisplayPrice($trip)) }} ر.س
+                                        </span>
                                         <span class="text-xs font-bold text-slate-500 flex items-center gap-1">
                                             📅 {{ \Carbon\Carbon::parse($trip->departure_at)->format('Y-m-d') }}
                                         </span>
@@ -752,7 +753,8 @@
                                                             @forelse ($r['packages'] ?? [] as $pkg)
                                                                 <span
                                                                     class="inline-block bg-slate-100 rounded px-1.5 py-0.5 ml-1">{{ $pkg['name'] ?? 'باقة' }}
-                                                                    ({{ $pkg['price'] ?? 0 }})</span>
+                                                                    ({{ $pkg['price'] ?? 0 }})
+                                                                </span>
                                                             @empty
                                                                 —
                                                             @endforelse
@@ -881,12 +883,25 @@
                         ? $resolvePublic($agency->commercial_image)
                         : null);
 
+                $licExpiry = filled($agency->license_expiry_date)
+                    ? \Carbon\Carbon::parse($agency->license_expiry_date)
+                    : null;
+                $licDays = $licExpiry
+                    ? (int) now()
+                        ->startOfDay()
+                        ->diffInDays($licExpiry->copy()->startOfDay(), false)
+                    : null;
+                $licDoc = $resolveStorage($agency->license_document_path);
+
                 $agencyChecks = [
                     'رقم السجل التجاري' => filled($agency->commercial_id),
                     'وثيقة السجل التجاري' => (bool) $crDoc,
                     'سجل تجاري ساري' => $crDays !== null && $crDays >= 0,
                     'رقم الآيبان' => filled($agency->ibanA),
                     'رقم الجوال' => filled($agency->phone),
+                    'رقم ترخيص المزاولة' => filled($agency->license_number),
+                    'صورة ترخيص المزاولة' => (bool) $licDoc,
+                    'ترخيص مزاولة ساري' => $licDays !== null && $licDays >= 0,
                 ];
             @endphp
 
@@ -995,6 +1010,54 @@
                                         class="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 w-fit">
                                         ⚠️ لم يتم رفع وثيقة السجل التجاري
                                     </p>
+                                @endif
+                            </div>
+                        </div>
+
+                        {{-- ترخيص المزاولة --}}
+                        <div>
+                            <p class="text-xs font-black text-slate-500 mb-2">ترخيص المزاولة</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {!! $field('رقم الترخيص', $agency->license_number) !!}
+                                {!! $field('تاريخ انتهاء الترخيص', $fmtDate($agency->license_expiry_date)) !!}
+                                <div
+                                    class="rounded-xl p-3 border flex items-center sm:col-span-2
+            {{ $licDays === null ? 'bg-slate-50 border-slate-100 text-slate-500' : ($licDays < 0 ? 'bg-rose-50 border-rose-100 text-rose-700' : ($licDays <= 30 ? 'bg-amber-50 border-amber-100 text-amber-700' : 'bg-emerald-50 border-emerald-100 text-emerald-700')) }}">
+                                    <p class="text-sm font-black">
+                                        @if ($licDays === null)
+                                            تاريخ الانتهاء غير محدد
+                                        @elseif ($licDays < 0)
+                                            ⛔ منتهي منذ {{ abs($licDays) }} يوم
+                                        @elseif ($licDays <= 30)
+                                            ⏳ ينتهي خلال {{ $licDays }} يوم
+                                        @else
+                                            ✅ ساري ({{ $licDays }} يوم متبقٍ)
+                                        @endif
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="mt-3">
+                                <p class="text-[10px] font-bold text-slate-400 mb-1">صورة / وثيقة الترخيص</p>
+                                @if ($licDoc)
+                                    @if ($isPdf($licDoc))
+                                        <a href="{{ $licDoc }}" target="_blank" rel="noopener"
+                                            class="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-700 transition">📄
+                                            فتح الترخيص (PDF)</a>
+                                    @else
+                                        <button type="button" @click="imagePreview = @js($licDoc)"
+                                            class="group relative block w-full sm:w-72">
+                                            <img src="{{ $licDoc }}" alt="ترخيص المزاولة"
+                                                class="w-full h-44 object-contain bg-slate-50 rounded-xl border border-slate-200">
+                                            <span
+                                                class="absolute inset-0 flex items-center justify-center bg-slate-900/0 group-hover:bg-slate-900/40 text-white text-xs font-bold opacity-0 group-hover:opacity-100 rounded-xl transition">🔍
+                                                تكبير الصورة</span>
+                                        </button>
+                                    @endif
+                                @else
+                                    <p
+                                        class="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 w-fit">
+                                        ⚠️ لم يتم رفع ترخيص المزاولة</p>
                                 @endif
                             </div>
                         </div>

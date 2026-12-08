@@ -1,99 +1,25 @@
 @extends('layouts.admin')
-
+@php
+    $fmtDate = fn($d) => blank($d) ? null : \Carbon\Carbon::parse($d)->format('Y-m-d');
+    $resolveStorage = function ($path) {
+        if (!$path) return null;
+        if (str_starts_with($path, 'http')) return $path;
+        if (str_starts_with($path, 'storage/')) return asset($path);
+        return asset('storage/' . ltrim($path, '/'));
+    };
+    $isPdf = fn($p) => $p && strtolower(pathinfo(parse_url($p, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION)) === 'pdf';
+    $expiryInfo = function ($d) {
+        if (blank($d)) return null;
+        $days = (int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($d)->startOfDay(), false);
+        return ['days' => $days, 'class' => $days < 0 ? 'text-red-600' : ($days <= 30 ? 'text-amber-600' : 'text-emerald-600')];
+    };
+    $inp = 'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none';
+@endphp
 @section('content')
-    @php
-        // ===== دوال مساعدة للعرض =====
-        $val = fn($v) => filled($v) ? $v : '—';
-
-        $fmtDate = fn($d) => blank($d) ? null : \Carbon\Carbon::parse($d)->format('Y-m-d');
-
-        $fileUrl = function ($p) {
-            if (!$p) {
-                return null;
-            }
-            if (str_starts_with($p, 'http')) {
-                return $p;
-            }
-            return Storage::url($p);
-        };
-
-        $isPdf = fn($p) => $p && strtolower(pathinfo(parse_url($p, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION)) === 'pdf';
-
-        // معلومات انتهاء أي وثيقة (سجل تجاري / ترخيص مزاولة)
-        $expiryInfo = function ($date) {
-            if (blank($date)) {
-                return null;
-            }
-            $d = \Carbon\Carbon::parse($date)->startOfDay();
-            $days = (int) now()->startOfDay()->diffInDays($d, false);
-
-            return [
-                'date' => $d->format('Y-m-d'),
-                'days' => $days,
-                'text' => $days < 0 ? 'text-red-600' : ($days <= 30 ? 'text-amber-600' : 'text-emerald-600'),
-                'box' => $days < 0
-                    ? 'bg-rose-50 border-rose-100 text-rose-700'
-                    : ($days <= 30
-                        ? 'bg-amber-50 border-amber-100 text-amber-700'
-                        : 'bg-emerald-50 border-emerald-100 text-emerald-700'),
-                'label' => $days < 0
-                    ? '⛔ منتهي منذ ' . abs($days) . ' يوم'
-                    : ($days <= 30
-                        ? '⏳ ينتهي خلال ' . $days . ' يوم'
-                        : '✅ ساري (' . $days . ' يوم متبقٍ)'),
-            ];
-        };
-
-        // صندوق معلومات صغير (الاسم + القيمة)
-        $field = function ($label, $value) use ($val) {
-            return '<div class="bg-slate-50 rounded-xl p-3 border border-slate-100">' .
-                '<p class="text-[10px] font-bold text-slate-400 mb-0.5">' . e($label) . '</p>' .
-                '<p dir="auto" class="text-sm font-black text-slate-800 break-words">' . e($val($value)) . '</p>' .
-                '</div>';
-        };
-
-        // عرض وثيقة (صورة قابلة للتكبير أو رابط PDF)
-        $docBlock = function ($title, $path) use ($isPdf) {
-            $html = '<div><p class="text-[10px] font-bold text-slate-400 mb-1">' . e($title) . '</p>';
-            if (!$path) {
-                $html .= '<p class="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 w-fit">⚠️ لم يتم رفع الوثيقة</p>';
-            } elseif ($isPdf($path)) {
-                $html .= '<a href="' . e($path) . '" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-700 transition">📄 فتح الوثيقة (PDF)</a>';
-            } else {
-                $html .= '<button type="button" @click="imagePreview = \'' . e($path) . '\'" class="group relative block w-full sm:w-72">' .
-                    '<img src="' . e($path) . '" alt="' . e($title) . '" class="w-full h-44 object-contain bg-slate-50 rounded-xl border border-slate-200">' .
-                    '<span class="absolute inset-0 flex items-center justify-center bg-slate-900/0 group-hover:bg-slate-900/40 text-white text-xs font-bold opacity-0 group-hover:opacity-100 rounded-xl transition">🔍 تكبير الصورة</span>' .
-                    '</button>';
-            }
-            return $html . '</div>';
-        };
-
-        $inputCls = 'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition';
-        $fileCls = 'w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold text-slate-500 cursor-pointer outline-none file:ml-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-black file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100';
-
-        // لإعادة فتح النافذة بوضع التعديل عند فشل التحقق
-        $reopenId = old('_agency_id') ? (int) old('_agency_id') : null;
-    @endphp
-
-    <div class="container mx-auto px-4 py-6 animate-fade-in"
-        x-data="{
-            view: 'all',
-            search: '',
-            modal: @js($reopenId),
-            editing: @js((bool) $reopenId),
-            imagePreview: null,
-            show(el) {
-                const d = el.dataset;
-                const q = this.search.toLowerCase().trim();
-                const okView = this.view === 'all' ||
-                    (this.view === 'cr_pending' && d.cr === 'pending') ||
-                    this.view === d.status;
-                return okView && d.search.includes(q);
-            }
-        }"
-        x-effect="document.body.style.overflow = (modal || imagePreview) ? 'hidden' : ''"
-        @keydown.escape.window="if (imagePreview) { imagePreview = null } else { modal = null; editing = false }">
-
+<div class="container mx-auto px-4 py-6 animate-fade-in"
+     x-data="{ view: 'all', search: '', agencyModal: {{ old('_agency_id') ?? 'null' }}, editMode: {{ old('_agency_id') ? 'true' : 'false' }}, imagePreview: null }"
+     x-effect="document.body.style.overflow = (agencyModal || imagePreview) ? 'hidden' : ''"
+     @keydown.escape.window="if (imagePreview) { imagePreview = null } else { agencyModal = null; editMode = false }">
         {{-- رأس الصفحة --}}
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
             <div>
@@ -104,7 +30,7 @@
                 <p class="text-xs text-slate-500 mt-1">مراقبة أداء الوكالات، اعتماد التحديثات، وإدارة التراخيص بمرونة.</p>
             </div>
 
-            {{-- أزرار الفلترة السريعة --}}
+            {{-- أزرار الفلترة السريعة عبر AlpineJS --}}
             <div class="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-100">
                 <button @click="view = 'all'"
                     :class="view === 'all' ? 'bg-slate-900 text-white shadow' : 'text-slate-500 hover:text-slate-900'"
@@ -116,8 +42,10 @@
                     :class="view === 'cr_pending' ? 'bg-amber-500 text-white shadow' : 'text-slate-500 hover:text-slate-900'"
                     class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5">
                     <span>طلبات السجل المعلقة</span>
-                    @php $crPendingCount = $agencies->where('cr_status', 'pending')->count(); @endphp
-                    @if ($crPendingCount > 0)
+                    @php
+                        $crPendingCount = $agencies->where('cr_status', 'pending')->count();
+                    @endphp
+                    @if($crPendingCount > 0)
                         <span class="bg-white text-amber-600 px-1.5 py-0.2 rounded-full text-[10px] font-black animate-bounce">
                             {{ $crPendingCount }}
                         </span>
@@ -143,16 +71,6 @@
         @if (session('error'))
             <div class="mb-4 p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-sm">
                 <span>⚠️</span> {{ session('error') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="mb-4 p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-bold shadow-sm">
-                <ul class="space-y-1">
-                    @foreach ($errors->all() as $error)
-                        <li>⚠️ {{ $error }}</li>
-                    @endforeach
-                </ul>
             </div>
         @endif
 
@@ -195,29 +113,23 @@
         <div class="bg-white p-2.5 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row gap-3 mb-6">
             <div class="relative flex-1">
                 <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
-                <input type="text" x-model="search"
-                    placeholder="ابحث باسم الوكالة، صاحب الوكالة، البريد، رقم السجل التجاري، أو رقم ترخيص المزاولة..."
+                <input type="text" x-model="search" placeholder="ابحث باسم الوكالة، صاحب الوكالة، البريد، أو رقم السجل التجاري..."
                     class="w-full bg-slate-50 border-none rounded-xl pr-10 pl-4 py-2.5 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
             </div>
         </div>
 
-        {{-- بطاقات الوكالات --}}
+        {{-- عرض بطاقات الوكالات (Grid Layout) بدلاً من الجدول التقليدي --}}
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             @forelse($agencies as $agency)
-                @php
-                    $crInfo = $expiryInfo($agency->cr_expiry_date);
-                    $licInfo = $expiryInfo($agency->license_expiry_date);
-                    $licDoc = $fileUrl($agency->license_document_path);
-                    $searchBlob = mb_strtolower(implode(' ', array_filter([
-                        $agency->name, $agency->commercial_name, $agency->email,
-                        $agency->commercial_id, $agency->pending_commercial_id, $agency->license_number,
-                    ])));
-                @endphp
-
-                <div x-show="show($el)" data-status="{{ $agency->status }}" data-cr="{{ $agency->cr_status }}"
-                    data-search="{{ $searchBlob }}"
+                <div x-show="(view === 'all' || (view === 'cr_pending' && '{{ $agency->cr_status }}' === 'pending') || (view === '{{ $agency->status }}')) && 
+                             ('{{ strtolower($agency->name) }}'.includes(search.toLowerCase()) || 
+                              '{{ strtolower($agency->email ?? '') }}'.includes(search.toLowerCase()) || 
+                              '{{ strtolower($agency->commercial_name ?? '') }}'.includes(search.toLowerCase()) || 
+                              '{{ $agency->commercial_id }}'.includes(search) ||
+                              '{{ $agency->pending_commercial_id }}'.includes(search))"
                     class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden">
-
+                    
+                    {{-- شريط الحالة العلوية للبطاقة --}}
                     <div>
                         <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-4 mb-4">
                             <div class="flex items-center gap-3">
@@ -233,6 +145,7 @@
                             </div>
 
                             <div class="flex flex-col items-end gap-1.5">
+                                {{-- حالة الوكالة العامة --}}
                                 @if ($agency->status == 'active')
                                     <span class="inline-flex items-center gap-1 text-emerald-700 text-[10px] bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/60 font-black">
                                         <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span> نشطة
@@ -249,7 +162,7 @@
                             </div>
                         </div>
 
-                        {{-- طلب تحديث سجل تجاري معلق --}}
+                        {{-- 🔔 تنبيه خاص: وجود طلب تحديث سجل تجاري قيد الانتظار --}}
                         @if ($agency->cr_status === 'pending')
                             <div class="mb-5 p-4 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl space-y-3 shadow-inner">
                                 <div class="flex items-center justify-between">
@@ -289,7 +202,8 @@
                                             @csrf
                                             <button type="submit"
                                                 class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition-all flex items-center gap-1">
-                                                <span>اعتماد السجل</span><span>✓</span>
+                                                <span>اعتماد السجل</span>
+                                                <span>✓</span>
                                             </button>
                                         </form>
 
@@ -306,8 +220,8 @@
                             </div>
                         @endif
 
-                        {{-- السجل التجاري الحالي --}}
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3 bg-slate-50 p-3.5 rounded-2xl text-xs border border-slate-100">
+                        {{-- تفاصيل السجل التجاري الحالي --}}
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4 bg-slate-50 p-3.5 rounded-2xl text-xs border border-slate-100">
                             <div>
                                 <span class="block text-[10px] font-bold text-slate-400">السجل التجاري الحالي</span>
                                 <span class="font-mono font-bold text-slate-700">{{ $agency->commercial_id ?? 'غير مسجل' }}</span>
@@ -315,8 +229,17 @@
 
                             <div>
                                 <span class="block text-[10px] font-bold text-slate-400">تاريخ انتهاء السجل</span>
-                                @if ($crInfo)
-                                    <span class="font-mono font-bold {{ $crInfo['text'] }}">{{ $crInfo['date'] }}</span>
+                                @php
+                                    $expiryRaw = $agency->cr_expiry_date ?? $agency->commercial_expiry ?? $agency->commercial_end_date;
+                                @endphp
+                                @if ($expiryRaw)
+                                    @php
+                                        $expiryDate = \Carbon\Carbon::parse($expiryRaw)->startOfDay();
+                                        $diffDays = (int) \Carbon\Carbon::now()->startOfDay()->diffInDays($expiryDate, false);
+                                    @endphp
+                                    <span class="font-mono font-bold {{ $diffDays < 0 ? 'text-red-600' : ($diffDays <= 30 ? 'text-amber-600' : 'text-emerald-600') }}">
+                                        {{ $expiryDate->format('Y-m-d') }}
+                                    </span>
                                 @else
                                     <span class="text-slate-400 font-bold">غير محدد</span>
                                 @endif
@@ -329,35 +252,39 @@
                                 </span>
                             </div>
                         </div>
-
                         {{-- ترخيص المزاولة --}}
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4 bg-indigo-50/40 p-3.5 rounded-2xl text-xs border border-indigo-100/70">
-                            <div>
-                                <span class="block text-[10px] font-bold text-slate-400">رقم ترخيص المزاولة</span>
-                                <span class="font-mono font-bold text-slate-700">{{ $agency->license_number ?? 'غير مسجل' }}</span>
-                            </div>
+@php
+    $licInfo = $expiryInfo($agency->license_expiry_date);
+    $licDoc  = $resolveStorage($agency->license_document_path);
+@endphp
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4 bg-indigo-50/50 p-3.5 rounded-2xl text-xs border border-indigo-100">
+    <div>
+        <span class="block text-[10px] font-bold text-slate-400">رقم ترخيص المزاولة</span>
+        <span class="font-mono font-bold text-slate-700">{{ $agency->license_number ?? 'غير مسجل' }}</span>
+    </div>
+    <div>
+        <span class="block text-[10px] font-bold text-slate-400">انتهاء الترخيص</span>
+        @if ($licInfo)
+            <span class="font-mono font-bold {{ $licInfo['class'] }}">{{ $fmtDate($agency->license_expiry_date) }}</span>
+        @else
+            <span class="text-slate-400 font-bold">غير محدد</span>
+        @endif
+    </div>
+    <div class="col-span-2 sm:col-span-1">
+        <span class="block text-[10px] font-bold text-slate-400">وثيقة الترخيص</span>
+        @if ($licDoc)
+            @if ($isPdf($licDoc))
+                <a href="{{ $licDoc }}" target="_blank" class="font-bold text-indigo-600 hover:underline">📄 فتح (PDF)</a>
+            @else
+                <button type="button" @click="imagePreview = @js($licDoc)" class="font-bold text-indigo-600 hover:underline">🖼️ معاينة الصورة</button>
+            @endif
+        @else
+            <span class="text-amber-600 font-bold">⚠️ غير مرفوعة</span>
+        @endif
+    </div>
+</div>
 
-                            <div>
-                                <span class="block text-[10px] font-bold text-slate-400">تاريخ انتهاء الترخيص</span>
-                                @if ($licInfo)
-                                    <span class="font-mono font-bold {{ $licInfo['text'] }}">{{ $licInfo['date'] }}</span>
-                                @else
-                                    <span class="text-slate-400 font-bold">غير محدد</span>
-                                @endif
-                            </div>
-
-                            <div class="col-span-2 sm:col-span-1">
-                                <span class="block text-[10px] font-bold text-slate-400">وثيقة الترخيص</span>
-                                @if ($licDoc)
-                                    <a href="{{ $licDoc }}" target="_blank" rel="noopener"
-                                        class="font-bold text-indigo-600 hover:text-indigo-800">📄 معاينة ↗</a>
-                                @else
-                                    <span class="text-amber-600 font-bold">⚠️ غير مرفوعة</span>
-                                @endif
-                            </div>
-                        </div>
-
-                        {{-- البريد والآيبان --}}
+                        {{-- البريد والايبان البنكي --}}
                         <div class="space-y-1.5 mb-5 text-xs">
                             <div class="flex items-center justify-between">
                                 <span class="text-slate-400 font-bold">البريد:</span>
@@ -370,19 +297,9 @@
                         </div>
                     </div>
 
-                    {{-- إجراءات التحكم --}}
-                    <div class="flex items-center justify-between pt-4 border-t border-slate-100 gap-2 flex-wrap">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <button type="button" @click="modal = {{ $agency->id }}; editing = false"
-                                class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm transition-all">
-                                🔍 عرض البيانات
-                            </button>
-
-                            <button type="button" @click="modal = {{ $agency->id }}; editing = true"
-                                class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-100 rounded-xl text-xs font-bold transition-all">
-                                ✏️ تعديل
-                            </button>
-
+                    {{-- إجراءات التحكم السريعة للوكالة --}}
+                    <div class="flex items-center justify-between pt-4 border-t border-slate-100 gap-2">
+                        <div class="flex items-center gap-2">
                             @if ($agency->status === 'pending')
                                 <form action="{{ route('admin.agencies.approve', $agency->id) }}" method="POST"
                                     onsubmit="return confirm('هل أنت متأكد من اعتماد الوكالة للانضمام؟')">
@@ -392,6 +309,13 @@
                                     </button>
                                 </form>
                             @endif
+
+                            @if ($agency->cr_document_path && $agency->cr_status !== 'pending')
+                                <a href="{{ Storage::url($agency->cr_document_path) }}" target="_blank"
+                                    class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1">
+                                    <span>📄 الوثيقة المعتمدة</span>
+                                </a>
+                            @endif
                         </div>
 
                         <div class="flex items-center gap-2">
@@ -399,10 +323,20 @@
                                 onsubmit="return confirm('هل تريد تغيير حالة حظر الوكالة؟')">
                                 @csrf
                                 <button type="submit"
-                                    class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1 {{ $agency->status === 'blocked' ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-600 hover:bg-red-50 hover:text-red-600' }}"
+                                    class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1"
+                                    :class="'{{ $agency->status }}' === 'blocked' ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-600 hover:bg-red-50 hover:text-red-600'"
                                     title="{{ $agency->status === 'blocked' ? 'إلغاء الحظر' : 'حظر الحساب' }}">
                                     <span>{{ $agency->status === 'blocked' ? '🔓 إلغاء الحظر' : '🔒 حظر' }}</span>
+                                    
                                 </button>
+                                <button type="button" @click="agencyModal = {{ $agency->id }}; editMode = false"
+    class="px-3 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl text-xs font-bold transition-all">
+    👁️ عرض
+</button>
+<button type="button" @click="agencyModal = {{ $agency->id }}; editMode = true"
+    class="px-3 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl text-xs font-bold transition-all">
+    ✏️ تعديل
+</button>
                             </form>
 
                             <form action="{{ route('admin.agencies.destroy', $agency->id) }}" method="POST"
@@ -415,6 +349,7 @@
                             </form>
                         </div>
                     </div>
+
                 </div>
             @empty
                 <div class="col-span-full bg-white rounded-3xl p-12 text-center text-slate-400 border border-slate-100">
@@ -424,266 +359,245 @@
             @endforelse
         </div>
 
+        {{-- ================= نوافذ بيانات الوكالات (عرض + تعديل) ================= --}}
+@foreach ($agencies as $agency)
+    @php
+        $crDoc   = $resolveStorage($agency->cr_document_path);
+        $licDoc  = $resolveStorage($agency->license_document_path);
+        $crInfo  = $expiryInfo($agency->cr_expiry_date);
+        $licInfo = $expiryInfo($agency->license_expiry_date);
+        $mine    = (string) old('_agency_id') === (string) $agency->id; // لإرجاع القيم القديمة عند فشل التحقق
+        $v = fn($name, $current) => $mine ? old($name, $current) : $current;
+        $show = fn($x) => filled($x) ? $x : '—';
+        $statusLabels = ['active' => 'نشطة', 'pending' => 'قيد الانضمام', 'blocked' => 'محظورة'];
+    @endphp
+
+    <div x-show="agencyModal === {{ $agency->id }}" x-cloak x-transition.opacity
+        class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm"
+        @click.self="agencyModal = null; editMode = false" role="dialog" aria-modal="true">
+        <div class="bg-white w-full max-w-3xl max-h-[90vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-100">
+
+            {{-- الرأس --}}
+            <div class="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/80 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-2xl border border-indigo-100/60">🏢</div>
+                    <div>
+                        <h3 class="text-base font-black text-slate-900">{{ $agency->name }}</h3>
+                        <p class="text-[11px] font-semibold text-slate-400" x-text="editMode ? 'وضع التعديل' : 'عرض بيانات الوكالة'"></p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" x-show="!editMode" @click="editMode = true"
+                        class="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 transition">✏️ تعديل</button>
+                    <button type="button" x-show="editMode" @click="editMode = false"
+                        class="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-200 transition">↩ رجوع للعرض</button>
+                    <button type="button" @click="agencyModal = null; editMode = false"
+                        class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100">✕</button>
+                </div>
+            </div>
+
+            {{-- ============ وضع العرض ============ --}}
+            <div x-show="!editMode" class="p-6 space-y-6 overflow-y-auto flex-1">
+                <div>
+                    <p class="text-xs font-black text-slate-500 mb-2">بيانات الوكالة</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                        @foreach ([
+                            'اسم الوكالة' => $agency->name,
+                            'صاحب الوكالة / الاسم التجاري' => $agency->commercial_name,
+                            'البريد الإلكتروني' => $agency->email,
+                            'رقم الجوال' => $agency->phone,
+                            'الآيبان (IBAN)' => $agency->ibanA,
+                            'الحالة' => $statusLabels[$agency->status] ?? $agency->status,
+                        ] as $label => $value)
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                <p class="text-[10px] font-bold text-slate-400 mb-0.5">{{ $label }}</p>
+                                <p dir="auto" class="font-black text-slate-800 break-words">{{ $show($value) }}</p>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- السجل التجاري + الترخيص --}}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    @foreach ([
+                        ['title' => 'السجل التجاري', 'num' => $agency->commercial_id, 'date' => $agency->cr_expiry_date, 'info' => $crInfo, 'doc' => $crDoc],
+                        ['title' => 'ترخيص المزاولة', 'num' => $agency->license_number, 'date' => $agency->license_expiry_date, 'info' => $licInfo, 'doc' => $licDoc],
+                    ] as $sec)
+                        <div class="space-y-3">
+                            <p class="text-xs font-black text-slate-500">{{ $sec['title'] }}</p>
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                <p class="text-[10px] font-bold text-slate-400 mb-0.5">الرقم</p>
+                                <p class="font-mono font-black text-slate-800">{{ $show($sec['num']) }}</p>
+                            </div>
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                <p class="text-[10px] font-bold text-slate-400 mb-0.5">تاريخ الانتهاء</p>
+                                @if ($sec['info'])
+                                    <p class="font-mono font-black {{ $sec['info']['class'] }}">
+                                        {{ $fmtDate($sec['date']) }}
+                                        <span class="text-[10px] font-bold">
+                                            ({{ $sec['info']['days'] < 0 ? 'منتهي منذ ' . abs($sec['info']['days']) . ' يوم' : 'متبقي ' . $sec['info']['days'] . ' يوم' }})
+                                        </span>
+                                    </p>
+                                @else
+                                    <p class="font-black text-slate-400">—</p>
+                                @endif
+                            </div>
+                            <div>
+                                <p class="text-[10px] font-bold text-slate-400 mb-1">الوثيقة / الصورة</p>
+                                @if ($sec['doc'])
+                                    @if ($isPdf($sec['doc']))
+                                        <a href="{{ $sec['doc'] }}" target="_blank" rel="noopener"
+                                            class="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-700 transition">📄 فتح الوثيقة (PDF)</a>
+                                    @else
+                                        <button type="button" @click="imagePreview = @js($sec['doc'])" class="group relative block w-full">
+                                            <img src="{{ $sec['doc'] }}" alt="{{ $sec['title'] }}" class="w-full h-40 object-contain bg-slate-50 rounded-xl border border-slate-200">
+                                            <span class="absolute inset-0 flex items-center justify-center bg-slate-900/0 group-hover:bg-slate-900/40 text-white text-xs font-bold opacity-0 group-hover:opacity-100 rounded-xl transition">🔍 تكبير</span>
+                                        </button>
+                                    @endif
+                                @else
+                                    <p class="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 w-fit">⚠️ غير مرفوعة</p>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div>
+                    <p class="text-xs font-black text-slate-500 mb-2">إعدادات العمولة</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                        @foreach ([
+                            'عمولة المسافر' => $agency->commission_per_passenger,
+                            'الحد الأدنى' => $agency->min_booking_commission,
+                            'الحد الأعلى' => $agency->max_booking_commission,
+                        ] as $label => $value)
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                <p class="text-[10px] font-bold text-slate-400 mb-0.5">{{ $label }}</p>
+                                <p class="font-black text-slate-800">{{ filled($value) ? $value . ' ر.س' : '—' }}</p>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+
+            {{-- ============ وضع التعديل ============ --}}
+            <form x-show="editMode" x-cloak method="POST" enctype="multipart/form-data"
+                action="{{ route('admin.agencies.update', $agency->id) }}" class="flex flex-col flex-1 min-h-0">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="_agency_id" value="{{ $agency->id }}">
+
+                <div class="p-6 space-y-6 overflow-y-auto flex-1">
+                    @if ($mine && $errors->any())
+                        <div class="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold space-y-1">
+                            @foreach ($errors->all() as $err)<p>• {{ $err }}</p>@endforeach
+                        </div>
+                    @endif
+
+                    <div>
+                        <p class="text-xs font-black text-slate-500 mb-2">بيانات الوكالة</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="text-[10px] font-bold text-slate-400">اسم الوكالة
+                                <input type="text" name="name" value="{{ $v('name', $agency->name) }}" required class="{{ $inp }} mt-1"></label>
+                            <label class="text-[10px] font-bold text-slate-400">صاحب الوكالة / الاسم التجاري
+                                <input type="text" name="commercial_name" value="{{ $v('commercial_name', $agency->commercial_name) }}" class="{{ $inp }} mt-1"></label>
+                            <label class="text-[10px] font-bold text-slate-400">البريد الإلكتروني
+                                <input type="email" name="email" dir="ltr" value="{{ $v('email', $agency->email) }}" required class="{{ $inp }} mt-1"></label>
+                            <label class="text-[10px] font-bold text-slate-400">رقم الجوال
+                                <input type="text" name="phone" dir="ltr" value="{{ $v('phone', $agency->phone) }}" class="{{ $inp }} mt-1"></label>
+                            <label class="text-[10px] font-bold text-slate-400">الآيبان (IBAN)
+                                <input type="text" name="ibanA" dir="ltr" value="{{ $v('ibanA', $agency->ibanA) }}" class="{{ $inp }} mt-1 font-mono"></label>
+                            <label class="text-[10px] font-bold text-slate-400">الحالة
+                                <select name="status" class="{{ $inp }} mt-1">
+                                    @foreach ($statusLabels as $k => $l)
+                                        <option value="{{ $k }}" @selected($v('status', $agency->status) === $k)>{{ $l }}</option>
+                                    @endforeach
+                                </select></label>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-3">
+                            <p class="text-xs font-black text-slate-500">السجل التجاري</p>
+                            <label class="block text-[10px] font-bold text-slate-400">رقم السجل
+                                <input type="text" name="commercial_id" value="{{ $v('commercial_id', $agency->commercial_id) }}" class="{{ $inp }} mt-1 font-mono"></label>
+                            <label class="block text-[10px] font-bold text-slate-400">تاريخ الانتهاء
+                                <input type="date" name="cr_expiry_date" value="{{ $v('cr_expiry_date', $fmtDate($agency->cr_expiry_date)) }}" class="{{ $inp }} mt-1"></label>
+                            <label class="block text-[10px] font-bold text-slate-400">
+                                وثيقة السجل (اتركه فارغاً للإبقاء على الحالية)
+                                <input type="file" name="cr_document" accept="image/*,.pdf" class="{{ $inp }} mt-1"></label>
+                            @if ($crDoc)<a href="{{ $crDoc }}" target="_blank" class="text-[11px] font-bold text-indigo-600 hover:underline">الوثيقة الحالية ↗</a>@endif
+                        </div>
+
+                        <div class="space-y-3">
+                            <p class="text-xs font-black text-slate-500">ترخيص المزاولة</p>
+                            <label class="block text-[10px] font-bold text-slate-400">رقم الترخيص
+                                <input type="text" name="license_number" value="{{ $v('license_number', $agency->license_number) }}" class="{{ $inp }} mt-1 font-mono"></label>
+                            <label class="block text-[10px] font-bold text-slate-400">تاريخ الانتهاء
+                                <input type="date" name="license_expiry_date" value="{{ $v('license_expiry_date', $fmtDate($agency->license_expiry_date)) }}" class="{{ $inp }} mt-1"></label>
+                            <label class="block text-[10px] font-bold text-slate-400">
+                                صورة / ملف الترخيص (اتركه فارغاً للإبقاء على الحالي)
+                                <input type="file" name="license_document" accept="image/*,.pdf" class="{{ $inp }} mt-1"></label>
+                            @if ($licDoc)<a href="{{ $licDoc }}" target="_blank" class="text-[11px] font-bold text-indigo-600 hover:underline">الوثيقة الحالية ↗</a>@endif
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="text-xs font-black text-slate-500 mb-2">إعدادات العمولة (ر.س)</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <label class="text-[10px] font-bold text-slate-400">عمولة المسافر
+                                <input type="number" step="0.01" min="0" name="commission_per_passenger" value="{{ $v('commission_per_passenger', $agency->commission_per_passenger) }}" class="{{ $inp }} mt-1"></label>
+                            <label class="text-[10px] font-bold text-slate-400">الحد الأدنى
+                                <input type="number" step="0.01" min="0" name="min_booking_commission" value="{{ $v('min_booking_commission', $agency->min_booking_commission) }}" class="{{ $inp }} mt-1"></label>
+                            <label class="text-[10px] font-bold text-slate-400">الحد الأعلى
+                                <input type="number" step="0.01" min="0" name="max_booking_commission" value="{{ $v('max_booking_commission', $agency->max_booking_commission) }}" class="{{ $inp }} mt-1"></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 p-5 border-t border-slate-100 bg-slate-50/80 shrink-0">
+                    <button type="button" @click="editMode = false"
+                        class="px-5 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-xl text-xs font-bold hover:bg-slate-100 transition">إلغاء</button>
+                    <button type="submit"
+                        class="px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-indigo-700 transition">💾 حفظ التعديلات</button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endforeach
+
+{{-- معاينة الصور --}}
+<div x-show="imagePreview" x-cloak x-transition.opacity
+    class="fixed inset-0 z-[70] bg-slate-950/85 flex items-center justify-center p-4" @click="imagePreview = null">
+    <button type="button" @click="imagePreview = null"
+        class="absolute top-5 left-5 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white text-xl font-bold transition">✕</button>
+    <img :src="imagePreview" alt="معاينة" class="max-w-full max-h-full rounded-xl shadow-2xl object-contain" @click.stop>
+</div>
         {{-- الترقيم السفلي --}}
         <div class="mt-6 p-4 bg-white rounded-2xl shadow-sm border border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs">
             @if ($agencies instanceof \Illuminate\Pagination\LengthAwarePaginator)
                 <p class="font-medium text-slate-400">
                     عرض {{ $agencies->firstItem() ?? 0 }}-{{ $agencies->lastItem() ?? 0 }} من أصل {{ $agencies->total() }} وكالة
                 </p>
-                <div>{{ $agencies->links() }}</div>
+                <div>
+                    {{ $agencies->links() }}
+                </div>
             @else
-                <p class="font-medium text-slate-400">إجمالي الوكالات: {{ $agencies->count() }}</p>
+                <p class="font-medium text-slate-400">
+                    إجمالي الوكالات: {{ $agencies->count() }}
+                </p>
             @endif
         </div>
 
-
-        {{-- ==================== نوافذ عرض / تعديل بيانات الوكالات ==================== --}}
-        @foreach ($agencies as $agency)
-            @php
-                $crInfo = $expiryInfo($agency->cr_expiry_date);
-                $licInfo = $expiryInfo($agency->license_expiry_date);
-                $crDoc = $fileUrl($agency->cr_document_path);
-                $licDoc = $fileUrl($agency->license_document_path);
-
-                $isReopen = $reopenId === $agency->id;
-                $ov = fn($key, $default) => $isReopen ? old($key, $default) : $default;
-
-                $statusLabel = match ($agency->status) {
-                    'active' => ['نشطة', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
-                    'pending' => ['قيد الانضمام', 'bg-orange-50 text-orange-700 border-orange-200'],
-                    default => ['محظورة', 'bg-rose-50 text-rose-700 border-rose-200'],
-                };
-
-                $checks = [
-                    'رقم السجل التجاري' => filled($agency->commercial_id),
-                    'وثيقة السجل التجاري' => (bool) $crDoc,
-                    'سجل تجاري ساري' => $crInfo && $crInfo['days'] >= 0,
-                    'رقم ترخيص المزاولة' => filled($agency->license_number),
-                    'وثيقة ترخيص المزاولة' => (bool) $licDoc,
-                    'ترخيص مزاولة ساري' => $licInfo && $licInfo['days'] >= 0,
-                    'رقم الآيبان' => filled($agency->ibanA),
-                ];
-            @endphp
-
-            <div x-show="modal === {{ $agency->id }}" x-cloak x-transition.opacity
-                class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm"
-                @click.self="modal = null; editing = false" role="dialog" aria-modal="true">
-                <div class="bg-white w-full max-w-3xl max-h-[90vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-100">
-
-                    {{-- الرأس --}}
-                    <div class="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/80 shrink-0">
-                        <div class="flex items-center gap-3">
-                            <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-2xl border border-indigo-100/60">🏢</div>
-                            <div>
-                                <h3 class="text-base font-black text-slate-900">{{ $agency->name }}</h3>
-                                <p class="text-[11px] font-semibold text-slate-400">
-                                    <span x-text="editing ? 'وضع التعديل' : 'عرض البيانات'"></span>
-                                    • انضمت {{ $agency->created_at->format('Y-m-d') }}
-                                </p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="hidden sm:inline-flex text-[10px] font-black px-2.5 py-1 rounded-full border {{ $statusLabel[1] }}">{{ $statusLabel[0] }}</span>
-                            <button type="button" @click="modal = null; editing = false"
-                                class="text-slate-400 hover:text-slate-600 transition p-1.5 rounded-lg hover:bg-slate-100">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-
-                    {{-- ============ وضع العرض ============ --}}
-                    <div x-show="!editing" class="flex flex-col flex-1 min-h-0">
-                        <div class="p-6 space-y-6 overflow-y-auto flex-1">
-
-                            <div>
-                                <p class="text-xs font-black text-slate-500 mb-2">فحص سريع للبيانات</p>
-                                <div class="flex flex-wrap gap-2">
-                                    @foreach ($checks as $label => $ok)
-                                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full border {{ $ok ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-amber-50 text-amber-700 border-amber-100' }}">
-                                            {{ $ok ? '✅' : '⚠️' }} {{ $label }}
-                                        </span>
-                                    @endforeach
-                                </div>
-                            </div>
-
-                            <div>
-                                <p class="text-xs font-black text-slate-500 mb-2">بيانات الوكالة</p>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    {!! $field('اسم الوكالة', $agency->name) !!}
-                                    {!! $field('اسم صاحب الوكالة', $agency->commercial_name) !!}
-                                    {!! $field('البريد الإلكتروني', $agency->email) !!}
-                                    {!! $field('رقم الجوال', $agency->phone) !!}
-                                    {!! $field('رقم الآيبان (IBAN)', $agency->ibanA) !!}
-                                    {!! $field('عدد الرحلات المسجلة', $agency->trips_count) !!}
-                                </div>
-                            </div>
-
-                            {{-- السجل التجاري --}}
-                            <div>
-                                <p class="text-xs font-black text-slate-500 mb-2">السجل التجاري</p>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    {!! $field('رقم السجل التجاري', $agency->commercial_id) !!}
-                                    {!! $field('تاريخ انتهاء السجل', $crInfo['date'] ?? null) !!}
-                                    <div class="rounded-xl p-3 border flex items-center {{ $crInfo ? $crInfo['box'] : 'bg-slate-50 border-slate-100 text-slate-500' }}">
-                                        <p class="text-sm font-black">{{ $crInfo ? $crInfo['label'] : 'تاريخ الانتهاء غير محدد' }}</p>
-                                    </div>
-                                </div>
-                                <div class="mt-3">{!! $docBlock('وثيقة السجل التجاري', $crDoc) !!}</div>
-                            </div>
-
-                            {{-- ترخيص المزاولة --}}
-                            <div>
-                                <p class="text-xs font-black text-slate-500 mb-2">ترخيص المزاولة</p>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    {!! $field('رقم ترخيص المزاولة', $agency->license_number) !!}
-                                    {!! $field('تاريخ انتهاء الترخيص', $licInfo['date'] ?? null) !!}
-                                    <div class="rounded-xl p-3 border flex items-center {{ $licInfo ? $licInfo['box'] : 'bg-slate-50 border-slate-100 text-slate-500' }}">
-                                        <p class="text-sm font-black">{{ $licInfo ? $licInfo['label'] : 'تاريخ الانتهاء غير محدد' }}</p>
-                                    </div>
-                                </div>
-                                <div class="mt-3">{!! $docBlock('وثيقة ترخيص المزاولة', $licDoc) !!}</div>
-                            </div>
-                        </div>
-
-                        <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 p-5 border-t border-slate-100 bg-slate-50/80 shrink-0">
-                            <button type="button" @click="modal = null; editing = false"
-                                class="px-5 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-xl text-xs font-bold hover:bg-slate-100 transition">
-                                إغلاق
-                            </button>
-                            <button type="button" @click="editing = true"
-                                class="px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-indigo-700 transition-all">
-                                ✏️ تعديل البيانات
-                            </button>
-                        </div>
-                    </div>
-
-                    {{-- ============ وضع التعديل ============ --}}
-                    <form x-show="editing" x-cloak method="POST" action="{{ route('admin.agencies.update', $agency->id) }}"
-                        enctype="multipart/form-data" class="flex flex-col flex-1 min-h-0">
-                        @csrf
-                        @method('PUT')
-                        <input type="hidden" name="_agency_id" value="{{ $agency->id }}">
-
-                        <div class="p-6 space-y-6 overflow-y-auto flex-1">
-
-                            <div>
-                                <p class="text-xs font-black text-slate-500 mb-3">بيانات الوكالة</p>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">اسم الوكالة</label>
-                                        <input type="text" name="name" required value="{{ $ov('name', $agency->name) }}" class="{{ $inputCls }}">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">اسم صاحب الوكالة</label>
-                                        <input type="text" name="commercial_name" value="{{ $ov('commercial_name', $agency->commercial_name) }}" class="{{ $inputCls }}">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">البريد الإلكتروني</label>
-                                        <input type="email" name="email" required dir="ltr" value="{{ $ov('email', $agency->email) }}" class="{{ $inputCls }} text-left">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">رقم الجوال</label>
-                                        <input type="text" name="phone" dir="ltr" value="{{ $ov('phone', $agency->phone) }}" class="{{ $inputCls }} text-left">
-                                    </div>
-                                    <div class="sm:col-span-2">
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">رقم الآيبان (IBAN)</label>
-                                        <input type="text" name="ibanA" dir="ltr" value="{{ $ov('ibanA', $agency->ibanA) }}" class="{{ $inputCls }} text-left">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <hr class="border-slate-100">
-
-                            <div>
-                                <p class="text-xs font-black text-slate-500 mb-3">السجل التجاري</p>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">رقم السجل التجاري</label>
-                                        <input type="text" name="commercial_id" required value="{{ $ov('commercial_id', $agency->commercial_id) }}" class="{{ $inputCls }}">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">تاريخ انتهاء السجل</label>
-                                        <input type="date" name="cr_expiry_date" value="{{ $ov('cr_expiry_date', $fmtDate($agency->cr_expiry_date)) }}" class="{{ $inputCls }}">
-                                    </div>
-                                    <div class="sm:col-span-2">
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">استبدال وثيقة السجل (اختياري)</label>
-                                        <input type="file" name="cr_document" accept="image/*,application/pdf" class="{{ $fileCls }}">
-                                        @if ($crDoc)
-                                            <p class="text-[10px] text-slate-400 mt-1">الوثيقة الحالية محفوظة، ورفع ملف جديد يستبدلها.</p>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
-
-                            <hr class="border-slate-100">
-
-                            <div>
-                                <p class="text-xs font-black text-slate-500 mb-3">ترخيص المزاولة</p>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">رقم ترخيص المزاولة</label>
-                                        <input type="text" name="license_number" value="{{ $ov('license_number', $agency->license_number) }}" class="{{ $inputCls }}">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">تاريخ انتهاء الترخيص</label>
-                                        <input type="date" name="license_expiry_date" value="{{ $ov('license_expiry_date', $fmtDate($agency->license_expiry_date)) }}" class="{{ $inputCls }}">
-                                    </div>
-                                    <div class="sm:col-span-2">
-                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">استبدال وثيقة الترخيص (اختياري)</label>
-                                        <input type="file" name="license_document" accept="image/*,application/pdf" class="{{ $fileCls }}">
-                                        @if ($licDoc)
-                                            <p class="text-[10px] text-slate-400 mt-1">الوثيقة الحالية محفوظة، ورفع ملف جديد يستبدلها.</p>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 p-5 border-t border-slate-100 bg-slate-50/80 shrink-0">
-                            <button type="button" @click="editing = false"
-                                class="px-5 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-xl text-xs font-bold hover:bg-slate-100 transition">
-                                إلغاء والرجوع للعرض
-                            </button>
-                            <button type="submit"
-                                class="px-6 py-2.5 bg-green-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-green-700 transition-all">
-                                💾 حفظ التعديلات
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        @endforeach
-
-        {{-- معاينة الصور بحجم كامل --}}
-        <div x-show="imagePreview" x-cloak x-transition.opacity
-            class="fixed inset-0 z-[70] bg-slate-950/85 flex items-center justify-center p-4" @click="imagePreview = null">
-            <button type="button" @click="imagePreview = null"
-                class="absolute top-5 left-5 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white text-xl font-bold transition">✕</button>
-            <img :src="imagePreview" alt="معاينة" class="max-w-full max-h-full rounded-xl shadow-2xl object-contain" @click.stop>
-        </div>
     </div>
 
     <style>
-        [x-cloak] {
-            display: none !important;
-        }
-
         .animate-fade-in {
             animation: fadeIn 0.4s ease-out;
         }
-
         @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(8px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
         }
+        [x-cloak] { display: none !important; }
     </style>
 @endsection

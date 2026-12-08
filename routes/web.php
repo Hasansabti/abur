@@ -426,6 +426,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // ------------------------------------------
         Route::middleware(['admin.role:super_admin,partner'])->group(function () {
             Route::post('/agencies/{id}/approve', [AdminController::class, 'approveAgency'])->name('agencies.approve');
+            Route::put('/agencies/{id}', [AdminController::class, 'updateAgency'])->name('admin.agencies.update');
+            
             Route::get('/agencies/index', [AdminController::class, 'adminAgency'])->name('agencies.index');
             Route::post('/agencies/{id}/block', [AdminController::class, 'blockAgency'])->name('agencies.block');
             Route::post('/reject/{id}', [AdminController::class, 'rejectTrip'])->name('reject_trip');
