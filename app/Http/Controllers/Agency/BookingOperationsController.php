@@ -546,15 +546,31 @@ class BookingOperationsController extends Controller
         $trips = \App\Models\Trip::where('agency_id', $agencyId)->latest()->get(['id', 'title']);
 
         $showPrices = $request->query('prices', 'with') !== 'without';
+        $bookingColors = $this->bookingRowColors($rows);
 
         if (in_array($request->get('export'), ['csv', 'xls', 'excel'], true)) {
-            return $this->mealsExcelResponse($rows, $showPrices, $summary);
+            return $this->mealsExcelResponse($rows, $showPrices, $summary, $bookingColors);
         }
 
-        return view('agency.reports.meals', compact('rows', 'summary', 'trips', 'showPrices'));
+        return view('agency.reports.meals', compact('rows', 'summary', 'trips', 'showPrices', 'bookingColors'));
     }
 
-    private function mealsExcelResponse($rows, bool $showPrices = true, array $summary = [])
+    private function bookingRowColors($rows): array
+    {
+        $palette = ['#FFF3BF', '#D3F9D8', '#D0EBFF', '#FFE3E3', '#E5DBFF', '#C5F6FA', '#FFE8CC', '#F3D9FA'];
+        $colors = [];
+
+        foreach ($rows as $row) {
+            $bookingId = (int) $row->booking_id;
+            if (!isset($colors[$bookingId])) {
+                $colors[$bookingId] = $palette[count($colors) % count($palette)];
+            }
+        }
+
+        return $colors;
+    }
+
+    private function mealsExcelResponse($rows, bool $showPrices = true, array $summary = [], array $bookingColors = [])
 {
     $heads = ['التسلسل', 'الحجز', 'الراكب', 'الرحلة', 'الفندق', 'الباقة', 'إفطار', 'غداء', 'عشاء'];
     if ($showPrices) {
@@ -592,7 +608,10 @@ class BookingOperationsController extends Controller
             $cells[] = number_format($price, 2, '.', '');
         }
 
-        $html .= '<tr>' . collect($cells)->map(fn($c) => '<td>' . e((string) $c) . '</td>')->implode('') . '</tr>';
+        $bg = $bookingColors[(int) $row->booking_id] ?? '#FFFFFF';
+        $html .= '<tr>' . collect($cells)->map(
+            fn ($c) => '<td bgcolor="' . $bg . '" style="background:' . $bg . '">' . e((string) $c) . '</td>'
+        )->implode('') . '</tr>';
     }
 
     if ($rows->count()) {

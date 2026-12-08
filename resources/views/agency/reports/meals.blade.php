@@ -13,6 +13,7 @@
         @media print {
             .no-print { display: none !important; }
             .print-area { padding: 0 !important; }
+            .booking-row { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
     </style>
 
@@ -120,7 +121,7 @@
                 </thead>
                 <tbody>
                     @forelse ($rows as $i => $row)
-                        <tr class="border-t">
+                        <tr class="border-t booking-row" style="background: {{ $bookingColors[(int) $row->booking_id] ?? '#ffffff' }}">
                             <td class="p-3">{{ $i + 1 }}</td>
                             <td class="p-3">#{{ $row->booking_id }}</td>
                             <td class="p-3 font-bold">{{ $row->passenger_name }}</td>
