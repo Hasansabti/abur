@@ -515,7 +515,18 @@ class BookingOperationsController extends Controller
             }
         }
 
-        $rows = $query->orderByDesc('id')->get();
+        $rows = $query->get()->sortBy(function ($seat) {
+            $trip = $seat->booking?->trip;
+            $departure = $trip?->departure_at?->getTimestamp() ?? PHP_INT_MAX;
+
+            return sprintf(
+                '%010d-%06d-%08d-%s',
+                $departure,
+                (int) ($trip?->id ?? 0),
+                (int) $seat->booking_id,
+                (string) $seat->passenger_name
+            );
+        })->values();
         $people = $rows->count();
         $breakfast = $rows->where('with_breakfast', true)->count();
         $lunch = $rows->where('with_lunch', true)->count();
@@ -545,7 +556,7 @@ class BookingOperationsController extends Controller
 
     private function mealsExcelResponse($rows, bool $showPrices = true, array $summary = [])
 {
-    $heads = ['#', 'الحجز', 'الراكب', 'الرحلة', 'الفندق', 'الباقة', 'إفطار', 'غداء', 'عشاء'];
+    $heads = ['التسلسل', 'الحجز', 'الراكب', 'الرحلة', 'الفندق', 'الباقة', 'إفطار', 'غداء', 'عشاء'];
     if ($showPrices) {
         $heads[] = 'السعر';
     }
@@ -596,13 +607,13 @@ class BookingOperationsController extends Controller
             )->implode('') . '</tr>';
         };
 
+        $cells = [$rows->count(), '', '', 'الإجمالي', '', '', '', '', ''];
         if ($showPrices) {
-            $cells = ['', '', '', 'الإجمالي', '', '', '', '', ''];
             $cells[] = number_format($total, 2, '.', '');
-            $html .= '<tr>' . collect($cells)->map(
-                fn ($c) => '<td style="font-weight:bold">' . e((string) $c) . '</td>'
-            )->implode('') . '</tr>';
         }
+        $html .= '<tr>' . collect($cells)->map(
+            fn ($c) => '<td style="font-weight:bold">' . e((string) $c) . '</td>'
+        )->implode('') . '</tr>';
 
         $html .= $mealSummaryRow(
             'إجمالي المشمول',

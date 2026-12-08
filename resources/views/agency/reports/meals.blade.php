@@ -104,7 +104,7 @@
             <table class="min-w-full text-xs">
                 <thead class="bg-slate-50">
                     <tr>
-                        <th class="p-3 text-right">#</th>
+                        <th class="p-3 text-right">التسلسل</th>
                         <th class="p-3 text-right">الحجز</th>
                         <th class="p-3 text-right">الراكب</th>
                         <th class="p-3 text-right">الرحلة</th>
@@ -142,12 +142,13 @@
                 </tbody>
                 @if ($rows->count())
                     <tfoot class="bg-slate-50 border-t-2">
-                        @if ($showPrices)
-                            <tr class="font-black">
-                                <td colspan="9" class="p-3 text-left">الإجمالي</td>
+                        <tr class="font-black">
+                            <td class="p-3">{{ $summary['people'] }}</td>
+                            <td colspan="8" class="p-3">الإجمالي</td>
+                            @if ($showPrices)
                                 <td class="p-3">{{ number_format($summary['value'], 2) }}</td>
-                            </tr>
-                        @endif
+                            @endif
+                        </tr>
                         <tr class="font-black border-t">
                             <td colspan="6" class="p-3">إجمالي المشمول</td>
                             <td class="p-3">{{ $summary['breakfast'] }}</td>
