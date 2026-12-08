@@ -27,10 +27,9 @@ class BookingOperationsController extends Controller
         private InvoiceService $invoices,
         private LoyaltyService $loyalty,
         private SmsService $sms,
-    ) {
-    }
+    ) {}
 
-     /**
+    /**
      * جلب معرف الوكالة الحالي (من الجلسة أو الجارد المفعّل)
      */
     private function getAgencyId()
@@ -73,71 +72,71 @@ class BookingOperationsController extends Controller
 
 
 
-public function receiveCash(Request $request, Booking $booking)
-{
-    $agencyId = $this->getAgencyId();
-    abort_unless($agencyId && (int) $booking->trip->agency_id === (int) $agencyId, 403);
-    abort_if($booking->status === 'cancelled', 422, 'الحجز ملغي.');
+    public function receiveCash(Request $request, Booking $booking)
+    {
+        $agencyId = $this->getAgencyId();
+        abort_unless($agencyId && (int) $booking->trip->agency_id === (int) $agencyId, 403);
+        abort_if($booking->status === 'cancelled', 422, 'الحجز ملغي.');
 
-    $data = $request->validate([
-        'extra_charge_id' => ['nullable', 'integer'],
-        'amount'          => ['required_without:extra_charge_id', 'nullable', 'numeric', 'min:0.01', 'max:1000000'],
-        'note'            => ['nullable', 'string', 'max:255'],
-    ]);
-
-    $operator = (auth('employee')->user() ?? auth('agency')->user())->name ?? 'المدير';
-
-    $receipt = DB::transaction(function () use ($data, $booking, $agencyId, $operator) {
-        $amount   = (float) ($data['amount'] ?? 0);
-        $chargeId = null;
-
-        if (!empty($data['extra_charge_id'])) {
-            $charge = \App\Models\BookingExtraCharge::where('id', $data['extra_charge_id'])
-                ->where('booking_id', $booking->id)
-                ->where('status', 'pending')
-                ->lockForUpdate()->first();
-            abort_unless($charge, 422, 'الفاتورة الإضافية غير متاحة (قد تكون دُفعت أو رُفضت).');
-
-            $amount   = (float) $charge->amount;   // يُسدَّد كامل مبلغ الفاتورة
-            $chargeId = $charge->id;
-            $charge->update(['status' => 'paid', 'paid_at' => now(), 'paid_method' => 'cash']);
-        }
-
-        $receipt = \App\Models\BookingCashReceipt::create([
-            'booking_id'      => $booking->id,
-            'agency_id'       => $agencyId,
-            'extra_charge_id' => $chargeId,
-            'amount'          => $amount,
-            'note'            => $data['note'] ?? null,
-            'received_by'     => $operator,
-            'received_at'     => now(),
-        ]);
-        $receipt->update(['receipt_no' => 'CR-' . str_pad($receipt->id, 6, '0', STR_PAD_LEFT)]);
-
-        \App\Models\AuditLog::create([
-            'agency_id'      => $agencyId,
-            'trip_id'        => $booking->trip_id,
-            'action_type'    => 'increase',
-            'category'       => 'money',
-            'amount_changed' => $amount,
-            'seats_changed'  => 0,
-            'description'    => "استلام كاش ({$amount}) ر.س للحجز #{$booking->id} - سند {$receipt->receipt_no}",
-            'operator_name'  => $this->getOperatorName(),
+        $data = $request->validate([
+            'extra_charge_id' => ['nullable', 'integer'],
+            'amount'          => ['required_without:extra_charge_id', 'nullable', 'numeric', 'min:0.01', 'max:1000000'],
+            'note'            => ['nullable', 'string', 'max:255'],
         ]);
 
-        return $receipt;
-    });
+        $operator = (auth('employee')->user() ?? auth('agency')->user())->name ?? 'المدير';
 
-    return back()->with('success', "تم تسجيل الاستلام. سند القبض {$receipt->receipt_no}");
-}
+        $receipt = DB::transaction(function () use ($data, $booking, $agencyId, $operator) {
+            $amount   = (float) ($data['amount'] ?? 0);
+            $chargeId = null;
 
-public function printCashReceipt($id)
-{
-    $receipt = \App\Models\BookingCashReceipt::with(['booking.trip.agency', 'charge'])->findOrFail($id);
-    abort_unless((int) $receipt->agency_id === (int) $this->getAgencyId(), 403);
+            if (!empty($data['extra_charge_id'])) {
+                $charge = \App\Models\BookingExtraCharge::where('id', $data['extra_charge_id'])
+                    ->where('booking_id', $booking->id)
+                    ->where('status', 'pending')
+                    ->lockForUpdate()->first();
+                abort_unless($charge, 422, 'الفاتورة الإضافية غير متاحة (قد تكون دُفعت أو رُفضت).');
 
-    return view('agency.bookings.cash_receipt', compact('receipt'));
-}
+                $amount   = (float) $charge->amount;   // يُسدَّد كامل مبلغ الفاتورة
+                $chargeId = $charge->id;
+                $charge->update(['status' => 'paid', 'paid_at' => now(), 'paid_method' => 'cash']);
+            }
+
+            $receipt = \App\Models\BookingCashReceipt::create([
+                'booking_id'      => $booking->id,
+                'agency_id'       => $agencyId,
+                'extra_charge_id' => $chargeId,
+                'amount'          => $amount,
+                'note'            => $data['note'] ?? null,
+                'received_by'     => $operator,
+                'received_at'     => now(),
+            ]);
+            $receipt->update(['receipt_no' => 'CR-' . str_pad($receipt->id, 6, '0', STR_PAD_LEFT)]);
+
+            \App\Models\AuditLog::create([
+                'agency_id'      => $agencyId,
+                'trip_id'        => $booking->trip_id,
+                'action_type'    => 'increase',
+                'category'       => 'money',
+                'amount_changed' => $amount,
+                'seats_changed'  => 0,
+                'description'    => "استلام كاش ({$amount}) ر.س للحجز #{$booking->id} - سند {$receipt->receipt_no}",
+                'operator_name'  => $this->getOperatorName(),
+            ]);
+
+            return $receipt;
+        });
+
+        return back()->with('success', "تم تسجيل الاستلام. سند القبض {$receipt->receipt_no}");
+    }
+
+    public function printCashReceipt($id)
+    {
+        $receipt = \App\Models\BookingCashReceipt::with(['booking.trip.agency', 'charge'])->findOrFail($id);
+        abort_unless((int) $receipt->agency_id === (int) $this->getAgencyId(), 403);
+
+        return view('agency.bookings.cash_receipt', compact('receipt'));
+    }
 
     public function lookupPassenger(Request $request)
     {
@@ -153,7 +152,7 @@ public function printCashReceipt($id)
             'found' => (bool) ($user || $companion),
             'user' => $user ? $this->passengerPayload($user) : null,
             'companion' => $companion ? $this->companionPayload($companion) : null,
-            'companions' => $user ? $user->companions->map(fn ($c) => $this->companionPayload($c))->values() : [],
+            'companions' => $user ? $user->companions->map(fn($c) => $this->companionPayload($c))->values() : [],
             'nationalities' => Nationalities::all(),
         ]);
     }
@@ -168,7 +167,7 @@ public function printCashReceipt($id)
         }
 
         return response()->json([
-            'companions' => $user->companions()->latest()->get()->map(fn ($c) => $this->companionPayload($c))->values(),
+            'companions' => $user->companions()->latest()->get()->map(fn($c) => $this->companionPayload($c))->values(),
         ]);
     }
 
@@ -483,8 +482,8 @@ public function printCashReceipt($id)
         $agencyId = $this->agencyId();
         $query = \App\Models\BookingSeat::query()
             ->with(['booking.trip'])
-            ->whereHas('booking.trip', fn ($q) => $q->where('agency_id', $agencyId))
-            ->whereHas('booking', fn ($q) => $q->whereNotIn('status', ['cancelled', 'requestC']))
+            ->whereHas('booking.trip', fn($q) => $q->where('agency_id', $agencyId))
+            ->whereHas('booking', fn($q) => $q->whereNotIn('status', ['cancelled', 'requestC']))
             ->where(function ($q) {
                 $q->where('is_extra', false)->orWhereNull('is_extra');
             })
@@ -507,7 +506,7 @@ public function printCashReceipt($id)
             $query->where('passenger_name', 'like', '%' . $request->passenger . '%');
         }
         if ($request->filled('hotel')) {
-            $query->whereHas('booking.trip', fn ($q) => $q->where('hotel_name', 'like', '%' . $request->hotel . '%'));
+            $query->whereHas('booking.trip', fn($q) => $q->where('hotel_name', 'like', '%' . $request->hotel . '%'));
         }
         if ($request->filled('meal')) {
             $meal = $request->meal;
@@ -522,8 +521,8 @@ public function printCashReceipt($id)
             'breakfast' => $rows->where('with_breakfast', true)->count(),
             'lunch' => $rows->where('with_lunch', true)->count(),
             'dinner' => $rows->where('with_dinner', true)->count(),
-            'packages' => $rows->groupBy(fn ($s) => $s->meal_options['package_name'] ?? 'بدون باقة')->map->count(),
-            'value' => $rows->sum(fn ($s) => (float) ($s->meal_options['package_price'] ?? 0) + (float) $s->breakfast_price + (float) $s->lunch_price + (float) $s->dinner_price),
+            'packages' => $rows->groupBy(fn($s) => $s->meal_options['package_name'] ?? 'بدون باقة')->map->count(),
+            'value' => $rows->sum(fn($s) => (float) ($s->meal_options['package_price'] ?? 0) + (float) $s->breakfast_price + (float) $s->lunch_price + (float) $s->dinner_price),
         ];
 
         $trips = \App\Models\Trip::where('agency_id', $agencyId)->latest()->get(['id', 'title']);
@@ -532,58 +531,51 @@ public function printCashReceipt($id)
             return $this->mealsExcelResponse($rows);
         }
 
-        return view('agency.reports.meals', compact('rows', 'summary', 'trips'));
+        $showPrices = $request->query('prices', 'with') !== 'without';
+
+        if (in_array($request->get('export'), ['csv', 'xls', 'excel'], true)) {
+            return $this->mealsExcelResponse($rows, $showPrices);
+        }
+
+        return view('agency.reports.meals', compact('rows', 'summary', 'trips', 'showPrices'));
     }
 
-    private function mealsExcelResponse($rows)
+    private function mealsExcelResponse($rows, bool $showPrices = true)
     {
-        $headers = ['#', 'الحجز', 'الراكب', 'الرحلة', 'الفندق', 'الباقة', 'إفطار', 'غداء', 'عشاء', 'السعر'];
-        $tableRows = [$headers];
+        $heads = ['#', 'الحجز', 'الراكب', 'الرحلة', 'الفندق', 'الباقة', 'إفطار', 'غداء', 'عشاء'];
+        if ($showPrices) {
+            $heads[] = 'السعر';
+        }
+
+        $html  = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head>';
+        $html .= '<body><table border="1" dir="rtl"><thead><tr>';
+        foreach ($heads as $h) {
+            $html .= '<th>' . e($h) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
 
         foreach ($rows as $i => $row) {
-            $options = is_array($row->meal_options) ? $row->meal_options : [];
-            $tableRows[] = [
-                (string) ($i + 1),
+            $cells = [
+                $i + 1,
                 '#' . $row->booking_id,
-                (string) $row->passenger_name,
-                (string) ($row->booking?->trip?->title ?? ''),
-                (string) ($row->booking?->trip?->hotel_name ?? ''),
-                (string) ($options['package_name'] ?? ''),
+                $row->passenger_name,
+                $row->booking?->trip?->title,
+                $row->booking?->trip?->hotel_name ?? '—',
+                $row->meal_options['package_name'] ?? '—',
                 $row->with_breakfast ? 'مشمول' : 'غير مشمول',
                 $row->with_lunch ? 'مشمول' : 'غير مشمول',
                 $row->with_dinner ? 'مشمول' : 'غير مشمول',
-                number_format((float) ($options['package_price'] ?? 0), 2, '.', ''),
             ];
-        }
-
-        $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            . "<?mso-application progid=\"Excel.Sheet\"?>\n"
-            . '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"'
-            . ' xmlns:o="urn:schemas-microsoft-com:office:office"'
-            . ' xmlns:x="urn:schemas-microsoft-com:office:excel"'
-            . ' xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"'
-            . ' xmlns:html="http://www.w3.org/TR/REC-html40">'
-            . '<Worksheet ss:Name="Meals" ss:RightToLeft="1"><Table>';
-
-        foreach ($tableRows as $line) {
-            $xml .= '<Row>';
-            foreach ($line as $cell) {
-                $xml .= '<Cell><Data ss:Type="String">'
-                    . htmlspecialchars((string) $cell, ENT_XML1 | ENT_QUOTES, 'UTF-8')
-                    . '</Data></Cell>';
+            if ($showPrices) {
+                $cells[] = number_format((float) ($row->meal_options['package_price'] ?? 0), 2, '.', '');
             }
-            $xml .= '</Row>';
+            $html .= '<tr>' . collect($cells)->map(fn($c) => '<td>' . e((string) $c) . '</td>')->implode('') . '</tr>';
         }
+        $html .= '</tbody></table></body></html>';
 
-        $xml .= '</Table></Worksheet></Workbook>';
-
-        $filename = 'meals-report-' . now()->format('Ymd-His') . '.xls';
-
-        return response($xml, 200, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Cache-Control' => 'no-store, no-cache, must-revalidate',
-            'Pragma' => 'no-cache',
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="meals-report.xls"',
         ]);
     }
 
