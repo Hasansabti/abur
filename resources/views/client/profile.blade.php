@@ -175,77 +175,9 @@
             </div>
         </div>
 
-        {{-- 💳 طلبات الدفع الإضافية المعلّقة (فواتير الوكالة) --}}
-@if (isset($pendingCharges) && $pendingCharges->count() > 0)
-    <div class="mb-6 space-y-3">
-        @foreach ($pendingCharges as $charge)
-            <div
-                class="p-4 sm:p-5 bg-amber-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                <div class="flex items-start gap-3">
-                    <span class="text-2xl shrink-0">💳</span>
-                    <div>
-                        <p class="font-black text-sm text-amber-950">
-                            طلب دفع إضافي للحجز #BK-{{ $charge->booking_id }}
-                        </p>
-                        <p class="text-xs font-bold text-amber-900/80 mt-1 leading-relaxed">
-                            {{ $charge->description }}
-                        </p>
-                    </div>
-                </div>
+        
 
-                <div class="shrink-0 w-full sm:w-56 flex flex-col gap-2" x-data="{ rejecting: false }">
-                    <a href="{{ route('client.extra_charge.pay', $charge->token) }}"
-                        class="text-center px-5 py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-md shadow-amber-600/20 transition-all active:scale-95">
-                        ادفع {{ number_format($charge->amount, 2) }} ر.س
-                    </a>
-
-                    <button type="button" x-show="!rejecting" @click="rejecting = true"
-                        class="text-center px-5 py-2.5 bg-white hover:bg-rose-600 hover:text-white text-rose-600 border border-rose-200 rounded-xl text-xs font-black transition">
-                        رفض الطلب
-                    </button>
-
-                    <form x-show="rejecting" x-cloak x-transition method="POST"
-                        action="{{ route('client.extra_charge.reject', $charge->id) }}"
-                        onsubmit="return confirm('متأكد من رفض طلب الدفع هذا؟');" class="space-y-2">
-                        @csrf
-                        <input type="text" name="reason" maxlength="255" placeholder="سبب الرفض (اختياري)"
-                            class="w-full bg-white border border-rose-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-rose-300">
-                        <div class="flex gap-2">
-                            <button
-                                class="flex-1 px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black">تأكيد
-                                الرفض</button>
-                            <button type="button" @click="rejecting = false"
-                                class="px-3 py-2 bg-gray-100 text-gray-700 rounded-xl text-xs font-bold">تراجع</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        @endforeach
-    </div>
-@endif
-
-        {{-- تنبيه عام: مرافقون غير موثقين --}}
-        @if ($unverifiedCount > 0)
-            <div x-show="tab !== 'companions'"
-                class="mb-6 p-4 bg-rose-50 border-2 border-rose-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <span class="text-2xl">⚠️</span>
-                    <div>
-                        <h4 class="text-sm font-black text-rose-900">
-                            لديك {{ $unverifiedCount }}
-                            {{ $unverifiedCount === 1 ? 'مرافق غير موثق' : 'مرافقين غير موثقين' }}
-                        </h4>
-                        <p class="text-xs font-bold text-rose-700/80 mt-0.5">
-                            توثيق صورة الهوية إجباري لجميع المرافقين.
-                        </p>
-                    </div>
-                </div>
-                <button type="button" @click="tab = 'companions'"
-                    class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black transition-all active:scale-95 shrink-0">
-                    وثّق المرافقين الآن
-                </button>
-            </div>
-        @endif
+        @include('client.partials.notifications', ['notifications' => $notifications])
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
@@ -275,194 +207,143 @@
                     </div>
 
                     @if ($latestBooking)
-                        @php $booking = $latestBooking; @endphp
-                        <div
-                            class="relative bg-white rounded-3xl shadow-sm border border-slate-200 hover:shadow-md transition-all duration-300 overflow-hidden">
-                            <div class="h-1.5 bg-gradient-to-r from-sky-500 to-indigo-600"></div>
+                        @php
+    $booking  = $latestBooking;
+    $isFlight = $booking->type === 'flight';
+    $isRound  = in_array($booking->typetrip ?? '', ['round_trip', 'ذهاب وعودة']);
+    [$from, $to] = array_pad(explode(' ⬅️ ', $booking->route), 2, '');
 
-                            {{-- الهيدر العلوي للحجز --}}
-                            <div
-                                class="p-4 sm:px-6 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <span
-                                        class="bg-white border border-slate-200 text-slate-800 text-xs font-mono px-2.5 py-1 rounded-lg font-bold shadow-2xs">
-                                        #BN-{{ $booking->id }}
-                                    </span>
-                                    <span
-                                        class="text-[11px] font-bold px-2.5 py-1 rounded-lg 
-                                        @if ($booking->payment_status === 'paid') bg-emerald-100/70 text-emerald-800
-                                        @elseif($booking->payment_status === 'pending') bg-amber-100/70 text-amber-800
-                                        @elseif($booking->payment_status === 'refunded') bg-indigo-100/70 text-indigo-800
-                                        @else bg-rose-100/70 text-rose-800 @endif">
-                                        {{ $booking->payment_text }}
-                                    </span>
-                                    @if ($booking->title)
-                                        <span
-                                            class="bg-white border border-slate-200 text-slate-600 text-xs px-2.5 py-1 rounded-lg font-medium hidden sm:inline-block">
-                                            {{ $booking->title }}
-                                        </span>
-                                    @endif
-                                </div>
+    $stMap = [
+        'upcoming'  => ['رحلة قادمة', 'bg-sky-100 text-sky-800'],
+        'ongoing'   => ['رحلة جارية', 'bg-emerald-100 text-emerald-800'],
+        'completed' => ['رحلة مكتملة', 'bg-slate-200 text-slate-700'],
+        'requestC'  => ['طلب إلغاء قيد المراجعة', 'bg-amber-100 text-amber-800'],
+        'cancelled' => ['ملغاة', 'bg-rose-100 text-rose-800'],
+    ];
+    [$stText, $stClass] = $stMap[$booking->status] ?? ['—', 'bg-slate-100 text-slate-600'];
 
-                                <div class="flex items-center gap-2">
-                                    @if (in_array($booking->edit_notes, ['done', 'تم التعديل']))
-                                        <span
-                                            class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold">
-                                            ✓ تم التعديل
-                                        </span>
-                                    @elseif(!empty($booking->edit_notes))
-                                        <span
-                                            class="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold">
-                                            ⏳ طلب التعديل قيد المراجعة
-                                        </span>
-                                    @endif
+    $payClass = match ($booking->payment_class) {
+        'success' => 'bg-emerald-100 text-emerald-800',
+        'warning' => 'bg-amber-100 text-amber-800',
+        'danger'  => 'bg-rose-100 text-rose-800',
+        default   => 'bg-slate-100 text-slate-600',
+    };
+@endphp
 
-                                    <span class="text-xs font-bold text-indigo-600 flex items-center gap-1">
-                                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
-                                        @if ($booking->status === 'requestC')
-                                            طلب إلغاء قيد المراجعة
-                                        @elseif ($booking->status === 'completed')
-                                            رحلة مكتملة
-                                        @elseif ($booking->status === 'ongoing')
-                                            رحلة جارية
-                                        @else
-                                            رحلة قادمة
-                                        @endif
-                                    </span>
-                                </div>
-                            </div>
+<div class="bg-white rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden">
+    <div class="h-1.5 bg-gradient-to-r from-sky-500 to-indigo-600"></div>
 
-                            {{-- تفاصيل الرحلة والتاريخ --}}
-                            <div class="p-5 sm:p-7 flex flex-col md:flex-row items-center justify-between gap-6">
-                                <div class="flex items-center w-full md:w-auto gap-4">
-                                    <div
-                                        class="w-14 h-14 shrink-0 rounded-2xl flex items-center justify-center text-2xl shadow-inner border border-slate-100 
-                                        {{ $booking->type == 'bus' ? 'bg-amber-50 text-amber-600' : 'bg-indigo-50 text-indigo-600' }}">
-                                        {{ $booking->type == 'bus' ? '🚌' : '✈️' }}
-                                    </div>
+    {{-- الهيدر --}}
+    <div class="px-5 sm:px-6 pt-4 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-mono text-xs font-bold bg-slate-100 text-slate-800 px-2.5 py-1 rounded-lg">#TRP-{{ $booking->id }}</span>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg {{ $payClass }}">{{ $booking->payment_text }}</span>
+        </div>
+        <span class="text-[11px] font-black px-3 py-1 rounded-full {{ $stClass }}">{{ $stText }}</span>
+    </div>
 
-                                    <div class="flex flex-col gap-1.5 text-right">
-                                        <h3
-                                            class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
-                                            {{ $booking->route }}
-                                        </h3>
+    {{-- المسار --}}
+    <div class="px-5 sm:px-6 py-5">
+        @if ($booking->title)
+            <p class="text-xs font-bold text-slate-400 mb-3">{{ $booking->title }}</p>
+        @endif
 
-                                        <div
-                                            class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
-                                            <span class="bg-slate-100 px-2.5 py-1 rounded-lg flex items-center gap-1">
-                                                📅 الذهاب: {{ $booking->date }}
-                                            </span>
-                                            <span class="bg-slate-100 px-2.5 py-1 rounded-lg flex items-center gap-1"
-                                                dir="ltr">
-                                                ⏰ {{ $booking->time }}
-                                            </span>
-                                        </div>
+        <div class="flex items-center gap-3">
+            <div class="flex-1 min-w-0 text-right">
+                <p class="text-lg sm:text-xl font-black text-slate-900 truncate">{{ $from }}</p>
+                <p class="text-[11px] font-semibold text-slate-500 mt-1">
+                    📅 {{ $booking->date }} · <span dir="ltr" class="inline-block">{{ $booking->time }}</span>
+                </p>
+            </div>
 
-                                        @if (in_array($booking->typetrip ?? '', ['round_trip', 'ذهاب وعودة']))
-                                            <div
-                                                class="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-800 mt-1 bg-amber-50/70 p-2 rounded-xl border border-amber-100 w-fit">
-                                                <span>↩️ العودة:</span>
-                                                <span class="bg-white px-2 py-0.5 rounded-md border border-amber-200">📅
-                                                    {{ $booking->return_date }}</span>
-                                                <span class="bg-white px-2 py-0.5 rounded-md border border-amber-200"
-                                                    dir="ltr">⏰ {{ $booking->return_time }}</span>
-                                            </div>
-                                        @endif
-                                    </div>
-                                </div>
+            <div class="flex-1 flex items-center gap-2 text-slate-300 max-w-[140px]">
+                <span class="flex-1 border-t-2 border-dashed border-slate-200"></span>
+                <span class="text-xl">{{ $isFlight ? '✈️' : '🚌' }}</span>
+                <span class="flex-1 border-t-2 border-dashed border-slate-200"></span>
+            </div>
 
-                                {{-- المبلغ (شامل المدفوعات الإضافية المسددة) --}}
-                                <div
-                                    class="w-full md:w-auto text-right md:text-left bg-slate-50 md:bg-transparent p-4 md:p-0 rounded-2xl border border-slate-100 md:border-none">
-                                    <span class="block text-xs font-bold text-slate-400 mb-0.5">المبلغ الإجمالي</span>
-                                    <div class="flex md:block items-baseline justify-between md:justify-start">
-                                        <p class="text-3xl font-black text-slate-900 tracking-tight">
-                                            {{ $booking->price }}
-                                            <span class="text-sm font-bold text-emerald-600">ر.س</span>
-                                        </p>
-                                        <div class="md:hidden text-xs font-bold text-slate-500">
-                                            💳 {{ $booking->payment_method }}
-                                        </div>
-                                    </div>
+            <div class="flex-1 min-w-0 text-left">
+                <p class="text-lg sm:text-xl font-black text-slate-900 truncate">{{ $to }}</p>
+                <p class="text-[11px] font-semibold text-slate-500 mt-1">
+                    {{ $isRound ? 'ذهاب وعودة' : 'ذهاب فقط' }}
+                </p>
+            </div>
+        </div>
 
-                                    @if (($booking->extra_paid_raw ?? 0) > 0)
-                                        <div
-                                            class="mt-2 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 w-fit leading-relaxed">
-                                            <span class="block">قيمة الحجز: {{ $booking->base_price }} ر.س</span>
-                                            <span class="block">+ مدفوعات إضافية: {{ $booking->extra_paid }} ر.س</span>
-                                        </div>
-                                    @endif
-                                </div>
-                            </div>
+        @if ($isRound && $booking->return_date)
+            <div class="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 w-fit">
+                <span>↩️ العودة</span>
+                <span>📅 {{ $booking->return_date }}</span>
+                <span dir="ltr">⏰ {{ $booking->return_time }}</span>
+            </div>
+        @endif
+    </div>
 
-                            {{-- خط التقطيع المميز للحجز --}}
-                            <div class="relative w-full flex items-center px-2 z-10 hidden md:flex">
-                                <div class="absolute -right-3 w-6 h-6 bg-slate-50 rounded-full border-l border-slate-200">
-                                </div>
-                                <div class="w-full border-t-2 border-dashed border-slate-200"></div>
-                                <div class="absolute -left-3 w-6 h-6 bg-slate-50 rounded-full border-r border-slate-200">
-                                </div>
-                            </div>
+    {{-- الأرقام --}}
+    <div class="mx-5 sm:mx-6 mb-5 grid grid-cols-2 gap-3 bg-slate-50 border border-slate-100 rounded-2xl p-4">
+        <div>
+            <span class="block text-[11px] font-bold text-slate-400 mb-0.5">المبلغ الإجمالي</span>
+            <p class="text-2xl font-black text-slate-900">
+                {{ $booking->price }} <span class="text-xs font-bold text-emerald-600">ر.س</span>
+            </p>
+            @if (($booking->extra_paid_raw ?? 0) > 0)
+                <p class="text-[10px] font-bold text-amber-700 mt-1 leading-relaxed">
+                    الأساسي {{ $booking->base_price }} + إضافي {{ $booking->extra_paid }}
+                </p>
+            @endif
+        </div>
+        <div>
+            <span class="block text-[11px] font-bold text-slate-400 mb-0.5">طريقة الدفع</span>
+            <p class="text-sm font-black text-slate-800 mt-1.5">💳 {{ $booking->payment_method }}</p>
+        </div>
+    </div>
 
-                            {{-- أزرار الإجراءات --}}
-                            <div
-                                class="p-4 sm:px-6 bg-slate-50/50 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-3">
-                                <div class="hidden md:flex items-center gap-2 text-xs font-bold text-slate-600">
-                                    <span>💳 طريقة الدفع:</span>
-                                    <span class="text-slate-900 font-black">{{ $booking->payment_method }}</span>
-                                </div>
+    {{-- الأزرار (نفس شروطك القديمة) --}}
+    <div class="px-5 sm:px-6 py-4 bg-slate-50/60 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+        @if ($booking->has_ended && $booking->status === 'completed' && $booking->payment_status === 'paid')
+            <button type="button"
+                @click="openRating = true; selectedTrip = {id: {{ $booking->id }}, route: @js($booking->route)}"
+                class="px-4 py-2.5 bg-amber-400 hover:bg-amber-500 text-amber-950 rounded-xl text-xs font-black active:scale-95 transition">
+                ⭐ قيم رحلتك
+            </button>
+        @endif
 
-                                <div class="w-full sm:w-auto flex flex-wrap items-center justify-end gap-2">
-                                    @if ($booking->has_ended && $booking->status === 'completed' && $booking->payment_status === 'paid')
-                                        <button type="button"
-                                            @click="openRating = true; selectedTrip = {id: {{ $booking->id }}, route: @js($booking->route)}"
-                                            class="w-full sm:w-auto px-4 py-2.5 bg-amber-400 hover:bg-amber-500 text-amber-950 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95">
-                                            ⭐ قيم رحلتك
-                                        </button>
-                                    @endif
+        @if ($booking->status === 'upcoming' && $booking->is_upcoming)
+            <form action="{{ route('client.cancel', $booking->id) }}" method="POST"
+                onsubmit="return confirm('هل أنت متأكد من رغبتك في طلب إلغاء هذا الحجز؟');">
+                @csrf @method('DELETE')
+                <button type="submit"
+                    class="px-4 py-2.5 bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-bold active:scale-95 transition">
+                    إلغاء الحجز ❌
+                </button>
+            </form>
+        @endif
 
-                                    @if ($booking->status === 'upcoming' && $booking->is_upcoming)
-                                        <form action="{{ route('client.cancel', $booking->id) }}" method="POST"
-                                            onsubmit="return confirm('هل أنت متأكد من رغبتك في طلب إلغاء هذا الحجز؟');"
-                                            class="w-full sm:w-auto inline">
-                                            @csrf @method('DELETE')
-                                            <button type="submit"
-                                                class="w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-bold transition-all active:scale-95 flex justify-center items-center gap-1">
-                                                إلغاء الحجز ❌
-                                            </button>
-                                        </form>
-                                    @endif
-                                    @php
-                                        $bookingTripId = $booking->trip_id ?? null;
-                                    @endphp
+        @if (($booking->trip_id ?? null) &&
+                in_array($booking->payment_status, ['unpaid', 'pending', 'failed']) &&
+                !in_array($booking->status, ['cancelled', 'completed']))
+            <a href="{{ route('client.select_seat', ['id' => $booking->trip_id, 'booking_id' => $booking->id]) }}"
+                class="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black shadow-md shadow-amber-500/20 active:scale-95 transition">
+                إكمال الحجز / إعادة المحاولة 🔄
+            </a>
+        @endif
 
-                                    @if (
-                                        $bookingTripId &&
-                                            in_array($booking->payment_status, ['unpaid', 'pending', 'failed']) &&
-                                            !in_array($booking->status, ['cancelled', 'completed']))
-                                        <a href="{{ route('client.select_seat', ['id' => $bookingTripId, 'booking_id' => $booking->id]) }}"
-                                            class="w-full sm:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black text-center transition-all shadow-md shadow-amber-500/20 flex items-center justify-center gap-1.5 active:scale-95">
-                                            إكمال الحجز / إعادة المحاولة 🔄
-                                        </a>
-                                    @endif
+        @if ($booking->status === 'upcoming')
+            <button type="button"
+                @click="openEditModal = true; editBookingId = {{ $booking->id }}; editNotes = ''"
+                class="px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold active:scale-95 transition">
+                طلب تعديل ✏️
+            </button>
+        @endif
 
-                                    @if ($booking->status === 'upcoming')
-                                        <button type="button"
-                                            @click="openEditModal = true; editBookingId = {{ $booking->id }}; editNotes = ''"
-                                            class="w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-all active:scale-95 flex justify-center items-center gap-1">
-                                            طلب تعديل ✏️
-                                        </button>
-                                    @endif
-
-                                    @if ($booking->status === 'confirmed' || $booking->status === 'completed' || $booking->payment_status === 'paid')
-                                        <a href="{{ route('client.success', ['id' => $booking->id]) }}"
-                                            class="w-full sm:w-auto px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black text-center transition-all shadow-md shadow-sky-600/20 flex items-center justify-center gap-1.5 active:scale-95">
-                                            عرض التذكرة 📄
-                                        </a>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
+        @if (in_array($booking->status, ['confirmed', 'completed']) || $booking->payment_status === 'paid')
+            <a href="{{ route('client.success', ['id' => $booking->id]) }}"
+                class="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black shadow-md shadow-sky-600/20 active:scale-95 transition">
+                عرض التذكرة 📄
+            </a>
+        @endif
+    </div>
+</div>
                     @else
                         <div class="text-center py-16 bg-white rounded-3xl border border-dashed border-slate-200 p-6">
                             <div class="text-5xl mb-3">🎫</div>
@@ -683,8 +564,8 @@
 
             {{-- 3. القسم الجانبي (بطاقة التوثيق والخروج) --}}
             <div class="lg:col-span-4 space-y-6">
-                <div
-                    class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm text-center relative overflow-hidden">
+                <div id="id-upload"
+    class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm text-center relative overflow-hidden">
                     <div class="relative z-10">
 
                         @if ($user->is_verified === 1)

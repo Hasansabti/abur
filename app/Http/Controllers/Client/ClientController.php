@@ -30,6 +30,10 @@ use Illuminate\Support\Facades\Log;
 use App\Mail\ContactFormMail;
 use App\Mail\BookingTicketMail;
 
+use App\Models\BookingExtraCharge;
+use App\Models\BookingModificationRequest as ModReq;
+use Illuminate\Support\Collection;
+
 
 class ClientController extends Controller
 {
@@ -401,7 +405,6 @@ class ClientController extends Controller
             ->get();
 
         $companions = $currentUser->companions;
-
         $tripsCount = $rawBookings->where('status', '!=', 'cancelled')->count();
 
         // أحدث حجز غير ملغي وغير مسترد (الحجوزات مرتبة بالأحدث أولاً)
@@ -411,14 +414,14 @@ class ClientController extends Controller
         });
 
         // كل طلبات الدفع الإضافية للمستخدم (معلّقة + مدفوعة)
-        $allExtraCharges = \App\Models\BookingExtraCharge::with('booking')
+        $allExtraCharges = BookingExtraCharge::with('booking.trip.agency')
             ->whereHas('booking', fn($q) => $q->where('user_id', $currentUser->id))
             ->latest()
             ->get();
 
         $pendingCharges   = $allExtraCharges->where('status', 'pending')->values();
         $paidExtraCharges = $allExtraCharges->where('status', 'paid')->values();
-
+        $notifications = $this->buildNotifications($currentUser, $rawBookings, $pendingCharges, $companions);
         // ---------- سجل المدفوعات (قيمة الحجز + المدفوعات الإضافية) ----------
         $toCarbon = function ($value) {
             if (!$value) return null;
@@ -575,6 +578,7 @@ class ClientController extends Controller
                 'payments'        => $paymentsHistory,
                 'total_paid'      => $totalPaid,
                 'extra_paid_total' => $extraPaidTotal,
+                'notifications' => $notifications,
             ], 200, [], JSON_UNESCAPED_UNICODE);
         }
 
@@ -586,8 +590,306 @@ class ClientController extends Controller
             'companions',
             'paymentsHistory',
             'totalPaid',
-            'extraPaidTotal'
+            'extraPaidTotal',
+            'notifications'
         ));
+    }
+
+    private function buildNotifications($user, Collection $rawBookings, Collection $pendingCharges, $companions): Collection
+    {
+        $n = collect();
+        $add = function (array $item) use ($n) {
+            $n->push($item + [
+                'level'    => 'info',     // danger | warning | info | success
+                'icon'     => '🔔',
+                'actions'  => [],
+                'at'       => now(),
+                'priority' => 50,
+                'action_required' => false,
+            ]);
+        };
+
+        // ---- 1) طلبات الدفع من الوكالة (دفعات إضافية) ----
+        foreach ($pendingCharges as $c) {
+            $agency = $c->booking?->trip?->agency?->name ?? 'الوكالة';
+            $add([
+                'key'      => 'extra_' . $c->id,
+                'level'    => 'danger',
+                'icon'     => '💳',
+                'title'    => 'طلب دفع من ' . $agency,
+                'body'     => trim(($c->description ?: 'مبلغ إضافي على حجزك') . ' — ' . $this->formatMoney($c->amount) . ' ر.س (حجز #TRP-' . $c->booking_id . ')'),
+                'at'       => $c->created_at,
+                'priority' => 10,
+                'action_required' => true,
+                'actions'  => [
+                    ['label' => 'ادفع الآن', 'url' => route('client.extra_charge.pay', $c->token), 'style' => 'primary'],
+                    ['label' => 'رفض', 'url' => route('client.extra_charge.reject', $c->id), 'method' => 'post', 'style' => 'ghost', 'confirm' => 'متأكد من رفض طلب الدفع؟'],
+                ],
+            ]);
+        }
+
+        // ---- 2) طلبات تعديل الحجز ----
+        $mods = ModReq::with('booking.trip')
+            ->whereHas('booking', fn($q) => $q->where('user_id', $user->id))
+            ->whereIn('status', [ModReq::PENDING_QUOTE, ModReq::QUOTED, ModReq::AWAITING_PAY, ModReq::PAY_REVIEW])
+            ->latest()->get();
+
+        foreach ($mods as $m) {
+            $ref = '(حجز #TRP-' . $m->booking_id . ')';
+            $diff = $m->price_difference !== null ? $this->formatMoney(abs((float) $m->price_difference)) : null;
+
+            switch ($m->status) {
+                case ModReq::QUOTED:
+                    $add([
+                        'key' => 'mod_' . $m->id,
+                        'level' => 'warning',
+                        'icon' => '🧾',
+                        'priority' => 15,
+                        'action_required' => true,
+                        'title' => 'وصلك عرض سعر لتعديل حجزك',
+                        'body'  => "الوكالة سعّرت التعديل {$ref}" . ($diff ? " — فرق السعر {$diff} ر.س" : '')
+                            . ($m->quote_expires_at ? ' — ينتهي العرض ' . $m->quote_expires_at->locale('ar')->translatedFormat('j F h:i A') : '')
+                            . ($m->agency_note ? ' — ملاحظة الوكالة: ' . $m->agency_note : ''),
+                        'at' => $m->updated_at,
+                        'actions' => [
+                            ['label' => 'قبول العرض', 'url' => route('client.booking_mod.accept', $m->id), 'method' => 'post', 'style' => 'primary'],
+                            ['label' => 'إلغاء الطلب', 'url' => route('client.booking_mod.decline', $m->id), 'method' => 'post', 'style' => 'ghost', 'confirm' => 'إلغاء طلب التعديل؟'],
+                        ],
+                    ]);
+                    break;
+
+                case ModReq::AWAITING_PAY:
+                    $add([
+                        'key' => 'mod_' . $m->id,
+                        'level' => 'danger',
+                        'icon' => '💰',
+                        'priority' => 12,
+                        'action_required' => true,
+                        'title' => 'بانتظار دفع فرق التعديل',
+                        'body'  => "أكمل الدفع لإصدار التذكرة {$ref}" . ($diff ? " — المبلغ {$diff} ر.س" : ''),
+                        'at' => $m->updated_at,
+                        'actions' => [
+                            // رفع إيصال التحويل (فورم يحتوي ملف)
+                            ['label' => 'ارفع إيصال التحويل', 'url' => route('client.booking_mod.receipt', $m->id), 'method' => 'upload', 'field' => 'receipt', 'style' => 'primary'],
+                        ],
+                    ]);
+                    break;
+
+                case ModReq::PAY_REVIEW:
+                    $add([
+                        'key' => 'mod_' . $m->id,
+                        'level' => 'info',
+                        'icon' => '🔎',
+                        'priority' => 40,
+                        'title' => 'إيصال التعديل قيد المراجعة',
+                        'body'  => "الوكالة تراجع إيصال الدفع {$ref}",
+                        'at' => $m->updated_at,
+                    ]);
+                    break;
+
+                default: // PENDING_QUOTE
+                    $add([
+                        'key' => 'mod_' . $m->id,
+                        'level' => 'info',
+                        'icon' => '⏳',
+                        'priority' => 45,
+                        'title' => 'طلب التعديل بانتظار التسعير',
+                        'body'  => "أرسلت طلب تعديل {$ref} وبنبلغك أول ما تسعّره الوكالة.",
+                        'at' => $m->created_at,
+                    ]);
+            }
+        }
+
+        // ---- 3) الحجوزات ----
+        $ratedTripIds = AgencyRating::where('user_id', $user->id)->pluck('trip_id')->all();
+
+        foreach ($rawBookings as $b) {
+            $ref  = '#TRP-' . $b->id;
+            $trip = $b->trip;
+            $dep  = ($trip && $trip->departure_at) ? Carbon::parse($trip->departure_at) : null;
+            $end  = ($trip && ($trip->return_at ?: $trip->departure_at)) ? Carbon::parse($trip->return_at ?: $trip->departure_at) : null;
+            $route = $trip ? "{$trip->from_city} ⬅️ {$trip->to_city}" : '';
+
+            // دفع مطلوب (مهلة 15 دقيقة)
+            if (
+                $b->status === 'pending'
+                && in_array($b->payment_status, ['unpaid', 'failed'], true)
+                && $b->expires_at && Carbon::parse($b->expires_at)->isFuture()
+            ) {
+                $add([
+                    'key' => 'pay_' . $b->id,
+                    'level' => 'danger',
+                    'icon' => '⏰',
+                    'priority' => 5,
+                    'action_required' => true,
+                    'title' => 'أكمل دفع حجزك قبل انتهاء المهلة',
+                    'body'  => "حجز {$ref} {$route} — ينتهي " . Carbon::parse($b->expires_at)->locale('ar')->diffForHumans(),
+                    'at'    => $b->updated_at,
+                    'actions' => [['label' => 'إكمال الدفع', 'url' => route('client.payment.pay', $b->id), 'style' => 'primary']],
+                ]);
+            }
+
+            // تحويل بنكي قيد المراجعة
+            if ($b->payment_method === 'bank' && $b->payment_status === 'pending' && !in_array($b->status, ['cancelled', 'requestC'], true)) {
+                $add([
+                    'key' => 'bank_' . $b->id,
+                    'level' => 'info',
+                    'icon' => '🏦',
+                    'priority' => 42,
+                    'title' => 'إيصال التحويل قيد المراجعة',
+                    'body'  => "حجز {$ref} {$route} — بنبلغك فور اعتماده.",
+                    'at'    => $b->updated_at,
+                ]);
+            }
+
+            // طلب إلغاء قيد المراجعة
+            if ($b->status === 'requestC') {
+                $add([
+                    'key' => 'cancelreq_' . $b->id,
+                    'level' => 'warning',
+                    'icon' => '🚫',
+                    'priority' => 35,
+                    'title' => 'طلب الإلغاء قيد المراجعة',
+                    'body'  => "حجز {$ref} {$route}",
+                    'at'    => $b->updated_at,
+                ]);
+            }
+
+            // ملاحظة تعديل مرسلة / تم التعديل (تختفي بعد يومين مثل بطاقة الحجز)
+            if ($b->edit_notes) {
+                $done = $b->edit_notes === 'تم التعديل';
+                if (!$done || !$b->updated_at->copy()->addDays(2)->isPast()) {
+                    $add([
+                        'key' => 'edit_' . $b->id,
+                        'level' => $done ? 'success' : 'info',
+                        'icon' => $done ? '✅' : '✏️',
+                        'priority' => $done ? 38 : 44,
+                        'title' => $done ? 'تم تعديل حجزك' : 'طلب تعديل قيد المراجعة',
+                        'body'  => ($done ? '' : $b->edit_notes . ' — ') . "حجز {$ref}",
+                        'at'    => $b->updated_at,
+                    ]);
+                }
+            }
+
+            // استرداد مبلغ
+            if ($b->payment_status === 'refunded' && $b->updated_at->gt(now()->subDays(14))) {
+                $add([
+                    'key' => 'refund_' . $b->id,
+                    'level' => 'success',
+                    'icon' => '↩️',
+                    'priority' => 60,
+                    'title' => 'تم رد المبلغ',
+                    'body'  => "تم رد مبلغ حجز {$ref} لوسيلة الدفع.",
+                    'at'    => $b->updated_at,
+                ]);
+            }
+
+            // تذكير رحلة قريبة (خلال 48 ساعة) لحجز فعّال
+            if ($dep && $dep->isFuture() && $dep->lte(now()->addHours(48)) && in_array($b->status, ['approved', 'confirmed', 'paid'], true)) {
+                $add([
+                    'key' => 'soon_' . $b->id,
+                    'level' => 'info',
+                    'icon' => '🧳',
+                    'priority' => 30,
+                    'title' => 'رحلتك قريبة',
+                    'body'  => "{$route} — تنطلق " . $dep->locale('ar')->translatedFormat('l j F h:i A'),
+                    'at'    => $dep,
+                ]);
+            }
+
+            // قيّم الرحلة بعد انتهائها (خلال 14 يوم)
+            if (
+                $end && $end->isPast() && $end->gt(now()->subDays(14))
+                && !in_array($b->status, ['cancelled', 'requestC'], true)
+                && $b->payment_status === 'paid'
+                && !in_array($b->trip_id, $ratedTripIds, true)
+            ) {
+                $add([
+                    'key' => 'rate_' . $b->id,
+                    'level' => 'info',
+                    'icon' => '⭐',
+                    'priority' => 55,
+                    'title' => 'قيّم رحلتك',
+                    'body'  => "رأيك يهمنا: {$route}",
+                    'at'    => $end,
+                    'actions' => [[
+                        'label'  => 'قيّم الآن',
+                        'method' => 'alpine',
+                        'style'  => 'ghost',
+                        'click'  => "openRating = true; selectedTrip = {id: {$b->id}, route: " . json_encode($route, JSON_UNESCAPED_UNICODE) . "}",
+                    ]],
+                ]);
+            }
+        }
+
+        // ---- 4) توثيق الهوية ----
+        $verified = (int) ($user->is_verified ?? 0);
+        if ($verified === 2) {
+            $add([
+                'key' => 'id_rejected',
+                'level' => 'danger',
+                'icon' => '❌',
+                'priority' => 8,
+                'action_required' => true,
+                'title' => 'تم رفض صورة الهوية',
+                'body'  => 'الصورة غير واضحة، أعد رفع صورة أوضح لتوثيق حسابك.',
+                'at'    => $user->updated_at ?? now(),
+                'actions' => [['label' => 'إعادة الرفع', 'url' => '#id-upload', 'style' => 'primary']],
+            ]);
+        } elseif ($verified === 3) {
+            $add([
+                'key' => 'id_review',
+                'level' => 'info',
+                'icon' => '⏳',
+                'priority' => 46,
+                'title' => 'هويتك قيد المراجعة',
+                'body'  => 'بنبلغك فور توثيق حسابك.',
+                'at'    => $user->updated_at ?? now(),
+            ]);
+        } elseif ($verified === 0) {
+            $add([
+                'key' => 'id_missing',
+                'level' => 'warning',
+                'icon' => '🪪',
+                'priority' => 20,
+                'action_required' => true,
+                'title' => 'وثّق حسابك برفع صورة الهوية',
+                'body'  => 'مطلوبة لتفعيل الحجز المباشر.',
+                'at'    => now(),
+                'actions' => [['label' => 'ارفع الهوية', 'url' => '#id-upload', 'style' => 'primary']],
+            ]);
+        }
+
+        // ---- 5) مرافقون غير موثقين ----
+        $unverifiedCompanions = collect($companions)
+            ->filter(fn($c) => empty($c->id_document_path) && empty($c->id_image))
+            ->count();
+
+        if ($unverifiedCompanions > 0) {
+            $add([
+                'key' => 'companions',
+                'level' => 'danger',
+                'icon' => '👨‍👩‍👧‍👦',
+                'priority' => 18,
+                'action_required' => true,
+                'title' => "لديك {$unverifiedCompanions} " . ($unverifiedCompanions === 1 ? 'مرافق غير موثق' : 'مرافقين غير موثقين'),
+                'body'  => 'توثيق صورة الهوية إجباري لجميع المرافقين.',
+                'at'    => now(),
+                'actions' => [[
+                    'label' => 'وثّق المرافقين الآن',
+                    'method' => 'alpine',
+                    'click' => "tab = 'companions'",
+                    'style' => 'primary',
+                ]],
+            ]);
+        }
+
+        return $n
+            ->sort(
+                fn($a, $b) =>
+                [$a['priority'], -$a['at']->timestamp] <=> [$b['priority'], -$b['at']->timestamp]
+            )
+            ->values();
     }
 
     /**
