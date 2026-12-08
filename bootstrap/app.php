@@ -47,7 +47,11 @@ return Application::configure(basePath: dirname(__DIR__))
             if (auth('admin')->check()) {
                 return route('admin.dashboard');
             }
+
             if (auth('agency')->check()) {
+                return route('agency.dashboard');
+            }
+            if (auth('employee')->check()) {
                 return route('agency.dashboard');
             }
             return route('client.index');

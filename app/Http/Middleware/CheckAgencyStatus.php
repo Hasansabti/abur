@@ -15,23 +15,30 @@ class CheckAgencyStatus
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // 1️⃣ إذا كان المسجل دخوله هو مالك الوكالة
+        // ضيف: لا مالك ولا موظف (انتهت الجلسة)
+        if (!auth('agency')->check() && !auth('employee')->check()) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'انتهت الجلسة، سجّل دخولك من جديد.'], 401);
+            }
+
+            return redirect()->route('agency.login')
+                ->with('error', 'انتهت الجلسة، سجّل دخولك من جديد.');
+        }
+
+        // 1️⃣ مالك الوكالة
         if (auth('agency')->check()) {
             if (auth('agency')->user()->status === 'blocked') {
                 return $this->denyAccess('agency', 'حساب الوكالة الخاص بك محظور.');
             }
         }
-
-        // 2️⃣ إذا كان المسجل دخوله هو موظف بالوكالة
+        // 2️⃣ موظف بالوكالة
         elseif (auth('employee')->check()) {
             $employee = auth('employee')->user();
 
-            // التحقق من تفعيل الموظف نفسه
             if (isset($employee->is_active) && !$employee->is_active) {
                 return $this->denyAccess('employee', 'تم تعطيل حساب الموظف الخاص بك.');
             }
 
-            // التحقق من حالة الوكالة التابع لها الموظف
             if (!$employee->agency || $employee->agency->status === 'blocked') {
                 return $this->denyAccess('employee', 'حساب الوكالة التابع لها غير نشط أو محظور.');
             }

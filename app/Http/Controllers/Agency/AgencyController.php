@@ -518,7 +518,7 @@ class AgencyController extends Controller
     {
         $agencyId = $this->getAgencyId();
         if (!$agencyId) {
-            return redirect()->route('client.auth.login')->with('error', 'يرجى تسجيل الدخول أولاً.');
+            return redirect()->route('agency.login')->with('error', 'يرجى تسجيل الدخول أولاً.');
         }
 
         $agency = Agency::findOrFail($agencyId);

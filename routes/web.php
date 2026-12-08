@@ -1,39 +1,33 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
-use App\Models\Trip;
-
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\AdminTicketController;
-use App\Http\Controllers\Admin\RoomController;
-use App\Http\Controllers\Admin\PayoutController;
-use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Admin\MoyasarReconciliationController;
-use App\Http\Controllers\Agency\AgencyModificationController;
-
-use App\Http\Controllers\Client\BookingModificationController;
-use App\Http\Controllers\Client\ClientController;
-use App\Http\Controllers\Client\PaymentController;
-use App\Http\Controllers\Client\TicketController;
-use App\Http\Controllers\Client\RatingAgencyController;
-
-// use App\Http\Controllers\DriverController;
+use App\Http\Controllers\Admin\PayoutController;
+use App\Http\Controllers\Admin\RoomController;
+use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Agency\AgencyController;
 use App\Http\Controllers\Agency\AgencyEmployeeController;
-use App\Http\Controllers\Agency\WalletController;
+use App\Http\Controllers\Agency\AgencyModificationController;
+use App\Http\Controllers\Agency\AgencyTripController;
 use App\Http\Controllers\Agency\BookingController;
 use App\Http\Controllers\Agency\BookingOperationsController;
-use App\Http\Controllers\Client\BookingShareController;
-use App\Http\Controllers\Agency\AgencyTripController;
 use App\Http\Controllers\Agency\SubscriptionController as AgencySubscriptionController;
+use App\Http\Controllers\Agency\WalletController;
+use App\Http\Controllers\Client\BookingModificationController;
+use App\Http\Controllers\Client\BookingShareController;
+use App\Http\Controllers\Client\ClientController;
+use App\Http\Controllers\Client\PaymentController;
+use App\Http\Controllers\Client\RatingAgencyController;
+use App\Http\Controllers\Client\TicketController;
 use App\Http\Controllers\SubscriptionWebhookController;
-
-use App\Http\Controllers\ManagerController;
+use App\Models\Trip;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Public Routes (مسارات عامة للجميع)
+| 1. مسارات عامة (بدون تسجيل دخول)
 |--------------------------------------------------------------------------
 */
 
@@ -41,120 +35,132 @@ Route::get('/', function () {
     return view('client.index');
 });
 
+// تسجيل دخول العميل من الصفحة الرئيسية (بدون اسم لتفادي تكرار client.auth.authenticate)
+Route::post('/', [ClientController::class, 'authenticate'])->middleware('throttle:5,1');
+
+// رابط مشاركة الحجز
 Route::get('/b/{token}', [BookingShareController::class, 'show'])->name('booking.share');
 
-Route::post('/', [ClientController::class, 'authenticate'])->middleware('throttle:5,1')->name('client.auth.authenticate');
+// ويبهوك ميسر (مستثنى من CSRF في bootstrap/app.php)
+Route::post('webhooks/moyasar/subscriptions', [SubscriptionWebhookController::class, 'moyasar'])
+    ->name('webhooks.moyasar.subscriptions');
+
+// صفحات من نحن والسياسات
+Route::prefix('abur')->name('abur.')->group(function () {
+    Route::get('/we', [ClientController::class, 'we'])->name('we');
+    Route::get('/policies', [ClientController::class, 'policies'])->name('policies');
+});
+
+// استعادة كلمة المرور (عامة)
+Route::get('password/reset/{token}', function ($token) {
+    return view('client.auth.reset_password', ['token' => $token]);
+})->name('password.reset');
+Route::post('password/reset', [ClientController::class, 'resetPassword'])->name('password.update');
+
+// اسم login الافتراضي في لارافيل (يُستخدم كاحتياط)
+Route::get('/passenger/login', [ClientController::class, 'login'])->name('login');
 
 
 /*
 |--------------------------------------------------------------------------
-| Agency Routes (الوكالات)
+| 2. الوكالات
 |--------------------------------------------------------------------------
 */
-Route::post('agency/forgot-password', [AgencyController::class, 'sendResetLinkEmail'])->middleware('throttle:3,1')
+
+// خارج البادئة: مفتوحة للعامة
+Route::post('agency/forgot-password', [AgencyController::class, 'sendResetLinkEmail'])
+    ->middleware('throttle:3,1')
     ->name('agency.password.email');
 
+// عودة الوكالة من دفع الاشتراك (ميسر)
 Route::get('agency/subscription/{subscription}/callback', [AgencySubscriptionController::class, 'callback'])
     ->name('agency.subscription.callback');
 
-Route::post('webhooks/moyasar/subscriptions', [SubscriptionWebhookController::class, 'moyasar'])
-    ->name('webhooks.moyasar.subscriptions');
-
 Route::prefix('agency')->name('agency.')->group(function () {
 
-    /*
-    |--------------------------------------------------------------------------
-    | 1. مسارات مفتوحة (تسجيل ودخول موحد للمالك والموظفين)
-    |--------------------------------------------------------------------------
-    */
-    Route::get('/login', [AgencyController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [AgencyController::class, 'authenticate'])->middleware('throttle:5,1')->name('authenticate');
-    Route::post('/register', [AgencyController::class, 'register'])->name('register');
-    Route::get('/create', [AgencyController::class, 'create'])->name('auth.register');
+    // ---------- 2.1 مفتوحة (دخول وتسجيل للمالك والموظفين) ----------
+    Route::middleware('guest:agency,employee')->group(function () {
+        Route::get('/login', [AgencyController::class, 'showLoginForm'])->name('login');
+        Route::post('/login', [AgencyController::class, 'authenticate'])->middleware('throttle:5,1')->name('authenticate');
+        Route::get('/create', [AgencyController::class, 'create'])->name('auth.register');
+        Route::post('/register', [AgencyController::class, 'register'])->name('register');
+    });
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | 2. مسارات تحتاج تسجيل دخول عام (مالك أو موظف)
-    |--------------------------------------------------------------------------
-    */
+    // ---------- 2.2 تتطلب تسجيل دخول (مالك أو موظف) ----------
     Route::middleware(['auth:agency,employee', 'prevent-back'])->group(function () {
 
-        // لوحة التحكم وتأكيد تسجيل الخروج (متاحة للجميع)
         Route::get('/dashboard', [AgencyController::class, 'agencyDashboard'])->name('dashboard');
         Route::post('/logout', [AgencyController::class, 'logout'])->name('logout');
 
-        // حفظ البيانات التأسيسية
-        Route::post('/drivers/store', [AgencyController::class, 'storeDriver'])->name('drivers.store');
-        Route::post('/vehicles/store', [AgencyController::class, 'storeVehicle'])->name('vehicles.store');
-        Route::post('/bank/store', [AgencyController::class, 'storeBank'])->name('bank.store');
-        Route::put('/settings', [AgencyController::class, 'updateSettings'])->name('settings.update');
-
+        // الاشتراك (خارج check.agency.status ليقدر يجدد حتى لو الوكالة متوقفة)
         Route::get('subscription', [AgencySubscriptionController::class, 'index'])->name('subscription.index');
         Route::post('subscription/checkout', [AgencySubscriptionController::class, 'checkout'])->name('subscription.checkout');
         Route::get('subscription/{subscription}/pay', [AgencySubscriptionController::class, 'pay'])->name('subscription.pay');
         Route::delete('subscription/{subscription}/checkout', [AgencySubscriptionController::class, 'cancelCheckout'])->name('subscription.cancel-checkout');
 
+        // ---------- 2.3 محمية بحالة الوكالة + الصلاحيات ----------
+        Route::middleware('check.agency.status')->group(function () {
 
+            // البيانات التأسيسية والإعدادات
+            Route::post('/drivers/store', [AgencyController::class, 'storeDriver'])->name('drivers.store');
+            Route::post('/vehicles/store', [AgencyController::class, 'storeVehicle'])->name('vehicles.store');
+            Route::post('/bank/store', [AgencyController::class, 'storeBank'])->name('bank.store');
+            Route::put('/settings', [AgencyController::class, 'updateSettings'])->name('settings.update');
 
-        /*
-        |--------------------------------------------------------------------------
-        | 3. المسارات المحمية بحالة الوكالة + الصلاحيات المخصصة
-        |--------------------------------------------------------------------------
-        */
-        Route::middleware(['check.agency.status'])->group(function () {
-
-            // === 1. إدارة الموظفين (صلاحية: employees) ===
+            // === الموظفون (permission: employees) ===
             Route::middleware('permission:employees')->group(function () {
                 Route::get('/employees', [AgencyEmployeeController::class, 'index'])->name('employees');
                 Route::post('/employees/store', [AgencyEmployeeController::class, 'store'])->name('employees.store');
-                // مسار تحديث بيانات الموظف
                 Route::put('/employees/{id}', [AgencyEmployeeController::class, 'update'])->name('employees.update');
                 Route::patch('/employees/{id}/toggle', [AgencyEmployeeController::class, 'toggleStatus'])->name('employees.toggle');
                 Route::delete('/employees/{id}/destroy', [AgencyEmployeeController::class, 'destroy'])->name('employees.destroy');
             });
 
-            // === 2. إدارة الرحلات (صلاحية: trips) ===
+            // === الرحلات (permission: trips) ===
             Route::middleware('permission:trips')->group(function () {
                 Route::get('/trips', [AgencyTripController::class, 'indexTrip'])->name('trips.index');
                 Route::get('/trips/drafts', [AgencyTripController::class, 'drafts'])->name('trips.draft');
                 Route::get('/trips/create', [AgencyTripController::class, 'create'])->name('trips.create');
                 Route::post('/trips/store', [AgencyTripController::class, 'store'])->name('trips.store');
-                Route::post('trips/{id}/overflow/open',  [AgencyTripController::class, 'openOverflow'])->name('trips.overflow.open');
-                Route::post('trips/{id}/overflow/close', [AgencyTripController::class, 'closeOverflow'])->name('trips.overflow.close');
                 Route::get('/trips/{id}/edit', [AgencyTripController::class, 'editTrip'])->name('trips.edit');
                 Route::put('/trips/{id}', [AgencyTripController::class, 'updateTrip'])->name('trips.update');
                 Route::patch('/trips/{id}/request-cancellation', [AgencyTripController::class, 'requestCancellation'])->name('trips.request-cancellation');
-                Route::get('/trips/private/private_trips', [AgencyTripController::class, 'indexPrivateTrip'])->name('trips.private_trips');
-                Route::PATCH('/private_trips/reject/{id}', [AgencyTripController::class, 'rejectRequestTrip'])->name('private_trips.reject');
 
-                Route::post('/seats/change-number', [BookingController::class, 'changeSeatNumber'])->name('seats.change-number');
-                Route::delete('/seats/{id}', [BookingController::class, 'destroy'])->name('seats.destroy');
+                // الباص الثاني والجدولة
+                Route::post('trips/{id}/overflow/open', [AgencyTripController::class, 'openOverflow'])->name('trips.overflow.open');
+                Route::post('trips/{id}/overflow/close', [AgencyTripController::class, 'closeOverflow'])->name('trips.overflow.close');
                 Route::post('trips/{id}/recurrence/stop', [AgencyTripController::class, 'stopRecurrence'])->name('trips.recurrence.stop');
 
-                // تعيين ومسح طاقم الرحلة
+                // الرحلات الخاصة
+                Route::get('/trips/private/private_trips', [AgencyTripController::class, 'indexPrivateTrip'])->name('trips.private_trips');
+                Route::patch('/private_trips/reject/{id}', [AgencyTripController::class, 'rejectRequestTrip'])->name('private_trips.reject');
+
+                // المقاعد
+                Route::post('/seats/change-number', [BookingController::class, 'changeSeatNumber'])->name('seats.change-number');
+                Route::delete('/seats/{id}', [BookingController::class, 'destroy'])->name('seats.destroy');
+
+                // طاقم الرحلة
                 Route::post('/trips/{trip}/assign-resources', [AgencyTripController::class, 'assignResources'])->name('trips.assign-resources');
                 Route::delete('/trips/{trip}/staff/{staff}', [AgencyTripController::class, 'removeStaff'])->name('trips.staff.destroy');
 
-                Route::get('modifications',               [AgencyModificationController::class, 'index'])->name('modifications.index');
-                Route::post('modifications/{id}/quote',   [AgencyModificationController::class, 'quote'])->name('modifications.quote');
-                Route::post('modifications/{id}/reject',  [AgencyModificationController::class, 'reject'])->name('modifications.reject');
+                // طلبات تعديل الحجز من العملاء
+                Route::get('modifications', [AgencyModificationController::class, 'index'])->name('modifications.index');
+                Route::post('modifications/{id}/quote', [AgencyModificationController::class, 'quote'])->name('modifications.quote');
+                Route::post('modifications/{id}/reject', [AgencyModificationController::class, 'reject'])->name('modifications.reject');
                 Route::post('modifications/{id}/confirm-receipt', [AgencyModificationController::class, 'confirmReceipt'])->name('modifications.confirm');
             });
 
-            // === 3. الحجوزات والبيان الأمني (صلاحية: bookings) ===
+            // === الحجوزات والبيان الأمني (permission: bookings) ===
             Route::middleware('permission:bookings')->group(function () {
+
+                // قائمة الحجوزات وإنشاؤها
                 Route::get('/bookings', [AgencyController::class, 'indexBooking'])->name('bookings.index');
-                Route::post('/trips/send-tracking-link', [AgencyController::class, 'sendTrackingLink'])
-                    ->name('trips.send_tracking');
-
-
-Route::get('trips/{trip}/passengers', [AgencyController::class, 'passengers'])->name('trips.passengers');
-Route::post('trips/send-message', [AgencyController::class, 'send'])->name('trips.send_message');
-
                 Route::get('/addbookings', [BookingController::class, 'index'])->name('addbookings');
                 Route::post('/trips/storeBooking', [AgencyController::class, 'storeAgencyBooking'])->name('trips.storeBooking');
                 Route::post('/trips/addstoreBooking', [BookingController::class, 'storeAgencyBooking'])->name('trips.addstoreBooking');
+                Route::get('/pending', [AgencyController::class, 'pendingApprovals'])->name('bookings.pending');
+
+                // تعديل الحجز وحالته وإلغاؤه
                 Route::put('/bookings/{id}', [AgencyController::class, 'updateBooking'])->name('bookings');
                 Route::put('/bookings/{id}/update', [AgencyController::class, 'updateBookingStatus'])->name('bookings.update');
                 Route::post('/bookings/{id}/cancel', [AgencyController::class, 'cancel'])->name('bookings.cancel');
@@ -162,7 +168,11 @@ Route::post('trips/send-message', [AgencyController::class, 'send'])->name('trip
                 Route::delete('/bookings/{id}/seat-cancel', [AgencyController::class, 'deletebooking'])->name('bookings.seat-cancel');
                 Route::put('/bookings/seat-update/{id}', [AgencyController::class, 'updateSeat'])->name('bookings.seat-update');
                 Route::post('/bookings/release-locked/{bookingId}', [AgencyController::class, 'releaseLockedBooking'])->name('bookings.release-locked');
-                Route::get('/pending', [AgencyController::class, 'pendingApprovals'])->name('bookings.pending');
+
+                // الركاب والمراسلة والتتبع
+                Route::get('trips/{trip}/passengers', [AgencyController::class, 'passengers'])->name('trips.passengers');
+                Route::post('trips/send-message', [AgencyController::class, 'send'])->name('trips.send_message');
+                Route::post('/trips/send-tracking-link', [AgencyController::class, 'sendTrackingLink'])->name('trips.send_tracking');
                 Route::get('/trips/{id}/security-manifest-data', [AgencyTripController::class, 'getSecurityManifestData'])->name('trips.security-manifest-data');
 
                 // الفواتير الإضافية وملاحظات العميل
@@ -170,6 +180,7 @@ Route::post('trips/send-message', [AgencyController::class, 'send'])->name('trip
                 Route::post('/bookings/{booking}/note-handled', [AgencyController::class, 'noteHandled'])->name('bookings.note_handled');
                 Route::post('/extra-charges/{charge}/cancel', [AgencyController::class, 'cancelExtraCharge'])->name('extra_charge.cancel');
 
+                // عمليات الحجز (BookingOperationsController)
                 Route::get('/passengers/lookup', [BookingOperationsController::class, 'lookupPassenger'])->name('passengers.lookup');
                 Route::get('/companions', [BookingOperationsController::class, 'companions'])->name('companions.index');
                 Route::post('/companions', [BookingOperationsController::class, 'storeCompanion'])->name('companions.store');
@@ -182,22 +193,16 @@ Route::post('trips/send-message', [AgencyController::class, 'send'])->name('trip
                 Route::post('/bookings/{booking}/customer-link', [BookingOperationsController::class, 'customerLink'])->name('bookings.customer-link');
                 Route::post('/bookings/{booking}/whatsapp', [BookingOperationsController::class, 'shareWhatsapp'])->name('bookings.whatsapp');
                 Route::post('/bookings/{booking}/points', [BookingOperationsController::class, 'redeemPoints'])->name('bookings.points');
-
                 Route::post('/bookings/{booking}/cash', [BookingOperationsController::class, 'receiveCash'])->name('bookings.cash.store');
-Route::get('/cash-receipts/{receipt}/print', [BookingOperationsController::class, 'printCashReceipt'])->name('bookings.cash.print');
+                Route::get('/cash-receipts/{receipt}/print', [BookingOperationsController::class, 'printCashReceipt'])->name('bookings.cash.print');
             });
 
-            // === 4. إدارة الغرف والتوزيع (صلاحية: rooms) ===
+            // === الغرف والتوزيع (permission: rooms) ===
             Route::middleware('permission:rooms')->group(function () {
                 Route::get('/bookings/rooms', [AgencyController::class, 'showshared'])->name('bookings.rooms');
                 Route::get('/bookings/{trip_id}/rooms', [RoomController::class, 'index'])->name('bookings.rooms.details');
-                // Route::match(['post', 'put'], '/bookings/update-room-number', [RoomController::class, 'updateRoomNumber'])->name('bookings.update_number');
-                // Route::match(['post', 'put'], '/bookings/update-notes', [RoomController::class, 'updateNotes'])->name('bookings.update-notes');
-                Route::post('/bookings/room-number', [RoomController::class, 'updateRoomNumber'])
-                    ->name('bookings.room_number.update');
-
-                Route::post('/bookings/room-notes', [RoomController::class, 'updateNotes'])
-                    ->name('bookings.room_notes.update');
+                Route::post('/bookings/room-number', [RoomController::class, 'updateRoomNumber'])->name('bookings.room_number.update');
+                Route::post('/bookings/room-notes', [RoomController::class, 'updateNotes'])->name('bookings.room_notes.update');
                 Route::post('/bookings/{trip_id}/auto-distribute', [RoomController::class, 'autoDistribute'])->name('bookings.auto_distribute');
                 Route::get('/bookings/{trip_id}/export-pdf', [RoomController::class, 'exportPdf'])->name('bookings.export_pdf');
                 Route::post('/bookings/{trip_id}/notify-clients', [RoomController::class, 'notifyClients'])->name('bookings.notify_clients');
@@ -206,13 +211,13 @@ Route::get('/cash-receipts/{receipt}/print', [BookingOperationsController::class
                 Route::post('/rooms/remove', [AgencyController::class, 'removePassenger'])->name('bookings.remove_passenger');
             });
 
-            // === 5. الأنظمة المالية والمحفظة (صلاحية: finance) ===
+            // === المالية والمحفظة (permission: finance) ===
             Route::middleware('permission:finance')->group(function () {
-                Route::get('wallet/', [WalletController::class, 'indexWallet'])->name('wallet.index');
-                Route::post('wallet/request-payout', [WalletController::class, 'requestPayout'])->name('wallet.request-payout');
+                Route::get('/wallet', [WalletController::class, 'indexWallet'])->name('wallet.index');
+                Route::post('/wallet/request-payout', [WalletController::class, 'requestPayout'])->name('wallet.request-payout');
             });
 
-            // === 6. التقارير والخرائط (صلاحية: reports) ===
+            // === التقارير والخرائط (permission: reports) ===
             Route::middleware('permission:reports')->group(function () {
                 Route::get('/trips/seatmap', [AgencyController::class, 'seat'])->name('trips.seatmap');
                 Route::get('/flight/map', [AgencyController::class, 'flightmap'])->name('trips.flightmap');
@@ -225,189 +230,145 @@ Route::get('/cash-receipts/{receipt}/print', [BookingOperationsController::class
 });
 
 
-
-
 /*
 |--------------------------------------------------------------------------
-| Client Routes (العملاء)
+| 3. العملاء
 |--------------------------------------------------------------------------
 */
-Route::post('passenger/forgot-password', [ClientController::class, 'sendResetLinkEmail'])->middleware('throttle:3,1')
+
+// استعادة كلمة مرور المسافر
+Route::post('passenger/forgot-password', [ClientController::class, 'sendResetLinkEmail'])
+    ->middleware('throttle:3,1')
     ->name('passenger.password.email');
 
 Route::prefix('client')->name('client.')->group(function () {
 
-    // 1. مسارات مفتوحة للعامة (تستقبل الـ Web والـ API بشكل طبيعي)
-
-    //عرض صفحة تسجيل الدخول
-    Route::get('/login', [ClientController::class, 'login'])->name('auth.login');
-    // Route::get('/client/login', [ClientController::class, 'login'])->name('login');
-
-    Route::get('/trips/private_trip', [ClientController::class, 'indexT'])->name('trips.private_trip');
-
-    //معالجة تسجيل الدخول
-    Route::post('/login', [ClientController::class, 'authenticate'])->middleware('throttle:5,1')->name('auth.authenticate');
-
-    //عرض صفحة تسجيل حساب جديد
-    Route::get('/register', [ClientController::class, 'create'])->name('auth.register');
-
-    //معالجة تسجيل حساب جديد
-    Route::post('/register', [ClientController::class, 'register'])->name('auth.register_store');
-
-    //عرض الصفحة الرئيسية
+    // ---------- 3.1 مفتوحة للعامة ----------
     Route::get('/', [ClientController::class, 'index'])->name('index');
-
-    //عرض صفحة الرحلات
     Route::get('/trips', [ClientController::class, 'trips'])->name('trips');
-
-    //عرض رحلة محددة
+    Route::get('/trips/private_trip', [ClientController::class, 'indexT'])->name('trips.private_trip');
     Route::get('/trip/{id}', [ClientController::class, 'show'])->name('trip.show');
-
-    //عرض الوكالات
     Route::get('/agencies', [ClientController::class, 'agenciesshow'])->name('agency.agencies');
 
+    // الدخول والتسجيل
+    Route::get('/login', [ClientController::class, 'login'])->name('auth.login');
+    Route::post('/login', [ClientController::class, 'authenticate'])->middleware('throttle:5,1')->name('auth.authenticate');
+    Route::get('/register', [ClientController::class, 'create'])->name('auth.register');
+    Route::post('/register', [ClientController::class, 'register'])->name('auth.register_store');
+
+    // تقييم الوكالة
     Route::get('/rate/{agency}', [RatingAgencyController::class, 'create'])->name('rate.public');
     Route::post('/rate/{agency}', [RatingAgencyController::class, 'store'])->name('rate.store');
 
+    // الفواتير الإضافية (برابط التوكن، بدون تسجيل دخول)
     Route::get('/extra-charge/{token}/pay', [PaymentController::class, 'extraChargePay'])
         ->middleware('throttle:20,1')
         ->name('extra_charge.pay');
-    // العودة من دفع الفاتورة الإضافية (ميسر) - الاسم النهائي: client.extra_charge.return
-    // التحقق يتم عبر التوكن + استعلام ميسر مباشرة
     Route::get('/extra-charge/{token}/return', [PaymentController::class, 'extraChargeReturn'])
         ->middleware('throttle:20,1')
         ->name('extra_charge.return');
+    // تنبيه: هذا المسار بالـ id وليس التوكن، تأكد داخل الكونترولر من هوية صاحب الفاتورة
+    Route::post('/extra-charges/{id}/reject', [PaymentController::class, 'rejectExtraCharge'])
+        ->middleware('throttle:20,1')
+        ->name('extra_charge.reject');
 
-        Route::post('/extra-charges/{id}/reject', [PaymentController::class, 'rejectExtraCharge'])
-    ->name('extra_charge.reject');
-    // ============================================================
-    // مجموعة 1: صفحات الحجز (بدون prevent-back عشان زر الرجوع يشتغل)
-    // ============================================================
-    Route::middleware(['auth:web,sanctum'])->group(function () {
+    // ---------- 3.2 صفحات الحجز (بدون prevent-back ليشتغل زر الرجوع) ----------
+    Route::middleware('auth:web,sanctum')->group(function () {
         Route::get('/select-seat/{id}', [ClientController::class, 'selectSeat'])->name('select_seat');
         Route::match(['get', 'post'], '/checkout', [ClientController::class, 'checkout'])->name('checkout');
         Route::post('/booking/store', [ClientController::class, 'storeBooking'])->name('booking.store');
     });
 
-    // ============================================================
-    // مجموعة 2: باقي الصفحات المحمية (مع prevent-back)
-    // ============================================================
+    // ---------- 3.3 باقي الصفحات المحمية (مع prevent-back) ----------
     Route::middleware(['auth:web,sanctum', 'prevent-back'])->group(function () {
-        Route::get('/success/{id}', [ClientController::class, 'success'])->name('success');
 
-        // مسار استقبال حفظ طلب الرحلة الخاصة
-        Route::post('/private-trips/store', [ClientController::class, 'storePrivateTrip'])->name('private_trip.store');
-
-        // صفحة عرض نموذج الدفع
-        Route::get('/payment/{booking}/pay', [PaymentController::class, 'showPaymentPage'])->name('payment.pay');
-
-        // رابط استقبال نتيجة الدفع من ميسر
-        Route::get('/payment/callback', [PaymentController::class, 'handleCallback'])->name('payment.callback');
-
-        //email
-        Route::get('/abur/connectUs', [ClientController::class, 'connectUs'])->name('abur.connectUs');
-        //send
-        Route::post('contact/send', [ClientController::class, 'sendContact'])->name('contact.send');
-
-        //التراجع عن الدفع
-        Route::delete('/payment/{booking}/cancel', [App\Http\Controllers\Client\PaymentController::class, 'cancelPayment'])->name('payment.cancel');
-
-        Route::delete('/payment/{booking}/abort', [App\Http\Controllers\Client\PaymentController::class, 'abortPayment'])
-            ->name('payment.abort');
-
-        // Route::get('/my-bookings', [ClientController::class, 'myBookings'])->name('my_bookings');
-        Route::get('/profile', [ClientController::class, 'profile'])->name('profile');
-
-        Route::get('/{booking}/modification-options', [BookingModificationController::class, 'options'])
-            ->name('modifications.options');
-        Route::post('/{booking}/modifications', [BookingModificationController::class, 'store'])
-            ->name('modifications.store');
-        Route::post('modifications/{mod}/accept',  [BookingModificationController::class, 'accept']);
-        Route::post('modifications/{mod}/decline', [BookingModificationController::class, 'decline']);
-        Route::post('modifications/{mod}/receipt', [BookingModificationController::class, 'uploadReceipt']);
-
-        // مسار استقبال طلبات تعديل الحجز
-        Route::put('/update-booking-request', [ClientController::class, 'updateBookingRequest'])
-            ->name('booking.update-request');
-
-        //حفظ المرافق
-        Route::post('/companions', [ClientController::class, 'storeCompanion'])
-            ->name('companions.store');
-        //تعديل بيانات المرافق
-        Route::put('/companions/update/{companion}', [ClientController::class, 'update'])->name('companions.update');
-        // مسار حذف المرافق
-        Route::delete('/profile/companions/{id}', [ClientController::class, 'destroyCompanion'])
-            ->name('companions.destroy');
         Route::post('/logout', [ClientController::class, 'logout'])->name('logout');
-        Route::delete('/cancel/{id}', [ClientController::class, 'cancel'])->name('cancel');
+
+        // الحساب الشخصي
+        Route::get('/profile', [ClientController::class, 'profile'])->name('profile');
         Route::put('/profile/update', [ClientController::class, 'updateUser'])->name('profile.update');
         Route::post('/profile', [ClientController::class, 'uploadId'])->name('profile.id');
+
+        // المرافقون
+        Route::post('/companions', [ClientController::class, 'storeCompanion'])->name('companions.store');
+        Route::put('/companions/update/{companion}', [ClientController::class, 'update'])->name('companions.update');
+        Route::delete('/profile/companions/{id}', [ClientController::class, 'destroyCompanion'])->name('companions.destroy');
+
+        // الحجوزات
+        Route::get('/bookings', [ClientController::class, 'indexB'])->name('bookings');
+        Route::get('/success/{id}', [ClientController::class, 'success'])->name('success');
+        Route::delete('/cancel/{id}', [ClientController::class, 'cancel'])->name('cancel');
+        Route::put('/update-booking-request', [ClientController::class, 'updateBookingRequest'])->name('booking.update-request');
         Route::post('/ratings', [ClientController::class, 'storeRating'])->name('ratings');
 
-        //صفحة الحجوزات
-        // Route::get('/my-bookings', [BookingController::class, 'index'])->name('client.bookings.index');
+        // طلبات تعديل الحجز
+        Route::get('/{booking}/modification-options', [BookingModificationController::class, 'options'])->name('modifications.options');
+        Route::post('/{booking}/modifications', [BookingModificationController::class, 'store'])->name('modifications.store');
+        Route::post('modifications/{mod}/accept', [BookingModificationController::class, 'accept'])->name('modifications.accept');
+        Route::post('modifications/{mod}/decline', [BookingModificationController::class, 'decline'])->name('modifications.decline');
+        Route::post('modifications/{mod}/receipt', [BookingModificationController::class, 'uploadReceipt'])->name('modifications.receipt');
 
-        //صفحة عرض الحجوزات
-        Route::get('/bookings', [ClientController::class, 'indexB'])->name('bookings');
+        // الرحلات الخاصة
+        Route::post('/private-trips/store', [ClientController::class, 'storePrivateTrip'])->name('private_trip.store');
 
-        //صفحة التذاكر
+        // الدفع
+        Route::get('/payment/{booking}/pay', [PaymentController::class, 'showPaymentPage'])->name('payment.pay');
+        Route::get('/payment/callback', [PaymentController::class, 'handleCallback'])->name('payment.callback');
+        Route::delete('/payment/{booking}/cancel', [PaymentController::class, 'cancelPayment'])->name('payment.cancel');
+        Route::delete('/payment/{booking}/abort', [PaymentController::class, 'abortPayment'])->name('payment.abort');
+
+        // التذاكر والتواصل
         Route::get('/my-tickets', [TicketController::class, 'index'])->name('tickets.index2');
-
-        //رفع تذكرة
         Route::post('/tickets/store', [TicketController::class, 'store'])->name('tickets.store');
+        Route::get('/abur/connectUs', [ClientController::class, 'connectUs'])->name('abur.connectUs');
+        Route::post('contact/send', [ClientController::class, 'sendContact'])->name('contact.send');
     });
 });
 
-Route::get('/passenger/login', [ClientController::class, 'login'])->name('login');
+
 /*
 |--------------------------------------------------------------------------
-| Admin Routes (المدير)
+| 4. الأدمن
 |--------------------------------------------------------------------------
 */
 Route::prefix('admin')->name('admin.')->group(function () {
 
-    // ==========================================
-    // 1. مسارات الضيوف (غير مسجلي الدخول)
-    // ==========================================
-    Route::middleware(['guest:admin'])->group(function () {
+    // ---------- 4.1 الضيوف ----------
+    Route::middleware('guest:admin')->group(function () {
         Route::get('/login', [AdminController::class, 'login'])->name('auth.login');
         Route::post('/login', [AdminController::class, 'processLogin'])->name('auth.login.submit');
     });
 
-    // ==========================================
-    // 2. المسارات المحمية (تتطلب تسجيل دخول كـ أدمن)
-    // ==========================================
+    // ---------- 4.2 المحمية (أدمن مسجل) ----------
     Route::middleware(['auth:admin', 'prevent-back'])->group(function () {
 
         Route::post('/logout', [AdminController::class, 'logout'])->name('auth.logout');
-
         Route::get('/moyasar/payments', [MoyasarReconciliationController::class, 'index'])->name('moyasar.payments');
 
-        // ------------------------------------------
-        // مسارات مشتركة (لكل الرتب: المدير العام، الشريك، الدعم الفني)
-        // ------------------------------------------
-        Route::middleware(['admin.role:super_admin,partner,support'])->group(function () {
+        // === مشتركة: المدير العام + الشريك + الدعم الفني ===
+        Route::middleware('admin.role:super_admin,partner,support')->group(function () {
             Route::get('/dashboard', [AdminController::class, 'index'])->name('dashboard');
+
+            // المستخدمون والهويات
             Route::get('/users', [AdminController::class, 'showEdit'])->name('users.showEdit');
+            Route::get('/users/pending', [AdminController::class, 'identityRequests'])->name('users.pending');
             Route::get('/users/{id}/edit', [AdminController::class, 'edit'])->name('users.edit');
             Route::put('/users/{id}', [AdminController::class, 'update'])->name('users.update');
-            Route::get('/users/pending', [AdminController::class, 'identityRequests'])->name('users.pending');
             Route::post('/users/verify/{id}', [AdminController::class, 'verifyUser'])->name('users.verify');
-            Route::post('/users/reject/{id}', [AdminController::class, 'rejectuser'])->name('users.reject');
-            Route::get('/trips/approveTrip', [AdminController::class, 'pendingTrips'])->name('trips.approveTrip');
+            Route::post('/users/reject/{id}', [AdminController::class, 'rejectUser'])->name('users.reject');
+            Route::delete('/users/delete/{id}', [AdminController::class, 'delUser'])->name('users.delete');
 
+            // الرحلات
+            Route::get('/trips/approveTrip', [AdminController::class, 'pendingTrips'])->name('trips.approveTrip');
             Route::post('/approve/{id}', [AdminController::class, 'approveTrip'])->name('approve');
             Route::delete('/trips/{id}', [AdminController::class, 'destroyTrip'])->name('trips.destroy');
             Route::put('/trips/{id}/reject-cancellation', [AdminController::class, 'rejectCancellation'])->name('reject_cancellation');
 
-            Route::delete('/agencies/{id}', [AdminController::class, 'destroy'])->name('agencies.destroy');
-            Route::delete('/users/delete/{id}', [AdminController::class, 'delUser'])->name('users.delete');
-            // عرض التذاكر للأدمن
+            // التذاكر
             Route::get('/tickets', [AdminTicketController::class, 'index'])->name('tickets.index');
-
-            // إرسال الرد
             Route::post('/tickets/{id}/reply', [AdminTicketController::class, 'reply'])->name('tickets.reply');
 
+            // الاشتراكات والباقات
             Route::get('subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions');
             Route::post('subscriptions/assign', [AdminSubscriptionController::class, 'assign'])->name('subscriptions.assign');
             Route::post('subscriptions/{subscription}/approve', [AdminSubscriptionController::class, 'approve'])->name('subscriptions.approve');
@@ -421,41 +382,42 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::delete('subscription-plans/{plan}', [AdminSubscriptionController::class, 'destroyPlan'])->name('subscription-plans.destroy');
         });
 
-        // ------------------------------------------
-        // مسارات متقدمة (للمدير العام والشريك فقط)
-        // ------------------------------------------
-        Route::middleware(['admin.role:super_admin,partner'])->group(function () {
+        // === متقدمة: المدير العام + الشريك ===
+        Route::middleware('admin.role:super_admin,partner')->group(function () {
+
+            // الوكالات
+            Route::get('/agencies/index', [AdminController::class, 'adminAgency'])->name('agencies.index');
             Route::post('/agencies/{id}/approve', [AdminController::class, 'approveAgency'])->name('agencies.approve');
             Route::put('/agencies/{id}', [AdminController::class, 'updateAgency'])->name('agencies.update');
-
-            Route::get('/agencies/index', [AdminController::class, 'adminAgency'])->name('agencies.index');
             Route::post('/agencies/{id}/block', [AdminController::class, 'blockAgency'])->name('agencies.block');
-            Route::post('/reject/{id}', [AdminController::class, 'rejectTrip'])->name('reject_trip');
+            Route::delete('/agencies/{id}', [AdminController::class, 'destroy'])->name('agencies.destroy');
 
+            // تحديث السجل التجاري
             Route::post('/agencies/{agency}/approve-cr', [AdminController::class, 'approveCrUpdate'])->name('agencies.approve-cr');
             Route::post('/agencies/{agency}/reject-cr', [AdminController::class, 'rejectCrUpdate'])->name('agencies.reject-cr');
 
+            // رفض الرحلة
+            Route::post('/reject/{id}', [AdminController::class, 'rejectTrip'])->name('reject_trip');
+
+            // السحوبات والعمولات
             Route::get('/payouts', [PayoutController::class, 'index'])->name('payouts');
             Route::post('payouts/{payoutRequest}/approve', [PayoutController::class, 'approve'])->name('payouts.approve');
             Route::post('payouts/{payoutRequest}/reject', [PayoutController::class, 'reject'])->name('payouts.reject');
+            Route::get('/agencies/{agency}/ledger', [PayoutController::class, 'ledger'])->name('agencies.ledger');
             Route::post('/agencies/{agency}/update-commission', [PayoutController::class, 'updateCommission'])->name('agencies.update-commission');
-
-            Route::get('admin/agencies/{agency}/ledger', [PayoutController::class, 'ledger'])->name('admin.agencies.ledger');
-            // مسار تحديث عمولة جميع الوكالات
-            Route::post('/agencies/update-all-commissions', [PayoutController::class, 'updateAllCommissions'])
-                ->name('agencies.update-all-commissions');
+            Route::post('/agencies/update-all-commissions', [PayoutController::class, 'updateAllCommissions'])->name('agencies.update-all-commissions');
         });
 
-        // ------------------------------------------
-        // مسارات حصرية (للمدير العام super_admin فقط)
-        // ------------------------------------------
-        Route::middleware(['admin.role:super_admin'])->group(function () {
-            Route::resource('managers', AdminController::class);
+        // === حصرية: المدير العام فقط ===
+        Route::middleware('admin.role:super_admin')->group(function () {
+            // تم تعطيله: كان يربط AdminController كاملاً بـ resource، فيصير DELETE /managers/{id} يحذف وكالة.
+            // أنشئ ManagerController مخصص ثم فعّل: Route::resource('managers', ManagerController::class);
+            // Route::resource('managers', AdminController::class);
 
             Route::get('/clear-config', function () {
-                \Illuminate\Support\Facades\Artisan::call('config:clear');
-                \Illuminate\Support\Facades\Artisan::call('route:clear');
-                return "تم تنظيف كاش الإعدادات والمسارات بنجاح على السيرفر الفعلي! ✨";
+                Artisan::call('config:clear');
+                Artisan::call('route:clear');
+                return 'تم تنظيف كاش الإعدادات والمسارات بنجاح على السيرفر الفعلي! ✨';
             })->name('clear-config');
         });
     });
@@ -464,15 +426,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Driver Routes (السائقين)
+| 5. السائقون (معطل حالياً)
 |--------------------------------------------------------------------------
 */
 // Route::prefix('driver')->name('driver.')->group(function () {
-//     // 1. مسارات مفتوحة
 //     Route::get('/login', [DriverController::class, 'login'])->name('auth.login');
-
-//     // 2. مسارات محمية
-//     // إصلاح: تم تحديد الحارس المخصص auth:driver بدلاً من auth العام لحماية لوحة السائق من دخول العملاء
 //     Route::middleware(['auth:driver', 'prevent-back'])->group(function () {
 //         Route::get('/dashboard', [DriverController::class, 'dashboardDriver'])->name('dashboard');
 //         Route::get('/passinger', [DriverController::class, 'passinger'])->name('passinger');
@@ -482,48 +440,24 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| About Routes (صفحة من نحن - عامة)
-|--------------------------------------------------------------------------
-*/
-Route::prefix('abur')->name('abur.')->group(function () {
-    Route::get('/we', [ClientController::class, 'we'])->name('we');
-    Route::get('/policies', [ClientController::class, 'policies'])->name('policies');
-});
-
-
-
-/*
-|--------------------------------------------------------------------------
-| Password Reset Routes (مسارات استعادة كلمة المرور العامة)
+| 6. أخرى (أبل باي، مهام، جولة)
 |--------------------------------------------------------------------------
 */
 
-Route::get('password/reset/{token}', function ($token) {
-    return view('client.auth.reset_password', ['token' => $token]);
-})->name('password.reset');
-
-Route::post('password/reset', [ClientController::class, 'resetPassword'])->name('password.update');
-
-
-/*
-|--------------------------------------------------------------------------
-| مسار ابل باي
-|--------------------------------------------------------------------------
-*/
+// أبل باي: ⚠️ ارجع النص الأصلي الطويل (hex) مكان النص التجريبي أدناه
 Route::get('/.well-known/apple-developer-merchantid-domain-association', function () {
-    // ⚠️ أبقِ هنا النص الأصلي الطويل (hex) كما هو عندك دون أي تغيير
     $content = 'PASTE_YOUR_ORIGINAL_HEX_STRING_HERE';
 
-    return response($content, 200)
-        ->header('Content-Type', 'text/plain');
+    return response($content, 200)->header('Content-Type', 'text/plain');
 });
 
-
+// تحديث الرحلات المنتهية (مسار عام يعدّل البيانات، الأفضل نقله إلى الـ Scheduler)
 Route::get('/update-trips-now', function () {
     $updatedCount = Trip::shouldBeCompleted()->update(['status' => 'completed']);
     return "تم تحديث {$updatedCount} رحلة بنجاح إلى تمت الرحلة!";
 });
 
+// إخفاء الجولة التعريفية
 Route::post('/tour/seen', function () {
     if (auth()->check()) {
         auth()->user()->update(['tour_seen' => true]);
