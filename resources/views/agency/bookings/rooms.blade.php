@@ -158,13 +158,23 @@
         $isExtraPassenger = fn($s) => (bool) ($s->is_extra ?? false)
             || filled($s->parent_seat_id)
             || (($s->room_type ?? '') === 'additional');
-        $bedTypeLabel = function ($type) {
-            return match ($type) {
-                'single', 'مفرد', 'سرير مفرد' => 'سرير مفرد',
-                'double', 'مزدوج', 'سرير مزدوج' => 'سرير مزدوج',
-                default => $type ?: '—',
-            };
-        };
+        $bedMap = [
+    'single' => ['single_bed' => 'سرير فردي'],
+    'double' => ['double_bed' => 'سرير مزدوج', 'twin_beds' => 'سريران منفردان'],
+    'triple' => ['three_singles' => 'ثلاثة أسرّة فردية', 'one_double_one_single' => 'سرير مزدوج + سرير فردي'],
+    'quad'   => ['four_singles' => 'أربعة أسرّة فردية', 'two_doubles' => 'سريران مزدوجان', 'one_double_two_singles' => 'سرير مزدوج + سريران فرديان'],
+];
+$bedLabels = collect($bedMap)->collapse()->all();
+
+// [مفرد, مزدوج] لكل نوع
+$bedCounts = [
+    'single_bed' => [1, 0], 'double_bed' => [0, 1], 'twin_beds' => [2, 0],
+    'three_singles' => [3, 0], 'one_double_one_single' => [1, 1],
+    'four_singles' => [4, 0], 'two_doubles' => [0, 2], 'one_double_two_singles' => [2, 1],
+];
+
+$bedTypeLabel = fn($key) => $bedLabels[$key] ?? ($key ?: '—');
+$typeCapacity = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
 
         $typeLabel = function ($type) {
             $t = mb_strtolower((string) $type);
@@ -284,25 +294,43 @@ $getRoomCapacity = function ($room, $seat = null) {
        $customerGroups = $allpeopleintrip
     ->filter(fn($s) => $s->room_type !== 'blocked' && !$isLockedSeat($s) && !$isExtraPassenger($s))
     ->filter(fn($s) => !$isSharedSeat($s) || !is_null($s->trip_room_id))
-    ->groupBy(fn($s) => $isSharedSeat($s) ? 'room-' . $s->trip_room_id : 'booking-' . $s->booking_id)
-    ->map(function ($seats) use ($isSharedSeat, $cleanType, $resolveRoom, $seatName, $getRoomCapacity, $bedTypeLabel) {
+    ->groupBy(fn($s) => $isSharedSeat($s)
+        ? 'room-' . $s->trip_room_id
+        : 'booking-' . $s->booking_id . '-' . $cleanType($s->room_type))
+    // ✅ تقسيم كل مجموعة غير مشتركة إلى غرف حسب سعة الغرفة
+    ->flatMap(function ($seats, $k) use ($isSharedSeat, $cleanType, $typeCapacity) {
         $first = $seats->first();
+        if ($isSharedSeat($first)) {
+            return [$k => $seats->values()];
+        }
+
+        $cap   = $typeCapacity[$cleanType($first->room_type)] ?? 1;
+        $seats = $seats->sortBy('id')->values();
+        $need  = (int) ceil($seats->count() / $cap);
+
+        // لو الـ suffix (مثل quad_1 / quad_2) يمثل رقم الغرفة فعلاً نستخدمه، وإلا نقسم بالسعة
+        $bySuffix = $seats->groupBy(fn($s) => explode('_', (string) $s->room_type, 2)[1] ?? '');
+        $useSuffix = !$bySuffix->has('')
+            && $bySuffix->count() === $need
+            && $bySuffix->every(fn($g) => $g->count() <= $cap);
+
+        $chunks = $useSuffix ? $bySuffix->values() : $seats->chunk($cap);
+
+        return $chunks->mapWithKeys(fn($c, $i) => [$k . '-' . $i => $c->values()])->all();
+    })
+    ->map(function ($seats) use ($isSharedSeat, $cleanType, $resolveRoom, $seatName, $getRoomCapacity, $bedTypeLabel, $bedCounts, $typeCapacity) {
+        $first  = $seats->first();
         $shared = $isSharedSeat($first);
 
-        $rooms = $seats
-            ->map(fn($s) => $resolveRoom($s))
-            ->filter()
-            ->unique(fn($r) => $r->id ?? $r->room_uid)
-            ->values();
+        $rooms = $seats->map(fn($s) => $resolveRoom($s))->filter()
+            ->unique(fn($r) => $r->id ?? $r->room_uid)->values();
 
         $primaryRoom = $rooms->first(fn($r) => filled($r->room_number)) ?? $rooms->first();
-        $types = $seats->map(fn($s) => $cleanType($s->room_type));
-        $bookingIds = $seats->pluck('booking_id')->unique()->values();
+        $bookingIds  = $seats->pluck('booking_id')->unique()->values();
 
         $subType = null;
         if ($shared) {
-            $sources = [$first->shared_room_type ?? '', $first->room_type ?? '', $primaryRoom->room_type ?? ''];
-            foreach ($sources as $src) {
+            foreach ([$first->shared_room_type ?? '', $first->room_type ?? '', $primaryRoom->room_type ?? ''] as $src) {
                 $s = mb_strtolower((string) $src);
                 if (str_contains($s, 'فردية') || str_contains($s, 'single')) { $subType = 'single'; break; }
                 if (str_contains($s, 'ثنائية') || str_contains($s, 'double')) { $subType = 'double'; break; }
@@ -311,57 +339,48 @@ $getRoomCapacity = function ($room, $seat = null) {
             }
         }
 
-        $type = $shared
-            ? ($subType ? 'shared_' . $subType : 'shared')
-            : $types->countBy()->sortDesc()->keys()->first() ?? '';
+        $baseType = $cleanType($first->room_type);
+        $type = $shared ? ($subType ? 'shared_' . $subType : 'shared') : $baseType;
 
-        $isExtra = fn($s) => !$shared && $cleanType($s->room_type) !== $type;
+        $rows = $seats->map(fn($s) => (object) ['main' => $s, 'extras' => collect()])->values();
 
-        $rows = $seats
-            ->reject($isExtra)
-            ->map(fn($s) => (object) ['main' => $s, 'extras' => collect()])
-            ->values();
+        $roomCapacity = $shared
+            ? $getRoomCapacity($primaryRoom, $first)
+            : ($typeCapacity[$baseType] ?? $getRoomCapacity($primaryRoom, $first));
 
-        $extraSeats = $seats->filter($isExtra)->values();
+        // نوع السرير (من المقعد أو من الحجز)
+        $bedKeys = $seats->map(fn($s) => $s->bed_type ?? $s->booking?->bed_type)->filter()->unique()->values();
+        $bedKey  = $bedKeys->first();
+        [$singleBeds, $doubleBeds] = $bedCounts[$bedKey] ?? [0, 0];
 
-        foreach ($extraSeats as $x) {
-            $row = $rows->first(fn($r) => $seatName($r->main) === $seatName($x)) ??
-                   ($rows->first(fn($r) => $r->extras->isEmpty()) ?? $rows->first());
-
-            if ($row) {
-                $row->extras->push($x);
-            } else {
-                $rows->push((object) ['main' => $x, 'extras' => collect()]);
-            }
-        }
-
-        $roomCapacity = $getRoomCapacity($primaryRoom, $first);
-        $isFull = $seats->count() >= $roomCapacity;
-        $roomUidOrId = $primaryRoom->id ?? $primaryRoom->room_uid ?? $seats->pluck('trip_room_id')->filter()->first();
+        $roomUidOrId     = $primaryRoom->id ?? $primaryRoom->room_uid ?? $seats->pluck('trip_room_id')->filter()->first();
         $effectiveGender = $primaryRoom->gender_type ?? $seats->pluck('gender')->filter()->first() ?? '';
 
         return (object) [
-            'seats' => $seats->values(),
-            'rows' => $rows,
-            'guestCount' => $rows->count(),
-            'extraCount' => 0,
-            'bedTypes' => $seats->pluck('bed_type')->filter()->unique()->values()->map($bedTypeLabel),
-            'extraBeds' => (int) $seats->sum(fn($s) => (int) ($s->extra_bed_quantity ?? 0)),
-            'isShared' => $shared,
-            'bookingIds' => $bookingIds,
-            'bookingLabel' => $shared ? 'غرفة عامة' : '#' . $bookingIds->first(),
-            'rooms' => $rooms,
-            'roomIds' => $rooms->pluck('id')->filter()->values()->all(),
-            'primaryRoom' => $primaryRoom,
-            'roomNumber' => $primaryRoom->room_number ?? null,
-            'notes' => $rooms->pluck('notes')->filter()->first(),
-            'type' => $type,
-            'hasMixedTypes' => $extraSeats->isNotEmpty(),
-            'assigned' => $seats->contains(fn($s) => !is_null($s->trip_room_id)),
-            'capacity' => $roomCapacity,
-            'isFull' => $isFull,
-            'roomUidOrId' => $roomUidOrId,
-            'gender' => $effectiveGender,
+            'seats'         => $seats->values(),
+            'seatIds'       => $seats->pluck('id')->values()->all(),
+            'rows'          => $rows,
+            'guestCount'    => $rows->count(),
+            'extraCount'    => 0,
+            'bedTypes'      => $bedKeys->map($bedTypeLabel),
+            'singleBeds'    => $singleBeds,
+            'doubleBeds'    => $doubleBeds,
+            'extraBeds'     => (int) $seats->sum(fn($s) => (int) ($s->extra_bed_quantity ?? 0)),
+            'isShared'      => $shared,
+            'bookingIds'    => $bookingIds,
+            'bookingLabel'  => $shared ? 'غرفة عامة' : '#' . $bookingIds->first(),
+            'rooms'         => $rooms,
+            'roomIds'       => $rooms->pluck('id')->filter()->values()->all(),
+            'primaryRoom'   => $primaryRoom,
+            'roomNumber'    => $primaryRoom->room_number ?? null,
+            'notes'         => $rooms->pluck('notes')->filter()->first(),
+            'type'          => $type,
+            'hasMixedTypes' => false,
+            'assigned'      => $seats->contains(fn($s) => !is_null($s->trip_room_id)),
+            'capacity'      => $roomCapacity,
+            'isFull'        => $seats->count() >= $roomCapacity,
+            'roomUidOrId'   => $roomUidOrId,
+            'gender'        => $effectiveGender,
         ];
     });
 
@@ -376,8 +395,8 @@ $getRoomCapacity = function ($room, $seat = null) {
         $totalRoomsCount = $printGroups->count();
         $totalBookingsCount = $printSeats->pluck('booking_id')->unique()->count();
         $totalExtraBeds = $printGroups->sum(fn($g) => (int) ($g->extraBeds ?? 0));
-        $singleBeds = $printSeats->filter(fn($s) => in_array($s->bed_type, ['single', 'مفرد', 'سرير مفرد'], true))->count();
-        $doubleBeds = $printSeats->filter(fn($s) => in_array($s->bed_type, ['double', 'مزدوج', 'سرير مزدوج'], true))->count();
+        $singleBeds = $printGroups->sum('singleBeds');
+$doubleBeds = $printGroups->sum('doubleBeds');
         $unassignedGuestCount = $customerGroups->filter(fn($g) => !$g->assigned)->sum('guestCount');
     @endphp
 
@@ -995,6 +1014,8 @@ $getRoomCapacity = function ($room, $seat = null) {
                                                             data-room-ids="{{ json_encode($g->roomIds) }}"
                                                             data-booking-id="{{ $g->bookingIds->first() }}"
                                                             data-room-type="{{ $g->type }}"
+                                                            data-seat-ids="{{ json_encode($g->seatIds) }}"
+
                                                             placeholder="أدخل رقم الغرفة"
                                                             class="ajax-room-number-input w-full bg-white text-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-center outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all">
                                                         <span
@@ -1014,6 +1035,7 @@ $getRoomCapacity = function ($room, $seat = null) {
                                                             data-room-ids="{{ json_encode($g->roomIds) }}"
                                                             data-booking-id="{{ $g->bookingIds->first() }}"
                                                             data-room-type="{{ $g->type }}"
+                                                            data-seat-ids="{{ json_encode($g->seatIds) }}"
                                                             placeholder="أضف ملاحظة..."
                                                             class="ajax-room-notes-input w-full bg-white text-slate-700 px-3 py-1.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all">
                                                         <span
@@ -1640,6 +1662,7 @@ $getRoomCapacity = function ($room, $seat = null) {
                         body: JSON.stringify({
                             room_id: input.dataset.roomId || null,
                             room_ids: roomIds,
+                                seat_ids: JSON.parse(input.dataset.seatIds || '[]'), 
                             [field]: value,
                             trip_id: TRIP_ID,
                             booking_id: input.dataset.bookingId,
