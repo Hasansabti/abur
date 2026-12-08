@@ -1193,7 +1193,7 @@
                                         <div style="width:18px;"></div>
                                         <div style="display:flex; gap:4px;">
                                             @foreach (array_slice($row, 2, 2) as $n)
-                                                @include('agency.trips.partials.bus-seat', [
+                                                @include('agency.partials.bus-seat', [
                                                     'n' => $n,
                                                     'seatMap' => $seatMap,
                                                 ])
