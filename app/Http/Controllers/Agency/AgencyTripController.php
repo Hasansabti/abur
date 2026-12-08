@@ -1498,13 +1498,13 @@ class AgencyTripController extends Controller
             // بيانات السائق الأول
             'driver_id'          => 'nullable|exists:drivers,id',
             'driver_name'        => 'nullable|string|max:255',
-            'driver_phone'       => 'nullable|string|max:20',
+            'driver_phone'       => 'nullable|digits:10',
             'driver_national_id' => 'nullable|digits:10',
 
             // بيانات السائق الثاني
             'driver2_id'          => 'nullable|exists:drivers,id',
             'driver2_name'        => 'nullable|string|max:255',
-            'driver2_phone'       => 'nullable|string|max:20',
+            'driver2_phone'       => 'nullable|digits:10',
             'driver2_national_id' => 'nullable|digits:10',
 
             // بيانات المركبة
@@ -1517,20 +1517,24 @@ class AgencyTripController extends Controller
             'staff_ids'           => 'nullable|array',
             'staff_ids.*'         => 'exists:staffs,id',
             'staff_name'          => 'nullable|string|max:255',
-            'staff_phone'         => 'nullable|string|max:20',
+            'staff_phone'         => 'nullable|digits:10',
             'staff_role'          => 'nullable|string|max:100',
             'staff_national_id'   => 'nullable|digits:10',
 
             // الكوادر الإضافية الديناميكية
             'new_staff'                 => 'nullable|array',
             'new_staff.*.name'          => 'required|string|max:255',
-            'new_staff.*.phone'         => 'nullable|string|max:20',
+            'new_staff.*.phone'         => 'nullable|digits:10',
             'new_staff.*.role'          => 'nullable|string|max:100',
             'new_staff.*.national_id'   => 'nullable|digits:10',
         ], [
+            'driver_phone.digits' => 'رقم جوال السائق يجب أن يكون 10 أرقام.',
             'driver_national_id.digits' => 'رقم هوية السائق يجب أن يكون 10 أرقام.',
+            'driver2_phone.digits' => 'رقم جوال السائق الثاني يجب أن يكون 10 أرقام.',
             'driver2_national_id.digits' => 'رقم هوية السائق الثاني يجب أن يكون 10 أرقام.',
+            'staff_phone.digits' => 'رقم جوال الكادر يجب أن يكون 10 أرقام.',
             'staff_national_id.digits' => 'رقم هوية الكادر يجب أن يكون 10 أرقام.',
+            'new_staff.*.phone.digits' => 'رقم جوال الكادر يجب أن يكون 10 أرقام.',
             'new_staff.*.national_id.digits' => 'رقم هوية الكادر يجب أن يكون 10 أرقام.',
         ]);
 
