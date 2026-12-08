@@ -541,43 +541,59 @@ class BookingOperationsController extends Controller
     }
 
     private function mealsExcelResponse($rows, bool $showPrices = true)
-    {
-        $heads = ['#', 'الحجز', 'الراكب', 'الرحلة', 'الفندق', 'الباقة', 'إفطار', 'غداء', 'عشاء'];
-        if ($showPrices) {
-            $heads[] = 'السعر';
-        }
-
-        $html  = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head>';
-        $html .= '<body><table border="1" dir="rtl"><thead><tr>';
-        foreach ($heads as $h) {
-            $html .= '<th>' . e($h) . '</th>';
-        }
-        $html .= '</tr></thead><tbody>';
-
-        foreach ($rows as $i => $row) {
-            $cells = [
-                $i + 1,
-                '#' . $row->booking_id,
-                $row->passenger_name,
-                $row->booking?->trip?->title,
-                $row->booking?->trip?->hotel_name ?? '—',
-                $row->meal_options['package_name'] ?? '—',
-                $row->with_breakfast ? 'مشمول' : 'غير مشمول',
-                $row->with_lunch ? 'مشمول' : 'غير مشمول',
-                $row->with_dinner ? 'مشمول' : 'غير مشمول',
-            ];
-            if ($showPrices) {
-                $cells[] = number_format((float) ($row->meal_options['package_price'] ?? 0), 2, '.', '');
-            }
-            $html .= '<tr>' . collect($cells)->map(fn($c) => '<td>' . e((string) $c) . '</td>')->implode('') . '</tr>';
-        }
-        $html .= '</tbody></table></body></html>';
-
-        return response("\xEF\xBB\xBF" . $html, 200, [
-            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="meals-report.xls"',
-        ]);
+{
+    $heads = ['#', 'الحجز', 'الراكب', 'الرحلة', 'الفندق', 'الباقة', 'إفطار', 'غداء', 'عشاء'];
+    if ($showPrices) {
+        $heads[] = 'السعر';
     }
+
+    $html  = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head>';
+    $html .= '<body><table border="1" dir="rtl"><thead><tr>';
+    foreach ($heads as $h) {
+        $html .= '<th>' . e($h) . '</th>';
+    }
+    $html .= '</tr></thead><tbody>';
+
+    $total = 0.0;
+
+    foreach ($rows as $i => $row) {
+        $cells = [
+            $i + 1,
+            '#' . $row->booking_id,
+            $row->passenger_name,
+            $row->booking?->trip?->title,
+            $row->booking?->trip?->hotel_name ?? '—',
+            $row->meal_options['package_name'] ?? '—',
+            $row->with_breakfast ? 'مشمول' : 'غير مشمول',
+            $row->with_lunch ? 'مشمول' : 'غير مشمول',
+            $row->with_dinner ? 'مشمول' : 'غير مشمول',
+        ];
+
+        if ($showPrices) {
+            $price = (float) ($row->meal_options['package_price'] ?? 0)
+                + (float) $row->breakfast_price
+                + (float) $row->lunch_price
+                + (float) $row->dinner_price;
+            $total += $price;
+            $cells[] = number_format($price, 2, '.', '');
+        }
+
+        $html .= '<tr>' . collect($cells)->map(fn($c) => '<td>' . e((string) $c) . '</td>')->implode('') . '</tr>';
+    }
+
+    // صف الإجمالي (مع المبالغ فقط)
+    if ($showPrices && $rows->count()) {
+        $html .= '<tr><td colspan="9" style="font-weight:bold">الإجمالي</td>'
+            . '<td style="font-weight:bold">' . number_format($total, 2, '.', '') . '</td></tr>';
+    }
+
+    $html .= '</tbody></table></body></html>';
+
+    return response("\xEF\xBB\xBF" . $html, 200, [
+        'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+        'Content-Disposition' => 'attachment; filename="meals-report.xls"',
+    ]);
+}
 
     public function roomsExport(Request $request)
     {

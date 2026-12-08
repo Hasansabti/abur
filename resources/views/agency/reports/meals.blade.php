@@ -1,23 +1,40 @@
 @extends('layouts.agency')
-@php $showPrices = request('prices', 'with') !== 'without'; @endphp
 
 @section('content')
-    <div class="p-6 max-w-7xl mx-auto" dir="rtl">
+    @php
+        // لو الكنترولر مرّر $showPrices نستخدمه، وإلا نقرأه من الرابط
+        $showPrices = $showPrices ?? request('prices', 'with') !== 'without';
+        $rowPrice = fn($s) => (float) ($s->meal_options['package_price'] ?? 0)
+            + (float) $s->breakfast_price + (float) $s->lunch_price + (float) $s->dinner_price;
+        $colCount = $showPrices ? 10 : 9;
+    @endphp
+
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            .print-area { padding: 0 !important; }
+        }
+    </style>
+
+    <div class="p-6 max-w-7xl mx-auto print-area" dir="rtl">
         <div class="flex items-center justify-between mb-6">
             <div>
                 <h1 class="text-2xl font-black text-slate-800">تقرير الوجبات</h1>
-                <p class="text-xs text-slate-500 font-bold mt-1">الأشخاص الفعليون فقط — بدون المقاعد الإضافية</p>
+                <p class="text-xs text-slate-500 font-bold mt-1">
+                    الأشخاص الفعليون فقط — بدون المقاعد الإضافية
+                    — <span class="text-indigo-600">{{ $showPrices ? 'كشف بالمبالغ' : 'كشف بدون مبالغ' }}</span>
+                </p>
             </div>
-            <div class="flex gap-2">
-                <a href="{{ request()->fullUrlWithQuery(['export' => 'xls']) }}" download="meals-report.xls"
-                    class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black">تصدير Excel</a>
-                <button onclick="window.print()"
-                    class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-black">طباعة</button>
+            <div class="flex gap-2 no-print">
+                <a href="{{ request()->fullUrlWithQuery(['export' => 'xls', 'prices' => $showPrices ? 'with' : 'without']) }}"
+                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black">تصدير Excel</a>
+                <button type="button" onclick="window.print()"
+                    class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-black">طباعة</button>
             </div>
         </div>
 
-        <form class="grid grid-cols-2 md:grid-cols-6 gap-3 bg-white p-4 rounded-2xl border border-slate-100 mb-6"
-            method="get">
+        <form method="get"
+            class="no-print grid grid-cols-2 md:grid-cols-6 gap-3 bg-white p-4 rounded-2xl border border-slate-100 mb-6">
             <select name="trip_id" class="border rounded-xl px-3 py-2 text-xs">
                 <option value="">كل الرحلات</option>
                 @foreach ($trips as $trip)
@@ -40,10 +57,12 @@
                 <option value="with" @selected($showPrices)>كشف الوجبات بالمبالغ</option>
                 <option value="without" @selected(!$showPrices)>كشف الوجبات بدون مبالغ</option>
             </select>
-            <button class="bg-indigo-600 text-white rounded-xl text-xs font-black">تصفية</button>
+            <button class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black py-2">تصفية</button>
+            <a href="{{ url()->current() }}"
+                class="bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-black py-2 text-center">إعادة ضبط</a>
         </form>
 
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+        <div class="grid grid-cols-2 {{ $showPrices ? 'md:grid-cols-5' : 'md:grid-cols-4' }} gap-3 mb-6">
             <div class="bg-white p-4 rounded-2xl border">
                 <div class="text-[10px] text-slate-400">الأشخاص</div>
                 <div class="text-xl font-black">{{ $summary['people'] }}</div>
@@ -62,11 +81,21 @@
             </div>
             @if ($showPrices)
                 <div class="bg-white p-4 rounded-2xl border">
-                    <div class="text-[10px] text-slate-400">قيمة الباقات</div>
+                    <div class="text-[10px] text-slate-400">إجمالي قيمة الوجبات</div>
                     <div class="text-xl font-black">{{ number_format($summary['value'], 2) }}</div>
                 </div>
             @endif
         </div>
+
+        @if (!empty($summary['packages']) && $summary['packages']->count())
+            <div class="flex flex-wrap gap-2 mb-6">
+                @foreach ($summary['packages'] as $name => $count)
+                    <span class="px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-lg text-[11px] font-black">
+                        {{ $name }}: {{ $count }}
+                    </span>
+                @endforeach
+            </div>
+        @endif
 
         <div class="bg-white rounded-2xl border overflow-x-auto">
             <table class="min-w-full text-xs">
@@ -98,14 +127,24 @@
                             <td class="p-3">{{ $row->with_breakfast ? 'مشمول' : 'غير مشمول' }}</td>
                             <td class="p-3">{{ $row->with_lunch ? 'مشمول' : 'غير مشمول' }}</td>
                             <td class="p-3">{{ $row->with_dinner ? 'مشمول' : 'غير مشمول' }}</td>
-@if ($showPrices)
-    <td class="p-3">{{ number_format(($row->meal_options['package_price'] ?? 0), 2) }}</td>
-@endif                        </tr>
+                            @if ($showPrices)
+                                <td class="p-3">{{ number_format($rowPrice($row), 2) }}</td>
+                            @endif
+                        </tr>
                     @empty
                         <tr>
-<tr><td colspan="{{ $showPrices ? 10 : 9 }}" class="p-8 text-center text-slate-400">لا توجد بيانات</td></tr>                        </tr>
+                            <td colspan="{{ $colCount }}" class="p-8 text-center text-slate-400">لا توجد بيانات</td>
+                        </tr>
                     @endforelse
                 </tbody>
+                @if ($showPrices && $rows->count())
+                    <tfoot class="bg-slate-50 border-t-2">
+                        <tr class="font-black">
+                            <td colspan="9" class="p-3 text-left">الإجمالي</td>
+                            <td class="p-3">{{ number_format($summary['value'], 2) }}</td>
+                        </tr>
+                    </tfoot>
+                @endif
             </table>
         </div>
     </div>
