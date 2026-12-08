@@ -69,15 +69,18 @@
             </div>
             <div class="bg-white p-4 rounded-2xl border">
                 <div class="text-[10px] text-slate-400">إفطار</div>
-                <div class="text-xl font-black">{{ $summary['breakfast'] }}</div>
+                <div class="text-sm font-black text-emerald-700">مشمول {{ $summary['breakfast'] }}</div>
+                <div class="text-sm font-black text-slate-500">غير مشمول {{ $summary['breakfast_excluded'] }}</div>
             </div>
             <div class="bg-white p-4 rounded-2xl border">
                 <div class="text-[10px] text-slate-400">غداء</div>
-                <div class="text-xl font-black">{{ $summary['lunch'] }}</div>
+                <div class="text-sm font-black text-emerald-700">مشمول {{ $summary['lunch'] }}</div>
+                <div class="text-sm font-black text-slate-500">غير مشمول {{ $summary['lunch_excluded'] }}</div>
             </div>
             <div class="bg-white p-4 rounded-2xl border">
                 <div class="text-[10px] text-slate-400">عشاء</div>
-                <div class="text-xl font-black">{{ $summary['dinner'] }}</div>
+                <div class="text-sm font-black text-emerald-700">مشمول {{ $summary['dinner'] }}</div>
+                <div class="text-sm font-black text-slate-500">غير مشمول {{ $summary['dinner_excluded'] }}</div>
             </div>
             @if ($showPrices)
                 <div class="bg-white p-4 rounded-2xl border">
@@ -137,11 +140,31 @@
                         </tr>
                     @endforelse
                 </tbody>
-                @if ($showPrices && $rows->count())
+                @if ($rows->count())
                     <tfoot class="bg-slate-50 border-t-2">
-                        <tr class="font-black">
-                            <td colspan="9" class="p-3 text-left">الإجمالي</td>
-                            <td class="p-3">{{ number_format($summary['value'], 2) }}</td>
+                        @if ($showPrices)
+                            <tr class="font-black">
+                                <td colspan="9" class="p-3 text-left">الإجمالي</td>
+                                <td class="p-3">{{ number_format($summary['value'], 2) }}</td>
+                            </tr>
+                        @endif
+                        <tr class="font-black border-t">
+                            <td colspan="6" class="p-3">إجمالي المشمول</td>
+                            <td class="p-3">{{ $summary['breakfast'] }}</td>
+                            <td class="p-3">{{ $summary['lunch'] }}</td>
+                            <td class="p-3">{{ $summary['dinner'] }}</td>
+                            @if ($showPrices)
+                                <td class="p-3"></td>
+                            @endif
+                        </tr>
+                        <tr class="font-black border-t">
+                            <td colspan="6" class="p-3">إجمالي غير المشمول</td>
+                            <td class="p-3">{{ $summary['breakfast_excluded'] }}</td>
+                            <td class="p-3">{{ $summary['lunch_excluded'] }}</td>
+                            <td class="p-3">{{ $summary['dinner_excluded'] }}</td>
+                            @if ($showPrices)
+                                <td class="p-3"></td>
+                            @endif
                         </tr>
                     </tfoot>
                 @endif
