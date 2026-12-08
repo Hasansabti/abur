@@ -1236,7 +1236,7 @@
                                                 🛞 السائق
                                             @elseif (!$isFlightTrip && $rowString === 'SS...' && !$doorShown && $loop->index === 3)
                                                 @php $doorShown = true; @endphp
-                                                🚪 الباب
+                                                
                                             @endif
                                         </div>
                                     @endif
