@@ -349,11 +349,20 @@
                     </template>
                 </div>
 
-                <button type="button" @click="prev()"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 md:w-11 md:h-11 bg-white/80 hover:bg-blue-600 text-slate-700 hover:text-white rounded-full flex items-center justify-center transition-all md:opacity-0 group-hover:opacity-100 backdrop-blur-md z-10 border border-slate-200 shadow-sm">➔</button>
-                <button type="button" @click="next()"
-                    class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 md:w-11 md:h-11 bg-white/80 hover:bg-blue-600 text-slate-700 hover:text-white rounded-full flex items-center justify-center transition-all md:opacity-0 group-hover:opacity-100 backdrop-blur-md z-10 border border-slate-200 shadow-sm">⬅</button>
-
+                <button type="button" @click="prev()" aria-label="السابق"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 md:w-11 md:h-11 bg-white/85 hover:bg-blue-600 text-slate-700 hover:text-white rounded-full flex items-center justify-center transition-all duration-200 md:opacity-0 group-hover:opacity-100 backdrop-blur-md z-10 border border-white/60 shadow-lg active:scale-90">
+                    <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2.5"
+                        stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <path d="M9 5l7 7-7 7" />
+                    </svg>
+                </button>
+                <button type="button" @click="next()" aria-label="التالي"
+                    class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 md:w-11 md:h-11 bg-white/85 hover:bg-blue-600 text-slate-700 hover:text-white rounded-full flex items-center justify-center transition-all duration-200 md:opacity-0 group-hover:opacity-100 backdrop-blur-md z-10 border border-white/60 shadow-lg active:scale-90">
+                    <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2.5"
+                        stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <path d="M15 5l-7 7 7 7" />
+                    </svg>
+                </button>
                 <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
                     <template x-for="(slide, index) in slides" :key="'dot' + index">
                         <button type="button" @click="activeSlide = index"
