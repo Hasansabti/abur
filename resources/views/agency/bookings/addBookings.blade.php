@@ -79,13 +79,15 @@
                         class="px-5 py-2.5 rounded-2xl text-xs font-black transition-all inline-flex items-center gap-2
                         {{ !$isScheduledTab ? 'bg-slate-900 text-white shadow-md' : 'bg-white text-slate-500 border border-slate-100 hover:bg-slate-100' }}">
                         🚍 الرحلات العادية
-                        <span class="px-2 py-0.5 rounded-full text-[10px] {{ !$isScheduledTab ? 'bg-white/20' : 'bg-slate-100' }}">{{ $regularCount ?? 0 }}</span>
+                        <span
+                            class="px-2 py-0.5 rounded-full text-[10px] {{ !$isScheduledTab ? 'bg-white/20' : 'bg-slate-100' }}">{{ $regularCount ?? 0 }}</span>
                     </a>
                     <a href="{{ route('agency.addbookings', array_merge($bookingFilters, ['tab' => 'scheduled'])) }}"
                         class="px-5 py-2.5 rounded-2xl text-xs font-black transition-all inline-flex items-center gap-2
                         {{ $isScheduledTab ? 'bg-slate-900 text-white shadow-md' : 'bg-white text-slate-500 border border-slate-100 hover:bg-slate-100' }}">
                         🗓️ الرحلات المجدولة
-                        <span class="px-2 py-0.5 rounded-full text-[10px] {{ $isScheduledTab ? 'bg-white/20' : 'bg-slate-100' }}">{{ $scheduledCount ?? 0 }}</span>
+                        <span
+                            class="px-2 py-0.5 rounded-full text-[10px] {{ $isScheduledTab ? 'bg-white/20' : 'bg-slate-100' }}">{{ $scheduledCount ?? 0 }}</span>
                     </a>
                 </div>
 
@@ -197,7 +199,8 @@
                                     {{ !empty($t->is_scheduled) ? ($t->display_name ?: $t->title) : $t->title }}
                                 </h4>
                                 @if (!empty($t->is_scheduled))
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-black">
+                                    <span
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-black">
                                         🔁 {{ $t->day_name }} {{ $t->date }}
                                     </span>
                                 @endif
@@ -290,48 +293,15 @@
             @php
                 $isFlight = ($trip->transport_type ?? null) === 'flight';
                 $bookedSeatsMap = array_flip($booked_seats ?? []);
-                $seatCounter = 1;
 
                 $totalSeats = isset($trip->total_seats) ? (int) $trip->total_seats : ($isFlight ? 60 : 49);
 
                 // مخطط المقاعد
-                if ($isFlight) {
-                    $layout_config = [];
-                    $seatsRemaining = $totalSeats;
-                    while ($seatsRemaining > 0) {
-                        if ($seatsRemaining >= 6) {
-                            $layout_config[] = 'SSS.SSS';
-                            $seatsRemaining -= 6;
-                        } else {
-                            $rowStr = '';
-                            for ($c = 0; $c < $seatsRemaining; $c++) {
-                                if ($c == 3) {
-                                    $rowStr .= '.';
-                                }
-                                $rowStr .= 'S';
-                            }
-                            $layout_config[] = $rowStr;
-                            $seatsRemaining = 0;
-                        }
-                    }
-                } else {
-                    $layout_config = [
-                        '...SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS...',
-                        'SS...',
-                        'SS...',
-                        'SS.SS',
-                        'SS.SS',
-                        'SS.SS',
-                        'SSSSS',
-                    ];
-                }
+
+                $seatGrid = $trip->seatGrid();
+                $seatCols = max(array_merge([1], array_map('count', $seatGrid)));
+                $hasCustomLayout = $trip->hasCustomSeatLayout();
+                $seatNumbers = $trip->seatNumbers();
 
                 $halfSeats =
                     isset($trip->split_boundary) && $trip->split_boundary > 0 ? (int) $trip->split_boundary : 28;
@@ -450,9 +420,7 @@
                         companionStoreUrl: @json(route('agency.companions.store')),
                         discountUrl: @json(route('agency.discount.preview')),
                         extraServices: @json($extraServicesData),
-                        allSeatsArray: Array.from({
-                            length: {{ (int) ($trip->total_seats ?? 45) }}
-                        }, (_, i) => i + 1),
+                        allSeatsArray: @json($seatNumbers),
                         bookedSeatsDetails: @json((object) ($booked_seats_details ?? [])),
                         allowsSharedRooms: @json((bool) $trip->allows_shared_rooms),
                         roomOptionsData: @json($roomOptions),
@@ -1833,7 +1801,8 @@
                                 @endif
                                 <p class="text-slate-400 text-[11px] font-bold mt-0.5"> الرحلة: <span
                                         class="text-blue-600 font-black">{{ $trip->title }}</span> | سعر المقعد الأساسي:
-                                    <span class="text-emerald-600 font-black">{{ number_format($trip->price, 2) }} ⃁</span>
+                                    <span class="text-emerald-600 font-black">{{ number_format($trip->price, 2) }}
+                                        ⃁</span>
                                 </p>
                             </div>
                             <button @click="openBusModal = false" type="button"
@@ -2258,8 +2227,9 @@
                                 </div>
 
                                 <div class="w-full flex-1 overflow-y-auto pb-2" style="scrollbar-width: thin;">
-                                    <div class="relative shadow-xl overflow-hidden rounded-[2rem] max-w-[310px] mx-auto scale-95 origin-top"
-                                        style="@if ($isFlight) background: #f8fafc; border: 2px solid #e2e8f0; @else background-image: url('{{ $busUrlImage }}'); background-size: 100% 100%; background-position: top center; background-repeat: no-repeat; @endif">
+                                    @php $plainShell = $isFlight || $hasCustomLayout; @endphp
+                                    <div class="relative shadow-xl overflow-hidden rounded-[2rem] mx-auto scale-95 origin-top"
+                                        style="max-width: {{ max(310, $seatCols * 46 + 48) }}px; @if ($plainShell) background:#f8fafc;border:2px solid #e2e8f0; @else background-image:url('{{ $busUrlImage }}');background-size:100% 100%;background-position:top center;background-repeat:no-repeat; @endif">
 
                                         @if ($isFlight)
                                             <div
@@ -2267,17 +2237,21 @@
                                                 <span>✈️ مقدمة وعجلة الطائرة (COCKPIT)</span>
                                                 <div class="w-12 h-1 bg-slate-600 rounded-full mt-1"></div>
                                             </div>
+                                        @elseif ($hasCustomLayout)
+                                            <div
+                                                class="w-full bg-slate-800 text-white py-3 px-5 rounded-t-[2rem] font-black text-[11px] flex items-center justify-between">
+                                                <span>🛞 السائق</span><span>⬆️ مقدمة الحافلة</span>
+                                            </div>
                                         @endif
 
-                                        <div
-                                            class="grid @if ($isFlight) grid-cols-7 px-4 pt-4 @else grid-cols-5 px-6 pr-[3.25rem] pt-[11rem] @endif gap-y-3.5 gap-x-1.5 relative z-10 pb-8 seat-grid">
-                                            @foreach ($layout_config as $rowString)
-                                                @foreach (str_split($rowString) as $cellType)
-                                                    @if ($cellType == 'S' || $cellType == 'X')
+                                        <div class="grid {{ $plainShell ? 'px-4 pt-4' : 'px-6 pr-[3.25rem] pt-[11rem]' }} gap-y-3.5 gap-x-1.5 relative z-10 pb-8 seat-grid"
+                                            style="grid-template-columns: repeat({{ $seatCols }}, minmax(0, 1fr));">
+                                            @foreach ($seatGrid as $row)
+                                                @foreach ($row as $cell)
+                                                    @if ($cell !== null)
                                                         @php
-                                                            $i = $seatCounter++;
-                                                            $isBooked =
-                                                                $cellType == 'X' ? false : isset($bookedSeatsMap[$i]);
+                                                            $i = (int) $cell;
+                                                            $isBooked = isset($bookedSeatsMap[$i]);
                                                             $seatDetail = $booked_seats_details[$i] ?? null;
                                                             $roomType = is_array($seatDetail)
                                                                 ? $seatDetail['room_type'] ??
@@ -2364,15 +2338,13 @@
                                                                 @endif
                                                             </div>
                                                         </button>
-                                                    @elseif ($cellType == '.')
+                                                    @else
                                                         <div class="w-full h-11 flex items-center justify-center">
-                                                            <span
-                                                                class="text-[9px] text-slate-300 font-bold tracking-widest rotate-90">•••</span>
+                                                            @unless ($hasCustomLayout)
+                                                                <span
+                                                                    class="text-[9px] text-slate-300 font-bold tracking-widest rotate-90">•••</span>
+                                                            @endunless
                                                         </div>
-                                                    @elseif ($cellType == '-')
-                                                        <div class="w-full h-2 bg-zinc-300 rounded-full"></div>
-                                                    @elseif ($cellType == 'D')
-                                                        <div class="col-span-2"></div>
                                                     @endif
                                                 @endforeach
                                             @endforeach
@@ -2795,10 +2767,12 @@
                                                             <input type="hidden" name="is_locked" value="1">
                                                             <input type="hidden" name="room_assignments"
                                                                 :value="JSON.stringify({
-                                                                    [activeModalSeat]: null })">
+                                                                    [activeModalSeat]: null
+                                                                })">
                                                             <input type="hidden" name="seat_package_selection"
                                                                 :value="JSON.stringify({
-                                                                    [activeModalSeat]: 'custom' })">
+                                                                    [activeModalSeat]: 'custom'
+                                                                })">
                                                             <input type="hidden" name="payment_method" value="balance">
                                                             <input type="hidden" name="room_quantities"
                                                                 value='{"single":0,"double":0,"triple":0,"quad":0}'>
@@ -2975,7 +2949,7 @@
                                                                     @click="togglePackage(activeModalSeat)"
                                                                     class="px-2.5 py-1 rounded-lg text-[10px] font-black transition-all shrink-0"
                                                                     :class="seatPackageSelection[
-                                                                        activeModalSeat] === 'package' ?
+                                                                            activeModalSeat] === 'package' ?
                                                                         'bg-amber-600 text-white shadow-sm' :
                                                                         'bg-white text-amber-800 border border-amber-300'">
                                                                     <span

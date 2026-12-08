@@ -1951,11 +1951,15 @@ class ClientController extends Controller
             return $unchanged;
         }
 
+        $valid    = $trip->seatNumbers();
+        $validIdx = array_flip($valid);
+
         $sortedSeats = $requestedSeats;
         sort($sortedSeats);
+        $idx = array_map(fn($n) => $validIdx[$n] ?? -99, $sortedSeats);
         $isSequential = true;
         for ($i = 0; $i < $seatCount - 1; $i++) {
-            if ($sortedSeats[$i + 1] - $sortedSeats[$i] != 1) {
+            if ($idx[$i + 1] - $idx[$i] != 1) {
                 $isSequential = false;
                 break;
             }
@@ -1964,9 +1968,8 @@ class ClientController extends Controller
             return $unchanged;
         }
 
-        $totalTripSeats = (int) ($trip->total_seats ?: 50);
         $minSeat = 1;
-        $maxSeat = $totalTripSeats;
+        $maxSeat = max($valid ?: [1]);
 
         // عند التقسيم التلقائي: نعيد الترتيب فقط إذا كان كل الركاب بنفس الجنس وداخل قسمهم
         if (isset($trip->auto_split) && $trip->auto_split == 1 && !$trip->is_security_approved) {
@@ -1992,26 +1995,14 @@ class ClientController extends Controller
             }
         }
 
-        for ($start = $minSeat; $start <= ($maxSeat - $seatCount + 1); $start++) {
-            $block = range($start, $start + $seatCount - 1);
-
-            $conflict = false;
-            foreach ($block as $n) {
-                if (isset($bookedSeats[$n])) {
-                    $conflict = true;
-                    break;
-                }
+        $pool = array_values(array_filter($valid, fn($n) => $n >= $minSeat && $n <= $maxSeat));
+        for ($i = 0; $i + $seatCount <= count($pool); $i++) {
+            $block = array_slice($pool, $i, $seatCount);
+            if (array_intersect_key(array_flip($block), $bookedSeats)) {
+                continue;
             }
-
-            if (!$conflict) {
-                return [
-                    'changed'   => true,
-                    'old_seats' => $requestedSeats,
-                    'new_seats' => $block,
-                ];
-            }
+            return ['changed' => true, 'old_seats' => $requestedSeats, 'new_seats' => $block];
         }
-
         return $unchanged;
     }
 
@@ -2225,6 +2216,7 @@ class ClientController extends Controller
             $unavailableNumbers = array_merge($bookedSeatNumbers, $seatsArray);
             $canShift           = true;
             $shiftPlan          = [];
+            $validSeats         = $trip->seatNumbers();
 
             $isExpandingFemaleZone = $targetBoundary < $oldBoundary;
             $affectedSeats = $isExpandingFemaleZone
@@ -2248,10 +2240,11 @@ class ClientController extends Controller
                         $needsMove = true;
                         $newSeatNumber = null;
                         $startSearch = $isExpandingFemaleZone ? 1 : $targetBoundary + 1;
-                        $endSearch   = $isExpandingFemaleZone ? $targetBoundary : $totalBusSeats;
+
+                        $endSearch = $isExpandingFemaleZone ? $targetBoundary : max($validSeats ?: [$totalBusSeats]);
 
                         for ($i = $startSearch; $i <= $endSearch; $i++) {
-                            if (!in_array($i, $tempUnavailable)) {
+                            if (in_array($i, $validSeats, true) && !in_array($i, $tempUnavailable)) {
                                 $newSeatNumber = $i;
                                 break;
                             }
@@ -2363,6 +2356,10 @@ class ClientController extends Controller
         // 2) لا مقاعد مختارة: لا شيء آخر يُفحص
         if (empty($seatsArray)) {
             return;
+        }
+        $validSeats = $trip->seatNumbers();
+        if (array_diff(array_map('intval', $seatsArray), $validSeats)) {
+            throw new \DomainException('عذراً، أحد المقاعد المختارة غير موجود في تخطيط هذه الرحلة.');
         }
 
         // 3) كفاية المقاعد

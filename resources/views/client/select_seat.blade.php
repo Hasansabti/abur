@@ -62,7 +62,7 @@
         tripId: '{{ $trip->id }}',
         accommodationOnlyDiscount: parseFloat(@js($trip->accommodation_only_discount)) || 0,
         totalSeats: parseInt(@js($trip->total_seats)) || 49,
-
+seatNumbers: @js($trip->seatNumbers()),
 
 
         // 🟢 البيانات المحملة مسبقاً للحجز السابق
@@ -1106,6 +1106,11 @@
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
                     <div class="flex flex-wrap items-center gap-3">
                         <h3 class="font-black text-slate-800 text-xl tracking-tighter">
+                            @php
+    $seatGrid        = $trip->seatGrid();
+    $seatCols        = max(array_merge([1], array_map('count', $seatGrid)));
+    $hasCustomLayout = $trip->hasCustomSeatLayout();
+@endphp
                             {{ $trip->transport_type == 'bus' ? 'مخطط الحافلة والتسكين 🚌' : 'مخطط الطائرة والتسكين ✈️' }}
                         </h3>
                     </div>
@@ -1287,26 +1292,11 @@
                                     default => asset('images/BD.jpeg'), // الصورة الافتراضية
                                 };
 
-                                $layout_config = [
-                                    '...SS',
-                                    'SS.SS',
-                                    'SS.SS',
-                                    'SS.SS',
-                                    'SS.SS',
-                                    'SS.SS',
-                                    'SS.SS',
-                                    'SS...',
-                                    'SS...',
-                                    'SS...',
-                                    'SS.SS',
-                                    'SS.SS',
-                                    'SS.SS',
-                                    'SSSSS',
-                                ];
-                                $seatCounter = 1;
+                                
                             @endphp
 
-                            <div class="relative w-full max-w-[380px] pb-10 font-sans" dir="ltr" x-cloak>
+                            <div class="relative w-full pb-10 font-sans" dir="ltr" x-cloak
+    style="max-width: {{ $hasCustomLayout ? max(380, $seatCols * 58 + 64) : 380 }}px">
                                 <div class="relative z-20 mt-16 mb-6 px-6 dashboard-separator pb-10">
                                     <div class="text-center text-[10px] font-bold p-3 rounded-xl border shadow-sm tracking-wide {{ $isAutoSplit ? 'bg-indigo-50/90 text-indigo-950 border-indigo-200' : 'bg-white/90 text-slate-800 border-slate-300' }} backdrop-blur-sm"
                                         dir="rtl">
@@ -1329,18 +1319,24 @@
                                     </div>
                                 </div>
 
-                                <div class="relative shadow-2xl overflow-hidden z-10 bg-zinc-100 rounded-[2.5rem]"
-                                    style="background-image: url('{{ $busUrlImage }}'); background-size: 100% 100%; background-position: top center; background-repeat: no-repeat;">
-                                    @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
-                                    <div
-                                        class="grid grid-cols-5 gap-y-4 gap-x-2 relative z-10 px-7 pr-[3.75rem] pt-[12.25rem] pb-10 seat-grid">
-                                        @foreach ($layout_config as $rowString)
-                                            @php $cells = str_split($rowString); @endphp
-                                            @foreach ($cells as $cellType)
-                                                @if (($cellType == 'S' || $cellType == 'X') && $seatCounter <= $totalSeats)
-                                                    @php
-                                                        $i = $seatCounter++;
-                                                        $isStaffSeat = $cellType == 'X';
+                                <div class="relative shadow-2xl overflow-hidden z-10 rounded-[2.5rem] {{ $hasCustomLayout ? 'bg-white border-4 border-slate-200' : 'bg-zinc-100' }}"
+    @unless ($hasCustomLayout) style="background-image: url('{{ $busUrlImage }}'); background-size: 100% 100%; background-position: top center; background-repeat: no-repeat;" @endunless>
+
+    @if ($hasCustomLayout)
+        <div class="flex items-center justify-between px-8 pt-6 pb-3 border-b border-dashed border-slate-200 text-[10px] font-black text-slate-400">
+            <span>🛞 السائق</span><span>⬆️ مقدمة الحافلة</span>
+        </div>
+    @endif
+
+    @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
+    <div class="grid gap-y-4 gap-x-2 relative z-10 pb-10 seat-grid {{ $hasCustomLayout ? 'px-6 pt-5' : 'px-7 pr-[3.75rem] pt-[12.25rem]' }}"
+        style="grid-template-columns: repeat({{ $seatCols }}, minmax(0, 1fr));">
+                                        @foreach ($seatGrid as $row)
+    @foreach ($row as $cell)
+        @if ($cell !== null)
+            @php
+                $i = (int) $cell;
+                $isStaffSeat = false;
                                                         $isBooked = $isStaffSeat ? false : isset($bookedSeatsMap[$i]);
                                                         $seatDetail = ($booked_seats_details ?? [])[$i] ?? null;
                                                         $roomType = is_array($seatDetail)
@@ -1479,55 +1475,55 @@
                                                             </div>
                                                         </button>
                                                     @endif
-                                                @elseif ($cellType == '.')
-                                                    <div class="w-full h-12"></div>
-                                                @endif
+                                                @else
+    <div class="w-full h-12"></div>
+@endif
                                             @endforeach
                                         @endforeach
                                     </div>
                                 </div>
                             </div>
                         @else
-                            <div
-                                class="w-full max-w-xl mx-auto border-x-[12px] border-t-[40px] border-slate-100 rounded-t-[10rem] p-8 relative shadow-inner bg-white">
-                                <div class="grid grid-cols-7 gap-y-4 items-center justify-items-center">
-                                    @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
-                                    @for ($i = 1; $i <= 90; $i++)
-                                        @php
-                                            $isBooked = isset($bookedSeatsMap[$i]);
-                                            $colorClass = $isBooked
-                                                ? 'bg-slate-400 border-slate-500 text-white cursor-not-allowed'
-                                                : '';
-                                        @endphp
-                                        <button type="button"
-                                            @if ($isBooked) @click="showBookedError = true"
-                                    @else
-                                        @click="
-                                            if (selectedUnassigned) {
-                                                if (passengerSeats[selectedUnassigned] && passengerSeats[selectedUnassigned].length >= 2 && !passengerSeats[selectedUnassigned].includes({{ $i }})) {
-                                                    alertMessage = '⚠️ هذا المسافر لديه مقعد أساسي ومقعد إضافي بالفعل.';
-                                                    showAlertModal = true;
-                                                } else {
-                                                    assignSeatToSelectedPassenger({{ $i }});
-                                                }
-                                            } else {
-                                                alertMessage = '⚠️ يرجى تحديد المسافر من القائمة أولاً لتسكينه في هذا المقعد.';
-                                                showAlertModal = true;
-                                            }
-                                        " @endif
-                                            class="w-11 h-11 rounded-xl font-bold text-xs transition-all duration-150 flex flex-col items-center justify-center border-2 relative {{ $isBooked ? $colorClass : '' }}"
-                                            @if (!$isBooked) :class="isSelected({{ $i }}) ? 'bg-gradient-to-b from-amber-300 to-amber-500 border-amber-600 text-amber-950 shadow-md scale-95' : 'bg-slate-50 border-slate-200/60 text-slate-700 hover:bg-slate-100'" @endif>
-                                            <span>{{ $i }}</span>
-                                        </button>
-                                        @if ($i % 6 == 3)
-                                            <div
-                                                class="text-center text-[9px] font-black text-slate-200 uppercase rotate-90 select-none">
-                                                ممر</div>
-                                        @endif
-                                    @endfor
-                                </div>
-                            </div>
-                        @endif
+    @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
+    <div class="w-full mx-auto border-x-[12px] border-t-[40px] border-slate-100 rounded-t-[10rem] p-8 relative shadow-inner bg-white"
+        style="max-width: {{ max(576, $seatCols * 52 + 96) }}px">
+        <div class="grid gap-y-4 items-center justify-items-center"
+            style="grid-template-columns: repeat({{ $seatCols }}, minmax(0, 1fr));">
+            @foreach ($seatGrid as $row)
+                @foreach ($row as $cell)
+                    @if ($cell !== null)
+                        @php
+                            $i = (int) $cell;
+                            $isBooked = isset($bookedSeatsMap[$i]);
+                        @endphp
+                        <button type="button"
+                            @if ($isBooked) @click="showBookedError = true"
+                            @else
+                                @click="
+                                    if (selectedUnassigned) {
+                                        if (passengerSeats[selectedUnassigned] && passengerSeats[selectedUnassigned].length >= 2 && !passengerSeats[selectedUnassigned].includes({{ $i }})) {
+                                            alertMessage = '⚠️ هذا المسافر لديه مقعد أساسي ومقعد إضافي بالفعل.';
+                                            showAlertModal = true;
+                                        } else {
+                                            assignSeatToSelectedPassenger({{ $i }});
+                                        }
+                                    } else {
+                                        alertMessage = '⚠️ يرجى تحديد المسافر من القائمة أولاً لتسكينه في هذا المقعد.';
+                                        showAlertModal = true;
+                                    }
+                                " @endif
+                            class="w-11 h-11 rounded-xl font-bold text-xs transition-all duration-150 flex flex-col items-center justify-center border-2 relative {{ $isBooked ? 'bg-slate-400 border-slate-500 text-white cursor-not-allowed' : '' }}"
+                            @if (!$isBooked) :class="isSelected({{ $i }}) ? 'bg-gradient-to-b from-amber-300 to-amber-500 border-amber-600 text-amber-950 shadow-md scale-95' : 'bg-slate-50 border-slate-200/60 text-slate-700 hover:bg-slate-100'" @endif>
+                            <span>{{ $i }}</span>
+                        </button>
+                    @else
+                        <div class="w-11 h-11"></div>
+                    @endif
+                @endforeach
+            @endforeach
+        </div>
+    </div>
+@endif
                     </div>
                 </div>
 

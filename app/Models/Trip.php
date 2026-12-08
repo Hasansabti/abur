@@ -95,6 +95,8 @@ class Trip extends Model
         'recurrence_generated_until',
         'recurrence_parent_id',
 
+        'seat_layout'
+
     ];
 
     protected function casts(): array
@@ -135,8 +137,77 @@ class Trip extends Model
             'recurrence_generated_until' => 'date',
             'recurrence_interval' => 'integer',
             'recurrence_horizon_days' => 'integer',
+
+            'seat_layout' => 'array',
         ];
     }
+
+    private const DEFAULT_BUS_ROWS = [
+    '...SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS',
+    'SS...', 'SS...', 'SS...', 'SS.SS', 'SS.SS', 'SS.SS', 'SSSSS',
+];
+
+public function hasCustomSeatLayout(): bool
+{
+    return !empty($this->seat_layout['rows']);
+}
+
+/** صفوف من الخلايا: رقم المقعد (int) أو null للممر/الفراغ */
+public function seatGrid(): array
+{
+    if ($this->hasCustomSeatLayout()) {
+        return array_map(
+            fn($row) => array_map(fn($c) => ($c === null || $c === '') ? null : (int) $c, $row),
+            $this->seat_layout['rows']
+        );
+    }
+
+    // التخطيط الافتراضي (نفس المنطق القديم)
+    $total = (int) ($this->total_seats ?: 49);
+
+    if ($this->transport_type === 'flight') {
+        $patterns = [];
+        for ($left = $total; $left > 0; $left -= 6) {
+            if ($left >= 6) {
+                $patterns[] = 'SSS.SSS';
+                continue;
+            }
+            $row = '';
+            for ($c = 0; $c < $left; $c++) {
+                if ($c == 3) $row .= '.';
+                $row .= 'S';
+            }
+            $patterns[] = $row;
+        }
+    } else {
+        $patterns = self::DEFAULT_BUS_ROWS;
+    }
+
+    $n = 0;
+    $grid = [];
+    foreach ($patterns as $p) {
+        $row = [];
+        foreach (str_split($p) as $ch) {
+            $row[] = ($ch === 'S' && $n < $total) ? ++$n : null;
+        }
+        $grid[] = $row;
+    }
+
+    while ($grid && !array_filter(end($grid))) {
+        array_pop($grid); // نشيل الصفوف الفاضية في الآخر
+    }
+
+    $w = max(array_map('count', $grid) ?: [1]);
+    return array_map(fn($r) => array_pad($r, $w, null), $grid);
+}
+
+/** أرقام المقاعد الفعلية مرتبة (ممكن فيها فجوات لو الوكالة حذفت مقاعد) */
+public function seatNumbers(): array
+{
+    $nums = array_values(array_unique(array_filter(array_merge(...$this->seatGrid()))));
+    sort($nums);
+    return $nums;
+}
 
     /**
      * حدث ينفذ تلقائياً عند استرجاع أي رحلة لتحديث حالتها لحظياً
