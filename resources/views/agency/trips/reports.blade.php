@@ -1044,154 +1044,189 @@
 
 
     {{-- ============ تقرير العملاء + كروكي الباص ============ --}}
-@foreach ($recent_transactions as $transaction)
-    @php
-        $trip      = $transaction['raw_trip'] ?? null;
-        $customers = $transaction['customers'] ?? collect();
-        $seatMap   = $transaction['seat_map'] ?? [];
+    @foreach ($recent_transactions as $transaction)
+        @php
+            $trip = $transaction['raw_trip'] ?? null;
+            $customers = $transaction['customers'] ?? collect();
+            $seatMap = $transaction['seat_map'] ?? [];
 
-        $capacity = (int) ($trip->vehicle->total_seats ?? ($trip->total_seats ?? 0));
-        $capacity = max($capacity, count($seatMap));
-        $seatRows = $capacity > 0 ? array_chunk(range(1, $capacity), 4) : [];
-        $agencyRep = auth('agency')->user() ?? (auth()->user()->agency ?? auth()->user());
-    @endphp
+            $capacity = (int) ($trip->vehicle->total_seats ?? ($trip->total_seats ?? 0));
+            $capacity = max($capacity, count($seatMap));
+            $seatRows = $capacity > 0 ? array_chunk(range(1, $capacity), 4) : [];
+            $agencyRep = auth('agency')->user() ?? (auth()->user()->agency ?? auth()->user());
+        @endphp
 
-    {{-- ---------- تقرير العملاء ---------- --}}
-    <div id="customers-modal-{{ $transaction['id'] }}"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right">
-        <div class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl overflow-y-auto max-h-[90vh] animate-fade-in">
-            <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
-                <h3 class="font-black text-slate-900 text-lg">👥 تقرير عملاء الرحلة</h3>
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="printManifestSection('customers-area-{{ $transaction['id'] }}')"
-                        class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-5 py-2.5 rounded-xl font-black">🖨️ طباعة</button>
-                    <button type="button" onclick="closeModal('customers-modal-{{ $transaction['id'] }}')"
-                        class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 font-bold">✕</button>
+        {{-- ---------- تقرير العملاء ---------- --}}
+        <div id="customers-modal-{{ $transaction['id'] }}"
+            class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right">
+            <div
+                class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl overflow-y-auto max-h-[90vh] animate-fade-in">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
+                    <h3 class="font-black text-slate-900 text-lg">👥 تقرير عملاء الرحلة</h3>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="printManifestSection('customers-area-{{ $transaction['id'] }}')"
+                            class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-5 py-2.5 rounded-xl font-black">🖨️
+                            طباعة</button>
+                        <button type="button" onclick="closeModal('customers-modal-{{ $transaction['id'] }}')"
+                            class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 font-bold">✕</button>
+                    </div>
+                </div>
+
+                <div id="customers-area-{{ $transaction['id'] }}">
+                    <div
+                        style="font-family:'Cairo',sans-serif; border:2px solid #e2e8f0; border-radius:16px; padding:18px; background:#fff;">
+                        <div
+                            style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #eff6ff; padding-bottom:10px; margin-bottom:14px;">
+                            <div>
+                                <div style="font-weight:900; font-size:15px; color:#1e3a8a;">تقرير عملاء الرحلة</div>
+                                <div style="font-size:10px; color:#64748b; font-weight:bold; margin-top:3px;">
+                                    {{ $transaction['type'] }} — {{ $transaction['departure_at'] }}
+                                </div>
+                            </div>
+                            <div style="font-size:10px; color:#475569; font-weight:800;">
+                                {{ $agencyRep->name ?? '' }}
+                                @if (!empty($agencyRep->license_number))
+                                    <div style="font-size:9px; color:#64748b;">ترخيص: {{ $agencyRep->license_number }}
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+
+                        <table style="width:100%; border-collapse:collapse; font-size:10px; border:1.5px solid #e2e8f0;">
+                            <thead>
+                                <tr style="background:#1e3a8a; color:#fff; font-weight:900;">
+                                    <th style="padding:8px; width:6%; text-align:center;">م</th>
+                                    <th style="padding:8px; width:28%; text-align:right;">اسم العميل</th>
+                                    <th style="padding:8px; width:18%; text-align:center;">رقم التواصل</th>
+                                    <th style="padding:8px; text-align:right;">التابعون معه</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($customers as $i => $c)
+                                    <tr
+                                        style="background:{{ $i % 2 === 0 ? '#fff' : '#f8fafc' }}; border-bottom:1px solid #e2e8f0;">
+                                        <td style="padding:8px; text-align:center; font-weight:bold;">{{ $i + 1 }}
+                                        </td>
+                                        <td style="padding:8px; font-weight:900; color:#1e293b;">{{ $c['name'] }}</td>
+                                        <td style="padding:8px; text-align:center; font-family:monospace; font-weight:bold;"
+                                            dir="ltr">{{ $c['phone'] }}</td>
+                                        <td style="padding:8px; font-weight:bold; color:#334155;">
+                                            @if (count($c['companions']))
+                                                {{ implode('، ', $c['companions']) }}
+                                                <span style="color:#94a3b8;">({{ count($c['companions']) }})</span>
+                                            @else
+                                                <span style="color:#cbd5e1;">—</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="4"
+                                            style="padding:18px; text-align:center; color:#64748b; font-weight:bold;">لا
+                                            يوجد عملاء في هذه الرحلة</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+
+                        <div
+                            style="margin-top:12px; font-size:8px; color:#94a3b8; font-weight:bold; display:flex; justify-content:space-between;">
+                            <span>تاريخ الطباعة: {{ now()->format('Y-m-d H:i') }}</span>
+                            <span>إجمالي العملاء: {{ count($customers) }}</span>
+                        </div>
+                    </div>
                 </div>
             </div>
+        </div>
 
-            <div id="customers-area-{{ $transaction['id'] }}">
-                <div style="font-family:'Cairo',sans-serif; border:2px solid #e2e8f0; border-radius:16px; padding:18px; background:#fff;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #eff6ff; padding-bottom:10px; margin-bottom:14px;">
-                        <div>
-                            <div style="font-weight:900; font-size:15px; color:#1e3a8a;">تقرير عملاء الرحلة</div>
+        {{-- ---------- كروكي الباص ---------- --}}
+        <div id="busmap-modal-{{ $transaction['id'] }}"
+            class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right">
+            <div
+                class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl overflow-y-auto max-h-[90vh] animate-fade-in">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
+                    <h3 class="font-black text-slate-900 text-lg">💺 كروكي الباص</h3>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="printManifestSection('busmap-area-{{ $transaction['id'] }}')"
+                            class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-5 py-2.5 rounded-xl font-black">🖨️
+                            طباعة</button>
+                        <button type="button" onclick="closeModal('busmap-modal-{{ $transaction['id'] }}')"
+                            class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 font-bold">✕</button>
+                    </div>
+                </div>
+
+                <div id="busmap-area-{{ $transaction['id'] }}">
+                    <div
+                        style="font-family:'Cairo',sans-serif; border:2px solid #e2e8f0; border-radius:16px; padding:18px; background:#fff;">
+                        <div style="text-align:center; margin-bottom:12px;">
+                            <div style="font-weight:900; font-size:15px; color:#1e3a8a;">كروكي توزيع المقاعد</div>
                             <div style="font-size:10px; color:#64748b; font-weight:bold; margin-top:3px;">
                                 {{ $transaction['type'] }} — {{ $transaction['departure_at'] }}
+                                @if (!empty($trip->vehicle->plate_number))
+                                    — لوحة: {{ $trip->vehicle->plate_number }}
+                                @endif
                             </div>
                         </div>
-                        <div style="font-size:10px; color:#475569; font-weight:800;">
-                            {{ $agencyRep->name ?? '' }}
-                            @if (!empty($agencyRep->license_number))
-                                <div style="font-size:9px; color:#64748b;">ترخيص: {{ $agencyRep->license_number }}</div>
-                            @endif
-                        </div>
-                    </div>
 
-                    <table style="width:100%; border-collapse:collapse; font-size:10px; border:1.5px solid #e2e8f0;">
-                        <thead>
-                            <tr style="background:#1e3a8a; color:#fff; font-weight:900;">
-                                <th style="padding:8px; width:6%; text-align:center;">م</th>
-                                <th style="padding:8px; width:28%; text-align:right;">اسم العميل</th>
-                                <th style="padding:8px; width:18%; text-align:center;">رقم التواصل</th>
-                                <th style="padding:8px; text-align:right;">التابعون معه</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($customers as $i => $c)
-                                <tr style="background:{{ $i % 2 === 0 ? '#fff' : '#f8fafc' }}; border-bottom:1px solid #e2e8f0;">
-                                    <td style="padding:8px; text-align:center; font-weight:bold;">{{ $i + 1 }}</td>
-                                    <td style="padding:8px; font-weight:900; color:#1e293b;">{{ $c['name'] }}</td>
-                                    <td style="padding:8px; text-align:center; font-family:monospace; font-weight:bold;" dir="ltr">{{ $c['phone'] }}</td>
-                                    <td style="padding:8px; font-weight:bold; color:#334155;">
-                                        @if (count($c['companions']))
-                                            {{ implode('، ', $c['companions']) }}
-                                            <span style="color:#94a3b8;">({{ count($c['companions']) }})</span>
-                                        @else
-                                            <span style="color:#cbd5e1;">—</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="4" style="padding:18px; text-align:center; color:#64748b; font-weight:bold;">لا يوجد عملاء في هذه الرحلة</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-
-                    <div style="margin-top:12px; font-size:8px; color:#94a3b8; font-weight:bold; display:flex; justify-content:space-between;">
-                        <span>تاريخ الطباعة: {{ now()->format('Y-m-d H:i') }}</span>
-                        <span>إجمالي العملاء: {{ count($customers) }}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- ---------- كروكي الباص ---------- --}}
-    <div id="busmap-modal-{{ $transaction['id'] }}"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right">
-        <div class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl overflow-y-auto max-h-[90vh] animate-fade-in">
-            <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
-                <h3 class="font-black text-slate-900 text-lg">💺 كروكي الباص</h3>
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="printManifestSection('busmap-area-{{ $transaction['id'] }}')"
-                        class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-5 py-2.5 rounded-xl font-black">🖨️ طباعة</button>
-                    <button type="button" onclick="closeModal('busmap-modal-{{ $transaction['id'] }}')"
-                        class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 font-bold">✕</button>
-                </div>
-            </div>
-
-            <div id="busmap-area-{{ $transaction['id'] }}">
-                <div style="font-family:'Cairo',sans-serif; border:2px solid #e2e8f0; border-radius:16px; padding:18px; background:#fff;">
-                    <div style="text-align:center; margin-bottom:12px;">
-                        <div style="font-weight:900; font-size:15px; color:#1e3a8a;">كروكي توزيع المقاعد</div>
-                        <div style="font-size:10px; color:#64748b; font-weight:bold; margin-top:3px;">
-                            {{ $transaction['type'] }} — {{ $transaction['departure_at'] }}
-                            @if (!empty($trip->vehicle->plate_number)) — لوحة: {{ $trip->vehicle->plate_number }} @endif
-                        </div>
-                    </div>
-
-                    @if ($capacity > 0)
-                        <div dir="ltr" style="width:340px; max-width:100%; margin:0 auto; border:3px solid #1e293b; border-radius:28px 28px 12px 12px; padding:14px; background:#f8fafc;">
-                            {{-- مقدمة الباص --}}
-                            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px dashed #cbd5e1; padding-bottom:10px; margin-bottom:10px;">
-                                <div style="font-size:9px; font-weight:900; background:#1e293b; color:#fff; padding:4px 8px; border-radius:8px;">🚗 السائق</div>
-                                <div style="font-size:9px; font-weight:900; color:#64748b;">الباب 🚪</div>
-                            </div>
-
-                            @foreach ($seatRows as $row)
-                                <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-                                    <div style="display:flex; gap:4px;">
-                                        @foreach (array_slice($row, 0, 2) as $n)
-                                            @include('agency.trips.partials.bus-seat', ['n' => $n, 'seatMap' => $seatMap])
-                                        @endforeach
-                                    </div>
-                                    <div style="width:18px;"></div>
-                                    <div style="display:flex; gap:4px;">
-                                        @foreach (array_slice($row, 2, 2) as $n)
-                                            @include('agency.trips.partials.bus-seat', ['n' => $n, 'seatMap' => $seatMap])
-                                        @endforeach
-                                    </div>
+                        @if ($capacity > 0)
+                            <div dir="ltr"
+                                style="width:340px; max-width:100%; margin:0 auto; border:3px solid #1e293b; border-radius:28px 28px 12px 12px; padding:14px; background:#f8fafc;">
+                                {{-- مقدمة الباص --}}
+                                <div
+                                    style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px dashed #cbd5e1; padding-bottom:10px; margin-bottom:10px;">
+                                    <div
+                                        style="font-size:9px; font-weight:900; background:#1e293b; color:#fff; padding:4px 8px; border-radius:8px;">
+                                        🚗 السائق</div>
+                                    <div style="font-size:9px; font-weight:900; color:#64748b;">الباب 🚪</div>
                                 </div>
-                            @endforeach
-                        </div>
 
-                        <div style="display:flex; justify-content:center; gap:14px; margin-top:12px; font-size:9px; font-weight:800; color:#475569;">
-                            <span><span style="display:inline-block; width:10px; height:10px; background:#dbeafe; border:1px solid #2563eb; border-radius:3px;"></span> محجوز</span>
-                            <span><span style="display:inline-block; width:10px; height:10px; background:#fef3c7; border:1px solid #d97706; border-radius:3px;"></span> مقفل</span>
-                            <span><span style="display:inline-block; width:10px; height:10px; background:#fff; border:1px solid #cbd5e1; border-radius:3px;"></span> شاغر</span>
-                        </div>
-                    @else
-                        <p style="text-align:center; color:#64748b; font-weight:bold;">لا توجد بيانات سعة للمركبة</p>
-                    @endif
+                                @foreach ($seatRows as $row)
+                                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                                        <div style="display:flex; gap:4px;">
+                                            @foreach (array_slice($row, 0, 2) as $n)
+                                                @include('agency.partials.bus-seat', [
+                                                    'n' => $n,
+                                                    'seatMap' => $seatMap,
+                                                ])
+                                            @endforeach
+                                        </div>
+                                        <div style="width:18px;"></div>
+                                        <div style="display:flex; gap:4px;">
+                                            @foreach (array_slice($row, 2, 2) as $n)
+                                                @include('agency.trips.partials.bus-seat', [
+                                                    'n' => $n,
+                                                    'seatMap' => $seatMap,
+                                                ])
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
 
-                    <div style="margin-top:12px; font-size:8px; color:#94a3b8; font-weight:bold;">
-                        تاريخ الطباعة: {{ now()->format('Y-m-d H:i') }}
+                            <div
+                                style="display:flex; justify-content:center; gap:14px; margin-top:12px; font-size:9px; font-weight:800; color:#475569;">
+                                <span><span
+                                        style="display:inline-block; width:10px; height:10px; background:#dbeafe; border:1px solid #2563eb; border-radius:3px;"></span>
+                                    محجوز</span>
+                                <span><span
+                                        style="display:inline-block; width:10px; height:10px; background:#fef3c7; border:1px solid #d97706; border-radius:3px;"></span>
+                                    مقفل</span>
+                                <span><span
+                                        style="display:inline-block; width:10px; height:10px; background:#fff; border:1px solid #cbd5e1; border-radius:3px;"></span>
+                                    شاغر</span>
+                            </div>
+                        @else
+                            <p style="text-align:center; color:#64748b; font-weight:bold;">لا توجد بيانات سعة للمركبة</p>
+                        @endif
+
+                        <div style="margin-top:12px; font-size:8px; color:#94a3b8; font-weight:bold;">
+                            تاريخ الطباعة: {{ now()->format('Y-m-d H:i') }}
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-@endforeach
+    @endforeach
 
     {{-- ================= مودال موحد لتخصيص وتحديث وتعديل (سائق + مركبة + كادر) ================= --}}
     @foreach ($recent_transactions as $transaction)
