@@ -628,8 +628,34 @@ class AgencyController extends Controller
             $dataToUpdate['pending_cr_expiry_date'] = $validated['cr_expiry_date'];
             $dataToUpdate['cr_status']              = 'pending';
         }
+        // رصد الحقول الأساسية اللي تغيّرت (قبل التحديث)
+$fieldLabels = [
+    'name'            => 'الاسم',
+    'commercial_name' => 'الاسم التجاري',
+    'email'           => 'البريد الإلكتروني',
+    'phone'           => 'رقم الجوال',
+];
+$changedFields = [];
+foreach ($fieldLabels as $field => $label) {
+    if ((string) $agency->{$field} !== (string) ($validated[$field] ?? '')) {
+        $changedFields[] = $label;
+    }
+}
 
         $agency->update($dataToUpdate);
+        if (!empty($changedFields)) {
+    AuditLog::create([
+        'agency_id'      => $agencyId,
+        'trip_id'        => null,
+        'action_type'    => 'update',
+        'category'       => 'agency_profile',
+        'amount_changed' => 0,
+        'seats_changed'  => 0,
+        'description'    => "الوكالة ({$agency->name}) عدّلت بياناتها: " . implode('، ', $changedFields)
+            . ($hasCrChanges ? ' + طلب تحديث السجل التجاري' : '') . '.',
+        'operator_name'  => $this->getOperatorName(),
+    ]);
+}
 
         $message = $hasCrChanges
             ? 'تم حفظ البيانات الأساسية، وإرسال طلب تحديث السجل التجاري للإدارة للمراجعة والاعتماد.'

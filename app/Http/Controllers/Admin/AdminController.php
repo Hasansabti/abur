@@ -173,6 +173,26 @@ class AdminController extends Controller
             ]);
         }
 
+        // تعديلات الوكالات على بياناتها (آخر 7 أيام)
+        $agencyEdits = AuditLog::where('category', 'agency_profile')
+            ->where('created_at', '>=', now()->subDays(7))
+            ->latest()
+            ->take(5)
+            ->get();
+
+        foreach ($agencyEdits as $log) {
+            $items->push([
+                'key'     => 'agency-edit-' . $log->id,
+                'kind'    => null,
+                'ref'     => $log->agency_id,
+                'level'   => 'info',
+                'icon'    => '✏️',
+                'title'   => 'تعديل بيانات وكالة',
+                'message' => $log->description . ' (بواسطة: ' . $log->operator_name . ')',
+                'time'    => $log->created_at,
+            ]);
+        }
+
         // آخر عمليات إزاحة المقاعد
         foreach ($seatLogs->take(3) as $log) {
             $items->push([
