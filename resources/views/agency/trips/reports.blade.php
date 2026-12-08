@@ -2,9 +2,7 @@
 
 @section('content')
     @php
-        $maskId = fn($v) => filled($v)
-            ? \Illuminate\Support\Str::mask((string) $v, '*', 0, -4)
-            : '---';
+        $maskId = fn($v) => filled($v) ? \Illuminate\Support\Str::mask((string) $v, '*', 0, -4) : '---';
     @endphp
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -16,69 +14,72 @@
                 .replace(/\D/g, '')
                 .slice(0, max);
         }
+
         function limitNationalId(value) {
             return limitDigits(value, 10);
         }
     </script>
-    @if(session('success') || session('error') || $errors->any())
-<div x-data="{ open: true }" 
-     x-show="open" 
-     x-cloak
-     class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 transition-opacity">
-    
-    <!-- بطاقة التنبيه المنتصفية -->
-    <div @click.away="open = false" 
-         class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden transform transition-all text-center p-6 space-y-4 border border-gray-100">
-        
-        @if(session('success'))
-            <!-- أيقونة النجاح -->
-            <div class="mx-auto flex items-center justify-center h-14 w-14 rounded-full bg-emerald-100 text-emerald-600">
-                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                </svg>
-            </div>
-            <h3 class="text-lg font-bold text-gray-800">تمت العملية بنجاح</h3>
-            <p class="text-gray-600 text-sm leading-relaxed">{{ session('success') }}</p>
-        @endif
+    @if (session('success') || session('error') || $errors->any())
+        <div x-data="{ open: true }" x-show="open" x-cloak
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 transition-opacity">
 
-        @if(session('error'))
-            <!-- أيقونة الخطأ -->
-            <div class="mx-auto flex items-center justify-center h-14 w-14 rounded-full bg-rose-100 text-rose-600">
-                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </div>
-            <h3 class="text-lg font-bold text-gray-800">حدث خطأ</h3>
-            <p class="text-gray-600 text-sm leading-relaxed">{{ session('error') }}</p>
-        @endif
+            <!-- بطاقة التنبيه المنتصفية -->
+            <div @click.away="open = false"
+                class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden transform transition-all text-center p-6 space-y-4 border border-gray-100">
 
-        @if($errors->any())
-            <!-- أيقونة تنبيه التحقق -->
-            <div class="mx-auto flex items-center justify-center h-14 w-14 rounded-full bg-amber-100 text-amber-600">
-                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                </svg>
-            </div>
-            <h3 class="text-lg font-bold text-gray-800">يرجى مراجعة البيانات</h3>
-            <ul class="text-xs text-rose-600 text-right space-y-1 list-disc list-inside bg-rose-50 p-3 rounded-xl border border-rose-100">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        @endif
+                @if (session('success'))
+                    <!-- أيقونة النجاح -->
+                    <div
+                        class="mx-auto flex items-center justify-center h-14 w-14 rounded-full bg-emerald-100 text-emerald-600">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-800">تمت العملية بنجاح</h3>
+                    <p class="text-gray-600 text-sm leading-relaxed">{{ session('success') }}</p>
+                @endif
 
-        <!-- زر الإغلاق -->
-        <div class="pt-2">
-            <button @click="open = false" 
-                    type="button" 
-                    class="w-full py-2.5 px-4 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-xl transition duration-150 shadow-sm text-sm">
-                موافق
-            </button>
+                @if (session('error'))
+                    <!-- أيقونة الخطأ -->
+                    <div class="mx-auto flex items-center justify-center h-14 w-14 rounded-full bg-rose-100 text-rose-600">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-800">حدث خطأ</h3>
+                    <p class="text-gray-600 text-sm leading-relaxed">{{ session('error') }}</p>
+                @endif
+
+                @if ($errors->any())
+                    <!-- أيقونة تنبيه التحقق -->
+                    <div
+                        class="mx-auto flex items-center justify-center h-14 w-14 rounded-full bg-amber-100 text-amber-600">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-800">يرجى مراجعة البيانات</h3>
+                    <ul
+                        class="text-xs text-rose-600 text-right space-y-1 list-disc list-inside bg-rose-50 p-3 rounded-xl border border-rose-100">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                @endif
+
+                <!-- زر الإغلاق -->
+                <div class="pt-2">
+                    <button @click="open = false" type="button"
+                        class="w-full py-2.5 px-4 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-xl transition duration-150 shadow-sm text-sm">
+                        موافق
+                    </button>
+                </div>
+
+            </div>
         </div>
-
-    </div>
-</div>
-@endif
+    @endif
 
     <div class="container mx-auto px-4 py-8 animate-fade-in" x-data="{ showExport: false }">
 
@@ -232,10 +233,10 @@
         </div>
 
         {{-- ================= 4. السجل الموحد لامتثال وتدقيق الرحلات ================= --}}
-        {{-- ================= 4. السجل الموحد لامتثال وتدقيق الرحلات ================= --}}
         <div class="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden mb-12"
             x-data="{ recordSearch: '' }">
-            <div class="p-6 md:p-8 border-b border-slate-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-50/30">
+            <div
+                class="p-6 md:p-8 border-b border-slate-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-50/30">
                 <h3 class="font-black text-slate-800 flex items-center gap-2 text-base sm:text-lg">
                     📑 السجل الموحد لامتثال الرحلات والتحصيل والتقييمات
                     <span class="px-3 py-1 bg-indigo-50 text-indigo-600 text-[10px] rounded-lg font-bold">تحديث تشغيلي
@@ -244,8 +245,7 @@
 
                 {{-- حقل البحث عن رحلة --}}
                 <div class="relative w-full md:w-72">
-                    <input type="text" x-model="recordSearch"
-                        placeholder="ابحث برقم الرحلة أو العنوان أو الوجهة..."
+                    <input type="text" x-model="recordSearch" placeholder="ابحث برقم الرحلة أو العنوان أو الوجهة..."
                         class="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 pr-9 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all">
                     <span class="absolute right-3 top-2.5 text-slate-400 text-xs">🔍</span>
                 </div>
@@ -313,6 +313,15 @@
                                     <button type="button" onclick="openModal('manifest-modal-{{ $transaction['id'] }}')"
                                         class="bg-indigo-50 hover:bg-indigo-600 hover:text-white border border-indigo-100 text-indigo-700 px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1">
                                         👁️ البيان الأمني
+                                    </button>
+                                    <button type="button"
+                                        onclick="openModal('customers-modal-{{ $transaction['id'] }}')"
+                                        class="bg-sky-50 hover:bg-sky-600 hover:text-white border border-sky-200 text-sky-700 px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1">
+                                        👥 العملاء
+                                    </button>
+                                    <button type="button" onclick="openModal('busmap-modal-{{ $transaction['id'] }}')"
+                                        class="bg-slate-50 hover:bg-slate-800 hover:text-white border border-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1">
+                                        💺 كروكي الباص
                                     </button>
                                 </td>
                             </tr>
@@ -406,7 +415,8 @@
                                     <td class="p-4">
                                         <p class="font-mono text-slate-700 font-bold" dir="ltr">{{ $driver->phone }}
                                         </p>
-                                        <p class="font-mono text-[10px] text-slate-400" dir="ltr">{{ $maskId($driver->national_id) }}</p>
+                                        <p class="font-mono text-[10px] text-slate-400" dir="ltr">
+                                            {{ $maskId($driver->national_id) }}</p>
                                     </td>
                                     <td class="p-4">
                                         <span
@@ -459,7 +469,8 @@
                                     <td class="p-4">
                                         <p class="font-mono text-slate-700 font-bold" dir="ltr">{{ $staff->phone }}
                                         </p>
-                                        <p class="font-mono text-[10px] text-slate-400" dir="ltr">{{ $maskId($staff->national_id) }}</p>
+                                        <p class="font-mono text-[10px] text-slate-400" dir="ltr">
+                                            {{ $maskId($staff->national_id) }}</p>
                                     </td>
                                 </tr>
                             @empty
@@ -624,6 +635,9 @@
                                 <div style="font-size: 8px; color: #64748b; margin-top: 3px; font-weight: bold;">السجل
                                     التجاري: <span
                                         style="font-family: monospace;">{{ $agency->commercial_id ?? '---' }}</span></div>
+                                <div style="font-size: 8px; color: #64748b; font-weight: bold;">رقم الترخيص: <span
+                                        style="font-family: monospace;">{{ $agency->license_number ?? '---' }}</span>
+                                </div>
                                 <div style="font-size: 8px; color: #64748b; font-weight: bold;">الهاتف: <span
                                         dir="ltr"
                                         style="font-family: monospace;">{{ $agency->phone ?? '---' }}</span></div>
@@ -869,6 +883,26 @@
                                     <tr style="border-bottom: 1px solid #e2e8f0;">
                                         <td
                                             style="padding: 6px; font-weight: 800; background: #f8fafc; border-left: 1.5px solid #e2e8f0; text-align: center;">
+                                            رقم الترخيص
+                                        </td>
+                                        <td
+                                            style="padding: 6px; font-family: monospace; font-weight: bold; text-align: right; padding-right: 8px;">
+                                            {{ $agency->license_number ?? '---' }}
+                                        </td>
+                                    </tr>
+                                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                                        <td
+                                            style="padding: 6px; font-weight: 800; background: #f8fafc; border-left: 1.5px solid #e2e8f0; text-align: center;">
+                                            انتهاء الترخيص
+                                        </td>
+                                        <td
+                                            style="padding: 6px; font-family: monospace; font-weight: bold; text-align: right; padding-right: 8px;">
+                                            {{ $agency->license_expiry_date ? \Carbon\Carbon::parse($agency->license_expiry_date)->format('Y-m-d') : '---' }}
+                                        </td>
+                                    </tr>
+                                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                                        <td
+                                            style="padding: 6px; font-weight: 800; background: #f8fafc; border-left: 1.5px solid #e2e8f0; text-align: center;">
                                             هاتف التواصل
                                         </td>
                                         <td style="padding: 6px; font-family: monospace; font-weight: bold; text-align: right; padding-right: 8px;"
@@ -929,7 +963,8 @@
                                                 {{ $p['name'] }}</td>
                                             <td
                                                 style="padding: 8px; border-left: 1px solid #e2e8f0; text-align: center; font-family: monospace; font-weight: bold; color: #334155;">
-                                                <span dir="ltr">{{ $maskId($p['identity']) }}</span></td>
+                                                <span dir="ltr">{{ $maskId($p['identity']) }}</span>
+                                            </td>
                                             <td style="padding: 8px; text-align: center; font-weight: bold;">
                                                 {{ in_array($p['gender'], ['female', 'أنثى', 'F']) ? 'أنثى 👩' : 'ذكر 👨' }}
                                             </td>
@@ -1007,348 +1042,472 @@
         </div>
     @endforeach
 
-    {{-- ================= مودال موحد لتخصيص وتحديث وتعديل (سائق + مركبة + كادر) ================= --}}
+
+    {{-- ============ تقرير العملاء + كروكي الباص ============ --}}
 @foreach ($recent_transactions as $transaction)
     @php
-        $trip = $transaction['raw_trip'] ?? null;
-        $driver1 = $trip?->driver;
-        $driver2 = $trip?->secondDriver ?? ($trip?->driver2 ?? null);
-        $vehicle = $trip?->vehicle;
-        $assignedStaff = $trip?->staff ?? collect();
-        // جلب قائمة الكوادر المسجلة من أي متغير ممرر للملف
-        $availableStaffList = $all_staff ?? $staff_members ?? $staff_list ?? [];
+        $trip      = $transaction['raw_trip'] ?? null;
+        $customers = $transaction['customers'] ?? collect();
+        $seatMap   = $transaction['seat_map'] ?? [];
+
+        $capacity = (int) ($trip->vehicle->total_seats ?? ($trip->total_seats ?? 0));
+        $capacity = max($capacity, count($seatMap));
+        $seatRows = $capacity > 0 ? array_chunk(range(1, $capacity), 4) : [];
+        $agencyRep = auth('agency')->user() ?? (auth()->user()->agency ?? auth()->user());
     @endphp
 
-    <div id="assign-modal-{{ $transaction['id'] }}"
-        class="hidden fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right overflow-y-auto"
-        x-data="{ newStaff: [] }">
-        <div
-            class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl animate-fade-in my-8 max-h-[90vh] overflow-y-auto scrollbar-thin">
-
-            <!-- Header -->
-            <div
-                class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6 sticky top-0 bg-white z-10">
-                <div>
-                    <h3 class="font-black text-slate-900 text-lg flex items-center gap-2">
-                        <span>🚌</span> تخصيص وتعديل موارد الرحلة
-                    </h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">
-                        رحلة: {{ $transaction['type'] }} (#TRP-{{ $transaction['id'] }})
-                    </p>
+    {{-- ---------- تقرير العملاء ---------- --}}
+    <div id="customers-modal-{{ $transaction['id'] }}"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right">
+        <div class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl overflow-y-auto max-h-[90vh] animate-fade-in">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
+                <h3 class="font-black text-slate-900 text-lg">👥 تقرير عملاء الرحلة</h3>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="printManifestSection('customers-area-{{ $transaction['id'] }}')"
+                        class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-5 py-2.5 rounded-xl font-black">🖨️ طباعة</button>
+                    <button type="button" onclick="closeModal('customers-modal-{{ $transaction['id'] }}')"
+                        class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 font-bold">✕</button>
                 </div>
-                <button type="button" onclick="closeModal('assign-modal-{{ $transaction['id'] }}')"
-                    class="w-8 h-8 flex items-center justify-center bg-slate-100 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 transition-all font-bold text-base">✕</button>
             </div>
 
-            @if ($trip)
-                <form action="{{ route('agency.trips.assign-resources', $trip->id) }}" method="POST"
-                    class="space-y-6">
-                    @csrf
-
-                    <!-- أخطاء التحقق -->
-                    @if ($errors->any())
-                        <div
-                            class="bg-red-50 border border-red-200 text-red-700 p-3 rounded-xl text-xs font-bold space-y-1">
-                            <p>⚠️ تعذر الحفظ بسبب الأخطاء التالية:</p>
-                            <ul class="list-disc list-inside">
-                                @foreach ($errors->all() as $error)
-                                    <li>{{ $error }}</li>
-                                @endforeach
-                            </ul>
+            <div id="customers-area-{{ $transaction['id'] }}">
+                <div style="font-family:'Cairo',sans-serif; border:2px solid #e2e8f0; border-radius:16px; padding:18px; background:#fff;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #eff6ff; padding-bottom:10px; margin-bottom:14px;">
+                        <div>
+                            <div style="font-weight:900; font-size:15px; color:#1e3a8a;">تقرير عملاء الرحلة</div>
+                            <div style="font-size:10px; color:#64748b; font-weight:bold; margin-top:3px;">
+                                {{ $transaction['type'] }} — {{ $transaction['departure_at'] }}
+                            </div>
                         </div>
+                        <div style="font-size:10px; color:#475569; font-weight:800;">
+                            {{ $agencyRep->name ?? '' }}
+                            @if (!empty($agencyRep->license_number))
+                                <div style="font-size:9px; color:#64748b;">ترخيص: {{ $agencyRep->license_number }}</div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <table style="width:100%; border-collapse:collapse; font-size:10px; border:1.5px solid #e2e8f0;">
+                        <thead>
+                            <tr style="background:#1e3a8a; color:#fff; font-weight:900;">
+                                <th style="padding:8px; width:6%; text-align:center;">م</th>
+                                <th style="padding:8px; width:28%; text-align:right;">اسم العميل</th>
+                                <th style="padding:8px; width:18%; text-align:center;">رقم التواصل</th>
+                                <th style="padding:8px; text-align:right;">التابعون معه</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($customers as $i => $c)
+                                <tr style="background:{{ $i % 2 === 0 ? '#fff' : '#f8fafc' }}; border-bottom:1px solid #e2e8f0;">
+                                    <td style="padding:8px; text-align:center; font-weight:bold;">{{ $i + 1 }}</td>
+                                    <td style="padding:8px; font-weight:900; color:#1e293b;">{{ $c['name'] }}</td>
+                                    <td style="padding:8px; text-align:center; font-family:monospace; font-weight:bold;" dir="ltr">{{ $c['phone'] }}</td>
+                                    <td style="padding:8px; font-weight:bold; color:#334155;">
+                                        @if (count($c['companions']))
+                                            {{ implode('، ', $c['companions']) }}
+                                            <span style="color:#94a3b8;">({{ count($c['companions']) }})</span>
+                                        @else
+                                            <span style="color:#cbd5e1;">—</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4" style="padding:18px; text-align:center; color:#64748b; font-weight:bold;">لا يوجد عملاء في هذه الرحلة</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+
+                    <div style="margin-top:12px; font-size:8px; color:#94a3b8; font-weight:bold; display:flex; justify-content:space-between;">
+                        <span>تاريخ الطباعة: {{ now()->format('Y-m-d H:i') }}</span>
+                        <span>إجمالي العملاء: {{ count($customers) }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ---------- كروكي الباص ---------- --}}
+    <div id="busmap-modal-{{ $transaction['id'] }}"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right">
+        <div class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl overflow-y-auto max-h-[90vh] animate-fade-in">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
+                <h3 class="font-black text-slate-900 text-lg">💺 كروكي الباص</h3>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="printManifestSection('busmap-area-{{ $transaction['id'] }}')"
+                        class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-5 py-2.5 rounded-xl font-black">🖨️ طباعة</button>
+                    <button type="button" onclick="closeModal('busmap-modal-{{ $transaction['id'] }}')"
+                        class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 font-bold">✕</button>
+                </div>
+            </div>
+
+            <div id="busmap-area-{{ $transaction['id'] }}">
+                <div style="font-family:'Cairo',sans-serif; border:2px solid #e2e8f0; border-radius:16px; padding:18px; background:#fff;">
+                    <div style="text-align:center; margin-bottom:12px;">
+                        <div style="font-weight:900; font-size:15px; color:#1e3a8a;">كروكي توزيع المقاعد</div>
+                        <div style="font-size:10px; color:#64748b; font-weight:bold; margin-top:3px;">
+                            {{ $transaction['type'] }} — {{ $transaction['departure_at'] }}
+                            @if (!empty($trip->vehicle->plate_number)) — لوحة: {{ $trip->vehicle->plate_number }} @endif
+                        </div>
+                    </div>
+
+                    @if ($capacity > 0)
+                        <div dir="ltr" style="width:340px; max-width:100%; margin:0 auto; border:3px solid #1e293b; border-radius:28px 28px 12px 12px; padding:14px; background:#f8fafc;">
+                            {{-- مقدمة الباص --}}
+                            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px dashed #cbd5e1; padding-bottom:10px; margin-bottom:10px;">
+                                <div style="font-size:9px; font-weight:900; background:#1e293b; color:#fff; padding:4px 8px; border-radius:8px;">🚗 السائق</div>
+                                <div style="font-size:9px; font-weight:900; color:#64748b;">الباب 🚪</div>
+                            </div>
+
+                            @foreach ($seatRows as $row)
+                                <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                                    <div style="display:flex; gap:4px;">
+                                        @foreach (array_slice($row, 0, 2) as $n)
+                                            @include('agency.trips.partials.bus-seat', ['n' => $n, 'seatMap' => $seatMap])
+                                        @endforeach
+                                    </div>
+                                    <div style="width:18px;"></div>
+                                    <div style="display:flex; gap:4px;">
+                                        @foreach (array_slice($row, 2, 2) as $n)
+                                            @include('agency.trips.partials.bus-seat', ['n' => $n, 'seatMap' => $seatMap])
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <div style="display:flex; justify-content:center; gap:14px; margin-top:12px; font-size:9px; font-weight:800; color:#475569;">
+                            <span><span style="display:inline-block; width:10px; height:10px; background:#dbeafe; border:1px solid #2563eb; border-radius:3px;"></span> محجوز</span>
+                            <span><span style="display:inline-block; width:10px; height:10px; background:#fef3c7; border:1px solid #d97706; border-radius:3px;"></span> مقفل</span>
+                            <span><span style="display:inline-block; width:10px; height:10px; background:#fff; border:1px solid #cbd5e1; border-radius:3px;"></span> شاغر</span>
+                        </div>
+                    @else
+                        <p style="text-align:center; color:#64748b; font-weight:bold;">لا توجد بيانات سعة للمركبة</p>
                     @endif
 
-                    <!-- ================= 1. قسم السائق الأول ================= -->
-                    <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
-                        <div class="flex justify-between items-center">
-                            <h4 class="font-black text-slate-800 text-xs flex items-center gap-1.5">
-                                👨‍✈️ بيانات السائق الأول (الرئيسي)
-                            </h4>
-                            @if ($driver1)
-                                <span
-                                    class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-bold">
-                                    معيّن حالياً: {{ $driver1->name }}
-                                </span>
-                            @else
-                                <span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md font-bold">
-                                    لم يتم تعيين سائق
-                                </span>
-                            @endif
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">اختر سائق أو إلغاء التعيين:</label>
-                            <select name="driver_id"
-                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <option value="">-- بدون سائق أول (إلغاء التعيين) --</option>
-                                @foreach ($drivers as $driver)
-                                    <option value="{{ $driver->id }}"
-                                        {{ $trip->driver_id == $driver->id ? 'selected' : '' }}>
-                                        {{ $driver->name }} ({{ $driver->phone }})
-                                        {{ $driver->national_id ? '- ' . $maskId($driver->national_id) : '' }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="border-t border-slate-200/80 pt-3">
-                            <p class="text-[10px] font-bold text-teal-600 mb-2">
-                                📝 تعديل بيانات السائق المحدد أو إضافة سائق جديد:
-                            </p>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-                                <input type="text" name="driver_name"
-                                    value="{{ old('driver_name', $driver1?->name) }}" placeholder="اسم السائق"
-                                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <input type="text" name="driver_phone" inputmode="numeric" maxlength="10"
-                                    pattern="[0-9]{10}" title="رقم الجوال 10 أرقام"
-                                    value="{{ old('driver_phone', $driver1?->phone) }}" placeholder="الجوال — 10 خانات"
-                                    dir="ltr" oninput="this.value = limitDigits(this.value)"
-                                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <input type="text" name="driver_national_id" inputmode="numeric" maxlength="10"
-                                    pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
-                                    value="{{ old('driver_national_id', $driver1?->national_id) }}"
-                                    placeholder="الهوية — 10 خانات" dir="ltr"
-                                    oninput="this.value = limitNationalId(this.value)"
-                                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                            </div>
-                        </div>
+                    <div style="margin-top:12px; font-size:8px; color:#94a3b8; font-weight:bold;">
+                        تاريخ الطباعة: {{ now()->format('Y-m-d H:i') }}
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endforeach
 
-                    <!-- ================= 2. قسم السائق الثاني ================= -->
-                    <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
-                        <div class="flex justify-between items-center">
-                            <h4 class="font-black text-slate-800 text-xs flex items-center gap-1.5">
-                                👨‍✈️ بيانات السائق الثاني / المساعد
-                            </h4>
-                            @if ($driver2)
-                                <span
-                                    class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-bold">
-                                    معيّن حالياً: {{ $driver2->name }}
-                                </span>
-                            @else
-                                <span class="text-[10px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-md font-bold">
-                                    غير محدد
-                                </span>
-                            @endif
-                        </div>
+    {{-- ================= مودال موحد لتخصيص وتحديث وتعديل (سائق + مركبة + كادر) ================= --}}
+    @foreach ($recent_transactions as $transaction)
+        @php
+            $trip = $transaction['raw_trip'] ?? null;
+            $driver1 = $trip?->driver;
+            $driver2 = $trip?->secondDriver ?? ($trip?->driver2 ?? null);
+            $vehicle = $trip?->vehicle;
+            $assignedStaff = $trip?->staff ?? collect();
+            // جلب قائمة الكوادر المسجلة من أي متغير ممرر للملف
+            $availableStaffList = $all_staff ?? ($staff_members ?? ($staff_list ?? []));
+        @endphp
 
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">اختر السائق الثاني أو إلغاء التعيين:</label>
-                            <select name="driver2_id"
-                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <option value="">-- بدون سائق ثاني (إلغاء التعيين) --</option>
-                                @foreach ($drivers as $driver)
-                                    <option value="{{ $driver->id }}"
-                                        {{ ($trip->driver2_id ?? $trip->driver_2_id) == $driver->id ? 'selected' : '' }}>
-                                        {{ $driver->name }} ({{ $driver->phone }})
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
+        <div id="assign-modal-{{ $transaction['id'] }}"
+            class="hidden fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right overflow-y-auto"
+            x-data="{ newStaff: [] }">
+            <div
+                class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl animate-fade-in my-8 max-h-[90vh] overflow-y-auto scrollbar-thin">
 
-                        <div class="border-t border-slate-200/80 pt-3">
-                            <p class="text-[10px] font-bold text-teal-600 mb-2">
-                                📝 تعديل بيانات السائق الثاني الحالي أو إضافة جديد:
-                            </p>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-                                <input type="text" name="driver2_name"
-                                    value="{{ old('driver2_name', $driver2?->name) }}"
-                                    placeholder="اسم السائق الثاني"
-                                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <input type="text" name="driver2_phone" inputmode="numeric" maxlength="10"
-                                    pattern="[0-9]{10}" title="رقم الجوال 10 أرقام"
-                                    value="{{ old('driver2_phone', $driver2?->phone) }}" placeholder="الجوال — 10 خانات"
-                                    dir="ltr" oninput="this.value = limitDigits(this.value)"
-                                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <input type="text" name="driver2_national_id" inputmode="numeric" maxlength="10"
-                                    pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
-                                    value="{{ old('driver2_national_id', $driver2?->national_id) }}"
-                                    placeholder="الهوية — 10 خانات" dir="ltr"
-                                    oninput="this.value = limitNationalId(this.value)"
-                                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                            </div>
-                        </div>
+                <!-- Header -->
+                <div
+                    class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6 sticky top-0 bg-white z-10">
+                    <div>
+                        <h3 class="font-black text-slate-900 text-lg flex items-center gap-2">
+                            <span>🚌</span> تخصيص وتعديل موارد الرحلة
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">
+                            رحلة: {{ $transaction['type'] }} (#TRP-{{ $transaction['id'] }})
+                        </p>
                     </div>
+                    <button type="button" onclick="closeModal('assign-modal-{{ $transaction['id'] }}')"
+                        class="w-8 h-8 flex items-center justify-center bg-slate-100 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 transition-all font-bold text-base">✕</button>
+                </div>
 
-                    <!-- ================= 3. قسم المركبة ================= -->
-                    <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
-                        <div class="flex justify-between items-center">
-                            <h4 class="font-black text-slate-800 text-xs flex items-center gap-1.5">
-                                🚌 بيانات المركبة / الحافلة
-                            </h4>
-                            @if ($vehicle)
-                                <span
-                                    class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-bold">
-                                    الحافلة الحالية: {{ $vehicle->plate_number }} ({{ $vehicle->model }})
-                                </span>
-                            @else
-                                <span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md font-bold">
-                                    لم تحدد حافلة
-                                </span>
-                            @endif
-                        </div>
+                @if ($trip)
+                    <form action="{{ route('agency.trips.assign-resources', $trip->id) }}" method="POST"
+                        class="space-y-6">
+                        @csrf
 
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">اختر الحافلة أو إزالة المركبة:</label>
-                            <select name="vehicle_id"
-                                class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <option value="">-- بدون مركبة (إلغاء التعيين) --</option>
-                                @foreach ($vehicles as $v)
-                                    <option value="{{ $v->id }}"
-                                        {{ $trip->vehicle_id == $v->id ? 'selected' : '' }}>
-                                        {{ $v->plate_number }} - {{ $v->model }} ({{ $v->total_seats }} مقعد)
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="border-t border-slate-200/80 pt-3">
-                            <p class="text-[10px] font-bold text-teal-600 mb-2">
-                                📝 تعديل بيانات المركبة الحالية أو إضافة مركبة جديدة:
-                            </p>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-                                <input type="text" name="plate_number"
-                                    value="{{ old('plate_number', $vehicle?->plate_number) }}"
-                                    placeholder="رقم اللوحة (مثال: أ ب ج 1234)"
-                                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <input type="text" name="vehicle_model"
-                                    value="{{ old('vehicle_model', $vehicle?->vehicle_model) }}"
-                                    placeholder="موديل المركبة"
-                                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <input type="number" name="total_seats"
-                                    value="{{ old('total_seats', $vehicle?->total_seats) }}"
-                                    placeholder="عدد المقاعد"
-                                    class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- ================= 4. قسم الكادر والمساعدين ================= -->
-                    <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-4">
-                        <div class="flex justify-between items-center">
-                            <h4 class="font-black text-slate-800 text-xs flex items-center gap-1.5">
-                                👔 الكادر المرافق (مشرفين / مرشدين / ضيافة)
-                            </h4>
-                            <span class="text-[10px] bg-teal-100 text-teal-800 px-2.5 py-1 rounded-md font-bold">
-                                العدد المعيّن: {{ $assignedStaff->count() }}
-                            </span>
-                        </div>
-
-                        <!-- الكادر المعيّن حالياً مع خيار الإزالة -->
-                        @if ($assignedStaff->count() > 0)
-                            <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
-                                <p class="text-[10px] font-bold text-slate-500">الكادر المعيّن حالياً (ألغِ التحديد لإزالة الفرد من الرحلة):</p>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                    @foreach ($assignedStaff as $st)
-                                        <label
-                                            class="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-red-50/50 hover:border-red-200 transition-all cursor-pointer group">
-                                            <div class="flex items-center gap-2">
-                                                <input type="checkbox" name="staff_ids[]"
-                                                    value="{{ $st->id }}" checked
-                                                    class="rounded text-teal-600 focus:ring-teal-500 h-4 w-4">
-                                                <div>
-                                                    <p class="text-xs font-black text-slate-800">{{ $st->name }}</p>
-                                                    <p class="text-[10px] text-slate-400">
-                                                        {{ $st->role ?? 'كادر' }} - {{ $st->phone }}
-                                                        {{ $st->national_id ? ' | هوية: ' . $maskId($st->national_id) : '' }}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <span
-                                                class="text-[10px] font-bold text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">إزالة ✕</span>
-                                        </label>
+                        <!-- أخطاء التحقق -->
+                        @if ($errors->any())
+                            <div
+                                class="bg-red-50 border border-red-200 text-red-700 p-3 rounded-xl text-xs font-bold space-y-1">
+                                <p>⚠️ تعذر الحفظ بسبب الأخطاء التالية:</p>
+                                <ul class="list-disc list-inside">
+                                    @foreach ($errors->all() as $error)
+                                        <li>{{ $error }}</li>
                                     @endforeach
-                                </div>
+                                </ul>
                             </div>
                         @endif
 
-                        <!-- اختيار من الكوادر المسجلة مسبقاً في النظام -->
-                        @if (count($availableStaffList) > 0)
-                            <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
-                                <label class="block text-[11px] font-bold text-slate-700">📋 اختر من الكادر المسجّل مسبقاً:</label>
-                                <select name="select_staff_ids[]" multiple
-                                    class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500 min-h-[90px]">
-                                    @foreach ($availableStaffList as $st)
-                                        @if (!$assignedStaff->contains('id', $st->id))
-                                            <option value="{{ $st->id }}">
-                                                {{ $st->name }} ({{ $st->role ?? 'كادر' }}) - {{ $st->phone }} {{ $st->national_id ? '- هوية: ' . $maskId($st->national_id) : '' }}
-                                            </option>
-                                        @endif
+                        <!-- ================= 1. قسم السائق الأول ================= -->
+                        <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+                            <div class="flex justify-between items-center">
+                                <h4 class="font-black text-slate-800 text-xs flex items-center gap-1.5">
+                                    👨‍✈️ بيانات السائق الأول (الرئيسي)
+                                </h4>
+                                @if ($driver1)
+                                    <span
+                                        class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-bold">
+                                        معيّن حالياً: {{ $driver1->name }}
+                                    </span>
+                                @else
+                                    <span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md font-bold">
+                                        لم يتم تعيين سائق
+                                    </span>
+                                @endif
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">اختر سائق أو إلغاء
+                                    التعيين:</label>
+                                <select name="driver_id"
+                                    class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                    <option value="">-- بدون سائق أول (إلغاء التعيين) --</option>
+                                    @foreach ($drivers as $driver)
+                                        <option value="{{ $driver->id }}"
+                                            {{ $trip->driver_id == $driver->id ? 'selected' : '' }}>
+                                            {{ $driver->name }} ({{ $driver->phone }})
+                                            {{ $driver->national_id ? '- ' . $maskId($driver->national_id) : '' }}
+                                        </option>
                                     @endforeach
                                 </select>
-                                <p class="text-[10px] text-slate-400">💡 يمكنك اختيار أكثر من كادر عبر الضغط المستمر على زر Ctrl أو Cmd أثناء النقر.</p>
                             </div>
-                        @endif
 
-                        <!-- إضافة أفراد كادر جُدد بشكل ديناميكي (Alpine.js) -->
-                        <div class="border-t border-slate-200/80 pt-3 space-y-3">
-                            <div class="flex justify-between items-center">
-                                <p class="text-[11px] font-black text-teal-700 flex items-center gap-1">
-                                    <span>➕</span> إضافة أو تسجيل كادر جديد للرحلة
+                            <div class="border-t border-slate-200/80 pt-3">
+                                <p class="text-[10px] font-bold text-teal-600 mb-2">
+                                    📝 تعديل بيانات السائق المحدد أو إضافة سائق جديد:
                                 </p>
-                                <button type="button" @click="newStaff.push({ name: '', phone: '', national_id: '', role: '' })"
-                                    class="bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-[11px] font-bold px-3 py-1 rounded-lg transition-all flex items-center gap-1 shadow-sm">
-                                    <span>+</span> إضافة كادر آخر
-                                </button>
-                            </div>
-
-                            <!-- نموذج إضافة كادر جديد مباشر -->
-                            <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
-                                <p class="text-[10px] font-bold text-slate-400">إضافة فرد كادر جديد (مباشر):</p>
-                                <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
-                                    <input type="text" name="staff_name" placeholder="الاسم الرباعي"
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                                    <input type="text" name="driver_name"
+                                        value="{{ old('driver_name', $driver1?->name) }}" placeholder="اسم السائق"
                                         class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                    <input type="text" name="staff_phone" inputmode="numeric" maxlength="10"
+                                    <input type="text" name="driver_phone" inputmode="numeric" maxlength="10"
                                         pattern="[0-9]{10}" title="رقم الجوال 10 أرقام"
+                                        value="{{ old('driver_phone', $driver1?->phone) }}"
                                         placeholder="الجوال — 10 خانات" dir="ltr"
                                         oninput="this.value = limitDigits(this.value)"
                                         class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                    <input type="text" name="staff_national_id" inputmode="numeric" maxlength="10"
+                                    <input type="text" name="driver_national_id" inputmode="numeric" maxlength="10"
                                         pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
+                                        value="{{ old('driver_national_id', $driver1?->national_id) }}"
                                         placeholder="الهوية — 10 خانات" dir="ltr"
                                         oninput="this.value = limitNationalId(this.value)"
                                         class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                    <select name="staff_role"
-                                        class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                        <option value="">المسمى الوظيفي</option>
-                                        <option value="مشرف رحلة">مشرف رحلة</option>
-                                        <option value="مرشد سياحي">مرشد سياحي</option>
-                                        <option value="طاقم ضيافة">طاقم ضيافة</option>
-                                        <option value="مساعد">مساعد</option>
-                                    </select>
                                 </div>
                             </div>
+                        </div>
 
-                            <!-- قائمة الكوادر الجديدة الإضافية الديناميكية -->
-                            <template x-for="(staffItem, index) in newStaff" :key="index">
-                                <div
-                                    class="bg-teal-50/40 p-3 rounded-xl border border-teal-200/80 space-y-2 transition-all">
-                                    <div class="flex justify-between items-center">
-                                        <span class="text-[10px] font-bold text-teal-800"
-                                            x-text="`فرد كادر إضافي #${index + 1}`"></span>
-                                        <button type="button" @click="newStaff.splice(index, 1)"
-                                            class="text-red-500 hover:text-red-700 text-xs font-bold px-2 py-0.5 rounded bg-red-50 hover:bg-red-100 transition-all">
-                                            حذف ✕
-                                        </button>
+                        <!-- ================= 2. قسم السائق الثاني ================= -->
+                        <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+                            <div class="flex justify-between items-center">
+                                <h4 class="font-black text-slate-800 text-xs flex items-center gap-1.5">
+                                    👨‍✈️ بيانات السائق الثاني / المساعد
+                                </h4>
+                                @if ($driver2)
+                                    <span
+                                        class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-bold">
+                                        معيّن حالياً: {{ $driver2->name }}
+                                    </span>
+                                @else
+                                    <span class="text-[10px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-md font-bold">
+                                        غير محدد
+                                    </span>
+                                @endif
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">اختر السائق الثاني أو إلغاء
+                                    التعيين:</label>
+                                <select name="driver2_id"
+                                    class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                    <option value="">-- بدون سائق ثاني (إلغاء التعيين) --</option>
+                                    @foreach ($drivers as $driver)
+                                        <option value="{{ $driver->id }}"
+                                            {{ ($trip->driver2_id ?? $trip->driver_2_id) == $driver->id ? 'selected' : '' }}>
+                                            {{ $driver->name }} ({{ $driver->phone }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="border-t border-slate-200/80 pt-3">
+                                <p class="text-[10px] font-bold text-teal-600 mb-2">
+                                    📝 تعديل بيانات السائق الثاني الحالي أو إضافة جديد:
+                                </p>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                                    <input type="text" name="driver2_name"
+                                        value="{{ old('driver2_name', $driver2?->name) }}"
+                                        placeholder="اسم السائق الثاني"
+                                        class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                    <input type="text" name="driver2_phone" inputmode="numeric" maxlength="10"
+                                        pattern="[0-9]{10}" title="رقم الجوال 10 أرقام"
+                                        value="{{ old('driver2_phone', $driver2?->phone) }}"
+                                        placeholder="الجوال — 10 خانات" dir="ltr"
+                                        oninput="this.value = limitDigits(this.value)"
+                                        class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                    <input type="text" name="driver2_national_id" inputmode="numeric" maxlength="10"
+                                        pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
+                                        value="{{ old('driver2_national_id', $driver2?->national_id) }}"
+                                        placeholder="الهوية — 10 خانات" dir="ltr"
+                                        oninput="this.value = limitNationalId(this.value)"
+                                        class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ================= 3. قسم المركبة ================= -->
+                        <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+                            <div class="flex justify-between items-center">
+                                <h4 class="font-black text-slate-800 text-xs flex items-center gap-1.5">
+                                    🚌 بيانات المركبة / الحافلة
+                                </h4>
+                                @if ($vehicle)
+                                    <span
+                                        class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-bold">
+                                        الحافلة الحالية: {{ $vehicle->plate_number }} ({{ $vehicle->model }})
+                                    </span>
+                                @else
+                                    <span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md font-bold">
+                                        لم تحدد حافلة
+                                    </span>
+                                @endif
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">اختر الحافلة أو إزالة
+                                    المركبة:</label>
+                                <select name="vehicle_id"
+                                    class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                    <option value="">-- بدون مركبة (إلغاء التعيين) --</option>
+                                    @foreach ($vehicles as $v)
+                                        <option value="{{ $v->id }}"
+                                            {{ $trip->vehicle_id == $v->id ? 'selected' : '' }}>
+                                            {{ $v->plate_number }} - {{ $v->model }} ({{ $v->total_seats }} مقعد)
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="border-t border-slate-200/80 pt-3">
+                                <p class="text-[10px] font-bold text-teal-600 mb-2">
+                                    📝 تعديل بيانات المركبة الحالية أو إضافة مركبة جديدة:
+                                </p>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                                    <input type="text" name="plate_number"
+                                        value="{{ old('plate_number', $vehicle?->plate_number) }}"
+                                        placeholder="رقم اللوحة (مثال: أ ب ج 1234)"
+                                        class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                    <input type="text" name="vehicle_model"
+                                        value="{{ old('vehicle_model', $vehicle?->vehicle_model) }}"
+                                        placeholder="موديل المركبة"
+                                        class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                    <input type="number" name="total_seats"
+                                        value="{{ old('total_seats', $vehicle?->total_seats) }}"
+                                        placeholder="عدد المقاعد"
+                                        class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ================= 4. قسم الكادر والمساعدين ================= -->
+                        <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-4">
+                            <div class="flex justify-between items-center">
+                                <h4 class="font-black text-slate-800 text-xs flex items-center gap-1.5">
+                                    👔 الكادر المرافق (مشرفين / مرشدين / ضيافة)
+                                </h4>
+                                <span class="text-[10px] bg-teal-100 text-teal-800 px-2.5 py-1 rounded-md font-bold">
+                                    العدد المعيّن: {{ $assignedStaff->count() }}
+                                </span>
+                            </div>
+
+                            <!-- الكادر المعيّن حالياً مع خيار الإزالة -->
+                            @if ($assignedStaff->count() > 0)
+                                <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                                    <p class="text-[10px] font-bold text-slate-500">الكادر المعيّن حالياً (ألغِ التحديد
+                                        لإزالة الفرد من الرحلة):</p>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                        @foreach ($assignedStaff as $st)
+                                            <label
+                                                class="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-red-50/50 hover:border-red-200 transition-all cursor-pointer group">
+                                                <div class="flex items-center gap-2">
+                                                    <input type="checkbox" name="staff_ids[]"
+                                                        value="{{ $st->id }}" checked
+                                                        class="rounded text-teal-600 focus:ring-teal-500 h-4 w-4">
+                                                    <div>
+                                                        <p class="text-xs font-black text-slate-800">{{ $st->name }}
+                                                        </p>
+                                                        <p class="text-[10px] text-slate-400">
+                                                            {{ $st->role ?? 'كادر' }} - {{ $st->phone }}
+                                                            {{ $st->national_id ? ' | هوية: ' . $maskId($st->national_id) : '' }}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <span
+                                                    class="text-[10px] font-bold text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">إزالة
+                                                    ✕</span>
+                                            </label>
+                                        @endforeach
                                     </div>
+                                </div>
+                            @endif
+
+                            <!-- اختيار من الكوادر المسجلة مسبقاً في النظام -->
+                            @if (count($availableStaffList) > 0)
+                                <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                                    <label class="block text-[11px] font-bold text-slate-700">📋 اختر من الكادر المسجّل
+                                        مسبقاً:</label>
+                                    <select name="select_staff_ids[]" multiple
+                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500 min-h-[90px]">
+                                        @foreach ($availableStaffList as $st)
+                                            @if (!$assignedStaff->contains('id', $st->id))
+                                                <option value="{{ $st->id }}">
+                                                    {{ $st->name }} ({{ $st->role ?? 'كادر' }}) -
+                                                    {{ $st->phone }}
+                                                    {{ $st->national_id ? '- هوية: ' . $maskId($st->national_id) : '' }}
+                                                </option>
+                                            @endif
+                                        @endforeach
+                                    </select>
+                                    <p class="text-[10px] text-slate-400">💡 يمكنك اختيار أكثر من كادر عبر الضغط المستمر
+                                        على زر Ctrl أو Cmd أثناء النقر.</p>
+                                </div>
+                            @endif
+
+                            <!-- إضافة أفراد كادر جُدد بشكل ديناميكي (Alpine.js) -->
+                            <div class="border-t border-slate-200/80 pt-3 space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <p class="text-[11px] font-black text-teal-700 flex items-center gap-1">
+                                        <span>➕</span> إضافة أو تسجيل كادر جديد للرحلة
+                                    </p>
+                                    <button type="button"
+                                        @click="newStaff.push({ name: '', phone: '', national_id: '', role: '' })"
+                                        class="bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-[11px] font-bold px-3 py-1 rounded-lg transition-all flex items-center gap-1 shadow-sm">
+                                        <span>+</span> إضافة كادر آخر
+                                    </button>
+                                </div>
+
+                                <!-- نموذج إضافة كادر جديد مباشر -->
+                                <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                                    <p class="text-[10px] font-bold text-slate-400">إضافة فرد كادر جديد (مباشر):</p>
                                     <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
-                                        <input type="text" :name="`new_staff[${index}][name]`"
-                                            x-model="staffItem.name" placeholder="الاسم الرباعي" required
+                                        <input type="text" name="staff_name" placeholder="الاسم الرباعي"
                                             class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                        <input type="text" :name="`new_staff[${index}][phone]`"
-                                            inputmode="numeric" maxlength="10" pattern="[0-9]{10}"
-                                            title="رقم الجوال 10 أرقام" dir="ltr"
-                                            :value="staffItem.phone" placeholder="الجوال — 10 خانات"
-                                            @input="staffItem.phone = limitDigits($event.target.value)"
+                                        <input type="text" name="staff_phone" inputmode="numeric" maxlength="10"
+                                            pattern="[0-9]{10}" title="رقم الجوال 10 أرقام"
+                                            placeholder="الجوال — 10 خانات" dir="ltr"
+                                            oninput="this.value = limitDigits(this.value)"
                                             class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                        <input type="text" :name="`new_staff[${index}][national_id]`"
-                                            inputmode="numeric" maxlength="10" pattern="[0-9]{10}"
-                                            title="رقم الهوية 10 أرقام" dir="ltr"
-                                            :value="staffItem.national_id"
-                                            @input="staffItem.national_id = limitNationalId($event.target.value)"
-                                            placeholder="الهوية — 10 خانات"
+                                        <input type="text" name="staff_national_id" inputmode="numeric"
+                                            maxlength="10" pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
+                                            placeholder="الهوية — 10 خانات" dir="ltr"
+                                            oninput="this.value = limitNationalId(this.value)"
                                             class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                        <select :name="`new_staff[${index}][role]`" x-model="staffItem.role"
+                                        <select name="staff_role"
                                             class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                                             <option value="">المسمى الوظيفي</option>
                                             <option value="مشرف رحلة">مشرف رحلة</option>
@@ -1358,26 +1517,64 @@
                                         </select>
                                     </div>
                                 </div>
-                            </template>
-                        </div>
-                    </div>
 
-                    <!-- الأزرار السفلية -->
-                    <div class="pt-2 flex gap-3 sticky bottom-0 bg-white pb-2 border-t border-slate-100 mt-6">
-                        <button type="submit"
-                            class="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-black py-3 rounded-xl text-xs transition-all shadow-md flex items-center justify-center gap-2">
-                            <span>💾</span> حفظ وتحديث جميع البيانات
-                        </button>
-                        <button type="button" onclick="closeModal('assign-modal-{{ $transaction['id'] }}')"
-                            class="px-5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl text-xs transition-all">
-                            إلغاء
-                        </button>
-                    </div>
-                </form>
-            @endif
+                                <!-- قائمة الكوادر الجديدة الإضافية الديناميكية -->
+                                <template x-for="(staffItem, index) in newStaff" :key="index">
+                                    <div
+                                        class="bg-teal-50/40 p-3 rounded-xl border border-teal-200/80 space-y-2 transition-all">
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-[10px] font-bold text-teal-800"
+                                                x-text="`فرد كادر إضافي #${index + 1}`"></span>
+                                            <button type="button" @click="newStaff.splice(index, 1)"
+                                                class="text-red-500 hover:text-red-700 text-xs font-bold px-2 py-0.5 rounded bg-red-50 hover:bg-red-100 transition-all">
+                                                حذف ✕
+                                            </button>
+                                        </div>
+                                        <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
+                                            <input type="text" :name="`new_staff[${index}][name]`"
+                                                x-model="staffItem.name" placeholder="الاسم الرباعي" required
+                                                class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                            <input type="text" :name="`new_staff[${index}][phone]`" inputmode="numeric"
+                                                maxlength="10" pattern="[0-9]{10}" title="رقم الجوال 10 أرقام"
+                                                dir="ltr" :value="staffItem.phone" placeholder="الجوال — 10 خانات"
+                                                @input="staffItem.phone = limitDigits($event.target.value)"
+                                                class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                            <input type="text" :name="`new_staff[${index}][national_id]`"
+                                                inputmode="numeric" maxlength="10" pattern="[0-9]{10}"
+                                                title="رقم الهوية 10 أرقام" dir="ltr" :value="staffItem.national_id"
+                                                @input="staffItem.national_id = limitNationalId($event.target.value)"
+                                                placeholder="الهوية — 10 خانات"
+                                                class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                            <select :name="`new_staff[${index}][role]`" x-model="staffItem.role"
+                                                class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
+                                                <option value="">المسمى الوظيفي</option>
+                                                <option value="مشرف رحلة">مشرف رحلة</option>
+                                                <option value="مرشد سياحي">مرشد سياحي</option>
+                                                <option value="طاقم ضيافة">طاقم ضيافة</option>
+                                                <option value="مساعد">مساعد</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- الأزرار السفلية -->
+                        <div class="pt-2 flex gap-3 sticky bottom-0 bg-white pb-2 border-t border-slate-100 mt-6">
+                            <button type="submit"
+                                class="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-black py-3 rounded-xl text-xs transition-all shadow-md flex items-center justify-center gap-2">
+                                <span>💾</span> حفظ وتحديث جميع البيانات
+                            </button>
+                            <button type="button" onclick="closeModal('assign-modal-{{ $transaction['id'] }}')"
+                                class="px-5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl text-xs transition-all">
+                                إلغاء
+                            </button>
+                        </div>
+                    </form>
+                @endif
+            </div>
         </div>
-    </div>
-@endforeach
+    @endforeach
 
     {{-- =================  مودالات تقييمات المسافرين ================= --}}
     @foreach ($recent_transactions as $transaction)

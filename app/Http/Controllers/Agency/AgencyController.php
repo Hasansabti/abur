@@ -629,33 +629,33 @@ class AgencyController extends Controller
             $dataToUpdate['cr_status']              = 'pending';
         }
         // رصد الحقول الأساسية اللي تغيّرت (قبل التحديث)
-$fieldLabels = [
-    'name'            => 'الاسم',
-    'commercial_name' => 'الاسم التجاري',
-    'email'           => 'البريد الإلكتروني',
-    'phone'           => 'رقم الجوال',
-];
-$changedFields = [];
-foreach ($fieldLabels as $field => $label) {
-    if ((string) $agency->{$field} !== (string) ($validated[$field] ?? '')) {
-        $changedFields[] = $label;
-    }
-}
+        $fieldLabels = [
+            'name'            => 'الاسم',
+            'commercial_name' => 'الاسم التجاري',
+            'email'           => 'البريد الإلكتروني',
+            'phone'           => 'رقم الجوال',
+        ];
+        $changedFields = [];
+        foreach ($fieldLabels as $field => $label) {
+            if ((string) $agency->{$field} !== (string) ($validated[$field] ?? '')) {
+                $changedFields[] = $label;
+            }
+        }
 
         $agency->update($dataToUpdate);
         if (!empty($changedFields)) {
-    AuditLog::create([
-        'agency_id'      => $agencyId,
-        'trip_id'        => null,
-        'action_type'    => 'update',
-        'category'       => 'agency_profile',
-        'amount_changed' => 0,
-        'seats_changed'  => 0,
-        'description'    => "الوكالة ({$agency->name}) عدّلت بياناتها: " . implode('، ', $changedFields)
-            . ($hasCrChanges ? ' + طلب تحديث السجل التجاري' : '') . '.',
-        'operator_name'  => $this->getOperatorName(),
-    ]);
-}
+            AuditLog::create([
+                'agency_id'      => $agencyId,
+                'trip_id'        => null,
+                'action_type'    => 'update',
+                'category'       => 'agency_profile',
+                'amount_changed' => 0,
+                'seats_changed'  => 0,
+                'description'    => "الوكالة ({$agency->name}) عدّلت بياناتها: " . implode('، ', $changedFields)
+                    . ($hasCrChanges ? ' + طلب تحديث السجل التجاري' : '') . '.',
+                'operator_name'  => $this->getOperatorName(),
+            ]);
+        }
 
         $message = $hasCrChanges
             ? 'تم حفظ البيانات الأساسية، وإرسال طلب تحديث السجل التجاري للإدارة للمراجعة والاعتماد.'
@@ -2332,8 +2332,7 @@ foreach ($fieldLabels as $field => $label) {
         // ================= 5. جلب الرحلات الأخيرة وتقييماتها ومواردها =================
         // تم إضافة (driver, vehicle, staff) لتقليل عدد الاستعلامات داخل العرض
         $tripsQuery = Trip::where('agency_id', $agencyId)
-            ->with(['ratings.user', 'bookings', 'driver', 'vehicle', 'staff']);
-
+            ->with(['ratings.user', 'bookings.bookingSeats', 'driver', 'vehicle', 'staff']);
         if ($range == 'week') {
             $tripsQuery->where('created_at', '>=', now()->subDays(7));
         } elseif ($range == 'month') {
@@ -2361,6 +2360,52 @@ foreach ($fieldLabels as $field => $label) {
 
                 return count($scores) > 0 ? array_sum($scores) / count($scores) : null;
             });
+            $excluded = ['cancelled', 'requestc'];
+
+            // ===== تقرير العملاء: اسم العميل + رقم التواصل + التابعين معه =====
+            $customers = $trip->bookings
+                ->reject(fn($b) => in_array(strtolower((string) $b->status), array_merge($excluded, ['locked'])))
+                ->map(function ($b) {
+                    $owner = trim((string) $b->customer_name);
+
+                    $companions = $b->bookingSeats
+                        ->filter(fn($s) => empty($s->parent_seat_id) && !($s->is_extra ?? 0))
+                        ->pluck('passenger_name')
+                        ->map(fn($n) => trim(str_replace('(مقعد إضافي)', '', (string) $n)))
+                        ->filter(fn($n) => $n !== '' && $n !== $owner)
+                        ->unique()
+                        ->values()
+                        ->all();
+
+                    return [
+                        'booking_id' => $b->id,
+                        'name'       => $owner ?: '---',
+                        'phone'      => $b->customer_phone ?: '---',
+                        'companions' => $companions,
+                    ];
+                })->values();
+
+            // ===== خريطة المقاعد للكروكي =====
+            $seatMap = [];
+            foreach ($trip->bookings as $b) {
+                $st = strtolower((string) $b->status);
+                if (in_array($st, $excluded)) continue;
+
+                foreach ($b->bookingSeats as $s) {
+                    $raw  = $s->seat_number;
+                    $nums = is_array($raw) ? $raw : [trim((string) $raw, '[]" ')];
+
+                    foreach ($nums as $n) {
+                        $n = trim((string) $n);
+                        if ($n === '' || str_starts_with(strtoupper($n), 'H')) continue;
+
+                        $seatMap[$n] = [
+                            'name'   => trim(str_replace('(مقعد إضافي)', '', (string) ($s->passenger_name ?? $b->customer_name))),
+                            'locked' => $st === 'locked',
+                        ];
+                    }
+                }
+            }
 
             return [
                 'id'             => $trip->id,
@@ -2375,6 +2420,8 @@ foreach ($fieldLabels as $field => $label) {
                 'vehicle'        => $trip->vehicle,
                 'staff'          => $trip->staff,
                 'raw_trip'       => $trip,
+                'customers'      => $customers,
+                'seat_map'       => $seatMap,
             ];
         });
 
