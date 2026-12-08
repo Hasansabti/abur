@@ -155,26 +155,35 @@
 
         $cleanType = fn($type) => explode('_', (string) $type)[0];
         $seatName = fn($seat) => $seat->passenger_name ?: ($seat->booking?->customer_name ?: 'مسافر بدون اسم');
-        $isExtraPassenger = fn($s) => (bool) ($s->is_extra ?? false)
-            || filled($s->parent_seat_id)
-            || (($s->room_type ?? '') === 'additional');
+        $isExtraPassenger = fn($s) => (bool) ($s->is_extra ?? false) ||
+            filled($s->parent_seat_id) ||
+            ($s->room_type ?? '') === 'additional';
         $bedMap = [
-    'single' => ['single_bed' => 'سرير فردي'],
-    'double' => ['double_bed' => 'سرير مزدوج', 'twin_beds' => 'سريران منفردان'],
-    'triple' => ['three_singles' => 'ثلاثة أسرّة فردية', 'one_double_one_single' => 'سرير مزدوج + سرير فردي'],
-    'quad'   => ['four_singles' => 'أربعة أسرّة فردية', 'two_doubles' => 'سريران مزدوجان', 'one_double_two_singles' => 'سرير مزدوج + سريران فرديان'],
-];
-$bedLabels = collect($bedMap)->collapse()->all();
+            'single' => ['single_bed' => 'سرير فردي'],
+            'double' => ['double_bed' => 'سرير مزدوج', 'twin_beds' => 'سريران منفردان'],
+            'triple' => ['three_singles' => 'ثلاثة أسرّة فردية', 'one_double_one_single' => 'سرير مزدوج + سرير فردي'],
+            'quad' => [
+                'four_singles' => 'أربعة أسرّة فردية',
+                'two_doubles' => 'سريران مزدوجان',
+                'one_double_two_singles' => 'سرير مزدوج + سريران فرديان',
+            ],
+        ];
+        $bedLabels = collect($bedMap)->collapse()->all();
 
-// [مفرد, مزدوج] لكل نوع
-$bedCounts = [
-    'single_bed' => [1, 0], 'double_bed' => [0, 1], 'twin_beds' => [2, 0],
-    'three_singles' => [3, 0], 'one_double_one_single' => [1, 1],
-    'four_singles' => [4, 0], 'two_doubles' => [0, 2], 'one_double_two_singles' => [2, 1],
-];
+        // [مفرد, مزدوج] لكل نوع
+        $bedCounts = [
+            'single_bed' => [1, 0],
+            'double_bed' => [0, 1],
+            'twin_beds' => [2, 0],
+            'three_singles' => [3, 0],
+            'one_double_one_single' => [1, 1],
+            'four_singles' => [4, 0],
+            'two_doubles' => [0, 2],
+            'one_double_two_singles' => [2, 1],
+        ];
 
-$bedTypeLabel = fn($key) => $bedLabels[$key] ?? ($key ?: '—');
-$typeCapacity = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
+        $bedTypeLabel = fn($key) => $bedLabels[$key] ?? ($key ?: '—');
+        $typeCapacity = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
 
         $typeLabel = function ($type) {
             $t = mb_strtolower((string) $type);
@@ -212,26 +221,35 @@ $typeCapacity = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
         };
 
         $roomsIndexById = $roomsList->keyBy('id');
-$roomsIndexByUid = $roomsList->keyBy('room_uid');
+        $roomsIndexByUid = $roomsList->keyBy('room_uid');
 
-$resolveRoom = function ($seat) use ($roomsIndexById, $roomsIndexByUid) {
-    if (!$seat || !$seat->trip_room_id) return null;
-    return $roomsIndexById->get($seat->trip_room_id)
-        ?? $roomsIndexByUid->get($seat->trip_room_id)
-        ?? $seat->room;
-};
+        $resolveRoom = function ($seat) use ($roomsIndexById, $roomsIndexByUid) {
+            if (!$seat || !$seat->trip_room_id) {
+                return null;
+            }
+            return $roomsIndexById->get($seat->trip_room_id) ??
+                ($roomsIndexByUid->get($seat->trip_room_id) ?? $seat->room);
+        };
 
-// دالة تحديد سعة الغرفة الاستيعابية (ثنائية: 2، ثلاثية: 3، رباعية: 4، فردية: 1)
-$getRoomCapacity = function ($room, $seat = null) {
-    if ($room && isset($room->capacity) && (int) $room->capacity > 0) {
-        return (int) $room->capacity;
-    }
-    $rt = mb_strtolower((string) ($room?->room_type ?? $seat?->room_type ?? $seat?->shared_room_type ?? ''));
-    if (str_contains($rt, 'ثنائية') || str_contains($rt, 'double')) return 2;
-    if (str_contains($rt, 'ثلاثية') || str_contains($rt, 'triple')) return 3;
-    if (str_contains($rt, 'رباعية') || str_contains($rt, 'quad')) return 4;
-    return 1;
-};
+        // دالة تحديد سعة الغرفة الاستيعابية (ثنائية: 2، ثلاثية: 3، رباعية: 4، فردية: 1)
+        $getRoomCapacity = function ($room, $seat = null) {
+            if ($room && isset($room->capacity) && (int) $room->capacity > 0) {
+                return (int) $room->capacity;
+            }
+            $rt = mb_strtolower(
+                (string) ($room?->room_type ?? ($seat?->room_type ?? ($seat?->shared_room_type ?? ''))),
+            );
+            if (str_contains($rt, 'ثنائية') || str_contains($rt, 'double')) {
+                return 2;
+            }
+            if (str_contains($rt, 'ثلاثية') || str_contains($rt, 'triple')) {
+                return 3;
+            }
+            if (str_contains($rt, 'رباعية') || str_contains($rt, 'quad')) {
+                return 4;
+            }
+            return 1;
+        };
 
         /* ============================================================
          | 3) قوائم الانتظار (الغرف المشتركة فقط)
@@ -291,102 +309,138 @@ $getRoomCapacity = function ($room, $seat = null) {
         /* ============================================================
          | 4) تسكين العملاء: دمج حسب رقم الحجز
          ============================================================ */
-       $customerGroups = $allpeopleintrip
-    ->filter(fn($s) => $s->room_type !== 'blocked' && !$isLockedSeat($s) && !$isExtraPassenger($s))
-    ->filter(fn($s) => !$isSharedSeat($s) || !is_null($s->trip_room_id))
-    ->groupBy(fn($s) => $isSharedSeat($s)
-        ? 'room-' . $s->trip_room_id
-        : 'booking-' . $s->booking_id . '-' . $cleanType($s->room_type))
-    // ✅ تقسيم كل مجموعة غير مشتركة إلى غرف حسب سعة الغرفة
-    ->flatMap(function ($seats, $k) use ($isSharedSeat, $cleanType, $typeCapacity) {
-        $first = $seats->first();
-        if ($isSharedSeat($first)) {
-            return [$k => $seats->values()];
-        }
+        $customerGroups = $allpeopleintrip
+            ->filter(fn($s) => $s->room_type !== 'blocked' && !$isLockedSeat($s) && !$isExtraPassenger($s))
+            ->filter(fn($s) => !$isSharedSeat($s) || !is_null($s->trip_room_id))
+            ->groupBy(
+                fn($s) => $isSharedSeat($s)
+                    ? 'room-' . $s->trip_room_id
+                    : 'booking-' . $s->booking_id . '-' . $cleanType($s->room_type),
+            )
+            // ✅ تقسيم كل مجموعة غير مشتركة إلى غرف حسب سعة الغرفة
+            ->flatMap(function ($seats, $k) use ($isSharedSeat, $cleanType, $typeCapacity) {
+                $first = $seats->first();
+                if ($isSharedSeat($first)) {
+                    return [$k => $seats->values()];
+                }
 
-        $cap   = $typeCapacity[$cleanType($first->room_type)] ?? 1;
-        $seats = $seats->sortBy('id')->values();
-        $need  = (int) ceil($seats->count() / $cap);
+                $cap = $typeCapacity[$cleanType($first->room_type)] ?? 1;
+                $seats = $seats->sortBy('id')->values();
+                $need = (int) ceil($seats->count() / $cap);
 
-        // لو الـ suffix (مثل quad_1 / quad_2) يمثل رقم الغرفة فعلاً نستخدمه، وإلا نقسم بالسعة
-        $bySuffix = $seats->groupBy(fn($s) => explode('_', (string) $s->room_type, 2)[1] ?? '');
-        $useSuffix = !$bySuffix->has('')
-            && $bySuffix->count() === $need
-            && $bySuffix->every(fn($g) => $g->count() <= $cap);
+                // لو الـ suffix (مثل quad_1 / quad_2) يمثل رقم الغرفة فعلاً نستخدمه، وإلا نقسم بالسعة
+                $bySuffix = $seats->groupBy(fn($s) => explode('_', (string) $s->room_type, 2)[1] ?? '');
+                $useSuffix =
+                    !$bySuffix->has('') &&
+                    $bySuffix->count() === $need &&
+                    $bySuffix->every(fn($g) => $g->count() <= $cap);
 
-        $chunks = $useSuffix ? $bySuffix->values() : $seats->chunk($cap);
+                $chunks = $useSuffix ? $bySuffix->values() : $seats->chunk($cap);
 
-        return $chunks->mapWithKeys(fn($c, $i) => [$k . '-' . $i => $c->values()])->all();
-    })
-    ->map(function ($seats) use ($isSharedSeat, $cleanType, $resolveRoom, $seatName, $getRoomCapacity, $bedTypeLabel, $bedCounts, $typeCapacity) {
-        $first  = $seats->first();
-        $shared = $isSharedSeat($first);
+                return $chunks->mapWithKeys(fn($c, $i) => [$k . '-' . $i => $c->values()])->all();
+            })
+            ->map(function ($seats) use (
+                $isSharedSeat,
+                $cleanType,
+                $resolveRoom,
+                $seatName,
+                $getRoomCapacity,
+                $bedTypeLabel,
+                $bedCounts,
+                $typeCapacity,
+            ) {
+                $first = $seats->first();
+                $shared = $isSharedSeat($first);
 
-        $rooms = $seats->map(fn($s) => $resolveRoom($s))->filter()
-            ->unique(fn($r) => $r->id ?? $r->room_uid)->values();
+                $rooms = $seats
+                    ->map(fn($s) => $resolveRoom($s))
+                    ->filter()
+                    ->unique(fn($r) => $r->id ?? $r->room_uid)
+                    ->values();
 
-        $primaryRoom = $rooms->first(fn($r) => filled($r->room_number)) ?? $rooms->first();
-        $bookingIds  = $seats->pluck('booking_id')->unique()->values();
+                $primaryRoom = $rooms->first(fn($r) => filled($r->room_number)) ?? $rooms->first();
+                $bookingIds = $seats->pluck('booking_id')->unique()->values();
 
-        $subType = null;
-        if ($shared) {
-            foreach ([$first->shared_room_type ?? '', $first->room_type ?? '', $primaryRoom->room_type ?? ''] as $src) {
-                $s = mb_strtolower((string) $src);
-                if (str_contains($s, 'فردية') || str_contains($s, 'single')) { $subType = 'single'; break; }
-                if (str_contains($s, 'ثنائية') || str_contains($s, 'double')) { $subType = 'double'; break; }
-                if (str_contains($s, 'ثلاثية') || str_contains($s, 'triple')) { $subType = 'triple'; break; }
-                if (str_contains($s, 'رباعية') || str_contains($s, 'quad')) { $subType = 'quad'; break; }
-            }
-        }
+                $subType = null;
+                if ($shared) {
+                    foreach (
+                        [$first->shared_room_type ?? '', $first->room_type ?? '', $primaryRoom->room_type ?? '']
+                        as $src
+                    ) {
+                        $s = mb_strtolower((string) $src);
+                        if (str_contains($s, 'فردية') || str_contains($s, 'single')) {
+                            $subType = 'single';
+                            break;
+                        }
+                        if (str_contains($s, 'ثنائية') || str_contains($s, 'double')) {
+                            $subType = 'double';
+                            break;
+                        }
+                        if (str_contains($s, 'ثلاثية') || str_contains($s, 'triple')) {
+                            $subType = 'triple';
+                            break;
+                        }
+                        if (str_contains($s, 'رباعية') || str_contains($s, 'quad')) {
+                            $subType = 'quad';
+                            break;
+                        }
+                    }
+                }
 
-        $baseType = $cleanType($first->room_type);
-        $type = $shared ? ($subType ? 'shared_' . $subType : 'shared') : $baseType;
+                $baseType = $cleanType($first->room_type);
+                $type = $shared ? ($subType ? 'shared_' . $subType : 'shared') : $baseType;
 
-        $rows = $seats->map(fn($s) => (object) ['main' => $s, 'extras' => collect()])->values();
+                $rows = $seats->map(fn($s) => (object) ['main' => $s, 'extras' => collect()])->values();
 
-        $roomCapacity = $shared
-            ? $getRoomCapacity($primaryRoom, $first)
-            : ($typeCapacity[$baseType] ?? $getRoomCapacity($primaryRoom, $first));
+                $roomCapacity = $shared
+                    ? $getRoomCapacity($primaryRoom, $first)
+                    : $typeCapacity[$baseType] ?? $getRoomCapacity($primaryRoom, $first);
 
-        // نوع السرير (من المقعد أو من الحجز)
-        $bedKeys = $seats->map(fn($s) => $s->bed_type ?? $s->booking?->bed_type)->filter()->unique()->values();
-        $bedKey  = $bedKeys->first();
-        [$singleBeds, $doubleBeds] = $bedCounts[$bedKey] ?? [0, 0];
+                // نوع السرير (من المقعد أو من الحجز)
+                $bedKeys = $seats->map(fn($s) => $s->bed_type ?? $s->booking?->bed_type)->filter()->unique()->values();
+                $bedKey = $bedKeys->first();
+                [$singleBeds, $doubleBeds] = $bedCounts[$bedKey] ?? [0, 0];
 
-        $roomUidOrId     = $primaryRoom->id ?? $primaryRoom->room_uid ?? $seats->pluck('trip_room_id')->filter()->first();
-        $effectiveGender = $primaryRoom->gender_type ?? $seats->pluck('gender')->filter()->first() ?? '';
+                $roomUidOrId =
+                    $primaryRoom->id ?? ($primaryRoom->room_uid ?? $seats->pluck('trip_room_id')->filter()->first());
+                $effectiveGender = $primaryRoom->gender_type ?? ($seats->pluck('gender')->filter()->first() ?? '');
 
-        return (object) [
-            'seats'         => $seats->values(),
-            'seatIds'       => $seats->pluck('id')->values()->all(),
-            'rows'          => $rows,
-            'guestCount'    => $rows->count(),
-            'extraCount'    => 0,
-            'bedTypes'      => $bedKeys->map($bedTypeLabel),
-            'singleBeds'    => $singleBeds,
-            'doubleBeds'    => $doubleBeds,
-            'extraBeds'     => (int) $seats->sum(fn($s) => (int) ($s->extra_bed_quantity ?? 0)),
-            'isShared'      => $shared,
-            'bookingIds'    => $bookingIds,
-            'bookingLabel'  => $shared ? 'غرفة عامة' : '#' . $bookingIds->first(),
-            'rooms'         => $rooms,
-            'roomIds'       => $rooms->pluck('id')->filter()->values()->all(),
-            'primaryRoom'   => $primaryRoom,
-            'roomNumber'    => $primaryRoom->room_number ?? null,
-            'notes'         => $rooms->pluck('notes')->filter()->first(),
-            'type'          => $type,
-            'hasMixedTypes' => false,
-            'assigned'      => $seats->contains(fn($s) => !is_null($s->trip_room_id)),
-            'capacity'      => $roomCapacity,
-            'isFull'        => $seats->count() >= $roomCapacity,
-            'roomUidOrId'   => $roomUidOrId,
-            'gender'        => $effectiveGender,
-        ];
-    });
-
+                return (object) [
+                    'seats' => $seats->values(),
+                    'seatIds' => $seats->pluck('id')->values()->all(),
+                    'rows' => $rows,
+                    'guestCount' => $rows->count(),
+                    'extraCount' => 0,
+                    'bedTypes' => $bedKeys->map($bedTypeLabel),
+                    'singleBeds' => $singleBeds,
+                    'doubleBeds' => $doubleBeds,
+                    'extraBeds' => (int) $seats->sum(fn($s) => (int) ($s->extra_bed_quantity ?? 0)),
+                    'isShared' => $shared,
+                    'bookingIds' => $bookingIds,
+                    'bookingLabel' => $shared ? 'غرفة عامة' : '#' . $bookingIds->first(),
+                    'rooms' => $rooms,
+                    'roomIds' => $rooms->pluck('id')->filter()->values()->all(),
+                    'primaryRoom' => $primaryRoom,
+                    'roomNumber' => $primaryRoom->room_number ?? null,
+                    'notes' => $rooms->pluck('notes')->filter()->first(),
+                    'type' => $type,
+                    'hasMixedTypes' => false,
+                    'assigned' => $seats->contains(fn($s) => !is_null($s->trip_room_id)),
+                    'capacity' => $roomCapacity,
+                    'isFull' => $seats->count() >= $roomCapacity,
+                    'roomUidOrId' => $roomUidOrId,
+                    'gender' => $effectiveGender,
+                ];
+            });
+        // تجميع البطاقات: الغرف الخاصة بنفس الحجز في كتلة وحدة، والمشتركة كل وحدة لحالها
+        $cardBlocks = $customerGroups
+            ->map(fn($g, $key) => (object) ['key' => $key, 'g' => $g])
+            ->groupBy(fn($i) => $i->g->isShared ? 'solo-' . $i->key : 'bk-' . $i->g->bookingIds->first())
+            ->values();
         /* ============================================================
          | 5) بيانات قالب الطباعة
          ============================================================ */
+
         $printGroups = $customerGroups->filter(fn($g) => $g->assigned)->values();
         $printSeats = $printGroups->flatMap(fn($g) => $g->seats);
         $totalGuests = $printSeats->count();
@@ -396,7 +450,7 @@ $getRoomCapacity = function ($room, $seat = null) {
         $totalBookingsCount = $printSeats->pluck('booking_id')->unique()->count();
         $totalExtraBeds = $printGroups->sum(fn($g) => (int) ($g->extraBeds ?? 0));
         $singleBeds = $printGroups->sum('singleBeds');
-$doubleBeds = $printGroups->sum('doubleBeds');
+        $doubleBeds = $printGroups->sum('doubleBeds');
         $unassignedGuestCount = $customerGroups->filter(fn($g) => !$g->assigned)->sum('guestCount');
     @endphp
 
@@ -921,140 +975,172 @@ $doubleBeds = $printGroups->sum('doubleBeds');
                             <div
                                 class="max-h-[620px] overflow-y-auto custom-scrollbar p-3 bg-slate-50/50 rounded-3xl border border-slate-100">
                                 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                                    @foreach ($customerGroups as $key => $g)
-                                        <div class="bg-white border border-slate-200/80 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden border-r-4 {{ $g->isShared ? 'border-r-purple-500' : 'border-r-indigo-500' }}"
-                                            data-card data-group="{{ $key }}">
-
-                                            <div class="p-4 space-y-3.5">
+                                    @foreach ($cardBlocks as $block)
+                                        @php $multi = $block->count() > 1; @endphp
+                                        <div
+                                            class="{{ $multi ? 'rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 p-2 space-y-0 shadow-sm' : '' }}">
+                                            @if ($multi)
                                                 <div
-                                                    class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                                                    class="flex items-center justify-between px-2 py-1.5 mb-2 text-[10px] font-black text-indigo-700">
+                                                    <span>🔗 حجز #{{ $block->first()->g->bookingIds->first() }}</span>
                                                     <span
-                                                        class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                                                        <span>🏢</span>
-                                                        <span>{{ $typeLabel($g->type) }}</span>
-                                                    </span>
-                                                    <span
-                                                        class="text-[10px] font-mono font-bold bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md border border-indigo-100">
-                                                        {{ $g->bookingLabel }}
-                                                    </span>
+                                                        class="bg-indigo-100 px-2 py-0.5 rounded-md">{{ $block->count() }}
+                                                        غرف</span>
                                                 </div>
+                                            @endif
 
-                                                <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                                                    @if ($g->assigned)
-                                                        <span
-                                                            class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">✓
-                                                            مسكّن</span>
-                                                    @else
-                                                        <span class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md">⏳
-                                                            بانتظار تعيين رقم الغرفة</span>
-                                                    @endif
-                                                    <span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">
-                                                        {{ $g->guestCount }} نزلاء
-                                                    </span>
-                                                    @if ($g->bedTypes->isNotEmpty())
-                                                        <span class="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md">
-                                                            {{ $g->bedTypes->implode(' / ') }}
-                                                        </span>
-                                                    @endif
-                                                    @if ($g->extraBeds)
-                                                        <span class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md">
-                                                            + {{ $g->extraBeds }} سرير إضافي
-                                                        </span>
-                                                    @endif
-                                                </div>
+                                            @foreach ($block as $i => $item)
+                                                @php
+                                                    $key = $item->key;
+                                                    $g = $item->g;
+                                                    $joinCls = $multi
+                                                        ? ($loop->first
+                                                            ? 'rounded-b-none'
+                                                            : ($loop->last
+                                                                ? 'rounded-t-none border-t-0'
+                                                                : 'rounded-none border-t-0'))
+                                                        : '';
+                                                @endphp
+                                                <div class="bg-white border border-slate-200/80 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden border-r-4 {{ $g->isShared ? 'border-r-purple-500' : 'border-r-indigo-500' }} {{ $joinCls }}"
+                                                    data-card data-group="{{ $key }}">
 
-                                                <div>
-                                                    <span
-                                                        class="text-[10px] font-bold text-slate-400 block mb-1.5">الركاب:</span>
-                                                    <div class="space-y-1.5">
-                                                        @foreach ($g->rows as $r)
-                                                            @php $p = $r->main; @endphp
-                                                            <div
-                                                                class="p-2 bg-slate-50 hover:bg-slate-100/80 border border-slate-100 rounded-xl flex items-center justify-between gap-2 transition-colors">
+                                                    <div class="p-4 space-y-3.5">
+                                                        <div
+                                                            class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                                                            <span
+                                                                class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                                                <span>🏢</span>
+                                                                <span>{{ $typeLabel($g->type) }}</span>
+                                                            </span>
+                                                            <span
+                                                                class="text-[10px] font-mono font-bold bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md border border-indigo-100">
+                                                                {{ $g->bookingLabel }}
+                                                            </span>
+                                                        </div>
+
+                                                        <div
+                                                            class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                                            @if ($g->assigned)
                                                                 <span
-                                                                    class="text-xs font-bold text-slate-700 truncate flex items-center gap-1.5">
-                                                                    <span>{{ $p->gender === 'male' ? '👨' : '👩' }}</span>
-                                                                    {{ $seatName($p) }}
+                                                                    class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">✓
+                                                                    مسكّن</span>
+                                                            @else
+                                                                <span
+                                                                    class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md">⏳
+                                                                    بانتظار تعيين رقم الغرفة</span>
+                                                            @endif
+                                                            <span
+                                                                class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">
+                                                                {{ $g->guestCount }} نزلاء
+                                                            </span>
+                                                            @if ($g->bedTypes->isNotEmpty())
+                                                                <span
+                                                                    class="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md">
+                                                                    {{ $g->bedTypes->implode(' / ') }}
                                                                 </span>
-                                                                @if ($g->isShared)
-                                                                    <span
-                                                                        class="text-[9px] text-slate-400 font-mono bg-white px-1.5 py-0.5 rounded border border-slate-100">
-                                                                        #{{ $p->booking_id }}
-                                                                    </span>
-                                                                @endif
+                                                            @endif
+                                                            @if ($g->extraBeds)
+                                                                <span
+                                                                    class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md">
+                                                                    + {{ $g->extraBeds }} سرير إضافي
+                                                                </span>
+                                                            @endif
+                                                        </div>
+
+                                                        <div>
+                                                            <span
+                                                                class="text-[10px] font-bold text-slate-400 block mb-1.5">الركاب:</span>
+                                                            <div class="space-y-1.5">
+                                                                @foreach ($g->rows as $r)
+                                                                    @php $p = $r->main; @endphp
+                                                                    <div
+                                                                        class="p-2 bg-slate-50 hover:bg-slate-100/80 border border-slate-100 rounded-xl flex items-center justify-between gap-2 transition-colors">
+                                                                        <span
+                                                                            class="text-xs font-bold text-slate-700 truncate flex items-center gap-1.5">
+                                                                            <span>{{ $p->gender === 'male' ? '👨' : '👩' }}</span>
+                                                                            {{ $seatName($p) }}
+                                                                        </span>
+                                                                        @if ($g->isShared)
+                                                                            <span
+                                                                                class="text-[9px] text-slate-400 font-mono bg-white px-1.5 py-0.5 rounded border border-slate-100">
+                                                                                #{{ $p->booking_id }}
+                                                                            </span>
+                                                                        @endif
+                                                                    </div>
+                                                                @endforeach
                                                             </div>
-                                                        @endforeach
+                                                        </div>
+                                                        @if ($g->isShared && !$g->isFull && $g->roomUidOrId)
+                                                            @php
+                                                                $assignLabel =
+                                                                    $typeLabel($g->type) .
+                                                                    ($g->roomNumber ? ' - رقم ' . $g->roomNumber : '');
+                                                            @endphp
+                                                            <div class="pt-2 border-t border-slate-100 mt-2">
+                                                                <button type="button" data-uid="{{ $g->roomUidOrId }}"
+                                                                    data-label="{{ $assignLabel }}"
+                                                                    data-gender="{{ $g->gender }}"
+                                                                    @click="openAssign($el.dataset.uid, $el.dataset.label, $el.dataset.gender)"
+                                                                    class="w-full text-[11px] text-indigo-700 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 font-black p-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all border border-indigo-200/60 shadow-sm outline-none cursor-pointer">
+                                                                    <span>➕</span> تسكين مسافر إضافي بالغرفة
+                                                                    ({{ $g->guestCount }}/{{ $g->capacity }})
+                                                                </button>
+                                                            </div>
+                                                        @endif
+                                                    </div>
+
+                                                    <div class="p-3 bg-slate-50/80 border-t border-slate-100 space-y-2">
+                                                        <div>
+                                                            <label
+                                                                class="text-[10px] font-bold text-slate-500 block mb-1">رقم
+                                                                الغرفة بالفندق:</label>
+                                                            <div class="relative">
+                                                                <input type="text" value="{{ $g->roomNumber }}"
+                                                                    data-group="{{ $key }}"
+                                                                    data-room-id="{{ $g->primaryRoom?->id }}"
+                                                                    data-room-ids="{{ json_encode($g->roomIds) }}"
+                                                                    data-booking-id="{{ $g->bookingIds->first() }}"
+                                                                    data-room-type="{{ $g->type }}"
+                                                                    data-seat-ids="{{ json_encode($g->seatIds) }}"
+                                                                    placeholder="أدخل رقم الغرفة"
+                                                                    class="ajax-room-number-input w-full bg-white text-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-center outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all">
+                                                                <span
+                                                                    class="save-status-indicator absolute inset-y-0 left-2.5 flex items-center text-[10px] font-bold text-emerald-600 hidden">
+                                                                    ✓ حُفظ
+                                                                </span>
+                                                            </div>
+                                                        </div>
+
+                                                        <div>
+                                                            <label
+                                                                class="text-[10px] font-bold text-slate-500 block mb-1">الملاحظات:</label>
+                                                            <div class="relative">
+                                                                <input type="text" value="{{ $g->notes }}"
+                                                                    data-group="{{ $key }}"
+                                                                    data-room-id="{{ $g->primaryRoom?->id }}"
+                                                                    data-room-ids="{{ json_encode($g->roomIds) }}"
+                                                                    data-booking-id="{{ $g->bookingIds->first() }}"
+                                                                    data-room-type="{{ $g->type }}"
+                                                                    data-seat-ids="{{ json_encode($g->seatIds) }}"
+                                                                    placeholder="أضف ملاحظة..."
+                                                                    class="ajax-room-notes-input w-full bg-white text-slate-700 px-3 py-1.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all">
+                                                                <span
+                                                                    class="save-notes-indicator absolute inset-y-0 left-2.5 flex items-center text-[10px] font-bold text-emerald-600 hidden">
+                                                                    ✓ حُفظ
+                                                                </span>
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                                @if ($g->isShared && !$g->isFull && $g->roomUidOrId)
-    @php
-        $assignLabel = $typeLabel($g->type) . ($g->roomNumber ? ' - رقم ' . $g->roomNumber : '');
-    @endphp
-    <div class="pt-2 border-t border-slate-100 mt-2">
-        <button type="button"
-            data-uid="{{ $g->roomUidOrId }}"
-            data-label="{{ $assignLabel }}"
-            data-gender="{{ $g->gender }}"
-            @click="openAssign($el.dataset.uid, $el.dataset.label, $el.dataset.gender)"
-            class="w-full text-[11px] text-indigo-700 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 font-black p-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all border border-indigo-200/60 shadow-sm outline-none cursor-pointer">
-            <span>➕</span> تسكين مسافر إضافي بالغرفة ({{ $g->guestCount }}/{{ $g->capacity }})
-        </button>
-    </div>
-@endif
-                                            </div>
-
-                                            <div class="p-3 bg-slate-50/80 border-t border-slate-100 space-y-2">
-                                                <div>
-                                                    <label class="text-[10px] font-bold text-slate-500 block mb-1">رقم
-                                                        الغرفة بالفندق:</label>
-                                                    <div class="relative">
-                                                        <input type="text" value="{{ $g->roomNumber }}"
-                                                            data-group="{{ $key }}"
-                                                            data-room-id="{{ $g->primaryRoom?->id }}"
-                                                            data-room-ids="{{ json_encode($g->roomIds) }}"
-                                                            data-booking-id="{{ $g->bookingIds->first() }}"
-                                                            data-room-type="{{ $g->type }}"
-                                                            data-seat-ids="{{ json_encode($g->seatIds) }}"
-
-                                                            placeholder="أدخل رقم الغرفة"
-                                                            class="ajax-room-number-input w-full bg-white text-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-center outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all">
-                                                        <span
-                                                            class="save-status-indicator absolute inset-y-0 left-2.5 flex items-center text-[10px] font-bold text-emerald-600 hidden">
-                                                            ✓ حُفظ
-                                                        </span>
-                                                    </div>
-                                                </div>
-
-                                                <div>
-                                                    <label
-                                                        class="text-[10px] font-bold text-slate-500 block mb-1">الملاحظات:</label>
-                                                    <div class="relative">
-                                                        <input type="text" value="{{ $g->notes }}"
-                                                            data-group="{{ $key }}"
-                                                            data-room-id="{{ $g->primaryRoom?->id }}"
-                                                            data-room-ids="{{ json_encode($g->roomIds) }}"
-                                                            data-booking-id="{{ $g->bookingIds->first() }}"
-                                                            data-room-type="{{ $g->type }}"
-                                                            data-seat-ids="{{ json_encode($g->seatIds) }}"
-                                                            placeholder="أضف ملاحظة..."
-                                                            class="ajax-room-notes-input w-full bg-white text-slate-700 px-3 py-1.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all">
-                                                        <span
-                                                            class="save-notes-indicator absolute inset-y-0 left-2.5 flex items-center text-[10px] font-bold text-emerald-600 hidden">
-                                                            ✓ حُفظ
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </div>
+                                            @endforeach
                                         </div>
-                                    @endforeach
                                 </div>
-                            </div>
-                        @else
-                            <div
-                                class="bg-slate-50 border border-dashed border-slate-200 rounded-3xl p-8 text-center space-y-2">
-                                <span class="text-2xl block">🏨</span>
-                                <p class="text-xs font-bold text-slate-400">لا توجد غرف مسكنة حالياً للرحلة.</p>
-                            </div>
+                            @else
+                                <div
+                                    class="bg-slate-50 border border-dashed border-slate-200 rounded-3xl p-8 text-center space-y-2">
+                                    <span class="text-2xl block">🏨</span>
+                                    <p class="text-xs font-bold text-slate-400">لا توجد غرف مسكنة حالياً للرحلة.</p>
+                                </div>
                         @endif
                     </div>
 
@@ -1124,10 +1210,12 @@ $doubleBeds = $printGroups->sum('doubleBeds');
                                                                 class="p-3 font-bold text-indigo-600 align-top">
                                                                 {{ $typeLabel($g->type) }}
                                                             </td>
-                                                            <td rowspan="{{ $g->rows->count() }}" class="p-3 align-top text-[11px]">
+                                                            <td rowspan="{{ $g->rows->count() }}"
+                                                                class="p-3 align-top text-[11px]">
                                                                 {{ $g->bedTypes->implode(' / ') ?: '—' }}
                                                             </td>
-                                                            <td rowspan="{{ $g->rows->count() }}" class="p-3 align-top font-mono">
+                                                            <td rowspan="{{ $g->rows->count() }}"
+                                                                class="p-3 align-top font-mono">
                                                                 {{ $g->extraBeds ?: '—' }}
                                                             </td>
 
@@ -1188,8 +1276,8 @@ $doubleBeds = $printGroups->sum('doubleBeds');
                                 class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 cursor-pointer">✕</button>
                         </div>
 
-                        <form x-ref="assignForm" action="{{ route('agency.bookings.assign_passenger') }}" method="POST"
-                            class="hidden">
+                        <form x-ref="assignForm" action="{{ route('agency.bookings.assign_passenger') }}"
+                            method="POST" class="hidden">
                             @csrf
                             <input type="hidden" name="trip_id" value="{{ $activeTrip->id }}">
                             <input type="hidden" name="trip_room_id" :value="assign.roomUid">
@@ -1303,7 +1391,8 @@ $doubleBeds = $printGroups->sum('doubleBeds');
                         <span class="text-base">📍</span>
                         <div>
                             <span class="text-[10px] text-slate-400 block">المدينة</span>
-                            <span class="text-[#032B53] font-black text-[11px]">{{ $activeTrip->to_city ?? '---' }}</span>
+                            <span
+                                class="text-[#032B53] font-black text-[11px]">{{ $activeTrip->to_city ?? '---' }}</span>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 justify-center border-l border-slate-200">
@@ -1411,9 +1500,11 @@ $doubleBeds = $printGroups->sum('doubleBeds');
                                         <span class="text-[10px]">👤</span>
                                     @endfor
                                 </div>
-                                <span class="text-[9px] text-slate-500 mt-1">{{ $g->bedTypes->implode(' / ') ?: 'نوع السرير غير محدد' }}</span>
+                                <span
+                                    class="text-[9px] text-slate-500 mt-1">{{ $g->bedTypes->implode(' / ') ?: 'نوع السرير غير محدد' }}</span>
                                 @if ($g->extraBeds)
-                                    <span class="text-[9px] text-amber-700 font-bold">أسرة إضافية: {{ $g->extraBeds }}</span>
+                                    <span class="text-[9px] text-amber-700 font-bold">أسرة إضافية:
+                                        {{ $g->extraBeds }}</span>
                                 @endif
                             </div>
 
@@ -1469,7 +1560,8 @@ $doubleBeds = $printGroups->sum('doubleBeds');
                         <div
                             class="border border-slate-200 rounded-2xl p-3 text-center bg-white shadow-sm flex flex-col justify-between">
                             <span class="text-[9px] text-slate-400 font-bold block mb-1">أسرة مفردة / مزدوجة</span>
-                            <span class="text-base font-black text-[#032B53] font-mono">{{ $singleBeds }} / {{ $doubleBeds }}</span>
+                            <span class="text-base font-black text-[#032B53] font-mono">{{ $singleBeds }} /
+                                {{ $doubleBeds }}</span>
                         </div>
                         <div
                             class="border border-slate-200 rounded-2xl p-3 text-center bg-white shadow-sm flex flex-col justify-between">
@@ -1479,7 +1571,8 @@ $doubleBeds = $printGroups->sum('doubleBeds');
                         <div
                             class="border border-slate-200 rounded-2xl p-3 text-center bg-white shadow-sm flex flex-col justify-between">
                             <span class="text-[9px] text-slate-400 font-bold block mb-1">غير مسكّنين</span>
-                            <span class="text-base font-black text-[#032B53] font-mono">{{ $unassignedGuestCount }}</span>
+                            <span
+                                class="text-base font-black text-[#032B53] font-mono">{{ $unassignedGuestCount }}</span>
                         </div>
                         <div
                             class="border border-slate-200 rounded-2xl p-3 text-center bg-white shadow-sm flex flex-col justify-between">
@@ -1662,7 +1755,7 @@ $doubleBeds = $printGroups->sum('doubleBeds');
                         body: JSON.stringify({
                             room_id: input.dataset.roomId || null,
                             room_ids: roomIds,
-                                seat_ids: JSON.parse(input.dataset.seatIds || '[]'), 
+                            seat_ids: JSON.parse(input.dataset.seatIds || '[]'),
                             [field]: value,
                             trip_id: TRIP_ID,
                             booking_id: input.dataset.bookingId,
