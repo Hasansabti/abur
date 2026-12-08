@@ -161,6 +161,11 @@
 
         // ----- الباص الثاني -----
         $overflowTrip = !empty($trip->id) ? $trip->overflowTrip : null;
+        $seatLayoutSaved = old('seat_layout')
+            ? (json_decode(old('seat_layout'), true) ?:
+            null)
+            : $trip->seat_layout ?? null;
+        $bookedSeatLabels = $bookedSeatLabels ?? [];
         $overflowActive = $overflowTrip && !$overflowTrip->is_overflow_standby;
         $overflowHasBookings = $overflowTrip
             ? \App\Models\BookingSeat::where('trip_id', $overflowTrip->id)->exists()
@@ -290,6 +295,12 @@
                 'hint' => 'أنواع الغرف وأسعارها وخيارات الحجز.',
             ],
             [
+                'id' => 'seatmap',
+                'title' => 'تصميم الباص وخريطة المقاعد',
+                'short' => 'الباص',
+                'hint' => 'ارسم شكل الباص: اضغط على أي خانة لتحويلها مقعد أو ممر، وزِد أو احذف صفوف وأعمدة.',
+            ],
+            [
                 'id' => 'finish',
                 'title' => 'الدفع والتشغيل والنشر',
                 'short' => 'النشر',
@@ -339,6 +350,17 @@
                 'price',
             ],
             7 => [
+                'bank_',
+                'iban_',
+                'account_number',
+                'old_bank_images',
+                'auto_split',
+                'vehicle_id',
+                'driver_id',
+                'notes',
+                'seat_layout',
+            ],
+            8 => [
                 'bank_',
                 'iban_',
                 'account_number',
@@ -1391,11 +1413,105 @@
                 </section>
             </div>
 
+            {{-- الخطوة 7: تصميم الباص --}}
+            <div class="step-panel flex flex-col gap-6" data-step="7" x-show="step === 7" x-cloak>
+                <section class="card" x-data="seatDesigner(@js($seatLayoutSaved), @js($bookedSeatLabels))">
+                    <h2 class="card-title">
+                        <span class="card-icon bg-sky-100 text-sky-600"
+                            x-text="transport === 'flight' ? '✈️' : '🚌'">🚌</span>
+                        خريطة المقاعد
+                    </h2>
+
+                    {{-- الإرسال للسيرفر: فاضي = القالب الافتراضي --}}
+                    <input type="hidden" name="seat_layout" :value="customized ? json : ''">
+                    @error('seat_layout')
+                        <p class="field-error mb-4">⚠️ {{ $message }}</p>
+                    @enderror
+
+                    {{-- العدّاد + الأدوات --}}
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                        <div class="flex items-center gap-2">
+                            <span
+                                class="px-4 py-2 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 text-xs font-black">
+                                المقاعد: <span x-text="seatCount"></span>
+                            </span>
+                            <span x-show="customized"
+                                class="px-3 py-2 rounded-xl bg-violet-50 border border-violet-100 text-violet-700 text-[11px] font-black">
+                                تصميم مخصص
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" @click="addRow()"
+                                class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700">➕
+                                صف</button>
+                            <button type="button" @click="addCol()" :disabled="cols >= 9"
+                                class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700 disabled:opacity-40">➕
+                                عمود</button>
+                            <button type="button" @click="removeCol()" :disabled="cols <= 1"
+                                class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700 disabled:opacity-40">➖
+                                عمود</button>
+                            <button type="button" @click="renumber()" :disabled="booked.length"
+                                class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700 disabled:opacity-40"
+                                title="متاح فقط لو ما فيه حجوزات">🔢 إعادة الترقيم</button>
+                            <button type="button" @click="resetTemplate()"
+                                class="btn !py-2 !px-4 !text-xs bg-amber-50 border border-amber-200 text-amber-800">↺
+                                القالب الافتراضي</button>
+                        </div>
+                    </div>
+
+                    {{-- تنبيه لو تغيّر عدد المقاعد في الخطوة الأولى بعد التخصيص --}}
+                    <p x-show="customized && seats && Number(seats) !== seatCount" x-cloak x-transition
+                        class="mb-4 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-2.5">
+                        ⚠️ اخترت في الخطوة الأولى <span x-text="seats"></span> مقعد، لكن خريطتك فيها <span
+                            x-text="seatCount"></span>.
+                        المعتمد عند الحفظ هو عدد مقاعد الخريطة.
+                    </p>
+
+                    {{-- الباص --}}
+                    <div class="overflow-x-auto soft-scroll pb-2">
+                        <div class="mx-auto w-fit rounded-[2rem] border-2 border-slate-200 bg-slate-50/60 p-5 sm:p-6">
+                            <div
+                                class="flex items-center justify-between mb-4 pb-3 border-b border-dashed border-slate-200 text-[10px] font-black text-slate-400">
+                                <span>⬆️ مقدمة الباص</span>
+                                <span class="text-base">🛞</span>
+                            </div>
+
+                            <div class="flex flex-col gap-1.5">
+                                <template x-for="(row, r) in grid" :key="r">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="w-5 text-[9px] font-black text-slate-300 text-center"
+                                            x-text="r + 1"></span>
+                                        <template x-for="(cell, c) in row" :key="c">
+                                            <button type="button" @click="toggle(r, c)" :disabled="isLocked(cell)"
+                                                :title="isLocked(cell) ? 'مقعد محجوز، لا يمكن حذفه' : (cell ?
+                                                    'اضغط لحذف المقعد' : 'اضغط لإضافة مقعد')"
+                                                class="seat-cell"
+                                                :class="!cell ? 'off' : (isLocked(cell) ? 'booked' : 'on')"
+                                                x-text="cell || ''"></button>
+                                        </template>
+                                        <button type="button" @click="removeRow(r)" :disabled="rowLocked(r)"
+                                            class="w-6 h-6 rounded-lg text-[10px] bg-red-50 text-red-500 hover:bg-red-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                                            title="حذف الصف">✕</button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- الدليل --}}
+                    <div class="flex flex-wrap gap-4 mt-5 text-[11px] font-bold text-slate-500">
+                        <span class="flex items-center gap-2"><i class="seat-cell on !w-6 !h-6"></i> مقعد</span>
+                        <span class="flex items-center gap-2"><i class="seat-cell off !w-6 !h-6"></i> ممر / فراغ</span>
+                        <span x-show="booked.length" class="flex items-center gap-2"><i
+                                class="seat-cell booked !w-6 !h-6"></i> محجوز (مقفل)</span>
+                    </div>
+                </section>
+            </div>
 
             {{-- ╔══════════════════════════════════════════════════════════════╗
-                 ║  الخطوة 7: الدفع والتشغيل والنشر                              ║
+                 ║  الخطوة 8: الدفع والتشغيل والنشر                              ║
                  ╚══════════════════════════════════════════════════════════════╝ --}}
-            <div class="step-panel flex flex-col gap-6" data-step="7" x-show="step === 7" x-cloak>
+            <div class="step-panel flex flex-col gap-6" data-step="8" x-show="step === 8" x-cloak>
 
                 {{-- ═════════════ البنك + المركبة والكابتن ═════════════ --}}
                 <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1970,6 +2086,19 @@
                 transition: none !important;
             }
         }
+        /* ===== خريطة الباص ===== */
+.seat-cell {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.75rem; height: 2.75rem; border-radius: .75rem;
+    font-size: 11px; font-weight: 900; cursor: pointer;
+    transition: background .2s ease, border-color .2s ease, color .2s ease, transform .15s ease;
+}
+.seat-cell:active { transform: scale(.92); }
+.seat-cell.on { background: #eff6ff; border: 2px solid #93c5fd; color: #1d4ed8; }
+.seat-cell.on:hover { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
+.seat-cell.off { border: 2px dashed #e2e8f0; color: transparent; }
+.seat-cell.off:hover { border-color: #93c5fd; background: #eff6ff; }
+.seat-cell.booked { background: #fef3c7; border: 2px solid #fcd34d; color: #b45309; cursor: not-allowed; }
     </style>
 
 
@@ -2186,16 +2315,16 @@
                 },
 
                 // الأيام = فرق التواريخ + 1، والليالي = الأيام - 2 (لا تقل عن صفر)
-get days() {
-    if (!this.isRound) return 1;
-    const a = dayIndex(this.departureAt),
-        b = dayIndex(this.returnAt);
-    return (a === null || b === null || b < a) ? 1 : (b - a) + 1;
-},
-get nights() {
-    if (!this.isRound) return 0;
-    return Math.max(0, this.days - 2);
-},
+                get days() {
+                    if (!this.isRound) return 1;
+                    const a = dayIndex(this.departureAt),
+                        b = dayIndex(this.returnAt);
+                    return (a === null || b === null || b < a) ? 1 : (b - a) + 1;
+                },
+                get nights() {
+                    if (!this.isRound) return 0;
+                    return Math.max(0, this.days - 2);
+                },
 
                 get invalidReturn() {
                     return this.isRound && this.departureAt && this.returnAt && this.returnAt <=
@@ -2244,6 +2373,111 @@ get nights() {
                     this.changed = true;
                 },
             }));
+            // ───────────── تصميم الباص ─────────────
+Alpine.data('seatDesigner', (saved, booked) => {
+    // قالب 49 مقعد = نفس تخطيط الباص الكبير الحالي
+    const BUS_49 = ['...SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS',
+        'SS...', 'SS...', 'SS...', 'SS.SS', 'SS.SS', 'SS.SS', 'SSSSS'];
+
+    const fromPattern = (patterns) => {
+        let n = 0;
+        return patterns.map(p => [...p].map(ch => ch === 'S' ? String(++n) : null));
+    };
+
+    const makeTemplate = (transport, total) => {
+        total = Number(total) || 0;
+        if (!total) return [];
+        if (transport === 'bus' && total === 49) return fromPattern(BUS_49);
+        const pattern = transport === 'flight' ? 'SSS.SSS' : (total <= 4 ? 'SS' : 'SS.SS');
+        const perRow = [...pattern].filter(c => c === 'S').length;
+        const rows = [];
+        for (let left = total; left > 0; left -= perRow) {
+            let take = Math.min(perRow, left), p = '';
+            for (const ch of pattern) {
+                if (ch === 'S' && take > 0) { p += 'S'; take--; } else { p += ch === 'S' ? '.' : ch; }
+            }
+            rows.push(p);
+        }
+        return fromPattern(rows);
+    };
+
+    return {
+        grid: [],
+        customized: false,
+        booked: (booked || []).map(String),
+
+        init() {
+            if (saved?.rows?.length) {
+                this.grid = saved.rows.map(r => r.map(c => c ? String(c) : null));
+                this.customized = true;
+            } else {
+                this.grid = makeTemplate(this.$data.transport, this.$data.seats);
+            }
+            // لو ما خصّصنا التصميم، نتبع اختيار النوع/العدد في الخطوة الأولى
+            const follow = () => { if (!this.customized) this.resetTemplate(false); };
+            this.$watch('seats', follow);
+            this.$watch('transport', follow);
+        },
+
+        get cols() { return this.grid.reduce((m, r) => Math.max(m, r.length), 0); },
+        get seatCount() { return this.grid.flat().filter(Boolean).length; },
+        get json() { return JSON.stringify({ version: 1, rows: this.grid }); },
+
+        isLocked(cell) { return !!cell && this.booked.includes(cell); },
+        rowLocked(r) { return this.grid[r].some(c => this.isLocked(c)); },
+
+        nextLabel() {
+            const used = new Set(this.grid.flat().filter(Boolean).map(Number));
+            let n = 1;
+            while (used.has(n)) n++;
+            return String(n);
+        },
+
+        touch() { this.customized = true; this.$dispatch('input'); },
+
+        toggle(r, c) {
+            const cell = this.grid[r][c];
+            if (this.isLocked(cell)) return;
+            this.grid[r][c] = cell ? null : this.nextLabel();
+            this.touch();
+        },
+        addRow() {
+            this.grid.push(Array(this.cols || 5).fill(null));
+            this.touch();
+        },
+        removeRow(r) {
+            if (this.rowLocked(r)) return;
+            this.grid.splice(r, 1);
+            this.touch();
+        },
+        addCol() {
+            if (this.cols >= 9) return;
+            this.grid.forEach(r => r.push(null));
+            this.touch();
+        },
+        removeCol() {
+            if (this.cols <= 1) return;
+            const last = this.cols - 1;
+            const hasSeats = this.grid.some(r => r[last]);
+            if (this.grid.some(r => this.isLocked(r[last]))) return alert('آخر عمود فيه مقاعد محجوزة.');
+            if (hasSeats && !confirm('آخر عمود فيه مقاعد، تبي تحذفه؟')) return;
+            this.grid.forEach(r => r.splice(last, 1));
+            this.touch();
+        },
+        renumber() {
+            if (this.booked.length) return;
+            let n = 0;
+            this.grid = this.grid.map(r => r.map(c => c ? String(++n) : null));
+            this.touch();
+        },
+        resetTemplate(ask = true) {
+            if (ask && this.customized && !confirm('رجوع للقالب الافتراضي؟ بتضيع تعديلاتك على الخريطة.')) return;
+            if (this.booked.length && ask) return alert('فيه حجوزات على الرحلة، فما يمكن إرجاع القالب الافتراضي.');
+            this.grid = makeTemplate(this.$data.transport, this.$data.seats);
+            this.customized = false;
+        },
+    };
+});
 
             // ───────────── المميزات المخصصة ─────────────
             Alpine.data('featuresPicker', (items) => ({

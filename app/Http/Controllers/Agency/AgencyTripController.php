@@ -202,6 +202,12 @@ class AgencyTripController extends Controller
                         'SSSSS',
                     ];
                 }
+                if (!empty($trip->seat_layout['rows'])) {
+                    $layoutConfig = collect($trip->seat_layout['rows'])
+                        ->map(fn($row) => collect($row)->map(fn($c) => $c === null ? '.' : 'S')->implode(''))
+                        ->all();
+                    $halfSeats = ceil($trip->seat_layout['seat_count'] / 2);
+                }
 
                 $femaleCount = 0;
                 $maleCount   = 0;
@@ -292,6 +298,7 @@ class AgencyTripController extends Controller
             'halfSeats'            => $halfSeats,
             'layoutConfig'         => $layoutConfig,
             'recurrence_parent_id' => $trip?->recurrence_parent_id,
+            'seatLayout' => $trip?->seat_layout
         ]);
     }
     public function stopRecurrence($id)
@@ -486,6 +493,15 @@ class AgencyTripController extends Controller
         $data['allow_accommodation_only']    = $request->has('allow_accommodation_only');
         $data['accommodation_only_discount'] = $request->input('accommodation_only_discount') ?? 0.00;
 
+        [$seatLayout, $layoutError] = $this->parseSeatLayout($request);
+        if ($layoutError) {
+            return redirect()->back()->withInput()->withErrors(['seat_layout' => $layoutError]);
+        }
+        $data['seat_layout'] = $seatLayout;
+        if ($seatLayout) {
+            $data['total_seats']     = $seatLayout['seat_count'];
+            $data['available_seats'] = $seatLayout['seat_count'];
+        }
         $data['available_seats'] = $data['available_seats'] ?? ($data['total_seats'] ?? 0);
 
         // split_boundary تلقائياً
@@ -578,6 +594,69 @@ class AgencyTripController extends Controller
 
         $msg = $isDraft ? 'تم حفظ الرحلة في المسودة بنجاح 📁' : 'تم نشر الرحلة بنجاح ✨';
         return redirect()->route('agency.dashboard')->with('success', $msg);
+    }
+    /** قراءة وفحص تصميم الباص. ترجع [layout|null, error|null] */
+    private function parseSeatLayout(Request $request, ?Trip $trip = null): array
+    {
+        $raw = $request->input('seat_layout');
+        if (blank($raw)) {
+            return [null, null]; // بدون تخصيص: يبقى القالب الافتراضي
+        }
+
+        $rows = json_decode($raw, true)['rows'] ?? null;
+        if (!is_array($rows) || !$rows || count($rows) > 40) {
+            return [null, 'تصميم الباص غير صالح.'];
+        }
+
+        $clean = [];
+        $labels = [];
+        $width = 0;
+
+        foreach ($rows as $row) {
+            if (!is_array($row) || !$row || count($row) > 9) {
+                return [null, 'تصميم الباص غير صالح.'];
+            }
+            $line = [];
+            foreach (array_values($row) as $cell) {
+                if ($cell === null || $cell === '') {
+                    $line[] = null;
+                    continue;
+                }
+                $cell = (string) $cell;
+                if (!preg_match('/^\d{1,3}$/', $cell) || isset($labels[$cell])) {
+                    return [null, 'ترقيم المقاعد غير صالح أو فيه رقم مكرر.'];
+                }
+                $labels[$cell] = true;
+                $line[] = $cell;
+            }
+            $width   = max($width, count($line));
+            $clean[] = $line;
+        }
+
+        foreach ($clean as &$line) {
+            $line = array_pad($line, $width, null);
+        }
+        unset($line);
+
+        $count = count($labels);
+        if ($count < 1 || $count > 300) {
+            return [null, 'لازم يكون في الباص مقعد واحد على الأقل (والحد الأعلى 300).'];
+        }
+
+        // حماية الحجوزات: ما نسمح بحذف مقعد عليه حجز
+        if ($trip) {
+            $missing = BookingSeat::where('trip_id', $trip->id)
+                ->where('seat_number', 'not like', 'H%')
+                ->where(fn($q) => $q->whereNull('room_type')->orWhere('room_type', '!=', 'blocked'))
+                ->whereNotIn('seat_number', array_map('strval', array_keys($labels)))
+                ->pluck('seat_number')->unique()->values();
+
+            if ($missing->isNotEmpty()) {
+                return [null, 'ما تقدر تحذف مقاعد عليها حجوزات: ' . $missing->implode('، ')];
+            }
+        }
+
+        return [['version' => 1, 'rows' => $clean, 'seat_count' => $count], null];
     }
 
     // ------------------------------------------------------------------
@@ -777,6 +856,14 @@ class AgencyTripController extends Controller
         $data['allow_accommodation_only']    = $request->has('allow_accommodation_only');
         $data['accommodation_only_discount'] = $request->input('accommodation_only_discount') ?? 0.00;
 
+        [$seatLayout, $layoutError] = $this->parseSeatLayout($request, $trip);
+        if ($layoutError) {
+            return redirect()->back()->withInput()->withErrors(['seat_layout' => $layoutError]);
+        }
+        $data['seat_layout'] = $seatLayout;               // null = رجوع للقالب الافتراضي
+        if ($seatLayout) {
+            $data['total_seats'] = $seatLayout['seat_count']; // available_seats يتحسب بعدها تلقائياً
+        }
         // المقاعد
         $bookedSeatsCount = BookingSeat::where('trip_id', $trip->id)->count();
         $newTotalSeats    = isset($data['total_seats']) ? (int) $data['total_seats'] : ($trip->total_seats ?? 50);
@@ -1051,6 +1138,7 @@ class AgencyTripController extends Controller
         $child->status              = 'draft';
 
         $child->total_seats     = $seats;
+        $child->seat_layout = null;
         $child->available_seats = $seats;
         $child->vehicle_id      = $request->input('overflow_vehicle_id') ?: null;
         $child->driver_id       = $request->input('overflow_driver_id') ?: null;
@@ -1236,7 +1324,11 @@ class AgencyTripController extends Controller
             $trip->price_all_meals = $trip->meal_options['packages']['all'] ?? null;
         }
 
-        return view('agency.trips.create', compact('trip', 'drivers', 'vehicles'));
+        $bookedSeatLabels = BookingSeat::where('trip_id', $trip->id)
+            ->where(fn($q) => $q->whereNull('room_type')->orWhere('room_type', '!=', 'blocked'))
+            ->pluck('seat_number')->map(fn($s) => (string) $s)->values();
+
+        return view('agency.trips.create', compact('trip', 'drivers', 'vehicles', 'bookedSeatLabels'));
     }
 
     //صفحة طلبات خاصة
