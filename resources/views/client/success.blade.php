@@ -111,11 +111,17 @@
                             <span class="text-[10px] text-slate-600 font-semibold block mt-1.5 leading-snug break-words">
                                 🏠 {{ $seatRelation->room_name_ar }}
                             </span>
+                            @if (!empty($seatRelation->bed_type_ar))
+                                <span class="text-[10px] text-indigo-700 font-bold block mt-1 leading-snug break-words">
+                                    🛏️ {{ $seatRelation->bed_type_ar }}
+                                </span>
+                            @endif
                         </div>
 
                         {{-- الوجبات --}}
                         <div class="bg-slate-50/50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-[10px] text-slate-400 font-bold uppercase block mb-1">الوجبات والمأكولات</span>
+                            <span class="text-[10px] text-slate-400 font-bold uppercase block mb-1">الوجبات
+                                والمأكولات</span>
                             @if (!empty($seatRelation->package_name))
                                 <span
                                     class="inline-block bg-violet-100 text-violet-800 text-[9px] font-bold px-1.5 py-0.5 rounded mb-1">
@@ -152,7 +158,8 @@
                     {{-- الخدمات الإضافية --}}
                     @if (!empty($seatRelation->formatted_services))
                         <div class="pt-2">
-                            <span class="text-[10px] text-purple-700 font-bold uppercase tracking-wider block mb-2">✨ Services / الخدمات الإضافية:</span>
+                            <span class="text-[10px] text-purple-700 font-bold uppercase tracking-wider block mb-2">✨
+                                Services / الخدمات الإضافية:</span>
                             <div class="flex flex-wrap gap-2">
                                 @foreach ($seatRelation->formatted_services as $service)
                                     <span
@@ -201,7 +208,8 @@
                             </div>
                         @endif
                         <div class="text-right pl-2">
-                            <span class="text-[10px] font-black text-slate-900 block uppercase tracking-wider">ماسح التذكرة</span>
+                            <span class="text-[10px] font-black text-slate-900 block uppercase tracking-wider">ماسح
+                                التذكرة</span>
                             <span class="text-[8px] font-mono text-slate-400 block mt-0.5 uppercase">Verified Ticket</span>
                         </div>
                     </div>
