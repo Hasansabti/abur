@@ -35,6 +35,7 @@ class Agency extends Authenticatable
         'whatsapp_monthly_limit',
         'whatsapp_extra_rate',
 
+        'cr_document_path',
         'license_number',
         'license_expiry_date',
         'license_document_path',

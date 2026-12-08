@@ -139,7 +139,7 @@
          ╚══════════════════════════════════════════════════════════════╝ --}}
     <div class="text-right space-y-8"
          x-data="agencyDashboard({ isActive: @js($isActive) })"
-         @keydown.escape.window="close()">
+         @keydown.escape.window="closeModal()">
 
         {{-- ═════════════ نافذة التنبيهات (نجاح / خطأ) ═════════════ --}}
         @if ($flashType)
@@ -238,14 +238,14 @@
                         <span class="text-base">👨‍✈️</span><span>تسجيل كابتن</span>
                     </button>
 
-                    <button type="button" @click="open('bank')"
+                    <button type="button" @click="openModal('bank')"
                             class="btn bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-100 shadow-none">
                         <span class="text-base">💳</span><span>البيانات البنكية</span>
                     </button>
                 @endunless
 
                 @if ($canManageSettings)
-                    <button type="button" @click="open('settings')"
+                    <button type="button" @click="openModal('settings')"
                             class="btn bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 shadow-none">
                         <span class="text-base">⚙️</span><span>إعدادات الوكالة والسجل</span>
                     </button>
@@ -666,7 +666,7 @@
 
         {{-- ═════════════ ⚙️ إعدادات الوكالة ═════════════ --}}
         @if ($canManageSettings)
-            <div x-show="modal === 'settings'" x-bind="overlayFx" @click.self="close()" class="modal-overlay" x-cloak>
+            <div x-show="modal === 'settings'" x-bind="overlayFx" @click.self="closeModal()" class="modal-overlay" x-cloak>
                 <div x-show="modal === 'settings'" x-bind="panelFx" class="modal-panel max-w-2xl">
 
                     <div class="modal-head bg-slate-900">
@@ -674,7 +674,7 @@
                             <h2 class="text-xl font-black">إعدادات الوكالة والتراخيص ⚙️</h2>
                             <p class="text-xs mt-1 opacity-80">إدارة معلومات الوكالة، ومتابعة حالة طلبات تحديث السجل التجاري</p>
                         </div>
-                        <button type="button" @click="close()" class="modal-close">✕</button>
+                        <button type="button" @click="closeModal()" class="modal-close">✕</button>
                     </div>
 
                     {{-- تنبيه حالة طلب التحديث --}}
@@ -823,7 +823,7 @@
 
 
         {{-- ═════════════ 💳 البيانات البنكية ═════════════ --}}
-        <div x-show="modal === 'bank'" x-bind="overlayFx" @click.self="close()" class="modal-overlay" x-cloak>
+        <div x-show="modal === 'bank'" x-bind="overlayFx" @click.self="closeModal()" class="modal-overlay" x-cloak>
             <div x-show="modal === 'bank'" x-bind="panelFx" class="modal-panel max-w-2xl">
 
                 <div class="modal-head bg-emerald-600">
@@ -831,7 +831,7 @@
                         <h2 class="text-xl font-black">تسجيل البيانات البنكية الدائمة للوكالة 💳</h2>
                         <p class="text-xs mt-1 opacity-80">تثبيت بيانات الحساب لاستقبال المستحقات المالية والتحويلات</p>
                     </div>
-                    <button type="button" @click="close()" class="modal-close">✕</button>
+                    <button type="button" @click="closeModal()" class="modal-close">✕</button>
                 </div>
 
                 <form class="modal-body grid grid-cols-1 md:grid-cols-2 gap-5" method="POST"
@@ -864,7 +864,7 @@
 
 
         {{-- ═════════════ 🚌 إضافة مركبة ═════════════ --}}
-        <div x-show="modal === 'bus'" x-bind="overlayFx" @click.self="close()" class="modal-overlay" x-cloak>
+        <div x-show="modal === 'bus'" x-bind="overlayFx" @click.self="closeModal()" class="modal-overlay" x-cloak>
             <div x-show="modal === 'bus'" x-bind="panelFx" class="modal-panel max-w-2xl">
 
                 <div class="modal-head bg-indigo-600">
@@ -872,7 +872,7 @@
                         <h2 class="text-xl font-black">تسجيل مركبة جديدة بالأسطول 🚌 ✈️</h2>
                         <p class="text-xs mt-1 opacity-80">توسيع أسطول نقل الوكالة وتحديث البيانات</p>
                     </div>
-                    <button type="button" @click="close()" class="modal-close">✕</button>
+                    <button type="button" @click="closeModal()" class="modal-close">✕</button>
                 </div>
 
                 <form class="modal-body grid grid-cols-1 md:grid-cols-2 gap-5" method="POST" action="{{ route('agency.vehicles.store') }}">
@@ -911,7 +911,7 @@
 
 
         {{-- ═════════════ 👨‍✈️ تسجيل كابتن ═════════════ --}}
-        <div x-show="modal === 'driver'" x-bind="overlayFx" @click.self="close()" class="modal-overlay" x-cloak>
+        <div x-show="modal === 'driver'" x-bind="overlayFx" @click.self="closeModal()" class="modal-overlay" x-cloak>
             <div x-show="modal === 'driver'" x-bind="panelFx" class="modal-panel max-w-2xl">
 
                 <div class="modal-head bg-slate-900">
@@ -919,7 +919,7 @@
                         <h2 class="text-xl font-black">تسجيل كابتن جديد 👨‍✈️</h2>
                         <p class="text-xs mt-1 opacity-80">إضافة بيانات السائق الجديد في طاقم العمل للرحلات</p>
                     </div>
-                    <button type="button" @click="close()" class="modal-close">✕</button>
+                    <button type="button" @click="closeModal()" class="modal-close">✕</button>
                 </div>
 
                 <form class="modal-body grid grid-cols-1 md:grid-cols-2 gap-5" method="POST" action="{{ route('agency.drivers.store') }}">
@@ -1075,18 +1075,17 @@
                 },
 
                 // ----- النوافذ -----
-                open(name) {
-                    this.editMode = false;
-                    this.modal = name;
-                },
-                openIfActive(name, message) {
-                    this.isActive ? this.open(name) : (this.notice = message);
-                },
-                close() {
-                    if (this.notice) { this.notice = ''; return; }
-                    this.modal = null;
-                },
-
+openModal(name) {
+    this.editMode = false;
+    this.modal = name;
+},
+openIfActive(name, message) {
+    this.isActive ? this.openModal(name) : (this.notice = message);
+},
+closeModal() {
+    if (this.notice) { this.notice = ''; return; }
+    this.modal = null;
+},
                 // ----- التصفية -----
                 matchTrip(el) {
                     const { search, type, status } = this.tripFilter;
