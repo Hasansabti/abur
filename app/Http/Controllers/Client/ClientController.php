@@ -2688,6 +2688,10 @@ class ClientController extends Controller
             'quad'   => 'رباعية'
         ];
 
+        // أنواع الأسرّة المختارة وقت الحجز (مثل quad_1 => four_singles) + أسماؤها بالعربي
+        $bookedBedTypes = $this->safeJsonParse($booking->room_bed_types);
+        $bedLabels      = \App\Support\BedTypes::all(); // [room_type => [bed_id => label]]
+
         $roomOptionsJson = $booking->room_options ?? ($booking->trip->room_options ?? null);
         $mealOptionsJson = $booking->meal_options ?? ($booking->trip->meal_options ?? null);
         $passengerServicesJson = $booking->passenger_services ?? null;
@@ -2713,7 +2717,7 @@ class ClientController extends Controller
             }
             return $seatsArr;
         };
-dd($booking->room_bed_types, $primarySeats->pluck('room_type'));
+
         foreach ($primarySeats as $seatRelation) {
             $seatRelation->decrypted_national_id = $seatRelation->passenger_national_id ?? '---';
 
@@ -2728,8 +2732,9 @@ dd($booking->room_bed_types, $primarySeats->pluck('room_type'));
             $combinedSeatNumbers = array_unique(array_filter($combinedSeatNumbers));
             $seatRelation->display_seats = !empty($combinedSeatNumbers) ? implode(' & ', $combinedSeatNumbers) : '---';
 
-            $roomType = $seatRelation->room_type;
-            $typeKey = '';
+            $roomType   = $seatRelation->room_type;
+            $typeKey    = '';
+            $roomNumber = '';
 
             if ($roomType === 'shared' || empty($roomType)) {
                 $seatRelation->room_name_ar = 'عموم (مشترك)';
@@ -2748,9 +2753,9 @@ dd($booking->room_bed_types, $primarySeats->pluck('room_type'));
                 $seatRelation->room_name_ar .= ' (شامل مقعد إضافي ➕)';
             }
 
-            // نوع السرير للغرفة (للغرف الخاصة فقط، مثل double_1)
+            // نوع السرير للغرفة (للغرف الخاصة فقط، مثل quad_1) — خارج الـ if أعلاه عشان يشتغل لكل الغرف
             $seatRelation->bed_type_ar = null;
-            if (!empty($typeKey) && !in_array($roomType, ['shared', 'additional'], true) && !str_contains((string) $roomType, 'shared')) {
+            if (!empty($typeKey) && !str_contains((string) $roomType, 'shared') && $roomType !== 'additional') {
                 $bedId = $bookedBedTypes[$roomType] ?? null;
                 if ($bedId) {
                     $seatRelation->bed_type_ar = $bedLabels[$typeKey][$bedId] ?? null;
@@ -2842,9 +2847,6 @@ dd($booking->room_bed_types, $primarySeats->pluck('room_type'));
 
             $seatRelation->formatted_services = array_values($uniqueServices);
         }
-        // أنواع الأسرّة المختارة وقت الحجز + أسماؤها بالعربي
-        $bookedBedTypes = $this->safeJsonParse($booking->room_bed_types);
-        $bedLabels      = \App\Support\BedTypes::all(); // [room_type => [bed_id => label]]
 
         $booking->setRelation('bookingSeats', $primarySeats);
 
