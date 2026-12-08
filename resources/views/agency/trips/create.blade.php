@@ -1450,6 +1450,9 @@
                             <button type="button" @click="removeCol()" :disabled="cols <= 1"
                                 class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700 disabled:opacity-40">➖
                                 عمود</button>
+                            <button type="button" @click="mirror()"
+                                class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700"
+                                title="قلب الباص: اليمين يصير يسار والعكس">↔️ عكس</button>
                             <button type="button" @click="renumber()" :disabled="booked.length"
                                 class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700 disabled:opacity-40"
                                 title="متاح فقط لو ما فيه حجوزات">🔢 إعادة الترقيم</button>
@@ -2086,19 +2089,53 @@
                 transition: none !important;
             }
         }
+
         /* ===== خريطة الباص ===== */
-.seat-cell {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 2.75rem; height: 2.75rem; border-radius: .75rem;
-    font-size: 11px; font-weight: 900; cursor: pointer;
-    transition: background .2s ease, border-color .2s ease, color .2s ease, transform .15s ease;
-}
-.seat-cell:active { transform: scale(.92); }
-.seat-cell.on { background: #eff6ff; border: 2px solid #93c5fd; color: #1d4ed8; }
-.seat-cell.on:hover { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
-.seat-cell.off { border: 2px dashed #e2e8f0; color: transparent; }
-.seat-cell.off:hover { border-color: #93c5fd; background: #eff6ff; }
-.seat-cell.booked { background: #fef3c7; border: 2px solid #fcd34d; color: #b45309; cursor: not-allowed; }
+        .seat-cell {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.75rem;
+            height: 2.75rem;
+            border-radius: .75rem;
+            font-size: 11px;
+            font-weight: 900;
+            cursor: pointer;
+            transition: background .2s ease, border-color .2s ease, color .2s ease, transform .15s ease;
+        }
+
+        .seat-cell:active {
+            transform: scale(.92);
+        }
+
+        .seat-cell.on {
+            background: #eff6ff;
+            border: 2px solid #93c5fd;
+            color: #1d4ed8;
+        }
+
+        .seat-cell.on:hover {
+            background: #fef2f2;
+            border-color: #fca5a5;
+            color: #dc2626;
+        }
+
+        .seat-cell.off {
+            border: 2px dashed #e2e8f0;
+            color: transparent;
+        }
+
+        .seat-cell.off:hover {
+            border-color: #93c5fd;
+            background: #eff6ff;
+        }
+
+        .seat-cell.booked {
+            background: #fef3c7;
+            border: 2px solid #fcd34d;
+            color: #b45309;
+            cursor: not-allowed;
+        }
     </style>
 
 
@@ -2373,111 +2410,147 @@
                     this.changed = true;
                 },
             }));
+
+
+
             // ───────────── تصميم الباص ─────────────
-Alpine.data('seatDesigner', (saved, booked) => {
-    // قالب 49 مقعد = نفس تخطيط الباص الكبير الحالي
-    const BUS_49 = ['...SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS',
-        'SS...', 'SS...', 'SS...', 'SS.SS', 'SS.SS', 'SS.SS', 'SSSSS'];
+            Alpine.data('seatDesigner', (saved, booked) => {
+                // قالب 49 مقعد = نفس تخطيط الباص الكبير الحالي
+                const BUS_49 = ['...SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS',
+                    'SS...', 'SS...', 'SS...', 'SS.SS', 'SS.SS', 'SS.SS', 'SSSSS'
+                ];
 
-    const fromPattern = (patterns) => {
-        let n = 0;
-        return patterns.map(p => [...p].map(ch => ch === 'S' ? String(++n) : null));
-    };
+                const fromPattern = (patterns) => {
+                    let n = 0;
+                    return patterns.map(p => [...p].map(ch => ch === 'S' ? String(++n) : null));
+                };
 
-    const makeTemplate = (transport, total) => {
-        total = Number(total) || 0;
-        if (!total) return [];
-        if (transport === 'bus' && total === 49) return fromPattern(BUS_49);
-        const pattern = transport === 'flight' ? 'SSS.SSS' : (total <= 4 ? 'SS' : 'SS.SS');
-        const perRow = [...pattern].filter(c => c === 'S').length;
-        const rows = [];
-        for (let left = total; left > 0; left -= perRow) {
-            let take = Math.min(perRow, left), p = '';
-            for (const ch of pattern) {
-                if (ch === 'S' && take > 0) { p += 'S'; take--; } else { p += ch === 'S' ? '.' : ch; }
-            }
-            rows.push(p);
-        }
-        return fromPattern(rows);
-    };
+                const makeTemplate = (transport, total) => {
+                    total = Number(total) || 0;
+                    if (!total) return [];
+                    if (transport === 'bus' && total === 49) return fromPattern(BUS_49);
+                    const pattern = transport === 'flight' ? 'SSS.SSS' : (total <= 4 ? 'SS' : 'SS.SS');
+                    const perRow = [...pattern].filter(c => c === 'S').length;
+                    const rows = [];
+                    for (let left = total; left > 0; left -= perRow) {
+                        let take = Math.min(perRow, left),
+                            p = '';
+                        for (const ch of pattern) {
+                            if (ch === 'S' && take > 0) {
+                                p += 'S';
+                                take--;
+                            } else {
+                                p += ch === 'S' ? '.' : ch;
+                            }
+                        }
+                        rows.push(p);
+                    }
+                    return fromPattern(rows);
+                };
 
-    return {
-        grid: [],
-        customized: false,
-        booked: (booked || []).map(String),
+                return {
+                    grid: [],
+                    customized: false,
+                    booked: (booked || []).map(String),
 
-        init() {
-            if (saved?.rows?.length) {
-                this.grid = saved.rows.map(r => r.map(c => c ? String(c) : null));
-                this.customized = true;
-            } else {
-                this.grid = makeTemplate(this.$data.transport, this.$data.seats);
-            }
-            // لو ما خصّصنا التصميم، نتبع اختيار النوع/العدد في الخطوة الأولى
-            const follow = () => { if (!this.customized) this.resetTemplate(false); };
-            this.$watch('seats', follow);
-            this.$watch('transport', follow);
-        },
+                    init() {
+                        if (saved?.rows?.length) {
+                            this.grid = saved.rows.map(r => r.map(c => c ? String(c) : null));
+                            this.customized = true;
+                        } else {
+                            this.grid = makeTemplate(this.$data.transport, this.$data.seats);
+                        }
+                        // لو ما خصّصنا التصميم، نتبع اختيار النوع/العدد في الخطوة الأولى
+                        const follow = () => {
+                            if (!this.customized) this.resetTemplate(false);
+                        };
+                        this.$watch('seats', follow);
+                        this.$watch('transport', follow);
+                    },
 
-        get cols() { return this.grid.reduce((m, r) => Math.max(m, r.length), 0); },
-        get seatCount() { return this.grid.flat().filter(Boolean).length; },
-        get json() { return JSON.stringify({ version: 1, rows: this.grid }); },
+                    get cols() {
+                        return this.grid.reduce((m, r) => Math.max(m, r.length), 0);
+                    },
+                    get seatCount() {
+                        return this.grid.flat().filter(Boolean).length;
+                    },
+                    get json() {
+                        return JSON.stringify({
+                            version: 1,
+                            rows: this.grid
+                        });
+                    },
 
-        isLocked(cell) { return !!cell && this.booked.includes(cell); },
-        rowLocked(r) { return this.grid[r].some(c => this.isLocked(c)); },
+                    isLocked(cell) {
+                        return !!cell && this.booked.includes(cell);
+                    },
+                    rowLocked(r) {
+                        return this.grid[r].some(c => this.isLocked(c));
+                    },
 
-        nextLabel() {
-            const used = new Set(this.grid.flat().filter(Boolean).map(Number));
-            let n = 1;
-            while (used.has(n)) n++;
-            return String(n);
-        },
+                    nextLabel() {
+                        const used = new Set(this.grid.flat().filter(Boolean).map(Number));
+                        let n = 1;
+                        while (used.has(n)) n++;
+                        return String(n);
+                    },
 
-        touch() { this.customized = true; this.$dispatch('input'); },
+                    touch() {
+                        this.customized = true;
+                        this.$dispatch('input');
+                    },
 
-        toggle(r, c) {
-            const cell = this.grid[r][c];
-            if (this.isLocked(cell)) return;
-            this.grid[r][c] = cell ? null : this.nextLabel();
-            this.touch();
-        },
-        addRow() {
-            this.grid.push(Array(this.cols || 5).fill(null));
-            this.touch();
-        },
-        removeRow(r) {
-            if (this.rowLocked(r)) return;
-            this.grid.splice(r, 1);
-            this.touch();
-        },
-        addCol() {
-            if (this.cols >= 9) return;
-            this.grid.forEach(r => r.push(null));
-            this.touch();
-        },
-        removeCol() {
-            if (this.cols <= 1) return;
-            const last = this.cols - 1;
-            const hasSeats = this.grid.some(r => r[last]);
-            if (this.grid.some(r => this.isLocked(r[last]))) return alert('آخر عمود فيه مقاعد محجوزة.');
-            if (hasSeats && !confirm('آخر عمود فيه مقاعد، تبي تحذفه؟')) return;
-            this.grid.forEach(r => r.splice(last, 1));
-            this.touch();
-        },
-        renumber() {
-            if (this.booked.length) return;
-            let n = 0;
-            this.grid = this.grid.map(r => r.map(c => c ? String(++n) : null));
-            this.touch();
-        },
-        resetTemplate(ask = true) {
-            if (ask && this.customized && !confirm('رجوع للقالب الافتراضي؟ بتضيع تعديلاتك على الخريطة.')) return;
-            if (this.booked.length && ask) return alert('فيه حجوزات على الرحلة، فما يمكن إرجاع القالب الافتراضي.');
-            this.grid = makeTemplate(this.$data.transport, this.$data.seats);
-            this.customized = false;
-        },
-    };
-});
+                    toggle(r, c) {
+                        const cell = this.grid[r][c];
+                        if (this.isLocked(cell)) return;
+                        this.grid[r][c] = cell ? null : this.nextLabel();
+                        this.touch();
+                    },
+                    addRow() {
+                        this.grid.push(Array(this.cols || 5).fill(null));
+                        this.touch();
+                    },
+                    removeRow(r) {
+                        if (this.rowLocked(r)) return;
+                        this.grid.splice(r, 1);
+                        this.touch();
+                    },
+                    addCol() {
+                        if (this.cols >= 9) return;
+                        this.grid.forEach(r => r.push(null));
+                        this.touch();
+                    },
+                    removeCol() {
+                        if (this.cols <= 1) return;
+                        const last = this.cols - 1;
+                        const hasSeats = this.grid.some(r => r[last]);
+                        if (this.grid.some(r => this.isLocked(r[last]))) return alert(
+                            'آخر عمود فيه مقاعد محجوزة.');
+                        if (hasSeats && !confirm('آخر عمود فيه مقاعد، تبي تحذفه؟')) return;
+                        this.grid.forEach(r => r.splice(last, 1));
+                        this.touch();
+                    },
+                    renumber() {
+                        if (this.booked.length) return;
+                        let n = 0;
+                        this.grid = this.grid.map(r => r.map(c => c ? String(++n) : null));
+                        this.touch();
+                    },
+                    mirror() {
+    if (this.booked.length && !confirm('فيه حجوزات على الرحلة. أرقام المقاعد بتبقى نفسها لكن أماكنها بتنعكس في الخريطة. تكمل؟')) return;
+    this.grid = this.grid.map(r => [...r].reverse());
+    this.touch();
+},
+                    resetTemplate(ask = true) {
+                        if (ask && this.customized && !confirm(
+                                'رجوع للقالب الافتراضي؟ بتضيع تعديلاتك على الخريطة.')) return;
+                        if (this.booked.length && ask) return alert(
+                            'فيه حجوزات على الرحلة، فما يمكن إرجاع القالب الافتراضي.');
+                        this.grid = makeTemplate(this.$data.transport, this.$data.seats);
+                        this.customized = false;
+                    },
+                };
+            });
 
             // ───────────── المميزات المخصصة ─────────────
             Alpine.data('featuresPicker', (items) => ({
