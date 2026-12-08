@@ -242,7 +242,7 @@
                 @if (!empty($trip->duration_days))
                     <span
                         class="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md border border-white/20 text-white px-3 py-1.5 rounded-xl text-[11px] md:text-xs font-bold">
-                        ⏳ {{ $days }} أيام / {{ $trip->duration_nights }} ليالٍ
+                        ⏳ {{ $days }} أيام / {{ max(0, $days - 2) }} ليالٍ
                     </span>
                 @endif
             </div>
