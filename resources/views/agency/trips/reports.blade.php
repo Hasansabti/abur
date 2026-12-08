@@ -9,12 +9,15 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        function limitNationalId(value) {
+        function limitDigits(value, max = 10) {
             return String(value ?? '')
                 .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
                 .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
                 .replace(/\D/g, '')
-                .slice(0, 10);
+                .slice(0, max);
+        }
+        function limitNationalId(value) {
+            return limitDigits(value, 10);
         }
     </script>
     @if(session('success') || session('error') || $errors->any())
@@ -1096,9 +1099,10 @@
                                 <input type="text" name="driver_name"
                                     value="{{ old('driver_name', $driver1?->name) }}" placeholder="اسم السائق"
                                     class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <input type="text" name="driver_phone"
-                                    value="{{ old('driver_phone', $driver1?->phone) }}" placeholder="رقم الجوال"
-                                    dir="ltr"
+                                <input type="text" name="driver_phone" inputmode="numeric" maxlength="10"
+                                    pattern="[0-9]{10}" title="رقم الجوال 10 أرقام"
+                                    value="{{ old('driver_phone', $driver1?->phone) }}" placeholder="الجوال — 10 خانات"
+                                    dir="ltr" oninput="this.value = limitDigits(this.value)"
                                     class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                                 <input type="text" name="driver_national_id" inputmode="numeric" maxlength="10"
                                     pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
@@ -1151,9 +1155,10 @@
                                     value="{{ old('driver2_name', $driver2?->name) }}"
                                     placeholder="اسم السائق الثاني"
                                     class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                <input type="text" name="driver2_phone"
-                                    value="{{ old('driver2_phone', $driver2?->phone) }}" placeholder="رقم الجوال"
-                                    dir="ltr"
+                                <input type="text" name="driver2_phone" inputmode="numeric" maxlength="10"
+                                    pattern="[0-9]{10}" title="رقم الجوال 10 أرقام"
+                                    value="{{ old('driver2_phone', $driver2?->phone) }}" placeholder="الجوال — 10 خانات"
+                                    dir="ltr" oninput="this.value = limitDigits(this.value)"
                                     class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                                 <input type="text" name="driver2_national_id" inputmode="numeric" maxlength="10"
                                     pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
@@ -1293,7 +1298,10 @@
                                 <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
                                     <input type="text" name="staff_name" placeholder="الاسم الرباعي"
                                         class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
-                                    <input type="text" name="staff_phone" placeholder="رقم الجوال" dir="ltr"
+                                    <input type="text" name="staff_phone" inputmode="numeric" maxlength="10"
+                                        pattern="[0-9]{10}" title="رقم الجوال 10 أرقام"
+                                        placeholder="الجوال — 10 خانات" dir="ltr"
+                                        oninput="this.value = limitDigits(this.value)"
                                         class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                                     <input type="text" name="staff_national_id" inputmode="numeric" maxlength="10"
                                         pattern="[0-9]{10}" title="رقم الهوية 10 أرقام"
@@ -1328,7 +1336,10 @@
                                             x-model="staffItem.name" placeholder="الاسم الرباعي" required
                                             class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                                         <input type="text" :name="`new_staff[${index}][phone]`"
-                                            x-model="staffItem.phone" placeholder="رقم الجوال" dir="ltr"
+                                            inputmode="numeric" maxlength="10" pattern="[0-9]{10}"
+                                            title="رقم الجوال 10 أرقام" dir="ltr"
+                                            :value="staffItem.phone" placeholder="الجوال — 10 خانات"
+                                            @input="staffItem.phone = limitDigits($event.target.value)"
                                             class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-teal-500">
                                         <input type="text" :name="`new_staff[${index}][national_id]`"
                                             inputmode="numeric" maxlength="10" pattern="[0-9]{10}"
