@@ -120,22 +120,64 @@
                 <p class="text-slate-500 font-bold text-xs md:text-base mt-2">اختر رحلتك، وشوف المقاعد تنحجز لحظة بلحظة</p>
 
                 @if ($totalCount > 0)
-                    <div class="flex justify-center gap-2.5 md:gap-4 mt-5">
-                        <div class="stat-chip border-amber-200 text-amber-800">
-                            <span class="text-lg md:text-2xl font-black"
-                                data-count="{{ $conditionalTrips->count() }}">{{ $conditionalTrips->count() }}</span>
-                            <span class="text-[10px] md:text-xs font-bold">⏳ مشروطة</span>
-                        </div>
-                        <div class="stat-chip border-violet-200 text-violet-800">
-                            <span class="text-lg md:text-2xl font-black"
-                                data-count="{{ $scheduledTrips->count() }}">{{ $scheduledTrips->count() }}</span>
-                            <span class="text-[10px] md:text-xs font-bold">🔁 مجدولة</span>
-                        </div>
-                        <div class="stat-chip border-blue-200 text-blue-800">
-                            <span class="text-lg md:text-2xl font-black"
-                                data-count="{{ $standardTrips->count() }}">{{ $standardTrips->count() }}</span>
-                            <span class="text-[10px] md:text-xs font-bold">🚌 متاحة</span>
-                        </div>
+                    @php
+                        $statCards = [
+                            [
+                                'count' => $conditionalTrips->count(),
+                                'label' => 'مشروطة',
+                                'icon' => '⏳',
+                                'card' => 'border-amber-200/80 dark:border-amber-500/30 hover:border-amber-300',
+                                'bubble' => 'bg-amber-50 dark:bg-amber-500/15',
+                                'num' => 'text-amber-700 dark:text-amber-300',
+                                'bar' => 'bg-amber-400',
+                            ],
+                            [
+                                'count' => $scheduledTrips->count(),
+                                'label' => 'مجدولة',
+                                'icon' => '🔁',
+                                'card' => 'border-violet-200/80 dark:border-violet-500/30 hover:border-violet-300',
+                                'bubble' => 'bg-violet-50 dark:bg-violet-500/15',
+                                'num' => 'text-violet-700 dark:text-violet-300',
+                                'bar' => 'bg-violet-400',
+                            ],
+                            [
+                                'count' => $standardTrips->count(),
+                                'label' => 'متاحة',
+                                'icon' => '🚌',
+                                'card' => 'border-sky-200/80 dark:border-sky-500/30 hover:border-sky-300',
+                                'bubble' => 'bg-sky-50 dark:bg-sky-500/15',
+                                'num' => 'text-sky-700 dark:text-sky-300',
+                                'bar' => 'bg-sky-400',
+                            ],
+                        ];
+                    @endphp
+
+                    <div class="grid grid-cols-3 gap-2.5 md:gap-4 mt-5 max-w-xl mx-auto">
+                        @foreach ($statCards as $card)
+                            <div
+                                class="group relative overflow-hidden bg-white dark:bg-slate-900 border {{ $card['card'] }} rounded-2xl px-2 py-3 md:px-4 md:py-4 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex flex-col items-center gap-1.5 md:gap-2">
+
+                                {{-- خط الحالة السفلي --}}
+                                <span
+                                    class="absolute inset-x-0 bottom-0 h-1 {{ $card['bar'] }} opacity-70 group-hover:opacity-100 transition-opacity"></span>
+
+                                {{-- الأيقونة --}}
+                                <span
+                                    class="w-9 h-9 md:w-11 md:h-11 rounded-xl {{ $card['bubble'] }} flex items-center justify-center text-base md:text-xl group-hover:scale-110 transition-transform duration-300">
+                                    {{ $card['icon'] }}
+                                </span>
+
+                                {{-- الرقم --}}
+                                <span
+                                    class="text-xl md:text-3xl font-black leading-none tracking-tight {{ $card['num'] }}"
+                                    data-count="{{ $card['count'] }}">{{ $card['count'] }}</span>
+
+                                {{-- العنوان --}}
+                                <span class="text-[10px] md:text-xs font-bold text-slate-500 dark:text-slate-400 pb-1">
+                                    {{ $card['label'] }}
+                                </span>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
             </div>
@@ -236,8 +278,7 @@
                             <label class="text-xs text-slate-500 font-bold">إلى</label>
                             <button type="button" @click="swap()" title="تبديل الوجهتين"
                                 class="text-[11px] font-black text-blue-600 hover:text-blue-800 flex items-center gap-1 group">
-                                <span
-                                    class="inline-block transition-transform duration-500 group-hover:rotate-180">⇄</span>
+                                <span class="inline-block transition-transform duration-500 group-hover:rotate-180">⇄</span>
                                 تبديل
                             </button>
                         </div>
