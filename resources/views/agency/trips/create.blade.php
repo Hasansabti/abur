@@ -359,7 +359,6 @@
                 'notes',
                 'seat_layout',
                 'total_seats',
-
             ],
             8 => [
                 'bank_',
@@ -633,7 +632,7 @@
                             </div>
                         @endif
 
-                        
+
                     </div>
                 </section>
             </div>
@@ -1402,21 +1401,21 @@
             {{-- الخطوة 7: تصميم الباص --}}
             <div class="step-panel flex flex-col gap-6" data-step="7" x-show="step === 7" x-cloak>
                 {{-- نوع المركبة وعدد المقاعد --}}
-                        <div class="card !p-6">
-                            <label class="field-label"
-                                x-text="transport === 'flight' ? 'نوع الطائرة وعدد المقاعد' : 'نوع المركبة وعدد المقاعد'">نوع
-                                المركبة وعدد المقاعد</label>
-                            <select name="total_seats" required @change="seats = $event.target.value"
-                                class="field-input @error('total_seats') is-invalid @enderror">
-                                <option value="" disabled :selected="!seats">اختر النوع وعدد المقاعد...</option>
-                                <template x-for="o in seatOptions" :key="o.value">
-                                    <option :value="o.value" x-text="o.text" :selected="o.value == seats"></option>
-                                </template>
-                            </select>
-                            @error('total_seats')
-                                <p class="field-error">{{ $message }}</p>
-                            @enderror
-                        </div>
+                <div class="card !p-6">
+                    <label class="field-label"
+                        x-text="transport === 'flight' ? 'نوع الطائرة وعدد المقاعد' : 'نوع المركبة وعدد المقاعد'">نوع
+                        المركبة وعدد المقاعد</label>
+                    <select name="total_seats" required @change="seats = $event.target.value"
+                        class="field-input @error('total_seats') is-invalid @enderror">
+                        <option value="" disabled :selected="!seats">اختر النوع وعدد المقاعد...</option>
+                        <template x-for="o in seatOptions" :key="o.value">
+                            <option :value="o.value" x-text="o.text" :selected="o.value == seats"></option>
+                        </template>
+                    </select>
+                    @error('total_seats')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
                 <section class="card" x-data="seatDesigner(@js($seatLayoutSaved), @js($bookedSeatLabels))">
                     <h2 class="card-title">
                         <span class="card-icon bg-sky-100 text-sky-600"
@@ -1472,35 +1471,128 @@
                         المعتمد عند الحفظ هو عدد مقاعد الخريطة.
                     </p>
 
-                    {{-- الباص --}}
-                    <div class="overflow-x-auto soft-scroll pb-2">
-                        <div class="mx-auto w-fit rounded-[2rem] border-2 border-slate-200 bg-slate-50/60 p-5 sm:p-6" dir="ltr">
-    <div class="flex items-center justify-between mb-4 pb-3 border-b border-dashed border-slate-200 text-[10px] font-black text-slate-400">
-        <span class="text-base">🛞</span>
-        <span>مقدمة الباص ⬆️</span>
-    </div>
+{{-- الباص: نفس هيكل صفحة العميل --}}
+<div class="overflow-x-auto soft-scroll pb-2">
+    <div class="px-14" dir="ltr">
+        <div class="relative mx-auto w-full" :style="`max-width:${Math.max(260, Math.max(cols, 1) * 58 + 64)}px`">
 
-                            <div class="flex flex-col gap-1.5">
-                                <template x-for="(row, r) in grid" :key="r">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="w-5 text-[9px] font-black text-slate-300 text-center"
-                                            x-text="r + 1"></span>
-                                        <template x-for="(cell, c) in row" :key="c">
-                                            <button type="button" @click="toggle(r, c)" :disabled="isLocked(cell)"
-                                                :title="isLocked(cell) ? 'مقعد محجوز، لا يمكن حذفه' : (cell ?
-                                                    'اضغط لحذف المقعد' : 'اضغط لإضافة مقعد')"
-                                                class="seat-cell"
-                                                :class="!cell ? 'off' : (isLocked(cell) ? 'booked' : 'on')"
-                                                x-text="cell || ''"></button>
-                                        </template>
-                                        <button type="button" @click="removeRow(r)" :disabled="rowLocked(r)"
-                                            class="w-6 h-6 rounded-lg text-[10px] bg-red-50 text-red-500 hover:bg-red-100 disabled:opacity-30 disabled:cursor-not-allowed"
-                                            title="حذف الصف">✕</button>
-                                    </div>
-                                </template>
-                            </div>
+            {{-- المقدمة --}}
+            <svg x-show="transport !== 'flight'" viewBox="0 0 221 150" class="bus-svg block w-full h-auto relative z-10"
+                style="overflow: visible" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <g>
+                    <path d="M2 150 V46 Q2 4 44 3 H177 Q219 4 219 46 V150" stroke-width="3" fill="#fff" />
+                    <path d="M9 150 V48 Q9 12 46 11 H175 Q212 12 212 48 V150" stroke-width="2" />
+                    <path d="M2 70 H9 M2 100 H9 M2 130 H9 M212 112 H219 M212 132 H219" stroke-width="1.5" />
+                    <path d="M14 30 Q52 13 96 22 Q124 28 134 45 Q142 32 150 20" />
+                    <path d="M16 36 Q54 20 94 28" stroke-width="1.2" />
+                    <rect x="14" y="38" width="17" height="8" rx="2" stroke-width="1.5" />
+                    <path d="M17 50 H29 M17 53 H29 M17 56 H29" stroke-width="1.2" />
+                    <g transform="rotate(16 98 38)">
+                        <rect x="86" y="32" width="24" height="9" rx="2" stroke-width="1.5" />
+                        <path d="M90 35 H106 M90 38 H106" stroke-width="1" />
+                    </g>
+                    <g transform="rotate(-12 54 56)">
+                        <ellipse cx="54" cy="56" rx="23" ry="17" stroke-width="2.5" />
+                        <ellipse cx="54" cy="56" rx="15" ry="10.5" stroke-width="1.5" />
+                        <circle cx="54" cy="56" r="4.5" stroke-width="1.5" />
+                        <path d="M31 56 H49.5 M58.5 56 H77 M54 60.5 V73" stroke-width="1.8" />
+                    </g>
+                    <rect x="24" y="84" width="52" height="46" rx="11" stroke-width="2.5" />
+                    <rect x="31" y="91" width="34" height="26" rx="7" stroke-width="1.5" />
+                    <rect x="36" y="121" width="24" height="6" rx="3" stroke-width="1.5" />
+                    <rect x="79" y="92" width="10" height="26" rx="3" stroke-width="1.8" />
+                    <circle cx="92" cy="98" r="3" stroke-width="1.5" />
+                    <path d="M89 100 H91" stroke-width="1.5" />
+                    <rect x="146" y="46" width="36" height="42" rx="4" stroke-width="2" />
+                    <rect x="152" y="52" width="24" height="30" rx="3" stroke-width="1.5" />
+                    <path d="M126 93 H193 M126 97 H193" stroke-width="2" />
+                    <circle cx="187" cy="89" r="2.5" stroke-width="1.5" />
+                    <path d="M189 90 L204 98 H213" stroke-width="2" />
+                    <g transform="rotate(-8 218 92)">
+                        <rect x="213" y="76" width="9" height="30" rx="2" fill="#fff" stroke-width="2" />
+                    </g>
+                </g>
+            </svg>
+
+            {{-- الجسم --}}
+            <div class="relative bg-white"
+                :class="transport === 'flight' ? 'rounded-[2rem] border-4 border-slate-200' : ''">
+
+                {{-- عمود أرقام الصفوف + حذف الصف (خارج الباص على اليسار) --}}
+                <div class="absolute top-0 right-full pr-2 pt-3 flex flex-col gap-4">
+                    <template x-for="(row, r) in grid" :key="'g' + r">
+                        <div class="h-12 flex items-center gap-1">
+                            <span class="w-5 text-[9px] font-black text-slate-300 text-center" x-text="r + 1"></span>
+                            <button type="button" @click="removeRow(r)" :disabled="rowLocked(r)"
+                                class="w-6 h-6 rounded-lg text-[10px] bg-red-50 text-red-500 hover:bg-red-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                                title="حذف الصف">✕</button>
                         </div>
+                    </template>
+                </div>
+
+                <template x-if="transport !== 'flight'">
+                    <div class="contents">
+                        {{-- النوافذ --}}
+                        <div class="absolute inset-y-0 z-0 pointer-events-none"
+                            style="left:0.9%; width:2.7%; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 38px, #334155 38px, #334155 41px);"></div>
+                        <div class="absolute inset-y-0 z-0 pointer-events-none"
+                            style="right:0.9%; width:2.7%; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 38px, #334155 38px, #334155 41px);"></div>
+
+                        {{-- الجدار المزدوج --}}
+                        <div class="absolute inset-y-0 z-0 pointer-events-none" style="left:0.9%; border-left:3px solid #334155;"></div>
+                        <div class="absolute inset-y-0 z-0 pointer-events-none" style="left:3.6%; border-left:2px solid #334155;"></div>
+                        <div class="absolute inset-y-0 z-0 pointer-events-none" style="right:0.9%; border-right:3px solid #334155;"></div>
+                        <div class="absolute inset-y-0 z-0 pointer-events-none" style="right:3.6%; border-right:2px solid #334155;"></div>
+
+                        {{-- الباب الخلفي --}}
+                        <svg viewBox="0 0 80 64" class="bus-svg absolute z-[5] pointer-events-none"
+                            style="right:-4%; top:60%; width:34%; overflow:visible" fill="none" stroke="#334155"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <g>
+                                <rect x="2" y="0" width="52" height="46" rx="4" fill="#fff" />
+                                <rect x="8" y="6" width="30" height="34" rx="3" stroke-width="1.5" />
+                                <path d="M42 8 V38" stroke-width="1.5" />
+                                <path d="M2 52 H54 M2 56 H54" stroke-width="2" />
+                                <circle cx="58" cy="50" r="2.5" stroke-width="1.5" />
+                                <path d="M60 51 L68 56 H74" stroke-width="2" />
+                                <g transform="rotate(-8 76 56)">
+                                    <rect x="72" y="44" width="7" height="24" rx="2" fill="#fff" />
+                                </g>
+                            </g>
+                        </svg>
                     </div>
+                </template>
+
+                {{-- شبكة المقاعد: نفس مقاسات صفحة العميل (h-12 / gap-x-2 / gap-y-4 / padding 8%) --}}
+                <div class="grid gap-y-4 gap-x-2 relative z-10 pt-3 pb-5"
+                    :style="`padding-inline:8%; grid-template-columns:repeat(${Math.max(cols, 1)},minmax(0,1fr))`">
+                    <template x-for="(row, r) in grid" :key="'r' + r">
+                        <template x-for="(cell, c) in row" :key="r + '-' + c">
+                            <button type="button" @click="toggle(r, c)" :disabled="isLocked(cell)"
+                                :title="isLocked(cell) ? 'مقعد محجوز، لا يمكن حذفه' : (cell ? 'اضغط لحذف المقعد' : 'اضغط لإضافة مقعد')"
+                                class="seat-cell"
+                                :class="!cell ? 'off' : (isLocked(cell) ? 'booked' : 'on')"
+                                style="width:100%; height:3rem; border-radius:.75rem .75rem .5rem .5rem"
+                                x-text="cell || ''"></button>
+                        </template>
+                    </template>
+                </div>
+            </div>
+
+            {{-- المؤخرة --}}
+            <svg x-show="transport !== 'flight'" viewBox="0 0 221 40" class="bus-svg block w-full h-auto relative z-10"
+                style="overflow: visible" fill="none" stroke="#334155" stroke-linecap="round" stroke-linejoin="round"
+                aria-hidden="true">
+                <g>
+                    <path d="M2 0 V20 Q2 37 30 37 H191 Q219 37 219 20 V0" stroke-width="3" fill="#fff" />
+                    <path d="M9 0 V18 Q9 30 34 30 H187 Q212 30 212 18 V0" stroke-width="2" />
+                    <path d="M2 12 H9 M212 12 H219" stroke-width="1.5" />
+                </g>
+            </svg>
+        </div>
+    </div>
+</div>                    
 
                     {{-- الدليل --}}
                     <div class="flex flex-wrap gap-4 mt-5 text-[11px] font-bold text-slate-500">
@@ -2137,6 +2229,7 @@
             color: #b45309;
             cursor: not-allowed;
         }
+        .bus-svg *, .bus-svg { vector-effect: non-scaling-stroke; }
     </style>
 
 
@@ -2490,29 +2583,31 @@
                     },
 
                     // ترقيم حسب الموقع (صف ثم عمود) ويتخطى أرقام المقاعد المحجوزة
-autoNumber() {
-    const lockedNums = new Set(this.booked.map(String));
-    let n = 0;
-    this.grid = this.grid.map(r => r.map(c => {
-        if (!c) return null;
-        if (this.isLocked(c)) return c;
-        do { n++; } while (lockedNums.has(String(n)));
-        return String(n);
-    }));
-},
+                    autoNumber() {
+                        const lockedNums = new Set(this.booked.map(String));
+                        let n = 0;
+                        this.grid = this.grid.map(r => r.map(c => {
+                            if (!c) return null;
+                            if (this.isLocked(c)) return c;
+                            do {
+                                n++;
+                            } while (lockedNums.has(String(n)));
+                            return String(n);
+                        }));
+                    },
 
-touch() {
-    this.autoNumber();
-    this.customized = true;
-    this.$dispatch('input');
-},
+                    touch() {
+                        this.autoNumber();
+                        this.customized = true;
+                        this.$dispatch('input');
+                    },
 
-toggle(r, c) {
-    const cell = this.grid[r][c];
-    if (this.isLocked(cell)) return;
-    this.grid[r][c] = cell ? null : 'new';   // رقم مؤقت، يترقّم في touch()
-    this.touch();
-},
+                    toggle(r, c) {
+                        const cell = this.grid[r][c];
+                        if (this.isLocked(cell)) return;
+                        this.grid[r][c] = cell ? null : 'new'; // رقم مؤقت، يترقّم في touch()
+                        this.touch();
+                    },
                     addRow() {
                         this.grid.push(Array(this.cols || 5).fill(null));
                         this.touch();
@@ -2537,12 +2632,14 @@ toggle(r, c) {
                         this.grid.forEach(r => r.splice(last, 1));
                         this.touch();
                     },
-                    
+
                     mirror() {
-    if (this.booked.length && !confirm('فيه حجوزات على الرحلة. أرقام المقاعد بتبقى نفسها لكن أماكنها بتنعكس في الخريطة. تكمل؟')) return;
-    this.grid = this.grid.map(r => [...r].reverse());
-    this.touch();
-},
+                        if (this.booked.length && !confirm(
+                                'فيه حجوزات على الرحلة. أرقام المقاعد بتبقى نفسها لكن أماكنها بتنعكس في الخريطة. تكمل؟'
+                                )) return;
+                        this.grid = this.grid.map(r => [...r].reverse());
+                        this.touch();
+                    },
                     resetTemplate(ask = true) {
                         if (ask && this.customized && !confirm(
                                 'رجوع للقالب الافتراضي؟ بتضيع تعديلاتك على الخريطة.')) return;
