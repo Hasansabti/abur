@@ -213,6 +213,8 @@ Route::get('/bookings/refunds/{refund}/print/{doc}', [RefundController::class, '
                 Route::post('/bookings/{trip_id}/notify-clients', [RoomController::class, 'notifyClients'])->name('bookings.notify_clients');
                 Route::post('/rooms/{trip}/update-inventory', [AgencyTripController::class, 'updateRoomInventory'])->name('bookings.update_rooms');
                 Route::post('/rooms/assign', [AgencyController::class, 'assignPassenger'])->name('bookings.assign_passenger');
+                Route::post('/bookings/move-passenger', [AgencyController::class, 'movePassenger'])
+    ->name('bookings.move_passenger');
                 Route::post('/rooms/remove', [AgencyController::class, 'removePassenger'])->name('bookings.remove_passenger');
             });
 

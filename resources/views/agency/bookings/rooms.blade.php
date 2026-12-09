@@ -68,6 +68,59 @@
                     seatId: '',
                     search: ''
                 },
+                targets: cfg.targets || [],
+                move: {
+                    open: false,
+                    seat: null,
+                    search: '',
+                    mode: '',
+                    targetSeatId: '',
+                    roomUid: '',
+                    anchorId: ''
+                },
+
+                openMove(seat) {
+                    this.move = {
+                        open: true,
+                        seat,
+                        search: '',
+                        mode: '',
+                        targetSeatId: '',
+                        roomUid: '',
+                        anchorId: ''
+                    };
+                },
+                closeMove() {
+                    this.move.open = false;
+                },
+
+                canTarget(t) {
+                    const s = this.move.seat;
+                    if (!s || t.key === s.group) return false;
+                    return s.shared ? t.shared : (!t.shared && t.booking_id == s.booking_id);
+                },
+                canMoveInto(t) {
+                    const s = this.move.seat;
+                    if (t.guests.length >= t.capacity) return false;
+                    return s.shared || t.base === s.base;
+                },
+                get filteredTargets() {
+                    const q = (this.move.search || '').trim().toLowerCase();
+                    return this.targets.filter(t => this.canTarget(t) &&
+                        (!q || (t.label + ' ' + t.guests.map(g => g.name).join(' ')).toLowerCase().includes(q)));
+                },
+                submitMove(mode, t, guest) {
+                    if (this.submitting) return;
+                    const s = this.move.seat;
+                    if (s.shared && guest && guest.gender && s.gender && guest.gender !== s.gender &&
+                        !confirm('المسافران من جنسين مختلفين، هل تريد المتابعة؟')) return;
+                    this.submitting = true;
+                    this.move.mode = mode;
+                    this.move.targetSeatId = guest ? guest.id : '';
+                    this.move.roomUid = (mode === 'move' && t.shared) ? t.uid : '';
+                    this.move.anchorId = (mode === 'move' && !t.shared) ? t.anchor : '';
+                    this.$nextTick(() => this.$refs.moveForm.submit());
+                },
 
                 openAssign(roomUid, roomLabel, gender) {
                     this.assign = {
@@ -176,16 +229,7 @@
             filled($s->parent_seat_id) ||
             ($s->room_type ?? '') === 'additional';
 
-        $bedMap = [
-            'single' => ['single_bed' => 'سرير فردي'],
-            'double' => ['double_bed' => 'سرير مزدوج', 'twin_beds' => 'سريران منفردان'],
-            'triple' => ['three_singles' => 'ثلاثة أسرّة فردية', 'one_double_one_single' => 'سرير مزدوج + سرير فردي'],
-            'quad' => [
-                'four_singles' => 'أربعة أسرّة فردية',
-                'two_doubles' => 'سريران مزدوجان',
-                'one_double_two_singles' => 'سرير مزدوج + سريران فرديان',
-            ],
-        ];
+        $bedMap = config('bed_types');
         $bedLabels = collect($bedMap)->collapse()->all();
 
         // [مفرد, مزدوج] لكل نوع
@@ -201,6 +245,22 @@
         ];
 
         $bedTypeLabel = fn($key) => $bedLabels[$key] ?? ($key ?: '—');
+        $seatBedKey = function ($s) {
+            $v =
+                $s->bed_type ??
+                ($s->booking?->bed_type ??
+                    (data_get($s->room_options, 'bed_type') ?? data_get($s->booking?->room_options, 'bed_type')));
+
+            // قد تكون محفوظة JSON لكل نوع غرفة: {"double":"twin_beds"}
+            if (is_string($v) && str_starts_with($v, '{')) {
+                $v = json_decode($v, true) ?: $v;
+            }
+            if (is_array($v)) {
+                $v = $v[$cleanType($s->room_type)] ?? null;
+            }
+
+            return $v ?: null;
+        };
         $typeCapacity = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
 
         $typeLabel = function ($type) {
@@ -366,6 +426,7 @@
                 $bedTypeLabel,
                 $bedCounts,
                 $typeCapacity,
+                $seatBedKey,
             ) {
                 $first = $seats->first();
                 $shared = $isSharedSeat($first);
@@ -415,7 +476,7 @@
                     : $typeCapacity[$baseType] ?? $getRoomCapacity($primaryRoom, $first);
 
                 // نوع السرير (من المقعد أو من الحجز)
-                $bedKeys = $seats->map(fn($s) => $s->bed_type ?? $s->booking?->bed_type)->filter()->unique()->values();
+                $bedKeys = $seats->map($seatBedKey)->filter()->unique()->values();
                 $bedKey = $bedKeys->first();
                 [$singleBeds, $doubleBeds] = $bedCounts[$bedKey] ?? [0, 0];
 
@@ -457,10 +518,57 @@
             ->groupBy(fn($i) => $i->g->isShared ? 'solo-' . $i->key : 'bk-' . $i->g->bookingIds->first())
             ->values();
 
+        $roomLabel = fn($type, $no) => $typeLabel($type) . ($no ? ' - رقم ' . $no : '');
+        $guestsOf = fn($seats) => $seats
+            ->map(
+                fn($s) => [
+                    'id' => $s->id,
+                    'name' => $seatName($s),
+                    'gender' => $s->gender,
+                ],
+            )
+            ->values();
+
+        $moveTargets = $customerGroups
+            ->reject(fn($g) => $g->isShared)
+            ->map(
+                fn($g, $k) => [
+                    'key' => $k,
+                    'shared' => false,
+                    'base' => $g->type,
+                    'booking_id' => $g->bookingIds->first(),
+                    'label' => $roomLabel($g->type, $g->roomNumber) . ' (حجز #' . $g->bookingIds->first() . ')',
+                    'capacity' => $g->capacity,
+                    'anchor' => $g->seats->first()->id,
+                    'guests' => $guestsOf($g->seats),
+                ],
+            )
+            ->values()
+            ->merge(
+                $roomsList->map(
+                    fn($r) => [
+                        'key' => $r->id ? 'room-' . $r->id : 'uid-' . $r->room_uid,
+                        'shared' => true,
+                        'uid' => $r->id ?: $r->room_uid,
+                        'label' => 'مشتركة: ' . $roomLabel($r->room_type, $r->room_number),
+                        'capacity' => $r->capacity,
+                        'guests' => $guestsOf($r->seats->reject(fn($s) => $isExtraPassenger($s))),
+                    ],
+                ),
+            )
+            ->values();
+
+        $boardConfig['targets'] = $moveTargets;
+
         /* ============================================================
          | 5) بيانات قالب الطباعة
          ============================================================ */
-        $printGroups = $customerGroups->filter(fn($g) => $g->assigned)->values();
+        $printGroups = $customerGroups
+            ->filter(fn($g) => $g->assigned)
+            ->sortBy(fn($g) => ($g->isShared ? 1000000 : 0) + (int) $g->bookingIds->first())
+            ->values();
+        $printPrivateRooms = $printGroups->where('isShared', false)->count();
+        $printSharedRooms = $printGroups->where('isShared', true)->count();
         $printSeats = $printGroups->flatMap(fn($g) => $g->seats);
         $totalGuests = $printSeats->count();
         $printMales = $printSeats->where('gender', 'male')->count();
@@ -929,18 +1037,37 @@
                                                                             {{ $seatName($allocatedSeat) }}</p>
                                                                         <p class="text-[9px] text-indigo-500 font-mono">حجز
                                                                             #{{ $allocatedSeat->booking_id }}</p>
+                                                                        @php $bk = $seatBedKey($allocatedSeat); @endphp
+                                                                        @if ($bk)
+                                                                            <p class="text-[9px] text-slate-500 font-bold">
+                                                                                🛏️ {{ $bedTypeLabel($bk) }}</p>
+                                                                        @endif
                                                                     </div>
                                                                 </div>
-                                                                <form
-                                                                    action="{{ route('agency.bookings.remove_passenger') }}"
-                                                                    method="POST"
-                                                                    onsubmit="return confirm('هل أنت متأكد من إلغاء تسكين هذا المسافر؟')">
-                                                                    @csrf
-                                                                    <input type="hidden" name="booking_seat_id"
-                                                                        value="{{ $allocatedSeat->id }}">
-                                                                    <button type="submit" title="إلغاء التسكين"
-                                                                        class="text-slate-400 hover:text-red-500 transition-colors text-[11px] px-1 font-bold cursor-pointer">✕</button>
-                                                                </form>
+                                                                <div class="flex items-center gap-0.5">
+                                                                    <button type="button" title="نقل / تبديل"
+                                                                        @click="openMove(@js([
+    'id' => $allocatedSeat->id,
+    'name' => $seatName($allocatedSeat),
+    'gender' => $allocatedSeat->gender,
+    'shared' => true,
+    'booking_id' => $allocatedSeat->booking_id,
+    'group' => $room->id ? 'room-' . $room->id : 'uid-' . $room->room_uid,
+    'base' => '',
+]))"
+                                                                        class="text-indigo-500 hover:text-indigo-700 text-[11px] px-1 font-bold cursor-pointer">⇄</button>
+
+                                                                    <form
+                                                                        action="{{ route('agency.bookings.remove_passenger') }}"
+                                                                        method="POST"
+                                                                        onsubmit="return confirm('هل أنت متأكد من إلغاء تسكين هذا المسافر؟')">
+                                                                        @csrf
+                                                                        <input type="hidden" name="booking_seat_id"
+                                                                            value="{{ $allocatedSeat->id }}">
+                                                                        <button type="submit" title="إلغاء التسكين"
+                                                                            class="text-slate-400 hover:text-red-500 transition-colors text-[11px] px-1 font-bold cursor-pointer">✕</button>
+                                                                    </form>
+                                                                </div>
                                                             </div>
                                                         @else
                                                             <div
@@ -1087,12 +1214,29 @@
                                                                             <span>{{ $p->gender === 'male' ? '👨' : '👩' }}</span>
                                                                             {{ $seatName($p) }}
                                                                         </span>
-                                                                        @if ($g->isShared)
-                                                                            <span
-                                                                                class="text-[9px] text-slate-400 font-mono bg-white px-1.5 py-0.5 rounded border border-slate-100">
-                                                                                #{{ $p->booking_id }}
-                                                                            </span>
-                                                                        @endif
+
+                                                                        <div class="flex items-center gap-1.5 shrink-0">
+                                                                            @if ($g->isShared)
+                                                                                <span
+                                                                                    class="text-[9px] text-slate-400 font-mono bg-white px-1.5 py-0.5 rounded border border-slate-100">
+                                                                                    #{{ $p->booking_id }}
+                                                                                </span>
+                                                                            @endif
+
+                                                                            <button type="button" title="نقل / تبديل"
+                                                                                @click="openMove(@js([
+    'id' => $p->id,
+    'name' => $seatName($p),
+    'gender' => $p->gender,
+    'shared' => $g->isShared,
+    'booking_id' => $p->booking_id,
+    'group' => $key,
+    'base' => $g->type,
+]))"
+                                                                                class="text-[11px] font-black text-indigo-600 hover:bg-indigo-100 rounded-lg px-2 py-1 cursor-pointer outline-none">
+                                                                                ⇄
+                                                                            </button>
+                                                                        </div>
                                                                     </div>
                                                                 @endforeach
                                                             </div>
@@ -1163,230 +1307,272 @@
                                                 {{-- ======== نهاية البطاقة ======== --}}
 
                                                 @if ($isHidden)
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                @endif
-                                            @endforeach
-
-                                            @if ($multi)
-                                                <button type="button" @click="open = !open"
-                                                    class="mt-2 w-full flex items-center justify-center gap-1.5 text-[11px] font-black text-indigo-700 bg-indigo-100/70 hover:bg-indigo-100 rounded-xl py-2 transition-colors cursor-pointer outline-none">
-                                                    <span
-                                                        x-text="open ? 'إخفاء باقي الغرف' : 'عرض {{ $block->count() - 1 }} غرف إضافية من نفس الحجز'"></span>
-                                                    <svg class="w-3.5 h-3.5 transition-transform duration-300"
-                                                        :class="open ? 'rotate-180' : ''" fill="none"
-                                                        stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                                            stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                                                    </svg>
-                                                </button>
-                                            @endif
                                         </div>
-                                    @endforeach
-
-                                </div>{{-- نهاية الـ grid --}}
-                            </div>{{-- نهاية max-h scroll --}}
-                        @else
-                            <div
-                                class="bg-slate-50 border border-dashed border-slate-200 rounded-3xl p-8 text-center space-y-2">
-                                <span class="text-2xl block">🏨</span>
-                                <p class="text-xs font-bold text-slate-400">لا توجد غرف مسكنة حالياً للرحلة.</p>
-                            </div>
-                        @endif
-                    </div>
-
-                    {{-- كشف تفاصيل حجوزات غرف العملاء --}}
-                    <div id="private-rooms-table">
-                        <h2 class="text-sm font-black text-slate-800 flex items-center gap-1.5 mb-3">
-                            <span>📋</span> كشف تفاصيل حجوزات غرف العملاء للرحلة
-                        </h2>
-
-                        @if ($customerGroups->isNotEmpty())
-                            <div class="bg-white border border-slate-100 shadow-sm rounded-3xl p-6">
-                                <div class="overflow-x-auto max-h-[450px] overflow-y-auto custom-scrollbar">
-                                    <table class="w-full text-right text-xs border-collapse">
-                                        <thead class="sticky top-0 bg-slate-50 z-10">
-                                            <tr class="text-slate-600 border-b border-slate-100 font-bold">
-                                                <th class="p-3 rounded-r-xl">رقم الحجز</th>
-                                                <th class="p-3">النزيل</th>
-                                                <th class="p-3">الجنس</th>
-                                                <th class="p-3">نوع الغرفة</th>
-                                                <th class="p-3">نوع السرير</th>
-                                                <th class="p-3">سرير إضافي</th>
-                                                <th class="p-3">حالة التسكين</th>
-                                                <th class="p-3 rounded-l-xl text-center">رقم الغرفة</th>
-                                            </tr>
-                                        </thead>
-
-                                        @foreach ($customerGroups as $key => $g)
-                                            <tbody
-                                                class="border-b border-slate-100 text-slate-700 font-medium hover:bg-slate-50/60 transition-colors">
-                                                @foreach ($g->rows as $r)
-                                                    @php $p = $r->main; @endphp
-                                                    <tr>
-                                                        @if ($loop->first)
-                                                            <td rowspan="{{ $g->rows->count() }}"
-                                                                class="p-3 font-bold text-slate-800 align-top">
-                                                                <span class="block font-mono text-[11px] text-slate-500">
-                                                                    @if ($g->isShared)
-                                                                        غرفة عامة
-                                                                        <span
-                                                                            class="text-[10px] text-slate-400">({{ $g->bookingIds->map(fn($b) => '#' . $b)->implode('، ') }})</span>
-                                                                    @else
-                                                                        #BK-{{ $g->bookingIds->first() }}
-                                                                    @endif
-                                                                </span>
-                                                                <span data-live-notes="{{ $key }}"
-                                                                    class="{{ $g->notes ? '' : 'hidden' }} mt-2 inline-block bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md text-[10px] font-medium max-w-[200px] truncate">{{ $g->notes ? '📝 ' . $g->notes : '' }}</span>
-                                                            </td>
-                                                        @endif
-
-                                                        <td class="p-3">
-                                                            <span class="flex items-center gap-1.5">
-                                                                <span
-                                                                    class="w-1.5 h-1.5 rounded-full bg-indigo-300"></span>
-                                                                {{ $seatName($p) }}
-                                                            </span>
-                                                        </td>
-
-                                                        <td class="p-3">
-                                                            <span
-                                                                class="bg-slate-50 text-slate-700 text-[10px] px-2 py-0.5 rounded-md font-bold inline-block">
-                                                                {{ $p->gender === 'male' ? 'ذكر' : 'أنثى' }}
-                                                            </span>
-                                                        </td>
-
-                                                        @if ($loop->first)
-                                                            <td rowspan="{{ $g->rows->count() }}"
-                                                                class="p-3 font-bold text-indigo-600 align-top">
-                                                                {{ $typeLabel($g->type) }}
-                                                            </td>
-                                                            <td rowspan="{{ $g->rows->count() }}"
-                                                                class="p-3 align-top text-[11px]">
-                                                                {{ $g->bedTypes->implode(' / ') ?: '—' }}
-                                                            </td>
-                                                            <td rowspan="{{ $g->rows->count() }}"
-                                                                class="p-3 align-top font-mono">
-                                                                {{ $g->extraBeds ?: '—' }}
-                                                            </td>
-
-                                                            <td rowspan="{{ $g->rows->count() }}" class="p-3 align-top">
-                                                                @if ($g->assigned)
-                                                                    <span data-live-status="{{ $key }}"
-                                                                        class="bg-emerald-50 text-emerald-700 text-[10px] px-2 py-1 rounded-md font-bold inline-flex items-center gap-1">
-                                                                        ✓ مسكّن
-                                                                        {{ $g->roomNumber ? 'بالغرفة رقم #' . $g->roomNumber : '(بدون رقم)' }}
-                                                                    </span>
-                                                                @else
-                                                                    <span data-live-status="{{ $key }}"
-                                                                        class="bg-amber-50 text-amber-700 text-[10px] px-2 py-1 rounded-md font-bold inline-flex items-center gap-1">
-                                                                        ⏳ بالانتظار (لم يُسكّن بعد)
-                                                                    </span>
-                                                                @endif
-                                                            </td>
-
-                                                            <td rowspan="{{ $g->rows->count() }}"
-                                                                data-live-number="{{ $key }}"
-                                                                class="p-3 text-center font-mono font-bold align-top text-lg">
-                                                                {{ $g->roomNumber ?: '-' }}</td>
-                                                        @endif
-                                                    </tr>
-                                                @endforeach
-                                            </tbody>
-                                        @endforeach
-                                    </table>
                                 </div>
                             </div>
-                        @else
-                            <div class="bg-white border border-slate-100 shadow-sm rounded-3xl p-6 text-center py-12">
-                                <span class="text-3xl block mb-2">🛎️</span>
-                                <h3 class="text-xs font-black text-slate-400">لا توجد حجوزات غرف حالياً للرحلة.</h3>
-                            </div>
                         @endif
-                    </div>
-                </div>
+        @endforeach
 
-                {{-- ===================== نافذة اختيار المسافر للتسكين ===================== --}}
-                <div x-show="assign.open" x-cloak x-transition.opacity @keydown.escape.window="closeAssign()"
-                    @click.self="closeAssign()"
-                    class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/50">
-                    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-4 text-right font-cairo" dir="rtl">
-
-                        <div class="flex items-start justify-between gap-3 mb-3">
-                            <div>
-                                <h3 class="text-sm font-black text-slate-900">تسكين مسافر</h3>
-                                <p class="text-[11px] text-slate-500 font-bold mt-0.5" x-text="assign.roomLabel"></p>
-                                <p x-show="assign.gender === 'male'" class="text-[10px] text-blue-600 font-bold mt-0.5">
-                                    غرفة رجال: تظهر قائمة الذكور فقط
-                                </p>
-                                <p x-show="assign.gender === 'female'"
-                                    class="text-[10px] text-rose-600 font-bold mt-0.5">
-                                    غرفة نساء: تظهر قائمة الإناث فقط
-                                </p>
-                            </div>
-                            <button type="button" @click="closeAssign()"
-                                class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 cursor-pointer">✕</button>
-                        </div>
-
-                        <form x-ref="assignForm" action="{{ route('agency.bookings.assign_passenger') }}"
-                            method="POST" class="hidden">
-                            @csrf
-                            <input type="hidden" name="trip_id" value="{{ $activeTrip->id }}">
-                            <input type="hidden" name="trip_room_id" :value="assign.roomUid">
-                            <input type="hidden" name="booking_seat_id" :value="assign.seatId">
-                        </form>
-
-                        <input type="text" x-model="assign.search" x-ref="assignSearch"
-                            placeholder="🔍 ابحث بالاسم أو رقم الحجز..."
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-indigo-500 font-bold text-slate-700 mb-3">
-
-                        <div class="max-h-72 overflow-y-auto custom-scrollbar space-y-3 pl-1">
-                            <div x-show="filteredMales.length > 0">
-                                <span
-                                    class="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md block mb-1">👨
-                                    ذكور بالانتظار</span>
-                                <template x-for="sm in filteredMales" :key="sm.id">
-                                    <button type="button" @click="pick(sm.id)" :disabled="submitting"
-                                        class="w-full text-right text-xs font-bold text-slate-700 p-2 hover:bg-indigo-50 rounded-xl flex items-center justify-between cursor-pointer disabled:opacity-50">
-                                        <div>
-                                            <span x-text="sm.name"></span>
-                                            <span class="text-[9px] text-indigo-600 font-bold block"
-                                                x-text="sm.sub_label"></span>
-                                        </div>
-                                        <span class="text-[10px] text-slate-400 font-mono"
-                                            x-text="'#' + sm.booking_id"></span>
-                                    </button>
-                                </template>
-                            </div>
-
-                            <div x-show="filteredFemales.length > 0">
-                                <span
-                                    class="text-[10px] font-black text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md block mb-1">👩
-                                    إناث بالانتظار</span>
-                                <template x-for="sf in filteredFemales" :key="sf.id">
-                                    <button type="button" @click="pick(sf.id)" :disabled="submitting"
-                                        class="w-full text-right text-xs font-bold text-slate-700 p-2 hover:bg-indigo-50 rounded-xl flex items-center justify-between cursor-pointer disabled:opacity-50">
-                                        <div>
-                                            <span x-text="sf.name"></span>
-                                            <span class="text-[9px] text-indigo-600 font-bold block"
-                                                x-text="sf.sub_label"></span>
-                                        </div>
-                                        <span class="text-[10px] text-slate-400 font-mono"
-                                            x-text="'#' + sf.booking_id"></span>
-                                    </button>
-                                </template>
-                            </div>
-
-                            <div x-show="filteredMales.length === 0 && filteredFemales.length === 0"
-                                class="text-[11px] text-slate-400 text-center py-6 font-bold">
-                                لا يوجد مسافرون مطابقون بالانتظار
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>{{-- نهاية x-data roomsBoard --}}
+        @if ($multi)
+            <button type="button" @click="open = !open"
+                class="mt-2 w-full flex items-center justify-center gap-1.5 text-[11px] font-black text-indigo-700 bg-indigo-100/70 hover:bg-indigo-100 rounded-xl py-2 transition-colors cursor-pointer outline-none">
+                <span x-text="open ? 'إخفاء باقي الغرف' : 'عرض {{ $block->count() - 1 }} غرف إضافية من نفس الحجز'"></span>
+                <svg class="w-3.5 h-3.5 transition-transform duration-300" :class="open ? 'rotate-180' : ''"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </button>
         @endif
+    </div>
+    @endforeach
+
+    </div>{{-- نهاية الـ grid --}}
+    </div>{{-- نهاية max-h scroll --}}
+@else
+    <div class="bg-slate-50 border border-dashed border-slate-200 rounded-3xl p-8 text-center space-y-2">
+        <span class="text-2xl block">🏨</span>
+        <p class="text-xs font-bold text-slate-400">لا توجد غرف مسكنة حالياً للرحلة.</p>
+    </div>
+    @endif
+    </div>
+
+    {{-- كشف تفاصيل حجوزات غرف العملاء --}}
+    <div id="private-rooms-table">
+        <h2 class="text-sm font-black text-slate-800 flex items-center gap-1.5 mb-3">
+            <span>📋</span> كشف تفاصيل حجوزات غرف العملاء للرحلة
+        </h2>
+
+        @if ($customerGroups->isNotEmpty())
+            <div class="bg-white border border-slate-100 shadow-sm rounded-3xl p-6">
+                <div class="overflow-x-auto max-h-[450px] overflow-y-auto custom-scrollbar">
+                    <table class="w-full text-right text-xs border-collapse">
+                        <thead class="sticky top-0 bg-slate-50 z-10">
+                            <tr class="text-slate-600 border-b border-slate-100 font-bold">
+                                <th class="p-3 rounded-r-xl">رقم الحجز</th>
+                                <th class="p-3">النزيل</th>
+                                <th class="p-3">الجنس</th>
+                                <th class="p-3">نوع الغرفة</th>
+                                <th class="p-3">نوع السرير</th>
+                                <th class="p-3">سرير إضافي</th>
+                                <th class="p-3">حالة التسكين</th>
+                                <th class="p-3 rounded-l-xl text-center">رقم الغرفة</th>
+                            </tr>
+                        </thead>
+
+                        @foreach ($customerGroups as $key => $g)
+                            <tbody
+                                class="border-b border-slate-100 text-slate-700 font-medium hover:bg-slate-50/60 transition-colors">
+                                @foreach ($g->rows as $r)
+                                    @php $p = $r->main; @endphp
+                                    <tr>
+                                        @if ($loop->first)
+                                            <td rowspan="{{ $g->rows->count() }}"
+                                                class="p-3 font-bold text-slate-800 align-top">
+                                                <span class="block font-mono text-[11px] text-slate-500">
+                                                    @if ($g->isShared)
+                                                        غرفة عامة
+                                                        <span
+                                                            class="text-[10px] text-slate-400">({{ $g->bookingIds->map(fn($b) => '#' . $b)->implode('، ') }})</span>
+                                                    @else
+                                                        #BK-{{ $g->bookingIds->first() }}
+                                                    @endif
+                                                </span>
+                                                <span data-live-notes="{{ $key }}"
+                                                    class="{{ $g->notes ? '' : 'hidden' }} mt-2 inline-block bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md text-[10px] font-medium max-w-[200px] truncate">{{ $g->notes ? '📝 ' . $g->notes : '' }}</span>
+                                            </td>
+                                        @endif
+
+                                        <td class="p-3">
+                                            <span class="flex items-center gap-1.5">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-indigo-300"></span>
+                                                {{ $seatName($p) }}
+                                            </span>
+                                        </td>
+
+                                        <td class="p-3">
+                                            <span
+                                                class="bg-slate-50 text-slate-700 text-[10px] px-2 py-0.5 rounded-md font-bold inline-block">
+                                                {{ $p->gender === 'male' ? 'ذكر' : 'أنثى' }}
+                                            </span>
+                                        </td>
+
+                                        @if ($loop->first)
+                                            <td rowspan="{{ $g->rows->count() }}"
+                                                class="p-3 font-bold text-indigo-600 align-top">
+                                                {{ $typeLabel($g->type) }}
+                                            </td>
+                                            <td rowspan="{{ $g->rows->count() }}" class="p-3 align-top text-[11px]">
+                                                {{ $g->bedTypes->implode(' / ') ?: '—' }}
+                                            </td>
+                                            <td rowspan="{{ $g->rows->count() }}" class="p-3 align-top font-mono">
+                                                {{ $g->extraBeds ?: '—' }}
+                                            </td>
+
+                                            <td rowspan="{{ $g->rows->count() }}" class="p-3 align-top">
+                                                @if ($g->assigned)
+                                                    <span data-live-status="{{ $key }}"
+                                                        class="bg-emerald-50 text-emerald-700 text-[10px] px-2 py-1 rounded-md font-bold inline-flex items-center gap-1">
+                                                        ✓ مسكّن
+                                                        {{ $g->roomNumber ? 'بالغرفة رقم #' . $g->roomNumber : '(بدون رقم)' }}
+                                                    </span>
+                                                @else
+                                                    <span data-live-status="{{ $key }}"
+                                                        class="bg-amber-50 text-amber-700 text-[10px] px-2 py-1 rounded-md font-bold inline-flex items-center gap-1">
+                                                        ⏳ بالانتظار (لم يُسكّن بعد)
+                                                    </span>
+                                                @endif
+                                            </td>
+
+                                            <td rowspan="{{ $g->rows->count() }}"
+                                                data-live-number="{{ $key }}"
+                                                class="p-3 text-center font-mono font-bold align-top text-lg">
+                                                {{ $g->roomNumber ?: '-' }}</td>
+                                        @endif
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        @endforeach
+                    </table>
+                </div>
+            </div>
+        @else
+            <div class="bg-white border border-slate-100 shadow-sm rounded-3xl p-6 text-center py-12">
+                <span class="text-3xl block mb-2">🛎️</span>
+                <h3 class="text-xs font-black text-slate-400">لا توجد حجوزات غرف حالياً للرحلة.</h3>
+            </div>
+        @endif
+    </div>
+    </div>
+
+    {{-- ===================== نافذة اختيار المسافر للتسكين ===================== --}}
+    <div x-show="assign.open" x-cloak x-transition.opacity @keydown.escape.window="closeAssign()"
+        @click.self="closeAssign()" class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/50">
+        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-4 text-right font-cairo" dir="rtl">
+
+            <div class="flex items-start justify-between gap-3 mb-3">
+                <div>
+                    <h3 class="text-sm font-black text-slate-900">تسكين مسافر</h3>
+                    <p class="text-[11px] text-slate-500 font-bold mt-0.5" x-text="assign.roomLabel"></p>
+                    <p x-show="assign.gender === 'male'" class="text-[10px] text-blue-600 font-bold mt-0.5">
+                        غرفة رجال: تظهر قائمة الذكور فقط
+                    </p>
+                    <p x-show="assign.gender === 'female'" class="text-[10px] text-rose-600 font-bold mt-0.5">
+                        غرفة نساء: تظهر قائمة الإناث فقط
+                    </p>
+                </div>
+                <button type="button" @click="closeAssign()"
+                    class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 cursor-pointer">✕</button>
+            </div>
+
+            <form x-ref="assignForm" action="{{ route('agency.bookings.assign_passenger') }}" method="POST"
+                class="hidden">
+                @csrf
+                <input type="hidden" name="trip_id" value="{{ $activeTrip->id }}">
+                <input type="hidden" name="trip_room_id" :value="assign.roomUid">
+                <input type="hidden" name="booking_seat_id" :value="assign.seatId">
+            </form>
+
+            <input type="text" x-model="assign.search" x-ref="assignSearch"
+                placeholder="🔍 ابحث بالاسم أو رقم الحجز..."
+                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-indigo-500 font-bold text-slate-700 mb-3">
+
+            <div class="max-h-72 overflow-y-auto custom-scrollbar space-y-3 pl-1">
+                <div x-show="filteredMales.length > 0">
+                    <span class="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md block mb-1">👨
+                        ذكور بالانتظار</span>
+                    <template x-for="sm in filteredMales" :key="sm.id">
+                        <button type="button" @click="pick(sm.id)" :disabled="submitting"
+                            class="w-full text-right text-xs font-bold text-slate-700 p-2 hover:bg-indigo-50 rounded-xl flex items-center justify-between cursor-pointer disabled:opacity-50">
+                            <div>
+                                <span x-text="sm.name"></span>
+                                <span class="text-[9px] text-indigo-600 font-bold block" x-text="sm.sub_label"></span>
+                            </div>
+                            <span class="text-[10px] text-slate-400 font-mono" x-text="'#' + sm.booking_id"></span>
+                        </button>
+                    </template>
+                </div>
+
+                <div x-show="filteredFemales.length > 0">
+                    <span class="text-[10px] font-black text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md block mb-1">👩
+                        إناث بالانتظار</span>
+                    <template x-for="sf in filteredFemales" :key="sf.id">
+                        <button type="button" @click="pick(sf.id)" :disabled="submitting"
+                            class="w-full text-right text-xs font-bold text-slate-700 p-2 hover:bg-indigo-50 rounded-xl flex items-center justify-between cursor-pointer disabled:opacity-50">
+                            <div>
+                                <span x-text="sf.name"></span>
+                                <span class="text-[9px] text-indigo-600 font-bold block" x-text="sf.sub_label"></span>
+                            </div>
+                            <span class="text-[10px] text-slate-400 font-mono" x-text="'#' + sf.booking_id"></span>
+                        </button>
+                    </template>
+                </div>
+
+                <div x-show="filteredMales.length === 0 && filteredFemales.length === 0"
+                    class="text-[11px] text-slate-400 text-center py-6 font-bold">
+                    لا يوجد مسافرون مطابقون بالانتظار
+                </div>
+            </div>
+        </div>
+    </div>
+    {{-- ===================== نافذة نقل / تبديل مسافر ===================== --}}
+    <div x-show="move.open" x-cloak x-transition.opacity @keydown.escape.window="closeMove()" @click.self="closeMove()"
+        class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/50">
+        <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl p-4 text-right font-cairo" dir="rtl">
+            <div class="flex items-start justify-between mb-3">
+                <div>
+                    <h3 class="text-sm font-black text-slate-900">نقل / تبديل مسافر</h3>
+                    <p class="text-[11px] text-slate-500 font-bold mt-0.5" x-text="move.seat?.name"></p>
+                    <p class="text-[10px] text-slate-400 mt-0.5"
+                        x-text="move.seat?.shared ? 'غرفة مشتركة: التبديل مع أي غرفة مشتركة' : 'غرفة خاصة: التبديل داخل نفس الحجز فقط'">
+                    </p>
+                </div>
+                <button type="button" @click="closeMove()" class="text-slate-400 hover:text-slate-700 px-2">✕</button>
+            </div>
+
+            <form x-ref="moveForm" action="{{ route('agency.bookings.move_passenger') }}" method="POST"
+                class="hidden">
+                @csrf
+                <input type="hidden" name="trip_id" value="{{ $activeTrip->id }}">
+                <input type="hidden" name="seat_id" :value="move.seat?.id">
+                <input type="hidden" name="mode" :value="move.mode">
+                <input type="hidden" name="target_seat_id" :value="move.targetSeatId">
+                <input type="hidden" name="target_room_uid" :value="move.roomUid">
+                <input type="hidden" name="anchor_seat_id" :value="move.anchorId">
+            </form>
+
+            <input type="text" x-model="move.search" placeholder="🔍 ابحث باسم مسافر أو نوع غرفة..."
+                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-indigo-500 font-bold mb-3">
+
+            <div class="max-h-80 overflow-y-auto custom-scrollbar space-y-2 pl-1">
+                <template x-for="t in filteredTargets" :key="t.key">
+                    <div class="border rounded-2xl p-2.5"
+                        :class="t.shared ? 'border-purple-200 bg-purple-50/30' : 'border-indigo-200 bg-indigo-50/30'">
+                        <div class="flex items-center justify-between text-[11px] font-black text-slate-800 mb-1.5">
+                            <span x-text="t.label"></span>
+                            <span class="font-mono text-slate-500" x-text="t.guests.length + ' / ' + t.capacity"></span>
+                        </div>
+                        <template x-for="g in t.guests" :key="g.id">
+                            <button type="button" :disabled="submitting" @click="submitMove('swap', t, g)"
+                                class="w-full text-right text-xs font-bold text-slate-700 p-1.5 hover:bg-white rounded-lg flex items-center justify-between disabled:opacity-50 cursor-pointer">
+                                <span x-text="(g.gender === 'male' ? '👨 ' : '👩 ') + g.name"></span>
+                                <span class="text-[10px] text-indigo-600">⇄ تبديل</span>
+                            </button>
+                        </template>
+                        <button type="button" x-show="canMoveInto(t)" :disabled="submitting"
+                            @click="submitMove('move', t, null)"
+                            class="w-full mt-1 text-[11px] font-black text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg p-1.5 disabled:opacity-50 cursor-pointer">
+                            ↪ نقل إلى هذه الغرفة (مكان فارغ)
+                        </button>
+                    </div>
+                </template>
+                <div x-show="filteredTargets.length === 0" class="text-[11px] text-slate-400 text-center py-6 font-bold">
+                    لا توجد غرف مناسبة للنقل أو التبديل
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>{{-- نهاية x-data roomsBoard --}}
+    @endif
     </div>
 
     {{-- ===================== قالب الطباعة ===================== --}}
@@ -1489,17 +1675,19 @@
                                 'quad' => 4,
                                 default => min($g->seats->count(), 4),
                             };
-                            $printTypeLabel = match ($g->type) {
-                                'single' => 'مفردة (Single)',
-                                'double' => 'ثنائية (Double)',
-                                'triple' => 'ثلاثية (Triple)',
-                                'quad' => 'رباعية (Quad)',
-                                default => 'مشتركة',
-                            };
+                            $printTypeLabel = $typeLabel($g->type);
                         @endphp
+                        @if ($loop->first || $printGroups[$loop->index - 1]->isShared !== $g->isShared)
+                            <div class="rounded-xl px-4 py-2 text-xs font-black flex items-center justify-between {{ $g->isShared ? 'bg-purple-100 text-purple-800' : 'bg-indigo-100 text-indigo-800' }}"
+                                style="break-after: avoid;">
+                                <span>{{ $g->isShared ? '🔓 الغرف المشتركة (عام): نزلاء من حجوزات مختلفة' : '🔒 الغرف الخاصة: لأصحاب الحجز' }}</span>
+                                <span class="font-mono">{{ $g->isShared ? $printSharedRooms : $printPrivateRooms }}
+                                    غرفة</span>
+                            </div>
+                        @endif
 
                         <div
-                            class="grid grid-cols-[50px_130px_1fr_110px_200px_200px] items-stretch border border-slate-200 rounded-2xl overflow-hidden min-h-[110px] page-break-inside-avoid bg-white">
+                            class="grid grid-cols-[50px_130px_1fr_110px_200px_200px] items-stretch border border-r-4 rounded-2xl overflow-hidden min-h-[110px] page-break-inside-avoid bg-white {{ $g->isShared ? 'border-purple-200 border-r-purple-500' : 'border-slate-200 border-r-indigo-600' }}">
                             <div
                                 class="flex items-center justify-center bg-slate-50/80 border-l border-slate-200 font-bold text-slate-800">
                                 <span
@@ -1539,6 +1727,10 @@
                                                 <span
                                                     class="text-slate-400 font-mono text-[9px]">{{ $index + 1 }}.</span>
                                                 <span class="font-bold text-slate-800">{{ $seatName($p) }}</span>
+                                                @if ($g->isShared)
+                                                    <span
+                                                        class="text-[9px] text-purple-600 font-mono">#{{ $p->booking_id }}</span>
+                                                @endif
                                             </li>
                                         @endforeach
                                     </ul>
@@ -1547,7 +1739,12 @@
 
                             <div
                                 class="border-l border-slate-200 p-3 flex flex-col items-center justify-center text-center bg-white">
+                                <span
+                                    class="text-[9px] font-black px-2 py-0.5 rounded-md mb-1 {{ $g->isShared ? 'bg-purple-100 text-purple-700' : 'bg-indigo-100 text-indigo-700' }}">
+                                    {{ $g->isShared ? '🔓 مشتركة' : '🔒 خاصة' }}
+                                </span>
                                 <span class="text-[11px] font-black text-slate-800 mb-1">{{ $printTypeLabel }}</span>
+
                                 <div class="flex items-center justify-center gap-0.5 text-[#032B53]">
                                     @for ($i = 0; $i < $typeIcons; $i++)
                                         <span class="text-[10px]">👤</span>

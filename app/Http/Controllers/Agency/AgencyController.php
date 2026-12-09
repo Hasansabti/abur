@@ -2021,9 +2021,9 @@ public function updateSettings(Request $request)
                 ->first();
 
             if ($trip) {
-                $allpeopleintrip = BookingSeat::with('room')
-                    ->where('trip_id', $trip->id)
-                    ->get();
+                $allpeopleintrip = BookingSeat::with(['room', 'booking'])
+    ->where('trip_id', $trip->id)
+    ->get();
 
                 $allTripRooms = TripRoom::where('trip_id', $trip->id)->get();
                 $roomsByUid = $allTripRooms->keyBy('room_uid');
@@ -2228,6 +2228,189 @@ public function updateSettings(Request $request)
 
         return redirect()->back()->with('success', 'تم إخراج المسافر من الغرفة وإعادته لقائمة الانتظار.');
     }
+    private const ROOM_CAP = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
+
+private function seatIsShared(BookingSeat $s): bool
+{
+    $rt = mb_strtolower(trim((string) $s->room_type));
+    return $rt === 'shared' || str_contains($rt, 'مشترك') || str_contains($rt, 'مشاركة') || !empty($s->shared_room_type);
+}
+
+private function seatIsExtra(BookingSeat $s): bool
+{
+    return (bool) ($s->is_extra ?? false) || filled($s->parent_seat_id) || $s->room_type === 'additional';
+}
+
+/** نفس منطق الـ Blade: يثبّت أرقام الغرف (double_1, double_2...) حتى يصبح التجميع ثابتاً بعد النقل */
+private function ensureRoomSuffixes(int $tripId, int $bookingId, string $base): void
+{
+    $cap = self::ROOM_CAP[$base] ?? 1;
+
+    $seats = BookingSeat::where('trip_id', $tripId)
+        ->where('booking_id', $bookingId)
+        ->where('room_type', 'like', $base . '%')
+        ->orderBy('id')->get()
+        ->reject(fn($s) => $this->seatIsExtra($s))->values();
+
+    if ($seats->isEmpty()) return;
+
+    $by   = $seats->groupBy(fn($s) => explode('_', (string) $s->room_type, 2)[1] ?? '');
+    $need = (int) ceil($seats->count() / $cap);
+    $ok   = !$by->has('') && $by->count() === $need && $by->every(fn($g) => $g->count() <= $cap);
+    if ($ok) return;
+
+    foreach ($seats->chunk($cap)->values() as $i => $chunk) {
+        foreach ($chunk as $s) {
+            $s->room_type = $base . '_' . ($i + 1);
+            $s->save();
+        }
+    }
+}
+
+private function resolveSharedRoom(Trip $trip, string $uid): TripRoom
+{
+    if (ctype_digit($uid)) {
+        return TripRoom::where('id', $uid)->where('trip_id', $trip->id)->firstOrFail();
+    }
+    if (!preg_match('/^room_(\d+)_(\d+)$/', $uid, $m)) {
+        throw new \RuntimeException('معرف الغرفة غير صالح.');
+    }
+    $type = [1 => 'single', 2 => 'double', 3 => 'triple', 4 => 'quad'][(int) $m[1]] ?? 'single';
+
+    return TripRoom::firstOrCreate(
+        ['trip_id' => $trip->id, 'room_uid' => $uid],
+        ['room_type' => $type, 'room_number' => (int) $m[2]]
+    );
+}
+
+public function movePassenger(Request $request)
+{
+    $d = $request->validate([
+        'trip_id'         => 'required|integer',
+        'seat_id'         => 'required|integer',
+        'mode'            => 'required|in:swap,move',
+        'target_seat_id'  => 'nullable|integer',   // للتبديل
+        'target_room_uid' => 'nullable|string',    // للنقل لغرفة مشتركة
+        'anchor_seat_id'  => 'nullable|integer',   // للنقل لغرفة خاصة (أي مسافر فيها)
+    ]);
+
+    $trip = $this->ownedTrip($d['trip_id']);
+    $log  = '';
+
+    try {
+        DB::transaction(function () use ($d, $trip, &$log) {
+            $find = fn($id) => BookingSeat::where('trip_id', $trip->id)->lockForUpdate()->findOrFail($id);
+
+            $a = $find($d['seat_id']);
+            if ($a->room_type === 'blocked' || $this->seatIsExtra($a)) {
+                throw new \RuntimeException('لا يمكن نقل هذا المقعد.');
+            }
+            $aShared = $this->seatIsShared($a);
+
+            /* ---------------- تبديل ---------------- */
+            if ($d['mode'] === 'swap') {
+                $b = $find($d['target_seat_id'] ?? 0);
+
+                if ($a->id === $b->id || $b->room_type === 'blocked' || $this->seatIsExtra($b)) {
+                    throw new \RuntimeException('اختيار غير صالح للتبديل.');
+                }
+                if ($aShared !== $this->seatIsShared($b)) {
+                    throw new \RuntimeException('لا يمكن التبديل بين غرفة مشتركة وغرفة خاصة.');
+                }
+
+                if ($aShared) {
+                    if (!$a->trip_room_id || !$b->trip_room_id) {
+                        throw new \RuntimeException('التبديل متاح بين مسافرين مسكّنين فقط.');
+                    }
+                    if ($a->trip_room_id == $b->trip_room_id) {
+                        throw new \RuntimeException('المسافران في نفس الغرفة.');
+                    }
+                    [$a->trip_room_id, $b->trip_room_id] = [$b->trip_room_id, $a->trip_room_id];
+                } else {
+                    if ($a->booking_id !== $b->booking_id) {
+                        throw new \RuntimeException('التبديل بين الغرف الخاصة متاح داخل نفس الحجز فقط.');
+                    }
+                    $baseA = explode('_', (string) $a->room_type)[0];
+                    $baseB = explode('_', (string) $b->room_type)[0];
+
+                    $this->ensureRoomSuffixes($trip->id, $a->booking_id, $baseA);
+                    if ($baseB !== $baseA) $this->ensureRoomSuffixes($trip->id, $a->booking_id, $baseB);
+
+                    $a->refresh(); $b->refresh();
+                    if ($a->room_type === $b->room_type) {
+                        throw new \RuntimeException('المسافران في نفس الغرفة.');
+                    }
+                    [$a->room_type, $b->room_type]       = [$b->room_type, $a->room_type];
+                    [$a->trip_room_id, $b->trip_room_id] = [$b->trip_room_id, $a->trip_room_id];
+                }
+
+                $a->save(); $b->save();
+                $log = "تبديل غرفة المسافر ({$a->passenger_name}) مع ({$b->passenger_name}).";
+                return;
+            }
+
+            /* ---------------- نقل ---------------- */
+            if ($aShared) {
+                $room = $this->resolveSharedRoom($trip, (string) ($d['target_room_uid'] ?? ''));
+                if ($a->trip_room_id == $room->id) {
+                    throw new \RuntimeException('المسافر موجود بالفعل في هذه الغرفة.');
+                }
+                $cap   = self::ROOM_CAP[$room->room_type] ?? 1;
+                $taken = BookingSeat::where('trip_id', $trip->id)->where('trip_room_id', $room->id)->count();
+                if ($taken >= $cap) {
+                    throw new \RuntimeException('الغرفة المختارة ممتلئة.');
+                }
+                $a->trip_room_id = $room->id;
+                $a->save();
+                $log = "نقل المسافر ({$a->passenger_name}) إلى غرفة مشتركة أخرى.";
+                return;
+            }
+
+            $t = $find($d['anchor_seat_id'] ?? 0);
+            if ($this->seatIsShared($t) || $a->booking_id !== $t->booking_id) {
+                throw new \RuntimeException('النقل بين الغرف الخاصة متاح داخل نفس الحجز فقط.');
+            }
+            $base = explode('_', (string) $a->room_type)[0];
+            if ($base !== explode('_', (string) $t->room_type)[0]) {
+                throw new \RuntimeException('النقل لغرفة من نوع مختلف يغيّر السعر؛ استخدم التبديل بدلاً منه.');
+            }
+
+            $this->ensureRoomSuffixes($trip->id, $a->booking_id, $base);
+            $a->refresh(); $t->refresh();
+
+            if ($a->room_type === $t->room_type) {
+                throw new \RuntimeException('المسافر موجود بالفعل في هذه الغرفة.');
+            }
+            $cap   = self::ROOM_CAP[$base] ?? 1;
+            $taken = BookingSeat::where('trip_id', $trip->id)->where('booking_id', $a->booking_id)
+                ->where('room_type', $t->room_type)->get()
+                ->reject(fn($s) => $this->seatIsExtra($s))->count();
+            if ($taken >= $cap) {
+                throw new \RuntimeException('الغرفة المختارة ممتلئة.');
+            }
+
+            $a->room_type    = $t->room_type;
+            $a->trip_room_id = $t->trip_room_id;
+            $a->save();
+            $log = "نقل المسافر ({$a->passenger_name}) إلى غرفة أخرى في نفس الحجز #{$a->booking_id}.";
+        });
+    } catch (\RuntimeException $e) {
+        return back()->with('error', $e->getMessage());
+    }
+
+    AuditLog::create([
+        'agency_id'      => $this->getAgencyId(),
+        'trip_id'        => $trip->id,
+        'action_type'    => 'update',
+        'category'       => 'booking',
+        'amount_changed' => 0,
+        'seats_changed'  => 0,
+        'description'    => $log,
+        'operator_name'  => $this->getOperatorName(),
+    ]);
+
+    return back()->with('success', 'تم تحديث توزيع الغرف بنجاح.');
+}
 
     // =========================================================================
     // 5. AGENCY RESOURCES (إدارة السائقين، المركبات، والحسابات البنكية)
