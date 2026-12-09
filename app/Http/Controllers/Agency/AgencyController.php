@@ -580,131 +580,131 @@ class AgencyController extends Controller
      * تحديث إعدادات الوكالة وتقديم طلب تحديث السجل التجاري
      */
     /**
- * طلب تعديل بيانات الوكالة (أساسية + سجل تجاري + ترخيص)
- * لا يُطبَّق أي تعديل مباشرة: يُحفظ كطلب معلّق حتى يعتمده الأدمن.
- */
-public function updateSettings(Request $request)
-{
-    // الموظف ما يعدّل بيانات الوكالة
-    abort_if(auth('employee')->check(), 403);
+     * طلب تعديل بيانات الوكالة (أساسية + سجل تجاري + ترخيص)
+     * لا يُطبَّق أي تعديل مباشرة: يُحفظ كطلب معلّق حتى يعتمده الأدمن.
+     */
+    public function updateSettings(Request $request)
+    {
+        // الموظف ما يعدّل بيانات الوكالة
+        abort_if(auth('employee')->check(), 403);
 
-    $agencyId = $this->getAgencyId();
+        $agencyId = $this->getAgencyId();
 
-    if (!$agencyId) {
-        return redirect()->back()->with('error', 'تعذر العثور على حساب الوكالة الخاص بك.');
-    }
-
-    $agency = Agency::findOrFail($agencyId);
-
-    $v = $request->validate([
-        'name'                => 'required|string|max:255',
-        'commercial_name'     => 'nullable|string|max:255',
-        'email'               => 'required|email|max:255|unique:agencies,email,' . $agency->id,
-        'phone'               => 'nullable|string|max:20',
-
-        'commercial_id'       => 'required|string|max:50',
-        'cr_expiry_date'      => 'required|date',
-        'cr_document'         => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
-
-        'license_number'      => 'required|string|max:50',
-        'license_expiry_date' => 'required|date',
-        'license_document'    => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
-    ], [
-        'cr_document.max'      => 'حجم ملف السجل يجب ألا يتجاوز 5 ميجا.',
-        'license_document.max' => 'حجم ملف الترخيص يجب ألا يتجاوز 5 ميجا.',
-        'cr_document.mimes'      => 'ملف السجل يجب أن يكون صورة أو PDF.',
-        'license_document.mimes' => 'ملف الترخيص يجب أن يكون صورة أو PDF.',
-    ]);
-
-    $data    = [];
-    $changes = [];
-
-    // ---------- 1) البيانات الأساسية ----------
-    $labels = [
-        'name'            => 'الاسم',
-        'commercial_name' => 'الاسم التجاري',
-        'email'           => 'البريد الإلكتروني',
-        'phone'           => 'رقم الجوال',
-    ];
-    $profileNew = [];
-    foreach ($labels as $field => $label) {
-        if ((string) $agency->{$field} !== (string) ($v[$field] ?? '')) {
-            $profileNew[$field] = $v[$field] ?? null;
-            $changes[] = $label;
+        if (!$agencyId) {
+            return redirect()->back()->with('error', 'تعذر العثور على حساب الوكالة الخاص بك.');
         }
-    }
-    if (!empty($profileNew)) {
-        $data['pending_profile']          = $profileNew;
-        $data['profile_status']           = 'pending';
-        $data['profile_rejection_reason'] = null;
-    }
 
-    // ---------- 2) السجل التجاري ----------
-    $currentCrDate = $agency->cr_expiry_date ? Carbon::parse($agency->cr_expiry_date)->format('Y-m-d') : null;
+        $agency = Agency::findOrFail($agencyId);
 
-    $hasCr = $v['commercial_id'] !== (string) $agency->commercial_id
-        || $v['cr_expiry_date'] !== $currentCrDate
-        || $request->hasFile('cr_document');
+        $v = $request->validate([
+            'name'                => 'required|string|max:255',
+            'commercial_name'     => 'nullable|string|max:255',
+            'email'               => 'required|email|max:255|unique:agencies,email,' . $agency->id,
+            'phone'               => 'nullable|string|max:20',
 
-    if ($hasCr) {
-        if ($request->hasFile('cr_document')) {
-            if ($agency->pending_cr_document_path) {
-                Storage::disk('public')->delete($agency->pending_cr_document_path);
+            'commercial_id'       => 'required|string|max:50',
+            'cr_expiry_date'      => 'required|date',
+            'cr_document'         => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+
+            'license_number'      => 'required|string|max:50',
+            'license_expiry_date' => 'required|date',
+            'license_document'    => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+        ], [
+            'cr_document.max'      => 'حجم ملف السجل يجب ألا يتجاوز 5 ميجا.',
+            'license_document.max' => 'حجم ملف الترخيص يجب ألا يتجاوز 5 ميجا.',
+            'cr_document.mimes'      => 'ملف السجل يجب أن يكون صورة أو PDF.',
+            'license_document.mimes' => 'ملف الترخيص يجب أن يكون صورة أو PDF.',
+        ]);
+
+        $data    = [];
+        $changes = [];
+
+        // ---------- 1) البيانات الأساسية ----------
+        $labels = [
+            'name'            => 'الاسم',
+            'commercial_name' => 'الاسم التجاري',
+            'email'           => 'البريد الإلكتروني',
+            'phone'           => 'رقم الجوال',
+        ];
+        $profileNew = [];
+        foreach ($labels as $field => $label) {
+            if ((string) $agency->{$field} !== (string) ($v[$field] ?? '')) {
+                $profileNew[$field] = $v[$field] ?? null;
+                $changes[] = $label;
             }
-            $data['pending_cr_document_path'] = $request->file('cr_document')
-                ->store('agency_documents/pending', 'public');
         }
-        $data['pending_commercial_id']  = $v['commercial_id'];
-        $data['pending_cr_expiry_date'] = $v['cr_expiry_date'];
-        $data['cr_status']              = 'pending';
-        $data['cr_rejection_reason']    = null;
-        $changes[] = 'السجل التجاري';
-    }
+        if (!empty($profileNew)) {
+            $data['pending_profile']          = $profileNew;
+            $data['profile_status']           = 'pending';
+            $data['profile_rejection_reason'] = null;
+        }
 
-    // ---------- 3) ترخيص المزاولة ----------
-    $currentLicDate = $agency->license_expiry_date ? Carbon::parse($agency->license_expiry_date)->format('Y-m-d') : null;
+        // ---------- 2) السجل التجاري ----------
+        $currentCrDate = $agency->cr_expiry_date ? Carbon::parse($agency->cr_expiry_date)->format('Y-m-d') : null;
 
-    $hasLic = $v['license_number'] !== (string) $agency->license_number
-        || $v['license_expiry_date'] !== $currentLicDate
-        || $request->hasFile('license_document');
+        $hasCr = $v['commercial_id'] !== (string) $agency->commercial_id
+            || $v['cr_expiry_date'] !== $currentCrDate
+            || $request->hasFile('cr_document');
 
-    if ($hasLic) {
-        if ($request->hasFile('license_document')) {
-            if ($agency->pending_license_document_path) {
-                Storage::disk('public')->delete($agency->pending_license_document_path);
+        if ($hasCr) {
+            if ($request->hasFile('cr_document')) {
+                if ($agency->pending_cr_document_path) {
+                    Storage::disk('public')->delete($agency->pending_cr_document_path);
+                }
+                $data['pending_cr_document_path'] = $request->file('cr_document')
+                    ->store('agency_documents/pending', 'public');
             }
-            $data['pending_license_document_path'] = $request->file('license_document')
-                ->store('agency_documents/pending', 'public');
+            $data['pending_commercial_id']  = $v['commercial_id'];
+            $data['pending_cr_expiry_date'] = $v['cr_expiry_date'];
+            $data['cr_status']              = 'pending';
+            $data['cr_rejection_reason']    = null;
+            $changes[] = 'السجل التجاري';
         }
-        $data['pending_license_number']      = $v['license_number'];
-        $data['pending_license_expiry_date'] = $v['license_expiry_date'];
-        $data['license_status']              = 'pending';
-        $data['license_rejection_reason']    = null;
-        $changes[] = 'ترخيص المزاولة';
+
+        // ---------- 3) ترخيص المزاولة ----------
+        $currentLicDate = $agency->license_expiry_date ? Carbon::parse($agency->license_expiry_date)->format('Y-m-d') : null;
+
+        $hasLic = $v['license_number'] !== (string) $agency->license_number
+            || $v['license_expiry_date'] !== $currentLicDate
+            || $request->hasFile('license_document');
+
+        if ($hasLic) {
+            if ($request->hasFile('license_document')) {
+                if ($agency->pending_license_document_path) {
+                    Storage::disk('public')->delete($agency->pending_license_document_path);
+                }
+                $data['pending_license_document_path'] = $request->file('license_document')
+                    ->store('agency_documents/pending', 'public');
+            }
+            $data['pending_license_number']      = $v['license_number'];
+            $data['pending_license_expiry_date'] = $v['license_expiry_date'];
+            $data['license_status']              = 'pending';
+            $data['license_rejection_reason']    = null;
+            $changes[] = 'ترخيص المزاولة';
+        }
+
+        if (empty($changes)) {
+            return redirect()->back()->with('success', 'لم يتم رصد أي تغيير على البيانات.');
+        }
+
+        $agency->update($data);
+
+        AuditLog::create([
+            'agency_id'      => $agencyId,
+            'trip_id'        => null,
+            'action_type'    => 'update',
+            'category'       => 'agency_profile',
+            'amount_changed' => 0,
+            'seats_changed'  => 0,
+            'description'    => "الوكالة ({$agency->name}) قدّمت طلب تعديل بانتظار اعتماد الأدمن: " . implode('، ', $changes) . '.',
+            'operator_name'  => $this->getOperatorName(),
+        ]);
+
+        return redirect()->back()->with(
+            'success',
+            'تم إرسال طلب التعديل للإدارة (' . implode('، ', $changes) . ')، ولن يُطبَّق إلا بعد المراجعة والاعتماد.'
+        );
     }
-
-    if (empty($changes)) {
-        return redirect()->back()->with('success', 'لم يتم رصد أي تغيير على البيانات.');
-    }
-
-    $agency->update($data);
-
-    AuditLog::create([
-        'agency_id'      => $agencyId,
-        'trip_id'        => null,
-        'action_type'    => 'update',
-        'category'       => 'agency_profile',
-        'amount_changed' => 0,
-        'seats_changed'  => 0,
-        'description'    => "الوكالة ({$agency->name}) قدّمت طلب تعديل بانتظار اعتماد الأدمن: " . implode('، ', $changes) . '.',
-        'operator_name'  => $this->getOperatorName(),
-    ]);
-
-    return redirect()->back()->with(
-        'success',
-        'تم إرسال طلب التعديل للإدارة (' . implode('، ', $changes) . ')، ولن يُطبَّق إلا بعد المراجعة والاعتماد.'
-    );
-}
 
     // =========================================================================
     // 2. BOOKING MANAGEMENT (إدارة الحجوزات والتذاكر للوكالة)
@@ -1523,7 +1523,9 @@ public function updateSettings(Request $request)
 
         $agentId = $this->getAgencyId();
 
-        $roomQuantities  = is_array($request->input('room_quantities')) ? $request->input('room_quantities') : (json_decode($request->input('room_quantities'), true) ?? []);
+        $roomQuantities = is_array($request->input('room_quantities'))
+            ? $request->input('room_quantities')
+            : (json_decode($request->input('room_quantities'), true) ?? []);
         $roomAssignments = is_array($request->input('room_assignments')) ? $request->input('room_assignments') : (json_decode($request->input('room_assignments'), true) ?? []);
         $passengerMeals  = is_array($request->input('passenger_meals')) ? $request->input('passenger_meals') : (json_decode($request->input('passenger_meals'), true) ?? []);
 
@@ -1848,7 +1850,7 @@ public function updateSettings(Request $request)
 
                 $trip = Trip::lockForUpdate()->findOrFail($booking->trip_id);
 
-                $roomQuantities = json_decode($booking->room_quantities, true) ?: [];
+                $roomQuantities = $this->asArray($booking->room_quantities);
                 $roomOptions    = is_array($trip->room_options) ? $trip->room_options : (json_decode($trip->room_options, true) ?: []);
 
                 foreach ($roomQuantities as $type => $qty) {
@@ -2022,8 +2024,8 @@ public function updateSettings(Request $request)
 
             if ($trip) {
                 $allpeopleintrip = BookingSeat::with(['room', 'booking'])
-    ->where('trip_id', $trip->id)
-    ->get();
+                    ->where('trip_id', $trip->id)
+                    ->get();
 
                 $allTripRooms = TripRoom::where('trip_id', $trip->id)->get();
                 $roomsByUid = $allTripRooms->keyBy('room_uid');
@@ -2230,187 +2232,190 @@ public function updateSettings(Request $request)
     }
     private const ROOM_CAP = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
 
-private function seatIsShared(BookingSeat $s): bool
-{
-    $rt = mb_strtolower(trim((string) $s->room_type));
-    return $rt === 'shared' || str_contains($rt, 'مشترك') || str_contains($rt, 'مشاركة') || !empty($s->shared_room_type);
-}
+    private function seatIsShared(BookingSeat $s): bool
+    {
+        $rt = mb_strtolower(trim((string) $s->room_type));
+        return $rt === 'shared' || str_contains($rt, 'مشترك') || str_contains($rt, 'مشاركة') || !empty($s->shared_room_type);
+    }
 
-private function seatIsExtra(BookingSeat $s): bool
-{
-    return (bool) ($s->is_extra ?? false) || filled($s->parent_seat_id) || $s->room_type === 'additional';
-}
+    private function seatIsExtra(BookingSeat $s): bool
+    {
+        return (bool) ($s->is_extra ?? false) || filled($s->parent_seat_id) || $s->room_type === 'additional';
+    }
 
-/** نفس منطق الـ Blade: يثبّت أرقام الغرف (double_1, double_2...) حتى يصبح التجميع ثابتاً بعد النقل */
-private function ensureRoomSuffixes(int $tripId, int $bookingId, string $base): void
-{
-    $cap = self::ROOM_CAP[$base] ?? 1;
+    /** نفس منطق الـ Blade: يثبّت أرقام الغرف (double_1, double_2...) حتى يصبح التجميع ثابتاً بعد النقل */
+    private function ensureRoomSuffixes(int $tripId, int $bookingId, string $base): void
+    {
+        $cap = self::ROOM_CAP[$base] ?? 1;
 
-    $seats = BookingSeat::where('trip_id', $tripId)
-        ->where('booking_id', $bookingId)
-        ->where('room_type', 'like', $base . '%')
-        ->orderBy('id')->get()
-        ->reject(fn($s) => $this->seatIsExtra($s))->values();
+        $seats = BookingSeat::where('trip_id', $tripId)
+            ->where('booking_id', $bookingId)
+            ->where('room_type', 'like', $base . '%')
+            ->orderBy('id')->get()
+            ->reject(fn($s) => $this->seatIsExtra($s))->values();
 
-    if ($seats->isEmpty()) return;
+        if ($seats->isEmpty()) return;
 
-    $by   = $seats->groupBy(fn($s) => explode('_', (string) $s->room_type, 2)[1] ?? '');
-    $need = (int) ceil($seats->count() / $cap);
-    $ok   = !$by->has('') && $by->count() === $need && $by->every(fn($g) => $g->count() <= $cap);
-    if ($ok) return;
+        $by   = $seats->groupBy(fn($s) => explode('_', (string) $s->room_type, 2)[1] ?? '');
+        $need = (int) ceil($seats->count() / $cap);
+        $ok   = !$by->has('') && $by->count() === $need && $by->every(fn($g) => $g->count() <= $cap);
+        if ($ok) return;
 
-    foreach ($seats->chunk($cap)->values() as $i => $chunk) {
-        foreach ($chunk as $s) {
-            $s->room_type = $base . '_' . ($i + 1);
-            $s->save();
+        foreach ($seats->chunk($cap)->values() as $i => $chunk) {
+            foreach ($chunk as $s) {
+                $s->room_type = $base . '_' . ($i + 1);
+                $s->save();
+            }
         }
     }
-}
 
-private function resolveSharedRoom(Trip $trip, string $uid): TripRoom
-{
-    if (ctype_digit($uid)) {
-        return TripRoom::where('id', $uid)->where('trip_id', $trip->id)->firstOrFail();
+    private function resolveSharedRoom(Trip $trip, string $uid): TripRoom
+    {
+        if (ctype_digit($uid)) {
+            return TripRoom::where('id', $uid)->where('trip_id', $trip->id)->firstOrFail();
+        }
+        if (!preg_match('/^room_(\d+)_(\d+)$/', $uid, $m)) {
+            throw new \RuntimeException('معرف الغرفة غير صالح.');
+        }
+        $type = [1 => 'single', 2 => 'double', 3 => 'triple', 4 => 'quad'][(int) $m[1]] ?? 'single';
+
+        return TripRoom::firstOrCreate(
+            ['trip_id' => $trip->id, 'room_uid' => $uid],
+            ['room_type' => $type, 'room_number' => (int) $m[2]]
+        );
     }
-    if (!preg_match('/^room_(\d+)_(\d+)$/', $uid, $m)) {
-        throw new \RuntimeException('معرف الغرفة غير صالح.');
-    }
-    $type = [1 => 'single', 2 => 'double', 3 => 'triple', 4 => 'quad'][(int) $m[1]] ?? 'single';
 
-    return TripRoom::firstOrCreate(
-        ['trip_id' => $trip->id, 'room_uid' => $uid],
-        ['room_type' => $type, 'room_number' => (int) $m[2]]
-    );
-}
+    public function movePassenger(Request $request)
+    {
+        $d = $request->validate([
+            'trip_id'         => 'required|integer',
+            'seat_id'         => 'required|integer',
+            'mode'            => 'required|in:swap,move',
+            'target_seat_id'  => 'nullable|integer',   // للتبديل
+            'target_room_uid' => 'nullable|string',    // للنقل لغرفة مشتركة
+            'anchor_seat_id'  => 'nullable|integer',   // للنقل لغرفة خاصة (أي مسافر فيها)
+        ]);
 
-public function movePassenger(Request $request)
-{
-    $d = $request->validate([
-        'trip_id'         => 'required|integer',
-        'seat_id'         => 'required|integer',
-        'mode'            => 'required|in:swap,move',
-        'target_seat_id'  => 'nullable|integer',   // للتبديل
-        'target_room_uid' => 'nullable|string',    // للنقل لغرفة مشتركة
-        'anchor_seat_id'  => 'nullable|integer',   // للنقل لغرفة خاصة (أي مسافر فيها)
-    ]);
+        $trip = $this->ownedTrip($d['trip_id']);
+        $log  = '';
 
-    $trip = $this->ownedTrip($d['trip_id']);
-    $log  = '';
+        try {
+            DB::transaction(function () use ($d, $trip, &$log) {
+                $find = fn($id) => BookingSeat::where('trip_id', $trip->id)->lockForUpdate()->findOrFail($id);
 
-    try {
-        DB::transaction(function () use ($d, $trip, &$log) {
-            $find = fn($id) => BookingSeat::where('trip_id', $trip->id)->lockForUpdate()->findOrFail($id);
-
-            $a = $find($d['seat_id']);
-            if ($a->room_type === 'blocked' || $this->seatIsExtra($a)) {
-                throw new \RuntimeException('لا يمكن نقل هذا المقعد.');
-            }
-            $aShared = $this->seatIsShared($a);
-
-            /* ---------------- تبديل ---------------- */
-            if ($d['mode'] === 'swap') {
-                $b = $find($d['target_seat_id'] ?? 0);
-
-                if ($a->id === $b->id || $b->room_type === 'blocked' || $this->seatIsExtra($b)) {
-                    throw new \RuntimeException('اختيار غير صالح للتبديل.');
+                $a = $find($d['seat_id']);
+                if ($a->room_type === 'blocked' || $this->seatIsExtra($a)) {
+                    throw new \RuntimeException('لا يمكن نقل هذا المقعد.');
                 }
-                if ($aShared !== $this->seatIsShared($b)) {
-                    throw new \RuntimeException('لا يمكن التبديل بين غرفة مشتركة وغرفة خاصة.');
+                $aShared = $this->seatIsShared($a);
+
+                /* ---------------- تبديل ---------------- */
+                if ($d['mode'] === 'swap') {
+                    $b = $find($d['target_seat_id'] ?? 0);
+
+                    if ($a->id === $b->id || $b->room_type === 'blocked' || $this->seatIsExtra($b)) {
+                        throw new \RuntimeException('اختيار غير صالح للتبديل.');
+                    }
+                    if ($aShared !== $this->seatIsShared($b)) {
+                        throw new \RuntimeException('لا يمكن التبديل بين غرفة مشتركة وغرفة خاصة.');
+                    }
+
+                    if ($aShared) {
+                        if (!$a->trip_room_id || !$b->trip_room_id) {
+                            throw new \RuntimeException('التبديل متاح بين مسافرين مسكّنين فقط.');
+                        }
+                        if ($a->trip_room_id == $b->trip_room_id) {
+                            throw new \RuntimeException('المسافران في نفس الغرفة.');
+                        }
+                        [$a->trip_room_id, $b->trip_room_id] = [$b->trip_room_id, $a->trip_room_id];
+                    } else {
+                        if ($a->booking_id !== $b->booking_id) {
+                            throw new \RuntimeException('التبديل بين الغرف الخاصة متاح داخل نفس الحجز فقط.');
+                        }
+                        $baseA = explode('_', (string) $a->room_type)[0];
+                        $baseB = explode('_', (string) $b->room_type)[0];
+
+                        $this->ensureRoomSuffixes($trip->id, $a->booking_id, $baseA);
+                        if ($baseB !== $baseA) $this->ensureRoomSuffixes($trip->id, $a->booking_id, $baseB);
+
+                        $a->refresh();
+                        $b->refresh();
+                        if ($a->room_type === $b->room_type) {
+                            throw new \RuntimeException('المسافران في نفس الغرفة.');
+                        }
+                        [$a->room_type, $b->room_type]       = [$b->room_type, $a->room_type];
+                        [$a->trip_room_id, $b->trip_room_id] = [$b->trip_room_id, $a->trip_room_id];
+                    }
+
+                    $a->save();
+                    $b->save();
+                    $log = "تبديل غرفة المسافر ({$a->passenger_name}) مع ({$b->passenger_name}).";
+                    return;
                 }
 
+                /* ---------------- نقل ---------------- */
                 if ($aShared) {
-                    if (!$a->trip_room_id || !$b->trip_room_id) {
-                        throw new \RuntimeException('التبديل متاح بين مسافرين مسكّنين فقط.');
+                    $room = $this->resolveSharedRoom($trip, (string) ($d['target_room_uid'] ?? ''));
+                    if ($a->trip_room_id == $room->id) {
+                        throw new \RuntimeException('المسافر موجود بالفعل في هذه الغرفة.');
                     }
-                    if ($a->trip_room_id == $b->trip_room_id) {
-                        throw new \RuntimeException('المسافران في نفس الغرفة.');
+                    $cap   = self::ROOM_CAP[$room->room_type] ?? 1;
+                    $taken = BookingSeat::where('trip_id', $trip->id)->where('trip_room_id', $room->id)->count();
+                    if ($taken >= $cap) {
+                        throw new \RuntimeException('الغرفة المختارة ممتلئة.');
                     }
-                    [$a->trip_room_id, $b->trip_room_id] = [$b->trip_room_id, $a->trip_room_id];
-                } else {
-                    if ($a->booking_id !== $b->booking_id) {
-                        throw new \RuntimeException('التبديل بين الغرف الخاصة متاح داخل نفس الحجز فقط.');
-                    }
-                    $baseA = explode('_', (string) $a->room_type)[0];
-                    $baseB = explode('_', (string) $b->room_type)[0];
-
-                    $this->ensureRoomSuffixes($trip->id, $a->booking_id, $baseA);
-                    if ($baseB !== $baseA) $this->ensureRoomSuffixes($trip->id, $a->booking_id, $baseB);
-
-                    $a->refresh(); $b->refresh();
-                    if ($a->room_type === $b->room_type) {
-                        throw new \RuntimeException('المسافران في نفس الغرفة.');
-                    }
-                    [$a->room_type, $b->room_type]       = [$b->room_type, $a->room_type];
-                    [$a->trip_room_id, $b->trip_room_id] = [$b->trip_room_id, $a->trip_room_id];
+                    $a->trip_room_id = $room->id;
+                    $a->save();
+                    $log = "نقل المسافر ({$a->passenger_name}) إلى غرفة مشتركة أخرى.";
+                    return;
                 }
 
-                $a->save(); $b->save();
-                $log = "تبديل غرفة المسافر ({$a->passenger_name}) مع ({$b->passenger_name}).";
-                return;
-            }
+                $t = $find($d['anchor_seat_id'] ?? 0);
+                if ($this->seatIsShared($t) || $a->booking_id !== $t->booking_id) {
+                    throw new \RuntimeException('النقل بين الغرف الخاصة متاح داخل نفس الحجز فقط.');
+                }
+                $base = explode('_', (string) $a->room_type)[0];
+                if ($base !== explode('_', (string) $t->room_type)[0]) {
+                    throw new \RuntimeException('النقل لغرفة من نوع مختلف يغيّر السعر؛ استخدم التبديل بدلاً منه.');
+                }
 
-            /* ---------------- نقل ---------------- */
-            if ($aShared) {
-                $room = $this->resolveSharedRoom($trip, (string) ($d['target_room_uid'] ?? ''));
-                if ($a->trip_room_id == $room->id) {
+                $this->ensureRoomSuffixes($trip->id, $a->booking_id, $base);
+                $a->refresh();
+                $t->refresh();
+
+                if ($a->room_type === $t->room_type) {
                     throw new \RuntimeException('المسافر موجود بالفعل في هذه الغرفة.');
                 }
-                $cap   = self::ROOM_CAP[$room->room_type] ?? 1;
-                $taken = BookingSeat::where('trip_id', $trip->id)->where('trip_room_id', $room->id)->count();
+                $cap   = self::ROOM_CAP[$base] ?? 1;
+                $taken = BookingSeat::where('trip_id', $trip->id)->where('booking_id', $a->booking_id)
+                    ->where('room_type', $t->room_type)->get()
+                    ->reject(fn($s) => $this->seatIsExtra($s))->count();
                 if ($taken >= $cap) {
                     throw new \RuntimeException('الغرفة المختارة ممتلئة.');
                 }
-                $a->trip_room_id = $room->id;
+
+                $a->room_type    = $t->room_type;
+                $a->trip_room_id = $t->trip_room_id;
                 $a->save();
-                $log = "نقل المسافر ({$a->passenger_name}) إلى غرفة مشتركة أخرى.";
-                return;
-            }
+                $log = "نقل المسافر ({$a->passenger_name}) إلى غرفة أخرى في نفس الحجز #{$a->booking_id}.";
+            });
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
-            $t = $find($d['anchor_seat_id'] ?? 0);
-            if ($this->seatIsShared($t) || $a->booking_id !== $t->booking_id) {
-                throw new \RuntimeException('النقل بين الغرف الخاصة متاح داخل نفس الحجز فقط.');
-            }
-            $base = explode('_', (string) $a->room_type)[0];
-            if ($base !== explode('_', (string) $t->room_type)[0]) {
-                throw new \RuntimeException('النقل لغرفة من نوع مختلف يغيّر السعر؛ استخدم التبديل بدلاً منه.');
-            }
+        AuditLog::create([
+            'agency_id'      => $this->getAgencyId(),
+            'trip_id'        => $trip->id,
+            'action_type'    => 'update',
+            'category'       => 'booking',
+            'amount_changed' => 0,
+            'seats_changed'  => 0,
+            'description'    => $log,
+            'operator_name'  => $this->getOperatorName(),
+        ]);
 
-            $this->ensureRoomSuffixes($trip->id, $a->booking_id, $base);
-            $a->refresh(); $t->refresh();
-
-            if ($a->room_type === $t->room_type) {
-                throw new \RuntimeException('المسافر موجود بالفعل في هذه الغرفة.');
-            }
-            $cap   = self::ROOM_CAP[$base] ?? 1;
-            $taken = BookingSeat::where('trip_id', $trip->id)->where('booking_id', $a->booking_id)
-                ->where('room_type', $t->room_type)->get()
-                ->reject(fn($s) => $this->seatIsExtra($s))->count();
-            if ($taken >= $cap) {
-                throw new \RuntimeException('الغرفة المختارة ممتلئة.');
-            }
-
-            $a->room_type    = $t->room_type;
-            $a->trip_room_id = $t->trip_room_id;
-            $a->save();
-            $log = "نقل المسافر ({$a->passenger_name}) إلى غرفة أخرى في نفس الحجز #{$a->booking_id}.";
-        });
-    } catch (\RuntimeException $e) {
-        return back()->with('error', $e->getMessage());
+        return back()->with('success', 'تم تحديث توزيع الغرف بنجاح.');
     }
-
-    AuditLog::create([
-        'agency_id'      => $this->getAgencyId(),
-        'trip_id'        => $trip->id,
-        'action_type'    => 'update',
-        'category'       => 'booking',
-        'amount_changed' => 0,
-        'seats_changed'  => 0,
-        'description'    => $log,
-        'operator_name'  => $this->getOperatorName(),
-    ]);
-
-    return back()->with('success', 'تم تحديث توزيع الغرف بنجاح.');
-}
 
     // =========================================================================
     // 5. AGENCY RESOURCES (إدارة السائقين، المركبات، والحسابات البنكية)
@@ -2561,6 +2566,7 @@ public function movePassenger(Request $request)
         // ================= 5. جلب الرحلات الأخيرة وتقييماتها ومواردها =================
         // تم إضافة (driver, vehicle, staff) لتقليل عدد الاستعلامات داخل العرض
         $tripsQuery = Trip::where('agency_id', $agencyId)
+            ->where('status', '!=', 'merged')
             ->with(['ratings.user', 'bookings.bookingSeats', 'driver', 'vehicle', 'staff']);
         if ($range == 'week') {
             $tripsQuery->where('created_at', '>=', now()->subDays(7));
@@ -2642,7 +2648,7 @@ public function movePassenger(Request $request)
                 }
             }
 
-            
+
 
             return [
                 'id'             => $trip->id,
@@ -2663,7 +2669,11 @@ public function movePassenger(Request $request)
         });
 
         // ================= 6. بيانات الرسم البياني =================
-        $chartTrips = Trip::where('agency_id', $agencyId)->latest()->take(6)->get();
+        $chartTrips = Trip::where('agency_id', $agencyId)
+            ->where('status', '!=', 'merged')
+            ->latest()
+            ->take(6)
+            ->get();
         $chartLabels = $chartTrips->pluck('title')->toArray();
         $chartSoldData = [];
         $chartTotalData = [];
@@ -2676,8 +2686,8 @@ public function movePassenger(Request $request)
         }
 
         $mergeTargets = Trip::where('agency_id', $agencyId)
-    ->where('is_template', false)->where('status', '!=', 'merged')
-    ->orderByDesc('departure_at')->get(['id', 'title', 'departure_at', 'available_seats']);
+            ->where('is_template', false)->where('status', '!=', 'merged')
+            ->orderByDesc('departure_at')->get(['id', 'title', 'departure_at', 'available_seats']);
 
         // ================= 7. إرجاع العرض ومشاركة المتغيرات =================
         return view('agency.trips.reports', compact(
@@ -2694,204 +2704,213 @@ public function movePassenger(Request $request)
 
         ));
     }
+    private function asArray($v): array
+    {
+        if (is_array($v)) return $v;
+        if (is_string($v) && $v !== '') {
+            $d = json_decode($v, true);
+            return is_array($d) ? $d : [];
+        }
+        return [];
+    }
     private function seatKey($raw): string
-{
-    if (is_array($raw)) $raw = implode('-', $raw);
-    return trim((string) $raw, '[]" ');
-}
-
-/** مقاعد الرحلة المصدر التي ستنتقل (غير الملغاة)، الرئيسي قبل الإضافي */
-private function mergeSeats(Trip $source)
-{
-    return BookingSeat::with('booking')
-        ->where('trip_id', $source->id)
-        ->whereHas('booking', fn($q) => $q->whereNotIn('status', ['cancelled', 'requestC']))
-        ->get()
-        ->sortBy(fn($s) => [$s->booking_id, filled($s->parent_seat_id) ? 1 : 0, $s->id])
-        ->values();
-}
-
-/** كل أرقام مقاعد الهدف الشاغرة */
-private function targetFreeSeats(Trip $target): array
-{
-    $grid  = method_exists($target, 'seatGrid') ? $target->seatGrid() : [];
-    $cells = collect($grid)->flatten()->filter(fn($c) => $c !== null && $c !== '')
-        ->map(fn($c) => (string) $c)->values();
-
-    if ($cells->isEmpty()) {
-        $cells = collect(range(1, (int) $target->total_seats))->map(fn($n) => (string) $n);
+    {
+        if (is_array($raw)) $raw = implode('-', $raw);
+        return trim((string) $raw, '[]" ');
     }
 
-    $taken = BookingSeat::where('trip_id', $target->id)->get()
-        ->map(fn($s) => $this->seatKey($s->seat_number))->all();
+    /** مقاعد الرحلة المصدر التي ستنتقل (غير الملغاة)، الرئيسي قبل الإضافي */
+    private function mergeSeats(Trip $source)
+    {
+        return BookingSeat::with('booking')
+            ->where('trip_id', $source->id)
+            ->whereHas('booking', fn($q) => $q->whereNotIn('status', ['cancelled', 'requestC', 'locked']))
+            ->get()
+            ->sortBy(fn($s) => [$s->booking_id, filled($s->parent_seat_id) ? 1 : 0, $s->id])
+            ->values();
+    }
 
-    return $cells->reject(fn($c) => in_array($c, $taken, true))->values()->all();
-}
+    /** كل أرقام مقاعد الهدف الشاغرة */
+    private function targetFreeSeats(Trip $target): array
+    {
+        $grid  = method_exists($target, 'seatGrid') ? $target->seatGrid() : [];
+        $cells = collect($grid)->flatten()->filter(fn($c) => $c !== null && $c !== '')
+            ->map(fn($c) => (string) $c)->values();
 
-/** توزيع مقترح: يحافظ على نفس الرقم إن كان شاغراً، والباقي على أول شاغر */
-private function buildMergePlan(Trip $source, Trip $target): array
-{
-    $seats = $this->mergeSeats($source);
-    $free  = $this->targetFreeSeats($target);
-    $plan  = [];
-
-    // مرحلة 1: نفس الرقم
-    foreach ($seats as $s) {
-        $k = $this->seatKey($s->seat_number);
-        if (($i = array_search($k, $free, true)) !== false) {
-            $plan[$s->id] = $k;
-            array_splice($free, $i, 1);
+        if ($cells->isEmpty()) {
+            $cells = collect(range(1, (int) $target->total_seats))->map(fn($n) => (string) $n);
         }
+
+        $taken = BookingSeat::where('trip_id', $target->id)->get()
+            ->map(fn($s) => $this->seatKey($s->seat_number))->all();
+
+        return $cells->reject(fn($c) => in_array($c, $taken, true))->values()->all();
     }
-    // مرحلة 2: الباقي على أول شاغر
-    foreach ($seats as $s) {
-        if (!isset($plan[$s->id])) {
-            $plan[$s->id] = array_shift($free);   // null إذا ما كفت
+
+    /** توزيع مقترح: يحافظ على نفس الرقم إن كان شاغراً، والباقي على أول شاغر */
+    private function buildMergePlan(Trip $source, Trip $target): array
+    {
+        $seats = $this->mergeSeats($source);
+        $free  = $this->targetFreeSeats($target);
+        $plan  = [];
+
+        // مرحلة 1: نفس الرقم
+        foreach ($seats as $s) {
+            $k = $this->seatKey($s->seat_number);
+            if (($i = array_search($k, $free, true)) !== false) {
+                $plan[$s->id] = $k;
+                array_splice($free, $i, 1);
+            }
         }
+        // مرحلة 2: الباقي على أول شاغر
+        foreach ($seats as $s) {
+            if (!isset($plan[$s->id])) {
+                $plan[$s->id] = array_shift($free);   // null إذا ما كفت
+            }
+        }
+
+        return [
+            'ok'    => $seats->count() <= count($this->targetFreeSeats($target)),
+            'free'  => $this->targetFreeSeats($target),
+            'seats' => $seats->map(fn($s) => [
+                'id'        => $s->id,
+                'name'      => $s->passenger_name,
+                'old_seat'  => $this->seatKey($s->seat_number),
+                'new_seat'  => $plan[$s->id],
+                'booking'   => $s->booking_id,
+                'extra'     => filled($s->parent_seat_id),
+            ])->values(),
+        ];
     }
 
-    return [
-        'ok'    => $seats->count() <= count($this->targetFreeSeats($target)),
-        'free'  => $this->targetFreeSeats($target),
-        'seats' => $seats->map(fn($s) => [
-            'id'        => $s->id,
-            'name'      => $s->passenger_name,
-            'old_seat'  => $this->seatKey($s->seat_number),
-            'new_seat'  => $plan[$s->id],
-            'booking'   => $s->booking_id,
-            'extra'     => filled($s->parent_seat_id),
-        ])->values(),
-    ];
-}
+    public function mergePreview(Request $request)
+    {
+        $d = $request->validate([
+            'source_trip_id' => 'required|integer|different:target_trip_id',
+            'target_trip_id' => 'required|integer',
+        ]);
 
-public function mergePreview(Request $request)
-{
-    $d = $request->validate([
-        'source_trip_id' => 'required|integer|different:target_trip_id',
-        'target_trip_id' => 'required|integer',
-    ]);
+        return response()->json($this->buildMergePlan(
+            $this->ownedTrip($d['source_trip_id']),
+            $this->ownedTrip($d['target_trip_id'])
+        ));
+    }
 
-    return response()->json($this->buildMergePlan(
-        $this->ownedTrip($d['source_trip_id']),
-        $this->ownedTrip($d['target_trip_id'])
-    ));
-}
+    public function mergeTrips(Request $request)
+    {
+        $d = $request->validate([
+            'source_trip_id' => 'required|integer|different:target_trip_id',
+            'target_trip_id' => 'required|integer',
+            'seat_map'       => 'required|array|min:1',   // [seat_id => new_seat_number]
+        ]);
 
-public function mergeTrips(Request $request)
-{
-    $d = $request->validate([
-        'source_trip_id' => 'required|integer|different:target_trip_id',
-        'target_trip_id' => 'required|integer',
-        'seat_map'       => 'required|array|min:1',   // [seat_id => new_seat_number]
-    ]);
+        $this->ownedTrip($d['source_trip_id']);
+        $this->ownedTrip($d['target_trip_id']);
 
-    $this->ownedTrip($d['source_trip_id']);
-    $this->ownedTrip($d['target_trip_id']);
+        try {
+            DB::transaction(function () use ($d) {
+                $source = Trip::lockForUpdate()->findOrFail($d['source_trip_id']);
+                $target = Trip::lockForUpdate()->findOrFail($d['target_trip_id']);
 
-    try {
-        DB::transaction(function () use ($d) {
-            $source = Trip::lockForUpdate()->findOrFail($d['source_trip_id']);
-            $target = Trip::lockForUpdate()->findOrFail($d['target_trip_id']);
-
-            if ($source->status === 'merged' || $target->status === 'merged') {
-                throw new \RuntimeException('إحدى الرحلتين مدموجة مسبقاً.');
-            }
-
-            $seats = $this->mergeSeats($source);
-            if ($seats->isEmpty()) throw new \RuntimeException('لا يوجد ركاب لنقلهم.');
-
-            // --- التحقق من الأرقام الجديدة ---
-            $free = $this->targetFreeSeats($target);
-            $new  = [];
-            foreach ($seats as $s) {
-                $n = isset($d['seat_map'][$s->id]) ? trim((string) $d['seat_map'][$s->id]) : '';
-                if ($n === '') throw new \RuntimeException("حدد مقعداً للمسافر ({$s->passenger_name}).");
-                if (!in_array($n, $free, true)) throw new \RuntimeException("المقعد {$n} غير متاح في الرحلة الهدف.");
-                if (isset($new[$n])) throw new \RuntimeException("المقعد {$n} مكرر.");
-                $new[$n] = $s->id;
-            }
-
-            // --- مخزون الغرف: يرجع في المصدر وينخصم من الهدف ---
-            $srcRooms = is_array($source->room_options) ? $source->room_options : (json_decode($source->room_options, true) ?: []);
-            $tgtRooms = is_array($target->room_options) ? $target->room_options : (json_decode($target->room_options, true) ?: []);
-            $bookingIds = $seats->pluck('booking_id')->unique();
-
-            foreach (Booking::whereIn('id', $bookingIds)->get() as $b) {
-                $q = json_decode($b->room_quantities, true) ?: [];
-                foreach ($q as $type => $qty) {
-                    $qty = (int) $qty;
-                    if ($qty <= 0) continue;
-                    $have = (int) ($tgtRooms[$type]['count'] ?? 0);
-                    if ($have < $qty) {
-                        throw new \RuntimeException("غرف ({$type}) في الرحلة الهدف لا تكفي للحجز #{$b->id}.");
-                    }
-                    $tgtRooms[$type]['count'] = $have - $qty;
-                    if (isset($srcRooms[$type])) {
-                        $srcRooms[$type]['count'] = (int) ($srcRooms[$type]['count'] ?? 0) + $qty;
-                    }
-                }
-            }
-
-            // --- نقل المقاعد + إعادة الـ QR ---
-            foreach ($seats as $s) {
-                $n = trim((string) $d['seat_map'][$s->id]);
-
-                if ($s->qr_code_path && Storage::disk('public')->exists($s->qr_code_path)) {
-                    Storage::disk('public')->delete($s->qr_code_path);
+                if ($source->status === 'merged' || $target->status === 'merged') {
+                    throw new \RuntimeException('إحدى الرحلتين مدموجة مسبقاً.');
                 }
 
-                $s->update([
-                    'trip_id'      => $target->id,
-                    'seat_number'  => $n,
-                    'trip_room_id' => null,   // الغرف المشتركة تُعاد تسكينها من صفحة الغرف
-                ]);
+                $seats = $this->mergeSeats($source);
+                if ($seats->isEmpty()) throw new \RuntimeException('لا يوجد ركاب لنقلهم.');
 
-                $payload = [
-                    'ticket_no'  => 'TKT-' . $s->id,
-                    'booking_no' => 'BK-' . $s->booking_id,
-                    'trip'       => $target->title ?? $target->id,
-                    'seat'       => $n,
-                    'passenger'  => $s->passenger_name,
-                    'id_number'  => $s->passenger_national_id,
-                    'date'       => $target->departure_at ? Carbon::parse($target->departure_at)->format('Y-m-d') : now()->format('Y-m-d'),
-                ];
-                $svg  = QrCode::format('svg')->encoding('UTF-8')->size(300)
+                // --- التحقق من الأرقام الجديدة ---
+                $free = $this->targetFreeSeats($target);
+                $new  = [];
+                foreach ($seats as $s) {
+                    $n = isset($d['seat_map'][$s->id]) ? trim((string) $d['seat_map'][$s->id]) : '';
+                    if ($n === '') throw new \RuntimeException("حدد مقعداً للمسافر ({$s->passenger_name}).");
+                    if (!in_array($n, $free, true)) throw new \RuntimeException("المقعد {$n} غير متاح في الرحلة الهدف.");
+                    if (isset($new[$n])) throw new \RuntimeException("المقعد {$n} مكرر.");
+                    $new[$n] = $s->id;
+                }
+
+                // --- مخزون الغرف: يرجع في المصدر وينخصم من الهدف ---
+                $srcRooms = $this->asArray($source->room_options);
+                $tgtRooms = $this->asArray($target->room_options);
+                $bookingIds = $seats->pluck('booking_id')->unique();
+
+                foreach (Booking::whereIn('id', $bookingIds)->get() as $b) {
+                    $q = $this->asArray($b->room_quantities);
+                    foreach ($q as $type => $qty) {
+                        $qty = (int) $qty;
+                        if ($qty <= 0) continue;
+                        $have = (int) ($tgtRooms[$type]['count'] ?? 0);
+                        if ($have < $qty) {
+                            throw new \RuntimeException("غرف ({$type}) في الرحلة الهدف لا تكفي للحجز #{$b->id}.");
+                        }
+                        $tgtRooms[$type]['count'] = $have - $qty;
+                        if (isset($srcRooms[$type])) {
+                            $srcRooms[$type]['count'] = (int) ($srcRooms[$type]['count'] ?? 0) + $qty;
+                        }
+                    }
+                }
+
+                // --- نقل المقاعد + إعادة الـ QR ---
+                foreach ($seats as $s) {
+                    $n = trim((string) $d['seat_map'][$s->id]);
+
+                    if ($s->qr_code_path && Storage::disk('public')->exists($s->qr_code_path)) {
+                        Storage::disk('public')->delete($s->qr_code_path);
+                    }
+
+                    $s->update([
+                        'trip_id'      => $target->id,
+                        'seat_number'  => $n,
+                        'trip_room_id' => null,   // الغرف المشتركة تُعاد تسكينها من صفحة الغرف
+                    ]);
+
+                    $payload = [
+                        'ticket_no'  => 'TKT-' . $s->id,
+                        'booking_no' => 'BK-' . $s->booking_id,
+                        'trip'       => $target->title ?? $target->id,
+                        'seat'       => $n,
+                        'passenger'  => $s->passenger_name,
+                        'id_number'  => $s->passenger_national_id,
+                        'date'       => $target->departure_at ? Carbon::parse($target->departure_at)->format('Y-m-d') : now()->format('Y-m-d'),
+                    ];
+                    $svg  = QrCode::format('svg')->encoding('UTF-8')->size(300)
                         ->generate(json_encode($payload, JSON_UNESCAPED_UNICODE));
-                $path = 'qrcodes/bookings/' . $s->booking_id . '/ticket_' . $s->id . '.svg';
-                Storage::disk('public')->put($path, $svg);
-                $s->update(['qr_code_path' => $path]);
-            }
+                    $path = 'qrcodes/bookings/' . $s->booking_id . '/ticket_' . $s->id . '.svg';
+                    Storage::disk('public')->put($path, $svg);
+                    $s->update(['qr_code_path' => $path]);
+                }
 
-            Booking::whereIn('id', $bookingIds)->update(['trip_id' => $target->id]);
+                Booking::whereIn('id', $bookingIds)->update(['trip_id' => $target->id]);
 
-            // --- السعات والحالة ---
-            $count = $seats->count();
-            $target->room_options     = $tgtRooms;
-            $target->available_seats -= $count;
-            $target->save();
+                // --- السعات والحالة ---
+                $count = $seats->count();
+                $target->room_options     = $tgtRooms;
+                $target->available_seats -= $count;
+                $target->save();
 
-            $source->room_options     = $srcRooms;
-            $source->available_seats += $count;
-            $source->status           = 'merged';
-            $source->save();
+                $source->room_options     = $srcRooms;
+                $source->available_seats += $count;
+                $source->status           = 'merged';
+                $source->save();
 
-            AuditLog::create([
-                'agency_id'      => $this->getAgencyId(),
-                'trip_id'        => $target->id,
-                'action_type'    => 'update',
-                'category'       => 'booking',
-                'amount_changed' => 0,
-                'seats_changed'  => $count,
-                'description'    => "دمج رحلة ({$source->title}) في ({$target->title}) ونقل {$count} مقعد من {$bookingIds->count()} حجز.",
-                'operator_name'  => $this->getOperatorName(),
-            ]);
-        });
-    } catch (\RuntimeException $e) {
-        return back()->with('error', $e->getMessage());
+                AuditLog::create([
+                    'agency_id'      => $this->getAgencyId(),
+                    'trip_id'        => $target->id,
+                    'action_type'    => 'update',
+                    'category'       => 'booking',
+                    'amount_changed' => 0,
+                    'seats_changed'  => $count,
+                    'description'    => "دمج رحلة ({$source->title}) في ({$target->title}) ونقل {$count} مقعد من {$bookingIds->count()} حجز.",
+                    'operator_name'  => $this->getOperatorName(),
+                ]);
+            });
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'تم دمج الرحلتين. لا تنسَ إبلاغ العملاء وإعادة تسكين الغرف المشتركة.');
     }
-
-    return back()->with('success', 'تم دمج الرحلتين. لا تنسَ إبلاغ العملاء وإعادة تسكين الغرف المشتركة.');
-}
 
     public function auditLogsIndex(Request $request)
     {
