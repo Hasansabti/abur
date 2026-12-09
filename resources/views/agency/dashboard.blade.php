@@ -161,6 +161,7 @@
 
         $crExpiry = $agency->cr_expiry_date ?? ($agency->commercial_expiry ?? ($agency->commercial_end_date ?? null));
         $licenseExpiry = $agency->license_expiry_date;
+        $licExpiry     = $licenseExpiry;
 
         $expiryBadge = $expiryBadgeFor($crExpiry, 'السجل');
         $licenseExpiryBadge = $expiryBadgeFor($licenseExpiry, 'الترخيص');
