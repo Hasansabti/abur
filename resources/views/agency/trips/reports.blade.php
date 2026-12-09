@@ -1138,127 +1138,118 @@
             </div>
         </div>
 
-            {{-- ---------- كروكي الباص (نفس مخطط صفحة الحجز) ---------- --}}
-    @php
-        $isFlightTrip = ($trip->transport_type ?? '') === 'flight';
+        {{-- ---------- كروكي الباص (نفس مخطط صفحة الحجز) ---------- --}}
+        @php
+            $isFlightTrip = ($trip->transport_type ?? '') === 'flight';
+            $grid = $trip && method_exists($trip, 'seatGrid') ? $trip->seatGrid() : [];
+            $gridCols = max(array_merge([1], array_map('count', $grid)));
+        @endphp
 
-        if ($isFlightTrip) {
-            $layout = [];
-            $rem = max($capacity, 1);
-            while ($rem > 0) {
-                if ($rem >= 6) {
-                    $layout[] = 'SSS.SSS';
-                    $rem -= 6;
-                } else {
-                    $rowStr = '';
-                    for ($c = 0; $c < $rem; $c++) {
-                        if ($c == 3) $rowStr .= '.';
-                        $rowStr .= 'S';
-                    }
-                    $layout[] = $rowStr;
-                    $rem = 0;
-                }
-            }
-            $cols = 7;
-        } else {
-            $layout = [
-                '...SS',
-                'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS',
-                'SS...', 'SS...', 'SS...',
-                'SS.SS', 'SS.SS', 'SS.SS',
-                'SSSSS',
-            ];
-            $cols = 5;
-        }
-        $seatNo = 0;
-        $doorShown = false;
-    @endphp
-
-    <div id="busmap-modal-{{ $transaction['id'] }}"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right">
-        <div class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl overflow-y-auto max-h-[90vh] animate-fade-in">
-            <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
-                <h3 class="font-black text-slate-900 text-lg">💺 {{ $isFlightTrip ? 'كروكي الطائرة' : 'كروكي الباص' }}</h3>
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="printManifestSection('busmap-area-{{ $transaction['id'] }}')"
-                        class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-5 py-2.5 rounded-xl font-black">🖨️ طباعة</button>
-                    <button type="button" onclick="closeModal('busmap-modal-{{ $transaction['id'] }}')"
-                        class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 font-bold">✕</button>
-                </div>
-            </div>
-
-            <div id="busmap-area-{{ $transaction['id'] }}">
-                <div style="font-family:'Cairo',sans-serif; border:2px solid #e2e8f0; border-radius:16px; padding:18px; background:#fff;">
-
-                    <div style="text-align:center; margin-bottom:12px;">
-                        <div style="font-weight:900; font-size:15px; color:#1e3a8a;">كروكي توزيع المقاعد</div>
-                        <div style="font-size:10px; color:#64748b; font-weight:bold; margin-top:3px;">
-                            {{ $transaction['type'] }} — {{ $transaction['departure_at'] }}
-                            @if (!empty($trip->vehicle->plate_number)) — لوحة: {{ $trip->vehicle->plate_number }} @endif
-                        </div>
+        <div id="busmap-modal-{{ $transaction['id'] }}"
+            class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right">
+            <div
+                class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl overflow-y-auto max-h-[90vh] animate-fade-in">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
+                    <h3 class="font-black text-slate-900 text-lg">💺
+                        {{ $isFlightTrip ? 'كروكي الطائرة' : 'كروكي الباص' }}</h3>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="printManifestSection('busmap-area-{{ $transaction['id'] }}')"
+                            class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-5 py-2.5 rounded-xl font-black">🖨️
+                            طباعة</button>
+                        <button type="button" onclick="closeModal('busmap-modal-{{ $transaction['id'] }}')"
+                            class="w-8 h-8 bg-slate-100 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 font-bold">✕</button>
                     </div>
+                </div>
 
-                    <div dir="ltr" style="width:{{ $isFlightTrip ? 380 : 330 }}px; max-width:100%; margin:0 auto; border:3px solid #1e293b; border-radius:{{ $isFlightTrip ? '90px 90px 24px 24px' : '28px 28px 12px 12px' }}; padding:16px 14px; background:#f8fafc; box-sizing:border-box;">
+                <div id="busmap-area-{{ $transaction['id'] }}">
+                    <div
+                        style="font-family:'Cairo',sans-serif; border:2px solid #e2e8f0; border-radius:16px; padding:18px; background:#fff;">
 
-                        @if ($isFlightTrip)
-                            <div style="text-align:center; font-size:10px; font-weight:900; background:#1e293b; color:#fff; padding:6px; border-radius:10px; margin-bottom:12px;">
-                                ✈️ مقدمة الطائرة (COCKPIT)
+                        <div style="text-align:center; margin-bottom:12px;">
+                            <div style="font-weight:900; font-size:15px; color:#1e3a8a;">كروكي توزيع المقاعد</div>
+                            <div style="font-size:10px; color:#64748b; font-weight:bold; margin-top:3px;">
+                                {{ $transaction['type'] }} — {{ $transaction['departure_at'] }}
+                                @if (!empty($trip->vehicle->plate_number))
+                                    — لوحة: {{ $trip->vehicle->plate_number }}
+                                @endif
                             </div>
+                        </div>
+
+                        @if (count($grid))
+                            <div style="padding:0 40px;">
+                                <x-bus-frame :is-flight="$isFlightTrip" :cols="$gridCols">
+                                    @foreach ($grid as $row)
+                                        @for ($c = 0; $c < $gridCols; $c++)
+                                            @php $cell = $row[$c] ?? null; @endphp
+                                            @if ($cell !== null)
+                                                @php
+                                                    $s = $seatMap[(string) $cell] ?? null;
+                                                    if (!$s) {
+                                                        $bg = '#ffffff';
+                                                        $bd = '#cbd5e1';
+                                                        $tx = '#475569';
+                                                    } elseif ($s['locked']) {
+                                                        $bg = '#334155';
+                                                        $bd = '#1e293b';
+                                                        $tx = '#ffffff';
+                                                    } elseif (in_array($s['gender'], ['female', 'أنثى', 'f'])) {
+                                                        $bg = '#fce7f3';
+                                                        $bd = '#f472b6';
+                                                        $tx = '#9d174d';
+                                                    } else {
+                                                        $bg = '#dbeafe';
+                                                        $bd = '#60a5fa';
+                                                        $tx = '#1e3a8a';
+                                                    }
+                                                    $label = !$s
+                                                        ? ''
+                                                        : ($s['locked']
+                                                            ? '🔒'
+                                                            : \Illuminate\Support\Str::limit($s['name'], 11, '..'));
+                                                @endphp
+                                                <div
+                                                    style="height:3rem; border:1.5px solid {{ $bd }}; background:{{ $bg }}; color:{{ $tx }}; border-radius:.75rem .75rem .5rem .5rem; text-align:center; padding:4px 1px; box-sizing:border-box; overflow:hidden;">
+                                                    <div style="font-size:11px; font-weight:900; line-height:1.2;">
+                                                        {{ $cell }}</div>
+                                                    <div dir="rtl"
+                                                        style="font-size:7px; font-weight:800; line-height:1.15;">
+                                                        {{ $label }}</div>
+                                                </div>
+                                            @else
+                                                <div style="height:3rem;"></div>
+                                            @endif
+                                        @endfor
+                                    @endforeach
+                                </x-bus-frame>
+                            </div>
+                        @else
+                            <p style="text-align:center; color:#64748b; font-weight:bold; padding:20px;">لا توجد خريطة
+                                مقاعد لهذه الرحلة.</p>
                         @endif
 
-                        <div style="display:grid; grid-template-columns:repeat({{ $cols }}, 1fr); gap:6px;">
-                            @foreach ($layout as $rowString)
-                                @foreach (str_split($rowString) as $cell)
-                                    @if ($cell === 'S')
-                                        @php
-                                            $seatNo++;
-                                            $s = $seatMap[(string) $seatNo] ?? null;
-
-                                            if (!$s) {
-                                                $bg = '#ffffff'; $bd = '#cbd5e1'; $tx = '#475569';
-                                            } elseif ($s['locked']) {
-                                                $bg = '#334155'; $bd = '#1e293b'; $tx = '#ffffff';
-                                            } elseif (in_array($s['gender'], ['female', 'أنثى', 'f'])) {
-                                                $bg = '#fce7f3'; $bd = '#f472b6'; $tx = '#9d174d';
-                                            } else {
-                                                $bg = '#dbeafe'; $bd = '#60a5fa'; $tx = '#1e3a8a';
-                                            }
-
-                                            $label = !$s ? '' : ($s['locked'] ? '🔒' : \Illuminate\Support\Str::limit($s['name'], 11, '..'));
-                                        @endphp
-                                        <div style="min-height:46px; border:1.5px solid {{ $bd }}; background:{{ $bg }}; color:{{ $tx }}; border-radius:10px 10px 5px 5px; text-align:center; padding:3px 1px; box-sizing:border-box; overflow:hidden;">
-                                            <div style="font-size:11px; font-weight:900; line-height:1.2;">{{ $seatNo }}</div>
-                                            <div dir="rtl" style="font-size:7px; font-weight:800; line-height:1.15;">{{ $label }}</div>
-                                        </div>
-                                    @else
-                                        <div style="text-align:center; font-size:9px; font-weight:900; color:#64748b; align-self:center;">
-                                            @if (!$isFlightTrip && $loop->parent->first && $loop->first)
-                                                🛞 السائق
-                                            @elseif (!$isFlightTrip && $rowString === 'SS...' && !$doorShown && $loop->index === 3)
-                                                @php $doorShown = true; @endphp
-                                                
-                                            @endif
-                                        </div>
-                                    @endif
-                                @endforeach
-                            @endforeach
+                        <div
+                            style="display:flex; justify-content:center; flex-wrap:wrap; gap:14px; margin-top:14px; font-size:9px; font-weight:800; color:#475569;">
+                            <span><span
+                                    style="display:inline-block; width:10px; height:10px; background:#dbeafe; border:1px solid #60a5fa; border-radius:3px;"></span>
+                                رجال</span>
+                            <span><span
+                                    style="display:inline-block; width:10px; height:10px; background:#fce7f3; border:1px solid #f472b6; border-radius:3px;"></span>
+                                نساء</span>
+                            <span><span
+                                    style="display:inline-block; width:10px; height:10px; background:#334155; border:1px solid #1e293b; border-radius:3px;"></span>
+                                مغلق 🔒</span>
+                            <span><span
+                                    style="display:inline-block; width:10px; height:10px; background:#fff; border:1px solid #cbd5e1; border-radius:3px;"></span>
+                                شاغر</span>
                         </div>
-                    </div>
 
-                    <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:14px; margin-top:14px; font-size:9px; font-weight:800; color:#475569;">
-                        <span><span style="display:inline-block; width:10px; height:10px; background:#dbeafe; border:1px solid #60a5fa; border-radius:3px;"></span> رجال</span>
-                        <span><span style="display:inline-block; width:10px; height:10px; background:#fce7f3; border:1px solid #f472b6; border-radius:3px;"></span> نساء</span>
-                        <span><span style="display:inline-block; width:10px; height:10px; background:#334155; border:1px solid #1e293b; border-radius:3px;"></span> مغلق 🔒</span>
-                        <span><span style="display:inline-block; width:10px; height:10px; background:#fff; border:1px solid #cbd5e1; border-radius:3px;"></span> شاغر</span>
-                    </div>
-
-                    <div style="margin-top:12px; font-size:8px; color:#94a3b8; font-weight:bold;">
-                        تاريخ الطباعة: {{ now()->format('Y-m-d H:i') }}
+                        <div style="margin-top:12px; font-size:8px; color:#94a3b8; font-weight:bold;">
+                            تاريخ الطباعة: {{ now()->format('Y-m-d H:i') }}
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
     @endforeach
 
     {{-- ================= مودال موحد لتخصيص وتحديث وتعديل (سائق + مركبة + كادر) ================= --}}

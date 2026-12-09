@@ -2226,131 +2226,85 @@
                                     </div>
                                 </div>
 
-                                <div class="w-full flex-1 overflow-y-auto pb-2" style="scrollbar-width: thin;">
-                                    @php $plainShell = $isFlight || $hasCustomLayout; @endphp
-                                    <div class="relative shadow-xl overflow-hidden rounded-[2rem] mx-auto scale-95 origin-top"
-                                        style="max-width: {{ max(310, $seatCols * 46 + 48) }}px; @if ($plainShell) background:#f8fafc;border:2px solid #e2e8f0; @else background-image:url('{{ $busUrlImage }}');background-size:100% 100%;background-position:top center;background-repeat:no-repeat; @endif">
+                                <div class="w-full flex-1 overflow-y-auto pb-2 px-2" style="scrollbar-width: thin;">
+    <x-bus-frame :is-flight="$isFlight" :cols="$seatCols">
+        @foreach ($seatGrid as $row)
+            @foreach ($row as $cell)
+                @if ($cell !== null)
+                    @php
+                        $i = (int) $cell;
+                        $isBooked = isset($bookedSeatsMap[$i]);
+                        $seatDetail = $booked_seats_details[$i] ?? null;
+                        $roomType = is_array($seatDetail)
+                            ? $seatDetail['room_type'] ?? ($seatDetail['assignment'] ?? null)
+                            : $seatDetail->room_type ?? ($seatDetail->assignment ?? null);
+                        $rawGender = is_array($seatDetail)
+                            ? $seatDetail['gender'] ?? null
+                            : $seatDetail->gender ?? null;
+                        $bookedGender = $rawGender ? strtolower(trim($rawGender)) : null;
+                        $isFemaleZone = $isAutoSplit && $i > $halfSeats;
+                        $seatShape = $isFemaleZone ? 'female' : 'male';
+                        $zone = $isAutoSplit ? ($isFemaleZone ? 'female' : 'male') : 'any';
+                        $isBlocked = false;
+                        if ($isBooked && $seatDetail) {
+                            $name = is_array($seatDetail)
+                                ? $seatDetail['name'] ?? null
+                                : $seatDetail->name ?? null;
+                            if (
+                                $roomType === 'blocked' ||
+                                $roomType === 'closed' ||
+                                (is_string($name) &&
+                                    (str_contains($name, 'مغلق') ||
+                                        str_contains($name, 'حظر') ||
+                                        str_contains($name, 'إغلاق')))
+                            ) {
+                                $isBlocked = true;
+                            }
+                        }
+                        if ($isBlocked) {
+                            $btnClass = 'bg-slate-700 border-slate-800 text-slate-100 cursor-pointer hover:bg-slate-800 transition-all';
+                            $iconClass = 'text-slate-400';
+                        } elseif ($isBooked) {
+                            if ($bookedGender === 'female' || ($isFemaleZone && !$bookedGender)) {
+                                $btnClass = 'bg-gradient-to-b from-pink-100 to-pink-200 border-pink-400 text-pink-800 cursor-pointer';
+                                $iconClass = 'text-pink-500';
+                                $seatShape = 'female';
+                            } else {
+                                $btnClass = 'bg-gradient-to-b from-blue-100 to-blue-200 border-blue-400 text-blue-800 cursor-pointer';
+                                $iconClass = 'text-blue-600';
+                            }
+                        } else {
+                            $btnClass = $isFemaleZone
+                                ? 'bg-white border-pink-200 text-pink-700 hover:bg-pink-50'
+                                : 'bg-white border-blue-200 text-blue-700 hover:bg-blue-50';
+                            $iconClass = $isFemaleZone ? 'text-pink-300' : 'text-blue-300';
+                        }
+                    @endphp
 
-                                        @if ($isFlight)
-                                            <div
-                                                class="w-full bg-slate-800 text-white text-center py-4 rounded-t-[2rem] font-black text-xs tracking-wider flex flex-col items-center justify-center gap-1">
-                                                <span>✈️ مقدمة وعجلة الطائرة (COCKPIT)</span>
-                                                <div class="w-12 h-1 bg-slate-600 rounded-full mt-1"></div>
-                                            </div>
-                                        @elseif ($hasCustomLayout)
-                                            <div
-                                                class="w-full bg-slate-800 text-white py-3 px-5 rounded-t-[2rem] font-black text-[11px] flex items-center justify-between">
-                                                <span>🛞 السائق</span><span>⬆️ مقدمة الحافلة</span>
-                                            </div>
-                                        @endif
-
-                                        <div class="grid {{ $plainShell ? 'px-4 pt-4' : 'px-6 pr-[3.25rem] pt-[11rem]' }} gap-y-3.5 gap-x-1.5 relative z-10 pb-8 seat-grid"
-                                            style="grid-template-columns: repeat({{ $seatCols }}, minmax(0, 1fr));">
-                                            @foreach ($seatGrid as $row)
-                                                @foreach ($row as $cell)
-                                                    @if ($cell !== null)
-                                                        @php
-                                                            $i = (int) $cell;
-                                                            $isBooked = isset($bookedSeatsMap[$i]);
-                                                            $seatDetail = $booked_seats_details[$i] ?? null;
-                                                            $roomType = is_array($seatDetail)
-                                                                ? $seatDetail['room_type'] ??
-                                                                    ($seatDetail['assignment'] ?? null)
-                                                                : $seatDetail->room_type ??
-                                                                    ($seatDetail->assignment ?? null);
-                                                            $rawGender = is_array($seatDetail)
-                                                                ? $seatDetail['gender'] ?? null
-                                                                : $seatDetail->gender ?? null;
-                                                            $bookedGender = $rawGender
-                                                                ? strtolower(trim($rawGender))
-                                                                : null;
-                                                            $isFemaleZone = $isAutoSplit && $i > $halfSeats;
-                                                            $seatShape = $isFemaleZone ? 'female' : 'male';
-                                                            $zone = $isAutoSplit
-                                                                ? ($isFemaleZone
-                                                                    ? 'female'
-                                                                    : 'male')
-                                                                : 'any';
-                                                            $isBlocked = false;
-                                                            if ($isBooked && $seatDetail) {
-                                                                $name = is_array($seatDetail)
-                                                                    ? $seatDetail['name'] ?? null
-                                                                    : $seatDetail->name ?? null;
-                                                                if (
-                                                                    $roomType === 'blocked' ||
-                                                                    $roomType === 'closed' ||
-                                                                    (is_string($name) &&
-                                                                        (str_contains($name, 'مغلق') ||
-                                                                            str_contains($name, 'حظر') ||
-                                                                            str_contains($name, 'إغلاق')))
-                                                                ) {
-                                                                    $isBlocked = true;
-                                                                }
-                                                            }
-                                                            if ($isBlocked) {
-                                                                $btnClass =
-                                                                    'bg-slate-700 border-slate-800 text-slate-100 cursor-pointer hover:bg-slate-800 transition-all';
-                                                                $iconClass = 'text-slate-400';
-                                                            } elseif ($isBooked) {
-                                                                if (
-                                                                    $bookedGender === 'female' ||
-                                                                    ($isFemaleZone && !$bookedGender)
-                                                                ) {
-                                                                    $btnClass =
-                                                                        'bg-gradient-to-b from-pink-100 to-pink-200 border-pink-400 text-pink-800 cursor-pointer';
-                                                                    $iconClass = 'text-pink-500';
-                                                                    $seatShape = 'female';
-                                                                } else {
-                                                                    $btnClass =
-                                                                        'bg-gradient-to-b from-blue-100 to-blue-200 border-blue-400 text-blue-800 cursor-pointer';
-                                                                    $iconClass = 'text-blue-600';
-                                                                }
-                                                            } else {
-                                                                $btnClass = $isFemaleZone
-                                                                    ? 'bg-white border-pink-200 text-pink-700 hover:bg-pink-50'
-                                                                    : 'bg-white border-blue-200 text-blue-700 hover:bg-blue-50';
-                                                                $iconClass = $isFemaleZone
-                                                                    ? 'text-pink-300'
-                                                                    : 'text-blue-300';
-                                                            }
-                                                        @endphp
-
-                                                        <button type="button"
-                                                            class="relative w-full h-11 rounded-t-xl rounded-b-md transition-all flex flex-col items-center justify-center border shadow-sm"
-                                                            @if ($isBooked) @click="showTicket({{ $i }})" :class="'{{ $btnClass }}'" @else @click="openSeat({{ $i }}, '{{ $zone }}')" :class="isSelected({{ $i }}) ? 'bg-gradient-to-b from-amber-400 to-amber-500 border-amber-600 text-amber-950 shadow-md scale-95' : '{{ $btnClass }}'" @endif>
-                                                            <span
-                                                                class="text-[10px] font-black z-10 mb-0.5">{{ $i }}</span>
-                                                            <div class="flex flex-col items-center scale-75"
-                                                                :class="isSelected({{ $i }}) ? 'text-amber-100' :
-                                                                    '{{ $iconClass }}'">
-                                                                @if ($isBlocked)
-                                                                    <span class="text-xs">🔒</span>
-                                                                @elseif ($seatShape === 'female')
-                                                                    <div class="w-2.5 h-2.5 bg-current rounded-full"></div>
-                                                                    <div
-                                                                        class="w-3.5 h-2 bg-current rounded-t-full -mt-0.5">
-                                                                    </div>
-                                                                @else
-                                                                    <div class="w-2 h-2 bg-current rounded-sm"></div>
-                                                                    <div
-                                                                        class="w-3.5 h-1.5 bg-current rounded-t-md -mt-0.5">
-                                                                    </div>
-                                                                @endif
-                                                            </div>
-                                                        </button>
-                                                    @else
-                                                        <div class="w-full h-11 flex items-center justify-center">
-                                                            @unless ($hasCustomLayout)
-                                                                <span
-                                                                    class="text-[9px] text-slate-300 font-bold tracking-widest rotate-90">•••</span>
-                                                            @endunless
-                                                        </div>
-                                                    @endif
-                                                @endforeach
-                                            @endforeach
-                                        </div>
-                                    </div>
-                                </div>
+                    <button type="button"
+                        class="relative w-full h-12 rounded-t-xl rounded-b-md transition-all flex flex-col items-center justify-center border shadow-sm"
+                        @if ($isBooked) @click="showTicket({{ $i }})" :class="'{{ $btnClass }}'" @else @click="openSeat({{ $i }}, '{{ $zone }}')" :class="isSelected({{ $i }}) ? 'bg-gradient-to-b from-amber-400 to-amber-500 border-amber-600 text-amber-950 shadow-md scale-95' : '{{ $btnClass }}'" @endif>
+                        <span class="text-[10px] font-black z-10 mb-0.5">{{ $i }}</span>
+                        <div class="flex flex-col items-center scale-75"
+                            :class="isSelected({{ $i }}) ? 'text-amber-100' : '{{ $iconClass }}'">
+                            @if ($isBlocked)
+                                <span class="text-xs">🔒</span>
+                            @elseif ($seatShape === 'female')
+                                <div class="w-2.5 h-2.5 bg-current rounded-full"></div>
+                                <div class="w-3.5 h-2 bg-current rounded-t-full -mt-0.5"></div>
+                            @else
+                                <div class="w-2 h-2 bg-current rounded-sm"></div>
+                                <div class="w-3.5 h-1.5 bg-current rounded-t-md -mt-0.5"></div>
+                            @endif
+                        </div>
+                    </button>
+                @else
+                    <div class="w-full h-12"></div>
+                @endif
+            @endforeach
+        @endforeach
+    </x-bus-frame>
+</div>
                             </div>
                         </form>
 
