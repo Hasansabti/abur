@@ -73,18 +73,9 @@ class RefundController extends Controller
 
         return max(0, round($gross - $refundedAll, 2));
     }
-    class RefundController extends Controller
-{
-    /* ---------- هيلبرز ---------- */
-    private function getAgencyId()
-    {
-        if (auth('agency')->check()) return auth('agency')->id();
-        if (auth('employee')->check()) return auth('employee')->user()->agency_id;
-        if (session()->has('agency_id')) return session('agency_id');
-        if (auth()->check() && (auth()->user()->agency ?? null)) return auth()->user()->agency->id;
-        return null;
-    }
 
+ 
+ 
     /** هل الحجز يتبع الوكالة الحالية؟ (مباشرة أو عن طريق الرحلة) */
     private function ownsBooking(Booking $booking): bool
     {
@@ -94,16 +85,6 @@ class RefundController extends Controller
         $owner = $booking->agency_id ?: Trip::where('id', $booking->trip_id)->value('agency_id');
         return (int) $owner === (int) $agencyId;
     }
-
-    private function getOperatorName(): string
-    {
-        if (auth('employee')->check()) return auth('employee')->user()->name . ' (موظف)';
-        if (auth('agency')->check()) return auth('agency')->user()->name . ' (مالك الوكالة)';
-        if (session()->has('employee_name')) return session('employee_name') . ' (موظف)';
-        if (session()->has('agency_name')) return session('agency_name');
-        return 'نظام الوكالة الآلي';
-    }
-
 
     /* =========================================================
        تنفيذ الاسترجاع
