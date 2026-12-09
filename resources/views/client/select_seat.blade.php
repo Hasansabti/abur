@@ -1301,100 +1301,156 @@
                             @endphp
 
                             <div class="relative w-full pb-10 font-sans mx-auto" dir="ltr" x-cloak
-    style="max-width: {{ max(260, $seatCols * 58 + 64) }}px">
+                                style="max-width: {{ max(260, $seatCols * 58 + 64) }}px">
 
-    {{-- شريط الرجال / السيدات --}}
-    <div class="mb-5 px-2">
-        <div class="text-center text-[10px] font-bold p-3 rounded-xl border shadow-sm tracking-wide {{ $isAutoSplit ? 'bg-indigo-50/90 text-indigo-950 border-indigo-200' : 'bg-white/90 text-slate-800 border-slate-300' }}"
-            dir="rtl">
-            @if ($isAutoSplit)
-                <div class="flex items-center justify-center gap-2.5">
-                    <span class="flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 bg-blue-600 rounded-sm male-indicator"></span>مقدمة للرجال
-                    </span>
-                    <span class="flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 bg-pink-500 rounded-sm mr-1 female-indicator"></span>خلفية للسيدات
-                    </span>
-                </div>
-            @else
-                <span>توزيع المقاعد متاح حسب الأولوية</span>
-            @endif
-        </div>
-    </div>
+                                {{-- شريط الرجال / السيدات --}}
+                                <div class="mb-5 px-2">
+                                    <div class="text-center text-[10px] font-bold p-3 rounded-xl border shadow-sm tracking-wide {{ $isAutoSplit ? 'bg-indigo-50/90 text-indigo-950 border-indigo-200' : 'bg-white/90 text-slate-800 border-slate-300' }}"
+                                        dir="rtl">
+                                        @if ($isAutoSplit)
+                                            <div class="flex items-center justify-center gap-2.5">
+                                                <span class="flex items-center gap-1.5">
+                                                    <span
+                                                        class="w-2.5 h-2.5 bg-blue-600 rounded-sm male-indicator"></span>مقدمة
+                                                    للرجال
+                                                </span>
+                                                <span class="flex items-center gap-1.5">
+                                                    <span
+                                                        class="w-2.5 h-2.5 bg-pink-500 rounded-sm mr-1 female-indicator"></span>خلفية
+                                                    للسيدات
+                                                </span>
+                                            </div>
+                                        @else
+                                            <span>توزيع المقاعد متاح حسب الأولوية</span>
+                                        @endif
+                                    </div>
+                                </div>
 
-    {{-- ═════════ هيكل الحافلة ═════════ --}}
-    <div class="relative">
+                                {{-- ═════════ هيكل الحافلة ═════════ --}}
+                                <div class="relative">
 
-        {{-- المقدمة --}}
-        <svg viewBox="0 0 221 135" class="block w-full h-auto relative z-10" style="overflow: visible"
-            fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-            aria-hidden="true">
-            <style>.bus-svg *{vector-effect:non-scaling-stroke}</style>
-            <g class="bus-svg">
-                {{-- الجدار الخارجي والداخلي --}}
-                <path d="M2 135 V42 Q2 4 40 3 H181 Q219 4 219 42 V135" stroke-width="3" fill="#fff" />
-                <path d="M8 135 V44 Q8 11 42 10 H179 Q213 11 213 44 V135" stroke-width="2" />
+                                    {{-- المقدمة --}}
+                                    <svg viewBox="0 0 221 150" class="block w-full h-auto relative z-10"
+                                        style="overflow: visible" fill="none" stroke="#334155" stroke-width="2"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <style>
+                                            .bus-svg * {
+                                                vector-effect: non-scaling-stroke
+                                            }
+                                        </style>
+                                        <g class="bus-svg">
+                                            {{-- الجدار الخارجي والداخلي --}}
+                                            <path d="M2 150 V46 Q2 4 44 3 H177 Q219 4 219 46 V150" stroke-width="3"
+                                                fill="#fff" />
+                                            <path d="M9 150 V48 Q9 12 46 11 H175 Q212 12 212 48 V150" stroke-width="2" />
 
-                {{-- لوحة القيادة --}}
-                <path d="M12 27 Q40 14 80 20 Q112 28 128 41 Q137 33 143 20" />
-                {{-- عدادات صغيرة يسار --}}
-                <rect x="14" y="31" width="16" height="7" rx="2" stroke-width="1.5" />
-                <path d="M17 41 H28 M17 44 H28" stroke-width="1.2" />
-                {{-- فتحات التكييف --}}
-                <rect x="86" y="30" width="20" height="8" rx="2" stroke-width="1.5" transform="rotate(14 96 34)" />
-                <path d="M90 34 L104 38 M89 37 L103 41" stroke-width="1" />
+                                            {{-- النوافذ الجانبية في المقدمة --}}
+                                            <path d="M2 70 H9 M2 100 H9 M2 130 H9 M212 112 H219 M212 132 H219"
+                                                stroke-width="1.5" />
 
-                {{-- المقود --}}
-                <ellipse cx="52" cy="50" rx="21" ry="17" stroke-width="2.5" />
-                <ellipse cx="52" cy="50" rx="13" ry="10" stroke-width="1.5" />
-                <circle cx="52" cy="50" r="4" stroke-width="1.5" />
-                <path d="M31 50 H48 M56 50 H73 M52 54 V67" stroke-width="1.8" />
+                                            {{-- لوحة القيادة المنحنية --}}
+                                            <path d="M14 30 Q52 13 96 22 Q124 28 134 45 Q142 32 150 20" />
+                                            <path d="M16 36 Q54 20 94 28" stroke-width="1.2" />
 
-                {{-- كرسي السائق --}}
-                <rect x="26" y="78" width="50" height="38" rx="9" stroke-width="2.5" />
-                <rect x="33" y="84" width="30" height="26" rx="6" stroke-width="1.5" />
-                <rect x="70" y="84" width="10" height="22" rx="3" stroke-width="1.8" />
-                <circle cx="86" cy="90" r="3" stroke-width="1.5" />
-                <path d="M80 92 H83" stroke-width="1.5" />
+                                            {{-- عدادات صغيرة يسار --}}
+                                            <rect x="14" y="38" width="17" height="8" rx="2"
+                                                stroke-width="1.5" />
+                                            <path d="M17 50 H29 M17 53 H29 M17 56 H29" stroke-width="1.2" />
 
-                {{-- صندوق الدرج عند الباب الأمامي --}}
-                <rect x="146" y="48" width="34" height="38" rx="4" stroke-width="2" />
-                <rect x="152" y="54" width="22" height="26" rx="3" stroke-width="1.5" />
-                <path d="M126 92 H190 M126 96 H190" stroke-width="2" />
+                                            {{-- فتحات التكييف --}}
+                                            <g transform="rotate(16 98 38)">
+                                                <rect x="86" y="32" width="24" height="9" rx="2"
+                                                    stroke-width="1.5" />
+                                                <path d="M90 35 H106 M90 38 H106" stroke-width="1" />
+                                            </g>
 
-                {{-- ذراع الباب البارز خارج الجدار --}}
-                <circle cx="186" cy="88" r="2.5" stroke-width="1.5" />
-                <path d="M188 89 L202 97 H214" stroke-width="2" />
-                <rect x="214" y="74" width="8" height="32" rx="2" fill="#fff" stroke-width="2" />
-            </g>
-        </svg>
+                                            {{-- المقود (منظور مائل) --}}
+                                            <g transform="rotate(-12 54 56)">
+                                                <ellipse cx="54" cy="56" rx="23" ry="17"
+                                                    stroke-width="2.5" />
+                                                <ellipse cx="54" cy="56" rx="15" ry="10.5"
+                                                    stroke-width="1.5" />
+                                                <circle cx="54" cy="56" r="4.5" stroke-width="1.5" />
+                                                <path d="M31 56 H49.5 M58.5 56 H77 M54 60.5 V73" stroke-width="1.8" />
+                                            </g>
 
-        {{-- الجسم --}}
-        <div class="relative bg-white">
+                                            {{-- كرسي السائق --}}
+                                            <rect x="24" y="84" width="52" height="46" rx="11"
+                                                stroke-width="2.5" />
+                                            <rect x="31" y="91" width="34" height="26" rx="7"
+                                                stroke-width="1.5" />
+                                            <rect x="36" y="121" width="24" height="6" rx="3"
+                                                stroke-width="1.5" />
+                                            {{-- مسند اليد --}}
+                                            <rect x="79" y="92" width="10" height="26" rx="3"
+                                                stroke-width="1.8" />
+                                            <circle cx="92" cy="98" r="3" stroke-width="1.5" />
+                                            <path d="M89 100 H91" stroke-width="1.5" />
 
-            {{-- الجدار المزدوج (النسب مطابقة للمقدمة والمؤخرة) --}}
-            <div class="absolute inset-y-0 z-0 pointer-events-none" style="left:0.9%; border-left:3px solid #334155;"></div>
-            <div class="absolute inset-y-0 z-0 pointer-events-none" style="left:3.6%; border-left:2px solid #334155;"></div>
-            <div class="absolute inset-y-0 z-0 pointer-events-none" style="right:0.9%; border-right:3px solid #334155;"></div>
-            <div class="absolute inset-y-0 z-0 pointer-events-none" style="right:3.6%; border-right:2px solid #334155;"></div>
+                                            {{-- صندوق الدرج عند الباب الأمامي --}}
+                                            <rect x="146" y="46" width="36" height="42" rx="4"
+                                                stroke-width="2" />
+                                            <rect x="152" y="52" width="24" height="30" rx="3"
+                                                stroke-width="1.5" />
+                                            <path d="M126 93 H193 M126 97 H193" stroke-width="2" />
 
-            {{-- الباب الخلفي على الجانب الأيمن --}}
-            <svg viewBox="0 0 80 72" class="absolute z-[5] pointer-events-none" style="right:0.5%; top:62%; width:80px; overflow:visible"
-                fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                aria-hidden="true">
-                <g class="bus-svg">
-                    <rect x="68" y="34" width="14" height="40" fill="#fff" stroke="none" />
-                    <rect x="4" y="4" width="58" height="46" rx="4" fill="#fff" />
-                    <rect x="10" y="10" width="34" height="34" rx="3" stroke-width="1.5" />
-                    <path d="M4 56 H62 M4 60 H62" stroke-width="1.5" />
-                    <path d="M62 40 H72" stroke-width="2" />
-                    <rect x="72" y="36" width="8" height="30" rx="2" fill="#fff" />
-                </g>
-            </svg>
+                                            {{-- ذراع الباب البارز خارج الجدار --}}
+                                            <circle cx="187" cy="89" r="2.5" stroke-width="1.5" />
+                                            <path d="M189 90 L204 98 H213" stroke-width="2" />
+                                            <g transform="rotate(-8 218 92)">
+                                                <rect x="213" y="76" width="9" height="30" rx="2"
+                                                    fill="#fff" stroke-width="2" />
+                                            </g>
+                                        </g>
+                                    </svg>
 
-            @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
-            <div class="grid gap-y-4 gap-x-2 relative z-10 px-6 pt-3 pb-5 seat-grid"
-                style="grid-template-columns: repeat({{ $seatCols }}, minmax(0, 1fr));">
+                                    {{-- الجسم --}}
+                                    <div class="relative bg-white">
+
+                                        {{-- النوافذ الجانبية: شريط بين الجدارين فيه فواصل متكررة --}}
+                                        @php
+                                            $winBg =
+                                                'repeating-linear-gradient(to bottom, transparent 0, transparent 38px, #334155 38px, #334155 41px)';
+                                        @endphp
+                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
+                                            style="left:0.9%; width:2.7%; background-image: {{ $winBg }};"></div>
+                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
+                                            style="right:0.9%; width:2.7%; background-image: {{ $winBg }};"></div>
+
+                                        {{-- الجدار المزدوج --}}
+                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
+                                            style="left:0.9%; border-left:3px solid #334155;"></div>
+                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
+                                            style="left:3.6%; border-left:2px solid #334155;"></div>
+                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
+                                            style="right:0.9%; border-right:3px solid #334155;"></div>
+                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
+                                            style="right:3.6%; border-right:2px solid #334155;"></div>
+
+                                        {{-- الباب الخلفي (يمين) --}}
+                                        <svg viewBox="0 0 80 64" class="absolute z-[5] pointer-events-none"
+                                            style="right:-4%; top:60%; width:34%; overflow:visible" fill="none"
+                                            stroke="#334155" stroke-width="2" stroke-linecap="round"
+                                            stroke-linejoin="round" aria-hidden="true">
+                                            <g class="bus-svg">
+                                                <rect x="2" y="0" width="52" height="46" rx="4"
+                                                    fill="#fff" />
+                                                <rect x="8" y="6" width="30" height="34" rx="3"
+                                                    stroke-width="1.5" />
+                                                <path d="M42 8 V38" stroke-width="1.5" />
+                                                <path d="M2 52 H54 M2 56 H54" stroke-width="2" />
+                                                <circle cx="58" cy="50" r="2.5" stroke-width="1.5" />
+                                                <path d="M60 51 L68 56 H74" stroke-width="2" />
+                                                <g transform="rotate(-8 76 56)">
+                                                    <rect x="72" y="44" width="7" height="24" rx="2"
+                                                        fill="#fff" />
+                                                </g>
+                                            </g>
+                                        </svg>
+
+                                        @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
+                                        <div class="grid gap-y-4 gap-x-2 relative z-10 pt-3 pb-5 seat-grid"
+                                            style="padding-inline: 8%; grid-template-columns: repeat({{ $seatCols }}, minmax(0, 1fr));">
                                             @foreach ($seatGrid as $row)
                                                 @foreach ($row as $cell)
                                                     @if ($cell !== null)
@@ -1553,16 +1609,19 @@
                                         </div>{{-- نهاية grid المقاعد --}}
                                     </div>{{-- نهاية الجسم --}}
 
-                                   {{-- المؤخرة المدورة --}}
-        <svg viewBox="0 0 221 40" class="block w-full h-auto relative z-10" style="overflow: visible"
-            fill="none" stroke="#334155" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <g class="bus-svg">
-                <path d="M2 0 V20 Q2 37 30 37 H191 Q219 37 219 20 V0" stroke-width="3" fill="#fff" />
-                <path d="M8 0 V18 Q8 31 32 31 H189 Q213 31 213 18 V0" stroke-width="2" />
-            </g>
-        </svg>
-    </div>{{-- نهاية الهيكل --}}
-</div>{{-- نهاية div الحافلة الرئيسي --}}
+                                    {{-- المؤخرة المدورة --}}
+                                    <svg viewBox="0 0 221 40" class="block w-full h-auto relative z-10"
+                                        style="overflow: visible" fill="none" stroke="#334155" stroke-linecap="round"
+                                        stroke-linejoin="round" aria-hidden="true">
+                                        <g class="bus-svg">
+                                            <path d="M2 0 V20 Q2 37 30 37 H191 Q219 37 219 20 V0" stroke-width="3"
+                                                fill="#fff" />
+                                            <path d="M9 0 V18 Q9 30 34 30 H187 Q212 30 212 18 V0" stroke-width="2" />
+                                            <path d="M2 12 H9 M212 12 H219" stroke-width="1.5" />
+                                        </g>
+                                    </svg>
+                                </div>{{-- نهاية الهيكل --}}
+                            </div>{{-- نهاية div الحافلة الرئيسي --}}
                         @else
                             @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
                             <div class="w-full mx-auto border-x-[12px] border-t-[40px] border-slate-100 rounded-t-[10rem] p-8 relative shadow-inner bg-white"
@@ -2347,7 +2406,8 @@
                                                                 'border-indigo-600 bg-indigo-50 text-indigo-950 shadow-sm' :
                                                                 'border-slate-200 bg-white hover:bg-slate-50'">
                                                             <span class="text-xl" x-text="m.icon"></span>
-                                                            <span class="text-sm font-bold mt-1" x-text="m.label"></span>
+                                                            <span class="text-sm font-bold mt-1"
+                                                                x-text="m.label"></span>
                                                             <span class="text-[11px] font-black text-indigo-700 mt-0.5"
                                                                 x-text="price + ' ر.س'"></span>
                                                         </button>
