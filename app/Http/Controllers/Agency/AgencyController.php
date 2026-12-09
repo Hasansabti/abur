@@ -579,91 +579,132 @@ class AgencyController extends Controller
     /**
      * تحديث إعدادات الوكالة وتقديم طلب تحديث السجل التجاري
      */
-    public function updateSettings(Request $request)
-    {
-        $agencyId = $this->getAgencyId();
+    /**
+ * طلب تعديل بيانات الوكالة (أساسية + سجل تجاري + ترخيص)
+ * لا يُطبَّق أي تعديل مباشرة: يُحفظ كطلب معلّق حتى يعتمده الأدمن.
+ */
+public function updateSettings(Request $request)
+{
+    // الموظف ما يعدّل بيانات الوكالة
+    abort_if(auth('employee')->check(), 403);
 
-        if (!$agencyId) {
-            return redirect()->back()->with('error', 'تعذر العثور على حساب الوكالة الخاص بك.');
-        }
+    $agencyId = $this->getAgencyId();
 
-        $agency = Agency::findOrFail($agencyId);
-
-        $validated = $request->validate([
-            'name'            => 'required|string|max:255',
-            'commercial_name' => 'nullable|string|max:255',
-            'email'           => 'required|email|max:255|unique:agencies,email,' . $agency->id,
-            'phone'           => 'nullable|string|max:20',
-            'commercial_id'   => 'required|string|max:50',
-            'cr_expiry_date'  => 'required|date',
-            'cr_document'     => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
-            'license_number' => 'nullable|string|max:50',
-        ]);
-
-        $dataToUpdate = [
-            'name'            => $validated['name'],
-            'commercial_name' => $validated['commercial_name'],
-            'email'           => $validated['email'],
-            'phone'           => $validated['phone'],
-            'license_number' => $validated['license_number'] ?? $agency->license_number,
-        ];
-
-        // التحقق هل تم إدخال رقم سجل جديد أو تاريخ جديد أو إرفاق ملف جديد
-        $hasCrChanges = $validated['commercial_id'] !== $agency->commercial_id
-            || $validated['cr_expiry_date'] !== $agency->cr_expiry_date
-            || $request->hasFile('cr_document');
-
-        if ($hasCrChanges) {
-            if ($request->hasFile('cr_document')) {
-                // حذف أي ملف سابق كان معلقاً ولم يُعتمد بعد
-                if ($agency->pending_cr_document_path) {
-                    Storage::disk('public')->delete($agency->pending_cr_document_path);
-                }
-                $dataToUpdate['pending_cr_document_path'] = $request->file('cr_document')->store('agency_documents/pending', 'public');
-            } else {
-                $dataToUpdate['pending_cr_document_path'] = $agency->pending_cr_document_path ?? $agency->cr_document_path;
-            }
-
-            // حفظ بيانات السجل في حقول "قيد المراجعة"
-            $dataToUpdate['pending_commercial_id']  = $validated['commercial_id'];
-            $dataToUpdate['pending_cr_expiry_date'] = $validated['cr_expiry_date'];
-            $dataToUpdate['cr_status']              = 'pending';
-        }
-        // رصد الحقول الأساسية اللي تغيّرت (قبل التحديث)
-        $fieldLabels = [
-            'name'            => 'الاسم',
-            'commercial_name' => 'الاسم التجاري',
-            'email'           => 'البريد الإلكتروني',
-            'phone'           => 'رقم الجوال',
-        ];
-        $changedFields = [];
-        foreach ($fieldLabels as $field => $label) {
-            if ((string) $agency->{$field} !== (string) ($validated[$field] ?? '')) {
-                $changedFields[] = $label;
-            }
-        }
-
-        $agency->update($dataToUpdate);
-        if (!empty($changedFields)) {
-            AuditLog::create([
-                'agency_id'      => $agencyId,
-                'trip_id'        => null,
-                'action_type'    => 'update',
-                'category'       => 'agency_profile',
-                'amount_changed' => 0,
-                'seats_changed'  => 0,
-                'description'    => "الوكالة ({$agency->name}) عدّلت بياناتها: " . implode('، ', $changedFields)
-                    . ($hasCrChanges ? ' + طلب تحديث السجل التجاري' : '') . '.',
-                'operator_name'  => $this->getOperatorName(),
-            ]);
-        }
-
-        $message = $hasCrChanges
-            ? 'تم حفظ البيانات الأساسية، وإرسال طلب تحديث السجل التجاري للإدارة للمراجعة والاعتماد.'
-            : 'تم تحديث بيانات الوكالة بنجاح.';
-
-        return redirect()->back()->with('success', $message);
+    if (!$agencyId) {
+        return redirect()->back()->with('error', 'تعذر العثور على حساب الوكالة الخاص بك.');
     }
+
+    $agency = Agency::findOrFail($agencyId);
+
+    $v = $request->validate([
+        'name'                => 'required|string|max:255',
+        'commercial_name'     => 'nullable|string|max:255',
+        'email'               => 'required|email|max:255|unique:agencies,email,' . $agency->id,
+        'phone'               => 'nullable|string|max:20',
+
+        'commercial_id'       => 'required|string|max:50',
+        'cr_expiry_date'      => 'required|date',
+        'cr_document'         => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+
+        'license_number'      => 'required|string|max:50',
+        'license_expiry_date' => 'required|date',
+        'license_document'    => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+    ], [
+        'cr_document.max'      => 'حجم ملف السجل يجب ألا يتجاوز 5 ميجا.',
+        'license_document.max' => 'حجم ملف الترخيص يجب ألا يتجاوز 5 ميجا.',
+        'cr_document.mimes'      => 'ملف السجل يجب أن يكون صورة أو PDF.',
+        'license_document.mimes' => 'ملف الترخيص يجب أن يكون صورة أو PDF.',
+    ]);
+
+    $data    = [];
+    $changes = [];
+
+    // ---------- 1) البيانات الأساسية ----------
+    $labels = [
+        'name'            => 'الاسم',
+        'commercial_name' => 'الاسم التجاري',
+        'email'           => 'البريد الإلكتروني',
+        'phone'           => 'رقم الجوال',
+    ];
+    $profileNew = [];
+    foreach ($labels as $field => $label) {
+        if ((string) $agency->{$field} !== (string) ($v[$field] ?? '')) {
+            $profileNew[$field] = $v[$field] ?? null;
+            $changes[] = $label;
+        }
+    }
+    if (!empty($profileNew)) {
+        $data['pending_profile']          = $profileNew;
+        $data['profile_status']           = 'pending';
+        $data['profile_rejection_reason'] = null;
+    }
+
+    // ---------- 2) السجل التجاري ----------
+    $currentCrDate = $agency->cr_expiry_date ? Carbon::parse($agency->cr_expiry_date)->format('Y-m-d') : null;
+
+    $hasCr = $v['commercial_id'] !== (string) $agency->commercial_id
+        || $v['cr_expiry_date'] !== $currentCrDate
+        || $request->hasFile('cr_document');
+
+    if ($hasCr) {
+        if ($request->hasFile('cr_document')) {
+            if ($agency->pending_cr_document_path) {
+                Storage::disk('public')->delete($agency->pending_cr_document_path);
+            }
+            $data['pending_cr_document_path'] = $request->file('cr_document')
+                ->store('agency_documents/pending', 'public');
+        }
+        $data['pending_commercial_id']  = $v['commercial_id'];
+        $data['pending_cr_expiry_date'] = $v['cr_expiry_date'];
+        $data['cr_status']              = 'pending';
+        $data['cr_rejection_reason']    = null;
+        $changes[] = 'السجل التجاري';
+    }
+
+    // ---------- 3) ترخيص المزاولة ----------
+    $currentLicDate = $agency->license_expiry_date ? Carbon::parse($agency->license_expiry_date)->format('Y-m-d') : null;
+
+    $hasLic = $v['license_number'] !== (string) $agency->license_number
+        || $v['license_expiry_date'] !== $currentLicDate
+        || $request->hasFile('license_document');
+
+    if ($hasLic) {
+        if ($request->hasFile('license_document')) {
+            if ($agency->pending_license_document_path) {
+                Storage::disk('public')->delete($agency->pending_license_document_path);
+            }
+            $data['pending_license_document_path'] = $request->file('license_document')
+                ->store('agency_documents/pending', 'public');
+        }
+        $data['pending_license_number']      = $v['license_number'];
+        $data['pending_license_expiry_date'] = $v['license_expiry_date'];
+        $data['license_status']              = 'pending';
+        $data['license_rejection_reason']    = null;
+        $changes[] = 'ترخيص المزاولة';
+    }
+
+    if (empty($changes)) {
+        return redirect()->back()->with('success', 'لم يتم رصد أي تغيير على البيانات.');
+    }
+
+    $agency->update($data);
+
+    AuditLog::create([
+        'agency_id'      => $agencyId,
+        'trip_id'        => null,
+        'action_type'    => 'update',
+        'category'       => 'agency_profile',
+        'amount_changed' => 0,
+        'seats_changed'  => 0,
+        'description'    => "الوكالة ({$agency->name}) قدّمت طلب تعديل بانتظار اعتماد الأدمن: " . implode('، ', $changes) . '.',
+        'operator_name'  => $this->getOperatorName(),
+    ]);
+
+    return redirect()->back()->with(
+        'success',
+        'تم إرسال طلب التعديل للإدارة (' . implode('، ', $changes) . ')، ولن يُطبَّق إلا بعد المراجعة والاعتماد.'
+    );
+}
 
     // =========================================================================
     // 2. BOOKING MANAGEMENT (إدارة الحجوزات والتذاكر للوكالة)
