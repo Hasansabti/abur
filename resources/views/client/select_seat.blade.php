@@ -1326,301 +1326,151 @@
                                     </div>
                                 </div>
 
-                                {{-- ═════════ هيكل الحافلة ═════════ --}}
-                                <div class="relative">
+                                {{-- ═════════ هيكل الحافلة (كومبوننت مشترك) ═════════ --}}
+                                @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
 
-                                    {{-- المقدمة --}}
-                                    <svg viewBox="0 0 221 150" class="block w-full h-auto relative z-10"
-                                        style="overflow: visible" fill="none" stroke="#334155" stroke-width="2"
-                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <style>
-                                            .bus-svg * {
-                                                vector-effect: non-scaling-stroke
-                                            }
-                                        </style>
-                                        <g class="bus-svg">
-                                            {{-- الجدار الخارجي والداخلي --}}
-                                            <path d="M2 150 V46 Q2 4 44 3 H177 Q219 4 219 46 V150" stroke-width="3"
-                                                fill="#fff" />
-                                            <path d="M9 150 V48 Q9 12 46 11 H175 Q212 12 212 48 V150" stroke-width="2" />
+                                <x-bus-frame :cols="$seatCols">
+                                    @foreach ($seatGrid as $row)
+                                        @foreach ($row as $cell)
+                                            @if ($cell !== null)
+                                                @php
+                                                    $i = (int) $cell;
+                                                    $isStaffSeat = false;
+                                                    $isBooked = $isStaffSeat ? false : isset($bookedSeatsMap[$i]);
+                                                    $seatDetail = ($booked_seats_details ?? [])[$i] ?? null;
+                                                    $roomType = is_array($seatDetail)
+                                                        ? $seatDetail['room_type'] ?? null
+                                                        : $seatDetail->room_type ?? null;
+                                                    $bookedGender = is_array($seatDetail)
+                                                        ? strtolower(trim($seatDetail['gender'] ?? ''))
+                                                        : strtolower(trim($seatDetail->gender ?? ''));
+                                                    $isFemaleZone = $isAutoSplit && $i > $halfSeats;
+                                                    $btnClass = '';
+                                                    $iconClass = '';
+                                                    $seatShape = $isFemaleZone ? 'female' : 'male';
 
-                                            {{-- النوافذ الجانبية في المقدمة --}}
-                                            <path d="M2 70 H9 M2 100 H9 M2 130 H9 M212 112 H219 M212 132 H219"
-                                                stroke-width="1.5" />
+                                                    if ($isBooked) {
+                                                        $isAdditional =
+                                                            $roomType === 'additional' ||
+                                                            $bookedGender === 'null' ||
+                                                            $bookedGender === '';
 
-                                            {{-- لوحة القيادة المنحنية --}}
-                                            <path d="M14 30 Q52 13 96 22 Q124 28 134 45 Q142 32 150 20" />
-                                            <path d="M16 36 Q54 20 94 28" stroke-width="1.2" />
+                                                        if ($isAdditional) {
+                                                            $seatShape = 'additional';
 
-                                            {{-- عدادات صغيرة يسار --}}
-                                            <rect x="14" y="38" width="17" height="8" rx="2"
-                                                stroke-width="1.5" />
-                                            <path d="M17 50 H29 M17 53 H29 M17 56 H29" stroke-width="1.2" />
-
-                                            {{-- فتحات التكييف --}}
-                                            <g transform="rotate(16 98 38)">
-                                                <rect x="86" y="32" width="24" height="9" rx="2"
-                                                    stroke-width="1.5" />
-                                                <path d="M90 35 H106 M90 38 H106" stroke-width="1" />
-                                            </g>
-
-                                            {{-- المقود (منظور مائل) --}}
-                                            <g transform="rotate(-12 54 56)">
-                                                <ellipse cx="54" cy="56" rx="23" ry="17"
-                                                    stroke-width="2.5" />
-                                                <ellipse cx="54" cy="56" rx="15" ry="10.5"
-                                                    stroke-width="1.5" />
-                                                <circle cx="54" cy="56" r="4.5" stroke-width="1.5" />
-                                                <path d="M31 56 H49.5 M58.5 56 H77 M54 60.5 V73" stroke-width="1.8" />
-                                            </g>
-
-                                            {{-- كرسي السائق --}}
-                                            <rect x="24" y="84" width="52" height="46" rx="11"
-                                                stroke-width="2.5" />
-                                            <rect x="31" y="91" width="34" height="26" rx="7"
-                                                stroke-width="1.5" />
-                                            <rect x="36" y="121" width="24" height="6" rx="3"
-                                                stroke-width="1.5" />
-                                            {{-- مسند اليد --}}
-                                            <rect x="79" y="92" width="10" height="26" rx="3"
-                                                stroke-width="1.8" />
-                                            <circle cx="92" cy="98" r="3" stroke-width="1.5" />
-                                            <path d="M89 100 H91" stroke-width="1.5" />
-
-                                            {{-- صندوق الدرج عند الباب الأمامي --}}
-                                            <rect x="146" y="46" width="36" height="42" rx="4"
-                                                stroke-width="2" />
-                                            <rect x="152" y="52" width="24" height="30" rx="3"
-                                                stroke-width="1.5" />
-                                            <path d="M126 93 H193 M126 97 H193" stroke-width="2" />
-
-                                            {{-- ذراع الباب البارز خارج الجدار --}}
-                                            <circle cx="187" cy="89" r="2.5" stroke-width="1.5" />
-                                            <path d="M189 90 L204 98 H213" stroke-width="2" />
-                                            <g transform="rotate(-8 218 92)">
-                                                <rect x="213" y="76" width="9" height="30" rx="2"
-                                                    fill="#fff" stroke-width="2" />
-                                            </g>
-                                        </g>
-                                    </svg>
-
-                                    {{-- الجسم --}}
-                                    <div class="relative bg-white">
-
-                                        {{-- النوافذ الجانبية: شريط بين الجدارين فيه فواصل متكررة --}}
-                                        @php
-                                            $winBg =
-                                                'repeating-linear-gradient(to bottom, transparent 0, transparent 38px, #334155 38px, #334155 41px)';
-                                        @endphp
-                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
-                                            style="left:0.9%; width:2.7%; background-image: {{ $winBg }};"></div>
-                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
-                                            style="right:0.9%; width:2.7%; background-image: {{ $winBg }};"></div>
-
-                                        {{-- الجدار المزدوج --}}
-                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
-                                            style="left:0.9%; border-left:3px solid #334155;"></div>
-                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
-                                            style="left:3.6%; border-left:2px solid #334155;"></div>
-                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
-                                            style="right:0.9%; border-right:3px solid #334155;"></div>
-                                        <div class="absolute inset-y-0 z-0 pointer-events-none"
-                                            style="right:3.6%; border-right:2px solid #334155;"></div>
-
-                                        {{-- الباب الخلفي (يمين) --}}
-                                        <svg viewBox="0 0 80 64" class="absolute z-[5] pointer-events-none"
-                                            style="right:-4%; top:60%; width:34%; overflow:visible" fill="none"
-                                            stroke="#334155" stroke-width="2" stroke-linecap="round"
-                                            stroke-linejoin="round" aria-hidden="true">
-                                            <g class="bus-svg">
-                                                <rect x="2" y="0" width="52" height="46" rx="4"
-                                                    fill="#fff" />
-                                                <rect x="8" y="6" width="30" height="34" rx="3"
-                                                    stroke-width="1.5" />
-                                                <path d="M42 8 V38" stroke-width="1.5" />
-                                                <path d="M2 52 H54 M2 56 H54" stroke-width="2" />
-                                                <circle cx="58" cy="50" r="2.5" stroke-width="1.5" />
-                                                <path d="M60 51 L68 56 H74" stroke-width="2" />
-                                                <g transform="rotate(-8 76 56)">
-                                                    <rect x="72" y="44" width="7" height="24" rx="2"
-                                                        fill="#fff" />
-                                                </g>
-                                            </g>
-                                        </svg>
-
-                                        @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
-                                        <div class="grid gap-y-4 gap-x-2 relative z-10 pt-3 pb-5 seat-grid"
-                                            style="padding-inline: 8%; grid-template-columns: repeat({{ $seatCols }}, minmax(0, 1fr));">
-                                            @foreach ($seatGrid as $row)
-                                                @foreach ($row as $cell)
-                                                    @if ($cell !== null)
-                                                        @php
-                                                            $i = (int) $cell;
-                                                            $isStaffSeat = false;
-                                                            $isBooked = $isStaffSeat
-                                                                ? false
-                                                                : isset($bookedSeatsMap[$i]);
-                                                            $seatDetail = ($booked_seats_details ?? [])[$i] ?? null;
-                                                            $roomType = is_array($seatDetail)
-                                                                ? $seatDetail['room_type'] ?? null
-                                                                : $seatDetail->room_type ?? null;
-                                                            $bookedGender = is_array($seatDetail)
-                                                                ? strtolower(trim($seatDetail['gender'] ?? ''))
-                                                                : strtolower(trim($seatDetail->gender ?? ''));
-                                                            $isFemaleZone = $isAutoSplit && $i > $halfSeats;
-                                                            $btnClass = '';
-                                                            $iconClass = '';
-                                                            $seatShape = $isFemaleZone ? 'female' : 'male';
-
-                                                            if ($isBooked) {
-                                                                $isAdditional =
-                                                                    $roomType === 'additional' ||
-                                                                    $bookedGender === 'null' ||
-                                                                    $bookedGender === '';
-
-                                                                if ($isAdditional) {
-                                                                    $seatShape = 'additional';
-
-                                                                    if ($bookedGender === 'female') {
-                                                                        $btnClass =
-                                                                            'bg-gradient-to-b from-pink-100 to-pink-200 border-pink-400 text-pink-800 cursor-not-allowed';
-                                                                        $iconClass = 'text-pink-500';
-                                                                    } elseif ($bookedGender === 'male') {
-                                                                        $btnClass =
-                                                                            'bg-gradient-to-b from-blue-100 to-blue-200 border-blue-400 text-blue-800 cursor-not-allowed';
-                                                                        $iconClass = 'text-blue-600';
-                                                                    } else {
-                                                                        $btnClass =
-                                                                            'bg-gradient-to-b from-slate-100 to-slate-200 border-slate-400 text-slate-800 cursor-not-allowed';
-                                                                        $iconClass = 'text-slate-600';
-                                                                    }
-                                                                } elseif (
-                                                                    $bookedGender === 'female' ||
-                                                                    ($isFemaleZone && !$bookedGender)
-                                                                ) {
-                                                                    $btnClass =
-                                                                        'bg-gradient-to-b from-pink-100 to-pink-200 border-pink-400 text-pink-800 cursor-not-allowed';
-                                                                    $iconClass = 'text-pink-500';
-                                                                    $seatShape = 'female';
-                                                                } else {
-                                                                    $btnClass =
-                                                                        'bg-gradient-to-b from-blue-100 to-blue-200 border-blue-400 text-blue-800 cursor-not-allowed';
-                                                                    $iconClass = 'text-blue-600';
-                                                                    $seatShape = 'male';
-                                                                }
+                                                            if ($bookedGender === 'female') {
+                                                                $btnClass =
+                                                                    'bg-gradient-to-b from-pink-100 to-pink-200 border-pink-400 text-pink-800 cursor-not-allowed';
+                                                                $iconClass = 'text-pink-500';
+                                                            } elseif ($bookedGender === 'male') {
+                                                                $btnClass =
+                                                                    'bg-gradient-to-b from-blue-100 to-blue-200 border-blue-400 text-blue-800 cursor-not-allowed';
+                                                                $iconClass = 'text-blue-600';
                                                             } else {
-                                                                $btnClass = $isFemaleZone
-                                                                    ? 'bg-white border-pink-200 text-pink-700 hover:bg-pink-50'
-                                                                    : 'bg-white border-blue-200 text-blue-700 hover:bg-blue-50';
-                                                                $iconClass = $isFemaleZone
-                                                                    ? 'text-pink-300'
-                                                                    : 'text-blue-300';
+                                                                $btnClass =
+                                                                    'bg-gradient-to-b from-slate-100 to-slate-200 border-slate-400 text-slate-800 cursor-not-allowed';
+                                                                $iconClass = 'text-slate-600';
                                                             }
-                                                        @endphp
-
-                                                        @if ($isStaffSeat)
-                                                            <button type="button" @click="showBookedError = true"
-                                                                class="relative w-full h-12 rounded-t-xl rounded-b-lg bg-slate-200 border-2 border-slate-300 flex flex-col items-center justify-center text-[10px] font-black text-slate-500 shadow-sm">
-                                                                <span
-                                                                    class="text-[9px] text-slate-400 font-bold">{{ $i }}</span>
-                                                                <span>كادر</span>
-                                                            </button>
-                                                        @else
-                                                            <button type="button"
-                                                                class="relative w-full h-12 rounded-t-xl rounded-b-lg transition-colors duration-150 flex flex-col items-center justify-center border-2 shadow-sm seat-button {{ $isBooked ? $btnClass : '' }}"
-                                                                @if ($isBooked) @click="showBookedError = true"
-                                                    @else
-                                                        @click="
-                                                    if (selectedUnassigned) {
-                                                        let passGender = passengerGenders[selectedUnassigned];
-                                                        let isAuto = {{ $isAutoSplit ? 'true' : 'false' }};
-                                                        let isFemZone = {{ $isFemaleZone ? 'true' : 'false' }};
-
-                                                        if (isAuto && passGender === 'male' && isFemZone) {
-                                                            alertMessage = '⚠️ عذراً، لا يمكن تسكين مسافر (ذكر) في القسم المخصص للسيدات.';
-                                                            showAlertModal = true;
-                                                        } else if (isAuto && passGender === 'female' && !isFemZone) {
-                                                            alertMessage = '⚠️ عذراً، لا يمكن تسكين مسافرة (أنثى) في القسم المخصص للرجال.';
-                                                            showAlertModal = true;
-                                                        } else if (passengerSeats[selectedUnassigned] && passengerSeats[selectedUnassigned].length >= 1 && !allowExtraSeat && !passengerSeats[selectedUnassigned].includes({{ $i }})) {
-    alertMessage = '⚠️ هذا المسافر لديه مقعد بالفعل، ولا يمكن إضافة مقعد إضافي لأن الميزة غير مفعّلة في هذه الرحلة.';
-    showAlertModal = true;
-} else if (passengerSeats[selectedUnassigned] && passengerSeats[selectedUnassigned].length >= 2 && !passengerSeats[selectedUnassigned].includes({{ $i }})) {
-    alertMessage = '⚠️ هذا المسافر لديه مقعد أساسي ومقعد إضافي بالفعل.';
-    showAlertModal = true;
-} else {
-    assignSeatToSelectedPassenger({{ $i }});
-}
+                                                        } elseif (
+                                                            $bookedGender === 'female' ||
+                                                            ($isFemaleZone && !$bookedGender)
+                                                        ) {
+                                                            $btnClass =
+                                                                'bg-gradient-to-b from-pink-100 to-pink-200 border-pink-400 text-pink-800 cursor-not-allowed';
+                                                            $iconClass = 'text-pink-500';
+                                                            $seatShape = 'female';
+                                                        } else {
+                                                            $btnClass =
+                                                                'bg-gradient-to-b from-blue-100 to-blue-200 border-blue-400 text-blue-800 cursor-not-allowed';
+                                                            $iconClass = 'text-blue-600';
+                                                            $seatShape = 'male';
+                                                        }
                                                     } else {
-                                                        alertMessage = '⚠️ يرجى تحديد المسافر من القائمة أولاً لتسكينه في هذا المقعد.';
-                                                        showAlertModal = true;
+                                                        $btnClass = $isFemaleZone
+                                                            ? 'bg-white border-pink-200 text-pink-700 hover:bg-pink-50'
+                                                            : 'bg-white border-blue-200 text-blue-700 hover:bg-blue-50';
+                                                        $iconClass = $isFemaleZone ? 'text-pink-300' : 'text-blue-300';
                                                     }
-                                                        " @endif
-                                                                @if (!$isBooked) :class="isSelected({{ $i }}) ? 'bg-gradient-to-b from-amber-300 to-amber-500 border-amber-600 text-amber-950 shadow-md' : '{{ $btnClass }}'" @endif>
+                                                @endphp
+
+                                                @if ($isStaffSeat)
+                                                    <button type="button" @click="showBookedError = true"
+                                                        class="relative w-full h-12 rounded-t-xl rounded-b-lg bg-slate-200 border-2 border-slate-300 flex flex-col items-center justify-center text-[10px] font-black text-slate-500 shadow-sm">
+                                                        <span
+                                                            class="text-[9px] text-slate-400 font-bold">{{ $i }}</span>
+                                                        <span>كادر</span>
+                                                    </button>
+                                                @else
+                                                    <button type="button"
+                                                        class="relative w-full h-12 rounded-t-xl rounded-b-lg transition-colors duration-150 flex flex-col items-center justify-center border-2 shadow-sm seat-button {{ $isBooked ? $btnClass : '' }}"
+                                                        @if ($isBooked) @click="showBookedError = true"
+                            @else
+                                @click="
+                                    if (selectedUnassigned) {
+                                        let passGender = passengerGenders[selectedUnassigned];
+                                        let isAuto = {{ $isAutoSplit ? 'true' : 'false' }};
+                                        let isFemZone = {{ $isFemaleZone ? 'true' : 'false' }};
+
+                                        if (isAuto && passGender === 'male' && isFemZone) {
+                                            alertMessage = '⚠️ عذراً، لا يمكن تسكين مسافر (ذكر) في القسم المخصص للسيدات.';
+                                            showAlertModal = true;
+                                        } else if (isAuto && passGender === 'female' && !isFemZone) {
+                                            alertMessage = '⚠️ عذراً، لا يمكن تسكين مسافرة (أنثى) في القسم المخصص للرجال.';
+                                            showAlertModal = true;
+                                        } else if (passengerSeats[selectedUnassigned] && passengerSeats[selectedUnassigned].length >= 1 && !allowExtraSeat && !passengerSeats[selectedUnassigned].includes({{ $i }})) {
+                                            alertMessage = '⚠️ هذا المسافر لديه مقعد بالفعل، ولا يمكن إضافة مقعد إضافي لأن الميزة غير مفعّلة في هذه الرحلة.';
+                                            showAlertModal = true;
+                                        } else if (passengerSeats[selectedUnassigned] && passengerSeats[selectedUnassigned].length >= 2 && !passengerSeats[selectedUnassigned].includes({{ $i }})) {
+                                            alertMessage = '⚠️ هذا المسافر لديه مقعد أساسي ومقعد إضافي بالفعل.';
+                                            showAlertModal = true;
+                                        } else {
+                                            assignSeatToSelectedPassenger({{ $i }});
+                                        }
+                                    } else {
+                                        alertMessage = '⚠️ يرجى تحديد المسافر من القائمة أولاً لتسكينه في هذا المقعد.';
+                                        showAlertModal = true;
+                                    }
+                                " @endif
+                                                        @if (!$isBooked) :class="isSelected({{ $i }}) ? 'bg-gradient-to-b from-amber-300 to-amber-500 border-amber-600 text-amber-950 shadow-md' : '{{ $btnClass }}'" @endif>
+                                                        <div
+                                                            class="absolute left-[2px] top-2 bottom-2 w-1 bg-black/10 rounded-full">
+                                                        </div>
+                                                        <div
+                                                            class="absolute right-[2px] top-2 bottom-2 w-1 bg-black/10 rounded-full">
+                                                        </div>
+                                                        <div class="absolute top-[2px] w-5 h-1.5 bg-black/10 rounded-full">
+                                                        </div>
+                                                        <span
+                                                            class="text-[11px] font-black z-10 mb-0.5">{{ $i }}</span>
+
+                                                        <div class="flex flex-col items-center scale-90"
+                                                            :class="isSelected({{ $i }}) ? 'text-amber-100' :
+                                                                '{{ $iconClass }}'">
+                                                            @if ($seatShape === 'additional')
                                                                 <div
-                                                                    class="absolute left-[2px] top-2 bottom-2 w-1 bg-black/10 rounded-full">
+                                                                    class="relative w-4 h-4 flex items-center justify-center my-0.5">
+                                                                    <div class="absolute w-4 h-1 bg-current rounded-full">
+                                                                    </div>
+                                                                    <div class="absolute h-4 w-1 bg-current rounded-full">
+                                                                    </div>
                                                                 </div>
-                                                                <div
-                                                                    class="absolute right-[2px] top-2 bottom-2 w-1 bg-black/10 rounded-full">
+                                                            @elseif ($seatShape === 'female')
+                                                                <div class="w-3 h-3 bg-current rounded-full"></div>
+                                                                <div class="w-[18px] h-2 bg-current rounded-t-full -mt-1">
                                                                 </div>
-                                                                <div
-                                                                    class="absolute top-[2px] w-5 h-1.5 bg-black/10 rounded-full">
-                                                                </div>
-                                                                <span
-                                                                    class="text-[11px] font-black z-10 mb-0.5">{{ $i }}</span>
-
-                                                                <div class="flex flex-col items-center scale-90"
-                                                                    :class="isSelected({{ $i }}) ?
-                                                                        'text-amber-100' :
-                                                                        '{{ $iconClass }}'">
-
-                                                                    @if ($seatShape === 'additional')
-                                                                        <div
-                                                                            class="relative w-4 h-4 flex items-center justify-center my-0.5">
-                                                                            <div
-                                                                                class="absolute w-4 h-1 bg-current rounded-full">
-                                                                            </div>
-                                                                            <div
-                                                                                class="absolute h-4 w-1 bg-current rounded-full">
-                                                                            </div>
-                                                                        </div>
-                                                                    @elseif ($seatShape === 'female')
-                                                                        <div class="w-3 h-3 bg-current rounded-full"></div>
-                                                                        <div
-                                                                            class="w-[18px] h-2 bg-current rounded-t-full -mt-1">
-                                                                        </div>
-                                                                    @else
-                                                                        <div class="w-2.5 h-2.5 bg-current rounded-sm">
-                                                                        </div>
-                                                                        <div
-                                                                            class="w-4 h-2 bg-current rounded-t-md -mt-0.5">
-                                                                        </div>
-                                                                    @endif
-
-                                                                </div>
-                                                            </button>
-                                                        @endif
-                                                    @else
-                                                        <div class="w-full h-12"></div>
-                                                    @endif
-                                                @endforeach
-                                            @endforeach
-
-                                        </div>{{-- نهاية grid المقاعد --}}
-                                    </div>{{-- نهاية الجسم --}}
-
-                                    {{-- المؤخرة المدورة --}}
-                                    <svg viewBox="0 0 221 40" class="block w-full h-auto relative z-10"
-                                        style="overflow: visible" fill="none" stroke="#334155" stroke-linecap="round"
-                                        stroke-linejoin="round" aria-hidden="true">
-                                        <g class="bus-svg">
-                                            <path d="M2 0 V20 Q2 37 30 37 H191 Q219 37 219 20 V0" stroke-width="3"
-                                                fill="#fff" />
-                                            <path d="M9 0 V18 Q9 30 34 30 H187 Q212 30 212 18 V0" stroke-width="2" />
-                                            <path d="M2 12 H9 M212 12 H219" stroke-width="1.5" />
-                                        </g>
-                                    </svg>
-                                </div>{{-- نهاية الهيكل --}}
+                                                            @else
+                                                                <div class="w-2.5 h-2.5 bg-current rounded-sm"></div>
+                                                                <div class="w-4 h-2 bg-current rounded-t-md -mt-0.5"></div>
+                                                            @endif
+                                                        </div>
+                                                    </button>
+                                                @endif
+                                            @else
+                                                <div class="w-full h-12"></div>
+                                            @endif
+                                        @endforeach
+                                    @endforeach
+                                </x-bus-frame>
                             </div>{{-- نهاية div الحافلة الرئيسي --}}
                         @else
                             @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
@@ -2406,8 +2256,7 @@
                                                                 'border-indigo-600 bg-indigo-50 text-indigo-950 shadow-sm' :
                                                                 'border-slate-200 bg-white hover:bg-slate-50'">
                                                             <span class="text-xl" x-text="m.icon"></span>
-                                                            <span class="text-sm font-bold mt-1"
-                                                                x-text="m.label"></span>
+                                                            <span class="text-sm font-bold mt-1" x-text="m.label"></span>
                                                             <span class="text-[11px] font-black text-indigo-700 mt-0.5"
                                                                 x-text="price + ' ر.س'"></span>
                                                         </button>
