@@ -13,6 +13,7 @@
         @media print {
             .no-print { display: none !important; }
             .print-area { padding: 0 !important; }
+            .booking-row { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
     </style>
 
@@ -69,15 +70,18 @@
             </div>
             <div class="bg-white p-4 rounded-2xl border">
                 <div class="text-[10px] text-slate-400">إفطار</div>
-                <div class="text-xl font-black">{{ $summary['breakfast'] }}</div>
+                <div class="text-sm font-black text-emerald-700">مشمول {{ $summary['breakfast'] }}</div>
+                <div class="text-sm font-black text-slate-500">غير مشمول {{ $summary['breakfast_excluded'] }}</div>
             </div>
             <div class="bg-white p-4 rounded-2xl border">
                 <div class="text-[10px] text-slate-400">غداء</div>
-                <div class="text-xl font-black">{{ $summary['lunch'] }}</div>
+                <div class="text-sm font-black text-emerald-700">مشمول {{ $summary['lunch'] }}</div>
+                <div class="text-sm font-black text-slate-500">غير مشمول {{ $summary['lunch_excluded'] }}</div>
             </div>
             <div class="bg-white p-4 rounded-2xl border">
                 <div class="text-[10px] text-slate-400">عشاء</div>
-                <div class="text-xl font-black">{{ $summary['dinner'] }}</div>
+                <div class="text-sm font-black text-emerald-700">مشمول {{ $summary['dinner'] }}</div>
+                <div class="text-sm font-black text-slate-500">غير مشمول {{ $summary['dinner_excluded'] }}</div>
             </div>
             @if ($showPrices)
                 <div class="bg-white p-4 rounded-2xl border">
@@ -101,7 +105,7 @@
             <table class="min-w-full text-xs">
                 <thead class="bg-slate-50">
                     <tr>
-                        <th class="p-3 text-right">#</th>
+                        <th class="p-3 text-right">التسلسل</th>
                         <th class="p-3 text-right">الحجز</th>
                         <th class="p-3 text-right">الراكب</th>
                         <th class="p-3 text-right">الرحلة</th>
@@ -117,7 +121,7 @@
                 </thead>
                 <tbody>
                     @forelse ($rows as $i => $row)
-                        <tr class="border-t">
+                        <tr class="border-t booking-row" style="background: {{ $bookingColors[(int) $row->booking_id] ?? '#ffffff' }}">
                             <td class="p-3">{{ $i + 1 }}</td>
                             <td class="p-3">#{{ $row->booking_id }}</td>
                             <td class="p-3 font-bold">{{ $row->passenger_name }}</td>
@@ -137,11 +141,32 @@
                         </tr>
                     @endforelse
                 </tbody>
-                @if ($showPrices && $rows->count())
+                @if ($rows->count())
                     <tfoot class="bg-slate-50 border-t-2">
                         <tr class="font-black">
-                            <td colspan="9" class="p-3 text-left">الإجمالي</td>
-                            <td class="p-3">{{ number_format($summary['value'], 2) }}</td>
+                            <td class="p-3">{{ $summary['people'] }}</td>
+                            <td colspan="8" class="p-3">الإجمالي</td>
+                            @if ($showPrices)
+                                <td class="p-3">{{ number_format($summary['value'], 2) }}</td>
+                            @endif
+                        </tr>
+                        <tr class="font-black border-t">
+                            <td colspan="6" class="p-3">إجمالي المشمول</td>
+                            <td class="p-3">{{ $summary['breakfast'] }}</td>
+                            <td class="p-3">{{ $summary['lunch'] }}</td>
+                            <td class="p-3">{{ $summary['dinner'] }}</td>
+                            @if ($showPrices)
+                                <td class="p-3"></td>
+                            @endif
+                        </tr>
+                        <tr class="font-black border-t">
+                            <td colspan="6" class="p-3">إجمالي غير المشمول</td>
+                            <td class="p-3">{{ $summary['breakfast_excluded'] }}</td>
+                            <td class="p-3">{{ $summary['lunch_excluded'] }}</td>
+                            <td class="p-3">{{ $summary['dinner_excluded'] }}</td>
+                            @if ($showPrices)
+                                <td class="p-3"></td>
+                            @endif
                         </tr>
                     </tfoot>
                 @endif

@@ -515,34 +515,64 @@ class BookingOperationsController extends Controller
             }
         }
 
-        $rows = $query->orderByDesc('id')->get();
+        $rows = $query->get()->sortBy(function ($seat) {
+            $trip = $seat->booking?->trip;
+            $departure = $trip?->departure_at?->getTimestamp() ?? PHP_INT_MAX;
+
+            return sprintf(
+                '%010d-%06d-%08d-%s',
+                $departure,
+                (int) ($trip?->id ?? 0),
+                (int) $seat->booking_id,
+                (string) $seat->passenger_name
+            );
+        })->values();
+        $people = $rows->count();
+        $breakfast = $rows->where('with_breakfast', true)->count();
+        $lunch = $rows->where('with_lunch', true)->count();
+        $dinner = $rows->where('with_dinner', true)->count();
         $summary = [
-            'people' => $rows->count(),
-            'breakfast' => $rows->where('with_breakfast', true)->count(),
-            'lunch' => $rows->where('with_lunch', true)->count(),
-            'dinner' => $rows->where('with_dinner', true)->count(),
+            'people' => $people,
+            'breakfast' => $breakfast,
+            'lunch' => $lunch,
+            'dinner' => $dinner,
+            'breakfast_excluded' => $people - $breakfast,
+            'lunch_excluded' => $people - $lunch,
+            'dinner_excluded' => $people - $dinner,
             'packages' => $rows->groupBy(fn($s) => $s->meal_options['package_name'] ?? 'بدون باقة')->map->count(),
             'value' => $rows->sum(fn($s) => (float) ($s->meal_options['package_price'] ?? 0) + (float) $s->breakfast_price + (float) $s->lunch_price + (float) $s->dinner_price),
         ];
 
         $trips = \App\Models\Trip::where('agency_id', $agencyId)->latest()->get(['id', 'title']);
 
-        if (in_array($request->get('export'), ['csv', 'xls', 'excel'], true)) {
-            return $this->mealsExcelResponse($rows);
-        }
-
         $showPrices = $request->query('prices', 'with') !== 'without';
+        $bookingColors = $this->bookingRowColors($rows);
 
         if (in_array($request->get('export'), ['csv', 'xls', 'excel'], true)) {
-            return $this->mealsExcelResponse($rows, $showPrices);
+            return $this->mealsExcelResponse($rows, $showPrices, $summary, $bookingColors);
         }
 
-        return view('agency.reports.meals', compact('rows', 'summary', 'trips', 'showPrices'));
+        return view('agency.reports.meals', compact('rows', 'summary', 'trips', 'showPrices', 'bookingColors'));
     }
 
-    private function mealsExcelResponse($rows, bool $showPrices = true)
+    private function bookingRowColors($rows): array
+    {
+        $palette = ['#FFF3BF', '#D3F9D8', '#D0EBFF', '#FFE3E3', '#E5DBFF', '#C5F6FA', '#FFE8CC', '#F3D9FA'];
+        $colors = [];
+
+        foreach ($rows as $row) {
+            $bookingId = (int) $row->booking_id;
+            if (!isset($colors[$bookingId])) {
+                $colors[$bookingId] = $palette[count($colors) % count($palette)];
+            }
+        }
+
+        return $colors;
+    }
+
+    private function mealsExcelResponse($rows, bool $showPrices = true, array $summary = [], array $bookingColors = [])
 {
-    $heads = ['#', 'الحجز', 'الراكب', 'الرحلة', 'الفندق', 'الباقة', 'إفطار', 'غداء', 'عشاء'];
+    $heads = ['التسلسل', 'الحجز', 'الراكب', 'الرحلة', 'الفندق', 'الباقة', 'إفطار', 'غداء', 'عشاء'];
     if ($showPrices) {
         $heads[] = 'السعر';
     }
@@ -578,13 +608,44 @@ class BookingOperationsController extends Controller
             $cells[] = number_format($price, 2, '.', '');
         }
 
-        $html .= '<tr>' . collect($cells)->map(fn($c) => '<td>' . e((string) $c) . '</td>')->implode('') . '</tr>';
+        $bg = $bookingColors[(int) $row->booking_id] ?? '#FFFFFF';
+        $html .= '<tr>' . collect($cells)->map(
+            fn ($c) => '<td bgcolor="' . $bg . '" style="background:' . $bg . '">' . e((string) $c) . '</td>'
+        )->implode('') . '</tr>';
     }
 
-    // صف الإجمالي (مع المبالغ فقط)
-    if ($showPrices && $rows->count()) {
-        $html .= '<tr><td colspan="9" style="font-weight:bold">الإجمالي</td>'
-            . '<td style="font-weight:bold">' . number_format($total, 2, '.', '') . '</td></tr>';
+    if ($rows->count()) {
+        $mealSummaryRow = function (string $label, int $breakfast, int $lunch, int $dinner) use ($showPrices) {
+            $cells = ['', '', '', $label, '', '', $breakfast, $lunch, $dinner];
+            if ($showPrices) {
+                $cells[] = '';
+            }
+
+            return '<tr>' . collect($cells)->map(
+                fn ($c) => '<td style="font-weight:bold">' . e((string) $c) . '</td>'
+            )->implode('') . '</tr>';
+        };
+
+        $cells = [$rows->count(), '', '', 'الإجمالي', '', '', '', '', ''];
+        if ($showPrices) {
+            $cells[] = number_format($total, 2, '.', '');
+        }
+        $html .= '<tr>' . collect($cells)->map(
+            fn ($c) => '<td style="font-weight:bold">' . e((string) $c) . '</td>'
+        )->implode('') . '</tr>';
+
+        $html .= $mealSummaryRow(
+            'إجمالي المشمول',
+            (int) ($summary['breakfast'] ?? 0),
+            (int) ($summary['lunch'] ?? 0),
+            (int) ($summary['dinner'] ?? 0),
+        );
+        $html .= $mealSummaryRow(
+            'إجمالي غير المشمول',
+            (int) ($summary['breakfast_excluded'] ?? 0),
+            (int) ($summary['lunch_excluded'] ?? 0),
+            (int) ($summary['dinner_excluded'] ?? 0),
+        );
     }
 
     $html .= '</tbody></table></body></html>';
