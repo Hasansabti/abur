@@ -161,7 +161,7 @@
 
         $crExpiry = $agency->cr_expiry_date ?? ($agency->commercial_expiry ?? ($agency->commercial_end_date ?? null));
         $licenseExpiry = $agency->license_expiry_date;
-        $licExpiry     = $licenseExpiry;
+        $licExpiry = $licenseExpiry;
 
         $expiryBadge = $expiryBadgeFor($crExpiry, 'السجل');
         $licenseExpiryBadge = $expiryBadgeFor($licenseExpiry, 'الترخيص');
@@ -958,49 +958,50 @@
                         <hr class="border-slate-100">
 
                         <div>
-    <h4 class="text-xs font-bold text-slate-700 mb-3">📜 السجل التجاري</h4>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-            <label class="field-label">رقم السجل التجاري (CR)</label>
-            <input type="text" name="commercial_id" required class="field-input"
-                value="{{ old('commercial_id', $agency->commercial_id) }}">
-        </div>
-        <div>
-            <label class="field-label">تاريخ انتهاء السجل</label>
-            <input type="date" name="cr_expiry_date" required class="field-input"
-                value="{{ old('cr_expiry_date', $crExpiry ? \Carbon\Carbon::parse($crExpiry)->format('Y-m-d') : '') }}">
-        </div>
-        <div class="md:col-span-2">
-            <label class="field-label">ملف السجل المجدد (اختياري)</label>
-            <input type="file" name="cr_document" accept="image/*,application/pdf"
-                class="field-file file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
-        </div>
-    </div>
-</div>
+                            <h4 class="text-xs font-bold text-slate-700 mb-3">📜 السجل التجاري</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="field-label">رقم السجل التجاري (CR)</label>
+                                    <input type="text" name="commercial_id" required class="field-input"
+                                        value="{{ old('commercial_id', $agency->commercial_id) }}">
+                                </div>
+                                <div>
+                                    <label class="field-label">تاريخ انتهاء السجل</label>
+                                    <input type="date" name="cr_expiry_date" required class="field-input"
+                                        value="{{ old('cr_expiry_date', $crExpiry ? \Carbon\Carbon::parse($crExpiry)->format('Y-m-d') : '') }}">
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="field-label">ملف السجل المجدد (اختياري)</label>
+                                    <input type="file" name="cr_document" accept="image/*,application/pdf"
+                                        class="field-file file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                                </div>
+                            </div>
+                        </div>
 
-<hr class="border-slate-100">
+                        <hr class="border-slate-100">
 
-<div>
-    <h4 class="text-xs font-bold text-slate-700 mb-3">🪪 ترخيص المزاولة</h4>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-            <label class="field-label">رقم الترخيص</label>
-            <input type="text" name="license_number" required class="field-input"
-                value="{{ old('license_number', $agency->license_number) }}">
-        </div>
-        <div>
-            <label class="field-label">تاريخ انتهاء الترخيص</label>
-            <input type="date" name="license_expiry_date" required class="field-input"
-                value="{{ old('license_expiry_date', $licExpiry ? \Carbon\Carbon::parse($licExpiry)->format('Y-m-d') : '') }}">
-        </div>
-        <div class="md:col-span-2">
-            <label class="field-label">صورة / ملف الترخيص المجدد (اختياري)</label>
-            <input type="file" name="license_document" accept="image/*,application/pdf"
-                class="field-file file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
-            <p class="text-[10px] text-slate-400 mt-1">أي تعديل يُرسل للأدمن للمراجعة ولا يُطبّق مباشرة.</p>
-        </div>
-    </div>
-</div>
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-700 mb-3">🪪 ترخيص المزاولة</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="field-label">رقم الترخيص</label>
+                                    <input type="text" name="license_number" required class="field-input"
+                                        value="{{ old('license_number', $agency->license_number) }}">
+                                </div>
+                                <div>
+                                    <label class="field-label">تاريخ انتهاء الترخيص</label>
+                                    <input type="date" name="license_expiry_date" required class="field-input"
+                                        value="{{ old('license_expiry_date', $licExpiry ? \Carbon\Carbon::parse($licExpiry)->format('Y-m-d') : '') }}">
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="field-label">صورة / ملف الترخيص المجدد (اختياري)</label>
+                                    <input type="file" name="license_document" accept="image/*,application/pdf"
+                                        class="field-file file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                                    <p class="text-[10px] text-slate-400 mt-1">أي تعديل يُرسل للأدمن للمراجعة ولا يُطبّق
+                                        مباشرة.</p>
+                                </div>
+                            </div>
+                        </div>
 
                         <div class="pt-2 flex gap-3">
                             <button type="submit"
@@ -1252,7 +1253,7 @@
 
             /* ----- النوافذ ----- */
             .modal-overlay {
-                @apply fixed inset-0 z-[2000] flex bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto overscroll-contain;
+                @apply fixed inset-0 z-[2000] flex !m-0 bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto overscroll-contain;
             }
 
             .modal-panel {
