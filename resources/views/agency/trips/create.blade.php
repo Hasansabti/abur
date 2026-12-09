@@ -497,21 +497,21 @@
                 </div>
 
                 <ol class="grid gap-1 mt-5" :style="`grid-template-columns:repeat(${steps.length},minmax(0,1fr))`">
-                    <template x-for="(s, i) in steps" :key="s.id">
-                        <li>
-                            <button type="button" @click="go(i + 1)" class="step-btn"
-                                :class="{
-                                    active: step === i + 1,
-                                    done: step !== i + 1 && completed.includes(i + 1) && !errorSteps.includes(i + 1),
-                                    error: step !== i + 1 && errorSteps.includes(i + 1)
-                                }"
-                                :aria-current="step === i + 1 ? 'step' : false" :title="s.title">
-                                <span class="step-circle" x-text="mark(i + 1)"></span>
-                                <span class="step-name hidden sm:block" x-text="s.short"></span>
-                            </button>
-                        </li>
-                    </template>
-                </ol>
+    <template x-for="(s, i) in steps" :key="s.id">
+        <li>
+            <button type="button" @click="go(i + 1)" class="step-btn"
+                :class="{
+                    active: step === i + 1,
+                    done: step !== i + 1 && completed.includes(i + 1) && !errorSteps.includes(i + 1),
+                    error: step !== i + 1 && errorSteps.includes(i + 1)
+                }"
+                :aria-current="step === i + 1 ? 'step' : false" :title="s.title">
+                <span class="step-circle" x-text="mark(i + 1)"></span>
+                <span class="step-name hidden sm:block" x-text="s.short"></span>
+            </button>
+        </li>
+    </template>
+</ol>
             </nav>
 
 
@@ -1454,7 +1454,7 @@
                             <button type="button" @click="mirror()"
                                 class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700"
                                 title="قلب الباص: اليمين يصير يسار والعكس">↔️ عكس</button>
-
+                            
                             <button type="button" @click="resetTemplate()"
                                 class="btn !py-2 !px-4 !text-xs bg-amber-50 border border-amber-200 text-amber-800">↺
                                 القالب الافتراضي</button>
@@ -1473,7 +1473,7 @@
                     <div class="overflow-x-auto soft-scroll pb-2">
                         <div class="px-14" dir="ltr">
                             <div class="relative mx-auto w-full"
-                                :style="`max-width:${Math.max(240, Math.max(cols, 1) * 50 + 56)}px`">
+                                :style="`max-width:${Math.max(260, Math.max(cols, 1) * 58 + 64)}px`">
 
                                 {{-- المقدمة --}}
                                 <svg x-show="transport !== 'flight'" viewBox="0 0 221 150"
@@ -1533,9 +1533,9 @@
                                     :class="transport === 'flight' ? 'rounded-[2rem] border-4 border-slate-200' : ''">
 
                                     {{-- عمود أرقام الصفوف + حذف الصف (خارج الباص على اليسار) --}}
-                                    <div class="absolute top-0 right-full pr-2 pt-3 flex flex-col gap-2">
+                                    <div class="absolute top-0 right-full pr-2 pt-3 flex flex-col gap-4">
                                         <template x-for="(row, r) in grid" :key="'g' + r">
-                                            <div class="h-10 flex items-center gap-1">
+                                            <div class="h-12 flex items-center gap-1">
                                                 <span class="w-5 text-[9px] font-black text-slate-300 text-center"
                                                     x-text="r + 1"></span>
                                                 <button type="button" @click="removeRow(r)" :disabled="rowLocked(r)"
@@ -1549,7 +1549,7 @@
                                         <div class="contents">
                                             {{-- النوافذ --}}
                                             <div class="absolute inset-y-0 z-0 pointer-events-none"
-                                                style="left:0.9%; width:2.7%; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 45px, #334155 45px, #334155 48px);">
+                                                style="left:0.9%; width:2.7%; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 38px, #334155 38px, #334155 41px);">
                                             </div>
                                             <div class="absolute inset-y-0 z-0 pointer-events-none"
                                                 style="right:0.9%; width:2.7%; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 38px, #334155 38px, #334155 41px);">
@@ -1589,24 +1589,22 @@
                                     </template>
 
                                     {{-- شبكة المقاعد: نفس مقاسات صفحة العميل (h-12 / gap-x-2 / gap-y-4 / padding 8%) --}}
-                                    <div class="grid gap-y-2 gap-x-2 relative z-10 pt-3 pb-3"
-                                        :style="`padding-inline:8%; grid-template-columns:repeat(${Math.max(cols, 1)},minmax(0,1fr))`">
-                                        <template x-for="item in cells" :key="item.r + '-' + item.c">
-                                            <button type="button" @click="toggle(item.r, item.c)"
-                                                :disabled="isLocked(item.cell)"
-                                                :title="isLocked(item.cell) ? 'مقعد محجوز، لا يمكن حذفه' : (item.cell ?
-                                                    'اضغط لحذف المقعد' : 'اضغط لإضافة مقعد')"
-                                                class="seat-cell"
-                                                :class="!item.cell ? 'off' : (isLocked(item.cell) ? 'booked' : 'on')"
-                                                style="width:100%; height:2.5rem; border-radius:.75rem .75rem .5rem .5rem"
-                                                x-text="item.cell || ''"></button>
-                                        </template>
-                                    </div>
+                                    <div class="grid gap-y-4 gap-x-2 relative z-10 pt-3 pb-5"
+    :style="`padding-inline:8%; grid-template-columns:repeat(${Math.max(cols, 1)},minmax(0,1fr))`">
+    <template x-for="item in cells" :key="item.r + '-' + item.c">
+        <button type="button" @click="toggle(item.r, item.c)" :disabled="isLocked(item.cell)"
+            :title="isLocked(item.cell) ? 'مقعد محجوز، لا يمكن حذفه' : (item.cell ? 'اضغط لحذف المقعد' : 'اضغط لإضافة مقعد')"
+            class="seat-cell"
+            :class="!item.cell ? 'off' : (isLocked(item.cell) ? 'booked' : 'on')"
+            style="width:100%; height:3rem; border-radius:.75rem .75rem .5rem .5rem"
+            x-text="item.cell || ''"></button>
+    </template>
+</div>
                                 </div>
 
                                 {{-- المؤخرة --}}
-                                <svg x-show="transport !== 'flight'" viewBox="0 0 221 125"
-                                    class="bus-svg block w-full h-auto relative z-10" style="overflow: hidden"
+                                <svg x-show="transport !== 'flight'" viewBox="0 0 221 40"
+                                    class="bus-svg block w-full h-auto relative z-10" style="overflow: visible"
                                     fill="none" stroke="#334155" stroke-linecap="round" stroke-linejoin="round"
                                     aria-hidden="true">
                                     <g>
