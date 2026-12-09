@@ -497,18 +497,21 @@
                 </div>
 
                 <ol class="grid gap-1 mt-5" :style="`grid-template-columns:repeat(${steps.length},minmax(0,1fr))`">
-                    <div class="grid gap-y-4 gap-x-2 relative z-10 pt-3 pb-5"
-                        :style="`padding-inline:8%; grid-template-columns:repeat(${Math.max(cols, 1)},minmax(0,1fr))`">
-                        <template x-for="item in cells" :key="item.r + '-' + item.c">
-                            <button type="button" @click="toggle(item.r, item.c)" :disabled="isLocked(item.cell)"
-                                :title="isLocked(item.cell) ? 'مقعد محجوز، لا يمكن حذفه' : (item.cell ? 'اضغط لحذف المقعد' :
-                                    'اضغط لإضافة مقعد')"
-                                class="seat-cell" :class="!item.cell ? 'off' : (isLocked(item.cell) ? 'booked' : 'on')"
-                                style="width:100%; height:3rem; border-radius:.75rem .75rem .5rem .5rem"
-                                x-text="item.cell || ''"></button>
-                        </template>
-                    </div>
-                </ol>
+    <template x-for="(s, i) in steps" :key="s.id">
+        <li>
+            <button type="button" @click="go(i + 1)" class="step-btn"
+                :class="{
+                    active: step === i + 1,
+                    done: step !== i + 1 && completed.includes(i + 1) && !errorSteps.includes(i + 1),
+                    error: step !== i + 1 && errorSteps.includes(i + 1)
+                }"
+                :aria-current="step === i + 1 ? 'step' : false" :title="s.title">
+                <span class="step-circle" x-text="mark(i + 1)"></span>
+                <span class="step-name hidden sm:block" x-text="s.short"></span>
+            </button>
+        </li>
+    </template>
+</ol>
             </nav>
 
 
@@ -1451,9 +1454,7 @@
                             <button type="button" @click="mirror()"
                                 class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700"
                                 title="قلب الباص: اليمين يصير يسار والعكس">↔️ عكس</button>
-                            <button type="button" @click="renumber()" :disabled="booked.length"
-                                class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700 disabled:opacity-40"
-                                title="متاح فقط لو ما فيه حجوزات">🔢 إعادة الترقيم</button>
+                            
                             <button type="button" @click="resetTemplate()"
                                 class="btn !py-2 !px-4 !text-xs bg-amber-50 border border-amber-200 text-amber-800">↺
                                 القالب الافتراضي</button>
@@ -1589,19 +1590,16 @@
 
                                     {{-- شبكة المقاعد: نفس مقاسات صفحة العميل (h-12 / gap-x-2 / gap-y-4 / padding 8%) --}}
                                     <div class="grid gap-y-4 gap-x-2 relative z-10 pt-3 pb-5"
-                                        :style="`padding-inline:8%; grid-template-columns:repeat(${Math.max(cols, 1)},minmax(0,1fr))`">
-                                        <template x-for="(row, r) in grid" :key="'r' + r">
-                                            <template x-for="(cell, c) in row" :key="r + '-' + c">
-                                                <button type="button" @click="toggle(r, c)" :disabled="isLocked(cell)"
-                                                    :title="isLocked(cell) ? 'مقعد محجوز، لا يمكن حذفه' : (cell ?
-                                                        'اضغط لحذف المقعد' : 'اضغط لإضافة مقعد')"
-                                                    class="seat-cell"
-                                                    :class="!cell ? 'off' : (isLocked(cell) ? 'booked' : 'on')"
-                                                    style="width:100%; height:3rem; border-radius:.75rem .75rem .5rem .5rem"
-                                                    x-text="cell || ''"></button>
-                                            </template>
-                                        </template>
-                                    </div>
+    :style="`padding-inline:8%; grid-template-columns:repeat(${Math.max(cols, 1)},minmax(0,1fr))`">
+    <template x-for="item in cells" :key="item.r + '-' + item.c">
+        <button type="button" @click="toggle(item.r, item.c)" :disabled="isLocked(item.cell)"
+            :title="isLocked(item.cell) ? 'مقعد محجوز، لا يمكن حذفه' : (item.cell ? 'اضغط لحذف المقعد' : 'اضغط لإضافة مقعد')"
+            class="seat-cell"
+            :class="!item.cell ? 'off' : (isLocked(item.cell) ? 'booked' : 'on')"
+            style="width:100%; height:3rem; border-radius:.75rem .75rem .5rem .5rem"
+            x-text="item.cell || ''"></button>
+    </template>
+</div>
                                 </div>
 
                                 {{-- المؤخرة --}}
