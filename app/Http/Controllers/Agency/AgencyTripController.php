@@ -425,7 +425,7 @@ class AgencyTripController extends Controller
             'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
             'recurrence_days'         => ['nullable', 'array'],
             'recurrence_days.*'       => ['integer', 'between:0,6'],
-            'recurrence_ends_on' => ['nullable', 'date', Rule::when($request->filled('departure_at'), ['after:departure_at'])],
+            'recurrence_ends_on'      => ['nullable', 'date', Rule::when($request->filled('departure_at'), ['after:departure_at'])],
             'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ]);
 

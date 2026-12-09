@@ -1097,6 +1097,8 @@
                             showActions: false,
                             menuTop: 0,
                             menuLeft: 0,
+                            menuBottom: null,
+                            menuMax: 400,
                             actionModal: null,
                             actionBusy: false,
                             smsBody: '',
@@ -1235,21 +1237,32 @@
                                     </button>
 
                                     <button type="button"
-                                        @click="const r = $el.getBoundingClientRect(); menuTop = r.bottom + 4; menuLeft = Math.min(Math.max(8, r.left), window.innerWidth - 224); showActions = !showActions"
-                                        class="ab-btn" title="المزيد">
-                                        المزيد
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-                                            viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M19 9l-7 7-7-7" />
-                                        </svg>
-                                    </button>
+    @click="
+        const r = $el.getBoundingClientRect();
+        const vh = window.innerHeight;
+        const below = vh - r.bottom - 12;
+        const above = r.top - 12;
+        const up = below < 340 && above > below;
+        menuMax = Math.max(160, up ? above : below);
+        menuTop = up ? null : r.bottom + 4;
+        menuBottom = up ? vh - r.top + 4 : null;
+        menuLeft = Math.min(Math.max(8, r.left), window.innerWidth - 224);
+        showActions = !showActions
+    "
+    class="ab-btn" title="المزيد">
+    المزيد
+    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+    </svg>
+</button>
 
                                     {{-- قائمة المزيد --}}
                                     <div x-show="showActions" x-transition @click.outside="showActions=false"
-                                        @scroll.window="showActions=false"
-                                        :style="'top:' + menuTop + 'px;left:' + menuLeft + 'px'" style="display:none"
-                                        class="ab-menu fixed z-[60] w-52 text-right">
+    @scroll.window.capture="if (showActions && !$event.target.closest?.('.ab-menu')) showActions = false"
+    @resize.window="showActions = false"
+    :style="(menuTop !== null ? 'top:' + menuTop + 'px;' : 'bottom:' + menuBottom + 'px;') + 'left:' + menuLeft + 'px;max-height:' + menuMax + 'px'"
+    style="display:none"
+    class="ab-menu fixed z-[60] w-52 text-right overflow-y-auto">
 
                                         <p class="ab-menu-title">تواصل مع العميل</p>
                                         <button type="button" class="ab-menu-item" @click="openAction('sms')">إرسال
@@ -1456,7 +1469,8 @@
                                                     <table class="rc-meta">
                                                         <tr>
                                                             <td style="text-align:right">رقم فاتورة
-                                                                <b>R{{ $booking->id }}</b></td>
+                                                                <b>R{{ $booking->id }}</b>
+                                                            </td>
                                                             <td style="text-align:center">أنشئ بواسطة المدير</td>
                                                             <td style="text-align:left">
                                                                 تاريخ الإنشاء
@@ -1699,14 +1713,27 @@
                                                         </tr>
                                                     </table>
 
-                                                    <div class="rc-notes">
-                                                        <div class="rc-notes-title">ملاحظات هامة :</div>
-                                                        <ul>
-                                                            @foreach ($receiptNotes as $note)
-                                                                <li>{{ $note }}</li>
-                                                            @endforeach
-                                                        </ul>
-                                                    </div>
+                                                    <div class="rc-notes" x-data="{ editing: false }">
+    <div class="rc-notes-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span>ملاحظات هامة :</span>
+        <span class="no-print" style="display:inline-flex;gap:6px">
+            <button type="button" x-show="editing" style="display:none"
+                @click="$refs.notesList.insertAdjacentHTML('beforeend', '<li>بند جديد</li>')"
+                class="ab-btn" style="padding:.2rem .5rem;font-size:.65rem">+ بند</button>
+            <button type="button"
+                @click="editing = !editing; if (editing) $nextTick(() => $refs.notesList.focus())"
+                class="ab-btn" :class="editing ? 'ab-btn-primary' : ''"
+                style="padding:.2rem .5rem;font-size:.65rem"
+                x-text="editing ? 'تم' : 'تعديل الملاحظات'"></button>
+        </span>
+    </div>
+    <ul x-ref="notesList" :contenteditable="editing ? 'true' : 'false'"
+        :class="editing ? 'rc-notes-edit' : ''">
+        @foreach ($receiptNotes as $note)
+            <li>{{ $note }}</li>
+        @endforeach
+    </ul>
+</div>
                                                 </div>
                                             </div>
                                         </template>
@@ -1780,7 +1807,8 @@
                                                             <table class="rc-meta">
                                                                 <tr>
                                                                     <td style="text-align:right">رقم السند
-                                                                        <b>{{ $pr['id'] }}</b></td>
+                                                                        <b>{{ $pr['id'] }}</b>
+                                                                    </td>
                                                                     <td style="text-align:center">أنشئ بواسطة
                                                                         {{ $pr['by'] ?: 'المدير' }}</td>
                                                                     <td style="text-align:left">
@@ -1852,7 +1880,8 @@
                                                                     <th>المتبقي</th>
                                                                     <td colspan="2">
                                                                         <b>{{ number_format($remainingAmount, 2) }}
-                                                                            ريال</b></td>
+                                                                            ريال</b>
+                                                                    </td>
                                                                 </tr>
                                                             </table>
 
@@ -2867,10 +2896,12 @@
                                                                                         @foreach ([['bf', 'breakfast', '🥐 فطور', $bfPrice], ['ln', 'lunch', '🍲 غداء', $lnPrice], ['dn', 'dinner', '🍖 عشاء', $dnPrice]] as [$field, $mealKey, $mealLabel, $mealPrice])
                                                                                             <label
                                                                                                 class="flex items-center gap-2 cursor-pointer select-none"
-                                                                                                :class="{ 'opacity-50 pointer-events-none': isMealIncludedInPackage(
+                                                                                                :class="{
+                                                                                                    'opacity-50 pointer-events-none': isMealIncludedInPackage(
                                                                                                         {{ $index }},
                                                                                                         '{{ $mealKey }}'
-                                                                                                        ) }">
+                                                                                                    )
+                                                                                                }">
                                                                                                 <input type="checkbox"
                                                                                                     name="seats[{{ $seat->id }}][{{ $field }}]"
                                                                                                     value="1"
@@ -3846,6 +3877,13 @@
             width: 100px;
             height: 100px;
         }
+        .rc .rc-notes-edit {
+    outline: 2px dashed #2563eb;
+    outline-offset: 4px;
+    border-radius: 4px;
+    background: #f8fafc;
+    min-height: 40px;
+}
     </style>
 
     <script>
@@ -3861,27 +3899,31 @@
         })();
 
         function printReceipt(id) {
-            const el = document.getElementById(id);
-            if (!el) return;
-            const css = document.getElementById('receiptStyles').textContent;
-            const w = window.open('', '_blank', 'width=900,height=1100');
-            if (!w) {
-                alert('اسمح بالنوافذ المنبثقة لطباعة السند');
-                return;
-            }
-            w.document.write(
-                '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>طباعة</title><style>' +
-                css +
-                '@@page{size:A4;margin:10mm}body{margin:0}.rc{padding:0}.no-print{display:none!important}</style></head><body>' +
-                el.outerHTML +
-                '</body></html>'
-            );
-            w.document.close();
-            w.addEventListener('load', function() {
-                w.focus();
-                w.print();
-            });
-        }
+    const el = document.getElementById(id);
+    if (!el) return;
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('[contenteditable]').forEach(n => n.removeAttribute('contenteditable'));
+    clone.querySelectorAll('.rc-notes-edit').forEach(n => n.classList.remove('rc-notes-edit'));
+
+    const css = document.getElementById('receiptStyles').textContent;
+    const w = window.open('', '_blank', 'width=900,height=1100');
+    if (!w) {
+        alert('اسمح بالنوافذ المنبثقة لطباعة السند');
+        return;
+    }
+    w.document.write(
+        '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>طباعة</title><style>' +
+        css +
+        '@@page{size:A4;margin:10mm}body{margin:0}.rc{padding:0}.no-print{display:none!important}</style></head><body>' +
+        clone.outerHTML +
+        '</body></html>'
+    );
+    w.document.close();
+    w.addEventListener('load', function() {
+        w.focus();
+        w.print();
+    });
+}
 
         // ctx = بيانات Alpine الخاصة بصف الحجز (تُمرَّر من الزر عبر $data لأن النافذة صارت داخل body)
         async function runBookingAction(ctx, bookingId, phone, name) {
