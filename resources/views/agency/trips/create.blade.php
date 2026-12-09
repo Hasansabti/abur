@@ -1473,7 +1473,7 @@
                     <div class="overflow-x-auto soft-scroll pb-2">
                         <div class="px-14" dir="ltr">
                             <div class="relative mx-auto w-full"
-                                :style="`max-width:${Math.max(260, Math.max(cols, 1) * 58 + 64)}px`">
+                                :style="`max-width:${Math.max(260, Math.max(cols, 1) * 50 + 56)}px`">
 
                                 {{-- المقدمة --}}
                                 <svg x-show="transport !== 'flight'" viewBox="0 0 221 150"
