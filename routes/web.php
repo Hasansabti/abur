@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Agency\AgencyController;
+use App\Http\Controllers\Agency\RefundController;
 use App\Http\Controllers\Agency\AgencyEmployeeController;
 use App\Http\Controllers\Agency\AgencyModificationController;
 use App\Http\Controllers\Agency\AgencyTripController;
@@ -179,6 +180,10 @@ Route::prefix('agency')->name('agency.')->group(function () {
                 Route::post('/bookings/{booking}/extra-charge', [AgencyController::class, 'storeExtraCharge'])->name('bookings.extra_charge.store');
                 Route::post('/bookings/{booking}/note-handled', [AgencyController::class, 'noteHandled'])->name('bookings.note_handled');
                 Route::post('/extra-charges/{charge}/cancel', [AgencyController::class, 'cancelExtraCharge'])->name('extra_charge.cancel');
+                Route::post('/bookings/{booking}/refunds', [RefundController::class, 'store'])->name('bookings.refunds.store');
+Route::get('/bookings/refunds/{refund}/print/{doc}', [RefundController::class, 'print'])
+    ->whereIn('doc', ['voucher', 'credit_note'])
+    ->name('bookings.refunds.print');
 
                 // عمليات الحجز (BookingOperationsController)
                 Route::get('/passengers/lookup', [BookingOperationsController::class, 'lookupPassenger'])->name('passengers.lookup');
