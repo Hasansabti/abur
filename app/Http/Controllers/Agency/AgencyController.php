@@ -2642,6 +2642,8 @@ public function movePassenger(Request $request)
                 }
             }
 
+            
+
             return [
                 'id'             => $trip->id,
                 'type'           => $trip->title ?? 'رحلة نقل',
@@ -2673,6 +2675,10 @@ public function movePassenger(Request $request)
             $chartTotalData[] = $trip->bus_seats ?? 50;
         }
 
+        $mergeTargets = Trip::where('agency_id', $agencyId)
+    ->where('is_template', false)->where('status', '!=', 'merged')
+    ->orderByDesc('departure_at')->get(['id', 'title', 'departure_at', 'available_seats']);
+
         // ================= 7. إرجاع العرض ومشاركة المتغيرات =================
         return view('agency.trips.reports', compact(
             'stats',
@@ -2683,10 +2689,209 @@ public function movePassenger(Request $request)
             'range',
             'drivers',
             'vehicles',
-            'staffMembers'
+            'staffMembers',
+            'mergeTargets'
 
         ));
     }
+    private function seatKey($raw): string
+{
+    if (is_array($raw)) $raw = implode('-', $raw);
+    return trim((string) $raw, '[]" ');
+}
+
+/** مقاعد الرحلة المصدر التي ستنتقل (غير الملغاة)، الرئيسي قبل الإضافي */
+private function mergeSeats(Trip $source)
+{
+    return BookingSeat::with('booking')
+        ->where('trip_id', $source->id)
+        ->whereHas('booking', fn($q) => $q->whereNotIn('status', ['cancelled', 'requestC']))
+        ->get()
+        ->sortBy(fn($s) => [$s->booking_id, filled($s->parent_seat_id) ? 1 : 0, $s->id])
+        ->values();
+}
+
+/** كل أرقام مقاعد الهدف الشاغرة */
+private function targetFreeSeats(Trip $target): array
+{
+    $grid  = method_exists($target, 'seatGrid') ? $target->seatGrid() : [];
+    $cells = collect($grid)->flatten()->filter(fn($c) => $c !== null && $c !== '')
+        ->map(fn($c) => (string) $c)->values();
+
+    if ($cells->isEmpty()) {
+        $cells = collect(range(1, (int) $target->total_seats))->map(fn($n) => (string) $n);
+    }
+
+    $taken = BookingSeat::where('trip_id', $target->id)->get()
+        ->map(fn($s) => $this->seatKey($s->seat_number))->all();
+
+    return $cells->reject(fn($c) => in_array($c, $taken, true))->values()->all();
+}
+
+/** توزيع مقترح: يحافظ على نفس الرقم إن كان شاغراً، والباقي على أول شاغر */
+private function buildMergePlan(Trip $source, Trip $target): array
+{
+    $seats = $this->mergeSeats($source);
+    $free  = $this->targetFreeSeats($target);
+    $plan  = [];
+
+    // مرحلة 1: نفس الرقم
+    foreach ($seats as $s) {
+        $k = $this->seatKey($s->seat_number);
+        if (($i = array_search($k, $free, true)) !== false) {
+            $plan[$s->id] = $k;
+            array_splice($free, $i, 1);
+        }
+    }
+    // مرحلة 2: الباقي على أول شاغر
+    foreach ($seats as $s) {
+        if (!isset($plan[$s->id])) {
+            $plan[$s->id] = array_shift($free);   // null إذا ما كفت
+        }
+    }
+
+    return [
+        'ok'    => $seats->count() <= count($this->targetFreeSeats($target)),
+        'free'  => $this->targetFreeSeats($target),
+        'seats' => $seats->map(fn($s) => [
+            'id'        => $s->id,
+            'name'      => $s->passenger_name,
+            'old_seat'  => $this->seatKey($s->seat_number),
+            'new_seat'  => $plan[$s->id],
+            'booking'   => $s->booking_id,
+            'extra'     => filled($s->parent_seat_id),
+        ])->values(),
+    ];
+}
+
+public function mergePreview(Request $request)
+{
+    $d = $request->validate([
+        'source_trip_id' => 'required|integer|different:target_trip_id',
+        'target_trip_id' => 'required|integer',
+    ]);
+
+    return response()->json($this->buildMergePlan(
+        $this->ownedTrip($d['source_trip_id']),
+        $this->ownedTrip($d['target_trip_id'])
+    ));
+}
+
+public function mergeTrips(Request $request)
+{
+    $d = $request->validate([
+        'source_trip_id' => 'required|integer|different:target_trip_id',
+        'target_trip_id' => 'required|integer',
+        'seat_map'       => 'required|array|min:1',   // [seat_id => new_seat_number]
+    ]);
+
+    $this->ownedTrip($d['source_trip_id']);
+    $this->ownedTrip($d['target_trip_id']);
+
+    try {
+        DB::transaction(function () use ($d) {
+            $source = Trip::lockForUpdate()->findOrFail($d['source_trip_id']);
+            $target = Trip::lockForUpdate()->findOrFail($d['target_trip_id']);
+
+            if ($source->status === 'merged' || $target->status === 'merged') {
+                throw new \RuntimeException('إحدى الرحلتين مدموجة مسبقاً.');
+            }
+
+            $seats = $this->mergeSeats($source);
+            if ($seats->isEmpty()) throw new \RuntimeException('لا يوجد ركاب لنقلهم.');
+
+            // --- التحقق من الأرقام الجديدة ---
+            $free = $this->targetFreeSeats($target);
+            $new  = [];
+            foreach ($seats as $s) {
+                $n = isset($d['seat_map'][$s->id]) ? trim((string) $d['seat_map'][$s->id]) : '';
+                if ($n === '') throw new \RuntimeException("حدد مقعداً للمسافر ({$s->passenger_name}).");
+                if (!in_array($n, $free, true)) throw new \RuntimeException("المقعد {$n} غير متاح في الرحلة الهدف.");
+                if (isset($new[$n])) throw new \RuntimeException("المقعد {$n} مكرر.");
+                $new[$n] = $s->id;
+            }
+
+            // --- مخزون الغرف: يرجع في المصدر وينخصم من الهدف ---
+            $srcRooms = is_array($source->room_options) ? $source->room_options : (json_decode($source->room_options, true) ?: []);
+            $tgtRooms = is_array($target->room_options) ? $target->room_options : (json_decode($target->room_options, true) ?: []);
+            $bookingIds = $seats->pluck('booking_id')->unique();
+
+            foreach (Booking::whereIn('id', $bookingIds)->get() as $b) {
+                $q = json_decode($b->room_quantities, true) ?: [];
+                foreach ($q as $type => $qty) {
+                    $qty = (int) $qty;
+                    if ($qty <= 0) continue;
+                    $have = (int) ($tgtRooms[$type]['count'] ?? 0);
+                    if ($have < $qty) {
+                        throw new \RuntimeException("غرف ({$type}) في الرحلة الهدف لا تكفي للحجز #{$b->id}.");
+                    }
+                    $tgtRooms[$type]['count'] = $have - $qty;
+                    if (isset($srcRooms[$type])) {
+                        $srcRooms[$type]['count'] = (int) ($srcRooms[$type]['count'] ?? 0) + $qty;
+                    }
+                }
+            }
+
+            // --- نقل المقاعد + إعادة الـ QR ---
+            foreach ($seats as $s) {
+                $n = trim((string) $d['seat_map'][$s->id]);
+
+                if ($s->qr_code_path && Storage::disk('public')->exists($s->qr_code_path)) {
+                    Storage::disk('public')->delete($s->qr_code_path);
+                }
+
+                $s->update([
+                    'trip_id'      => $target->id,
+                    'seat_number'  => $n,
+                    'trip_room_id' => null,   // الغرف المشتركة تُعاد تسكينها من صفحة الغرف
+                ]);
+
+                $payload = [
+                    'ticket_no'  => 'TKT-' . $s->id,
+                    'booking_no' => 'BK-' . $s->booking_id,
+                    'trip'       => $target->title ?? $target->id,
+                    'seat'       => $n,
+                    'passenger'  => $s->passenger_name,
+                    'id_number'  => $s->passenger_national_id,
+                    'date'       => $target->departure_at ? Carbon::parse($target->departure_at)->format('Y-m-d') : now()->format('Y-m-d'),
+                ];
+                $svg  = QrCode::format('svg')->encoding('UTF-8')->size(300)
+                        ->generate(json_encode($payload, JSON_UNESCAPED_UNICODE));
+                $path = 'qrcodes/bookings/' . $s->booking_id . '/ticket_' . $s->id . '.svg';
+                Storage::disk('public')->put($path, $svg);
+                $s->update(['qr_code_path' => $path]);
+            }
+
+            Booking::whereIn('id', $bookingIds)->update(['trip_id' => $target->id]);
+
+            // --- السعات والحالة ---
+            $count = $seats->count();
+            $target->room_options     = $tgtRooms;
+            $target->available_seats -= $count;
+            $target->save();
+
+            $source->room_options     = $srcRooms;
+            $source->available_seats += $count;
+            $source->status           = 'merged';
+            $source->save();
+
+            AuditLog::create([
+                'agency_id'      => $this->getAgencyId(),
+                'trip_id'        => $target->id,
+                'action_type'    => 'update',
+                'category'       => 'booking',
+                'amount_changed' => 0,
+                'seats_changed'  => $count,
+                'description'    => "دمج رحلة ({$source->title}) في ({$target->title}) ونقل {$count} مقعد من {$bookingIds->count()} حجز.",
+                'operator_name'  => $this->getOperatorName(),
+            ]);
+        });
+    } catch (\RuntimeException $e) {
+        return back()->with('error', $e->getMessage());
+    }
+
+    return back()->with('success', 'تم دمج الرحلتين. لا تنسَ إبلاغ العملاء وإعادة تسكين الغرف المشتركة.');
+}
 
     public function auditLogsIndex(Request $request)
     {

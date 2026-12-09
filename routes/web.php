@@ -231,6 +231,8 @@ Route::get('/bookings/refunds/{refund}/print/{doc}', [RefundController::class, '
                 Route::get('/reports', [AgencyController::class, 'reports'])->name('trips.reports');
                 Route::get('/reports/audit', [AgencyController::class, 'auditLogsIndex'])->name('reports.audit');
                 Route::get('/reports/meals', [BookingOperationsController::class, 'mealsReport'])->name('reports.meals');
+                Route::get ('trips/merge/preview', [AgencyController::class, 'mergePreview'])->name('trips.merge.preview');
+Route::post('trips/merge',         [AgencyController::class, 'mergeTrips'])->name('trips.merge');
             });
         });
     });

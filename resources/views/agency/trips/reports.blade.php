@@ -310,8 +310,10 @@
                                             this.y = this.up ? window.innerHeight - r.top + 6 : r.bottom + 6;
                                             this.open = true;
                                         },
-                                        pick(id) { this.open = false;
-                                            openModal(id + '{{ $transaction['id'] }}'); }
+                                        pick(id) {
+                                            this.open = false;
+                                            openModal(id + '{{ $transaction['id'] }}');
+                                        }
                                     }" @keydown.escape.window="open = false"
                                         @scroll.window="open = false" @resize.window="open = false" class="inline-block">
 
@@ -363,6 +365,13 @@
                                                 <span
                                                     class="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center">💺</span>
                                                 كروكي الباص
+                                            </button>
+                                            <button type="button"
+                                                @click="open = false; openMerge({{ $transaction['id'] }}, @js($transaction['type']))"
+                                                class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition-colors">
+                                                <span
+                                                    class="w-7 h-7 rounded-lg bg-rose-50 flex items-center justify-center">🔀</span>
+                                                دمج في رحلة أخرى
                                             </button>
                                             <div class="my-1 border-t border-slate-100"></div>
                                             <button type="button" @click="pick('ratings-modal-')"
@@ -1770,6 +1779,58 @@
         </div>
     @endforeach
 
+    <div id="merge-modal"
+        class="hidden fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 text-right">
+        <div class="bg-white w-full max-w-3xl rounded-[2.5rem] p-6 md:p-8 shadow-2xl overflow-y-auto max-h-[90vh]">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-5">
+                <h3 class="font-black text-slate-900 text-lg">🔀 دمج الرحلة: <span id="merge-src-title"></span></h3>
+                <button type="button" onclick="closeModal('merge-modal')"
+                    class="w-8 h-8 bg-slate-100 rounded-full font-bold">✕</button>
+            </div>
+
+            <form id="merge-form" action="{{ route('agency.trips.merge') }}" method="POST"
+                onsubmit="return confirm('سيتم نقل الركاب نهائياً وإغلاق الرحلة المصدر. متابعة؟')">
+                @csrf
+                <input type="hidden" name="source_trip_id" id="merge-src-id">
+
+                <label class="block text-xs font-bold text-slate-600 mb-1">انقل الركاب إلى الرحلة:</label>
+                <div class="flex gap-2 mb-4">
+                    <select name="target_trip_id" id="merge-target"
+                        class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
+                        <option value="">-- اختر الرحلة الهدف --</option>
+                        @foreach ($mergeTargets as $t)
+                            <option value="{{ $t->id }}">{{ $t->title }} —
+                                {{ \Carbon\Carbon::parse($t->departure_at)->format('Y-m-d') }} (شاغر:
+                                {{ $t->available_seats }})</option>
+                        @endforeach
+                    </select>
+                    <button type="button" onclick="loadMergePlan()"
+                        class="bg-slate-900 text-white text-xs font-black px-4 rounded-xl">معاينة</button>
+                </div>
+
+                <div id="merge-msg" class="text-xs font-bold mb-3"></div>
+                <div id="merge-table-wrap" class="hidden">
+                    <table class="w-full text-xs border border-slate-200 rounded-xl overflow-hidden">
+                        <thead class="bg-slate-50 font-black text-slate-500">
+                            <tr>
+                                <th class="p-2">المسافر</th>
+                                <th class="p-2">حجز</th>
+                                <th class="p-2">المقعد القديم</th>
+                                <th class="p-2">المقعد الجديد</th>
+                            </tr>
+                        </thead>
+                        <tbody id="merge-body"></tbody>
+                    </table>
+                    <p class="text-[10px] text-slate-400 mt-2">يمكنك تعديل المقعد الجديد يدوياً، المتاح: <span
+                            id="merge-free"></span></p>
+                    <button type="submit" id="merge-submit"
+                        class="mt-4 w-full bg-rose-600 hover:bg-rose-700 text-white font-black py-3 rounded-xl text-xs">تأكيد
+                        الدمج</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     {{-- ================= 10. JavaScript Functions ================= --}}
     <script>
         // دالة عامة لفتح أي مودال بـ ID
@@ -1869,6 +1930,62 @@
                 }
             });
         });
+
+        function openMerge(srcId, title) {
+            document.getElementById('merge-src-id').value = srcId;
+            document.getElementById('merge-src-title').textContent = title;
+            document.getElementById('merge-table-wrap').classList.add('hidden');
+            document.getElementById('merge-msg').textContent = '';
+            document.querySelectorAll('#merge-target option').forEach(o => o.hidden = (o.value == srcId));
+            document.getElementById('merge-target').value = '';
+            openModal('merge-modal');
+        }
+
+        async function loadMergePlan() {
+            const src = document.getElementById('merge-src-id').value;
+            const tgt = document.getElementById('merge-target').value;
+            const msg = document.getElementById('merge-msg');
+            if (!tgt) {
+                msg.textContent = 'اختر الرحلة الهدف أولاً.';
+                return;
+            }
+
+            const url = `{{ route('agency.trips.merge.preview') }}?source_trip_id=${src}&target_trip_id=${tgt}`;
+            const res = await fetch(url, {
+                headers: {
+                    'Accept': 'application/json'
+                }
+            });
+            if (!res.ok) {
+                msg.textContent = 'تعذر جلب المعاينة.';
+                return;
+            }
+            const plan = await res.json();
+
+            const body = document.getElementById('merge-body');
+            body.innerHTML = '';
+            plan.seats.forEach(s => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-t border-slate-100';
+                tr.innerHTML = `
+          <td class="p-2 font-black">${s.name ?? '---'} ${s.extra ? '<small class="text-slate-400">(إضافي)</small>' : ''}</td>
+          <td class="p-2 text-center">#${s.booking}</td>
+          <td class="p-2 text-center">${s.old_seat}</td>
+          <td class="p-2 text-center">
+            <input name="seat_map[${s.id}]" value="${s.new_seat ?? ''}" required
+                   class="w-20 text-center border border-slate-200 rounded-lg py-1 font-black">
+          </td>`;
+                body.appendChild(tr);
+            });
+
+            document.getElementById('merge-free').textContent = plan.free.join('، ');
+            document.getElementById('merge-table-wrap').classList.remove('hidden');
+            document.getElementById('merge-submit').disabled = !plan.ok;
+            msg.className = 'text-xs font-bold mb-3 ' + (plan.ok ? 'text-emerald-600' : 'text-rose-600');
+            msg.textContent = plan.ok ?
+                `سيتم نقل ${plan.seats.length} مقعد.` :
+                'مقاعد الرحلة الهدف لا تكفي لكل الركاب.';
+        }
     </script>
 
     <style>
