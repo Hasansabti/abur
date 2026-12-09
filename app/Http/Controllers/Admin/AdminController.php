@@ -133,19 +133,28 @@ class AdminController extends Controller
         }
 
         // طلبات تحديث سجل تجاري معلقة
-        $crPending = Agency::where('cr_status', 'pending')->where('status', '!=', 'pending')->latest('updated_at')->take(5)->get();
-        foreach ($crPending as $agency) {
-            $items->push([
-                'key'     => 'cr-pending-' . $agency->id,
-                'kind'    => null,
-                'ref'     => $agency->id,
-                'level'   => 'warning',
-                'icon'    => '📄',
-                'title'   => 'طلب تحديث سجل تجاري',
-                'message' => "الوكالة ({$agency->name}) رفعت سجلاً تجارياً جديداً بانتظار الاعتماد، راجعه من صفحة الوكالات.",
-                'time'    => $agency->updated_at,
-            ]);
-        }
+        $crPending = Agency::where(function ($q) {
+        $q->where('cr_status', 'pending')
+          ->orWhere('license_status', 'pending')
+          ->orWhere('profile_status', 'pending');
+    })
+    ->where('status', '!=', 'pending')
+    ->latest('updated_at')
+    ->take(5)
+    ->get();
+
+foreach ($crPending as $agency) {
+    $items->push([
+        'key'     => 'cr-pending-' . $agency->id,
+        'kind'    => null,
+        'ref'     => $agency->id,
+        'level'   => 'warning',
+        'icon'    => '📄',
+        'title'   => 'طلب تحديث بيانات وكالة',
+        'message' => "الوكالة ({$agency->name}) رفعت طلب تعديل بانتظار الاعتماد، راجعه من صفحة الوكالات.",
+        'time'    => $agency->updated_at,
+    ]);
+}
 
         // سجلات تجارية منتهية أو قاربت على الانتهاء (خلال 30 يوماً)
         $expiring = Agency::where('status', 'active')
@@ -672,8 +681,10 @@ public function rejectProfileUpdate(Request $request, $agencyId)
         $topAgency = Agency::withCount('trips')->orderBy('trips_count', 'desc')->first();
         $topAgencyName = $topAgency ? $topAgency->name : 'لا يوجد حالياً';
 
-        $crPendingCount = Agency::where('cr_status', 'pending')->count();
-
+$crPendingCount = Agency::where(fn($q) => $q
+    ->where('cr_status', 'pending')
+    ->orWhere('license_status', 'pending')
+    ->orWhere('profile_status', 'pending'))->count();
         return view('admin.agencies.index', compact('agencies', 'activeCount', 'pendingCount', 'topAgencyName', 'crPendingCount'));
     }
 

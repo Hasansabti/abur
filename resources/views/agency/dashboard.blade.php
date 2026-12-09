@@ -133,33 +133,52 @@
             ],
         ];
 
-        // ----- بيانات السجل التجاري (للإعدادات) -----
-        $crExpiry = $agency->cr_expiry_date ?? ($agency->commercial_expiry ?? ($agency->commercial_end_date ?? null));
-        $diffDays = $crExpiry
-            ? (int) \Carbon\Carbon::now()
+        // ======================================================================
+        // ----- بيانات السجل التجاري وترخيص المزاولة (للإعدادات) -----
+        // ======================================================================
+        $fmt = fn($d) => blank($d) ? null : \Carbon\Carbon::parse($d)->format('Y-m-d');
+
+        // شارة الانتهاء: نفس المنطق للسجل والترخيص
+        $expiryBadgeFor = function ($date, $noun) {
+            if (blank($date)) {
+                return null;
+            }
+            $days = (int) \Carbon\Carbon::now()
                 ->startOfDay()
-                ->diffInDays(\Carbon\Carbon::parse($crExpiry)->startOfDay(), false)
-            : null;
-        $updateStatus = $agency->cr_update_status ?? ($agency->cr_status ?? 'approved');
-        $rejectionReason = $agency->cr_rejection_reason ?? ($agency->rejection_reason ?? null);
+                ->diffInDays(\Carbon\Carbon::parse($date)->startOfDay(), false);
 
-        $expiryBadge = null;
-        if ($diffDays !== null) {
-            $expiryBadge =
-                $diffDays < 0
-                    ? ['🚨 منتهي منذ ' . abs($diffDays) . ' يوم', 'bg-rose-50 text-rose-600 border-rose-100']
-                    : ($diffDays <= 30
-                        ? [
-                            '⚠️ ينتهي قريباً (خلال ' . $diffDays . ' يوم)',
-                            'bg-amber-50 text-amber-600 border-amber-100',
-                        ]
-                        : [
-                            '✅ السجل سارٍ (باقي ' . $diffDays . ' يوم)',
-                            'bg-emerald-50 text-emerald-600 border-emerald-100',
-                        ]);
-        }
+            if ($days < 0) {
+                return ['🚨 منتهي منذ ' . abs($days) . ' يوم', 'bg-rose-50 text-rose-600 border-rose-100'];
+            }
+            if ($days <= 30) {
+                return ['⚠️ ينتهي قريباً (خلال ' . $days . ' يوم)', 'bg-amber-50 text-amber-600 border-amber-100'];
+            }
+            return [
+                '✅ ' . $noun . ' سارٍ (باقي ' . $days . ' يوم)',
+                'bg-emerald-50 text-emerald-600 border-emerald-100',
+            ];
+        };
 
-        // بيانات العرض فقط: [العنوان، القيمة، اتجاه LTR؟]
+        $crExpiry = $agency->cr_expiry_date ?? ($agency->commercial_expiry ?? ($agency->commercial_end_date ?? null));
+        $licenseExpiry = $agency->license_expiry_date;
+
+        $expiryBadge = $expiryBadgeFor($crExpiry, 'السجل');
+        $licenseExpiryBadge = $expiryBadgeFor($licenseExpiry, 'الترخيص');
+
+        // حالة كل طلب تعديل: approved | pending | rejected
+        $updateStatus = $agency->cr_status ?? 'approved';
+        $licenseStatus = $agency->license_status ?? 'approved';
+        $profileStatus = $agency->profile_status ?? 'approved';
+
+        // تنبيهات الحالة داخل نافذة الإعدادات: [العنوان، الحالة، سبب الرفض]
+        $statusNotices = [
+            ['البيانات الأساسية', $profileStatus, $agency->profile_rejection_reason],
+            ['السجل التجاري', $updateStatus, $agency->cr_rejection_reason],
+            ['ترخيص المزاولة', $licenseStatus, $agency->license_rejection_reason],
+        ];
+        $hasAnyPending = collect($statusNotices)->contains(fn($n) => $n[1] === 'pending');
+
+        // بيانات العرض فقط: [العنوان، القيمة، اتجاه LTR؟]  (القيم المعتمدة حالياً)
         $basicInfo = [
             ['اسم الوكالة التجاري', $agency->name, false],
             ['اسم صاحب الوكالة / المستفيد', $agency->commercial_name, false],
@@ -168,7 +187,9 @@
         ];
         $crInfo = [
             ['رقم السجل التجاري (CR)', $agency->commercial_id, false],
-            ['تاريخ انتهاء السجل', $crExpiry ? \Carbon\Carbon::parse($crExpiry)->format('Y-m-d') : null, false],
+            ['تاريخ انتهاء السجل', $fmt($crExpiry), false],
+            ['رقم ترخيص المزاولة', $agency->license_number, false],
+            ['تاريخ انتهاء الترخيص', $fmt($licenseExpiry), false],
         ];
     @endphp
 
@@ -830,6 +851,8 @@
                                 </button>
                             </div>
                             <div class="info-grid">
+                                <p class="text-[10px] text-slate-400 mt-2">القيم المعروضة هي المعتمدة حالياً؛ أي تعديل جديد
+                                    يظهر هنا بعد اعتماد الإدارة.</p>
                                 @foreach ($basicInfo as [$label, $value, $ltr])
                                     <div>
                                         <span
@@ -847,13 +870,30 @@
                             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                                 <h3 class="section-title">السجل التجاري والتراخيص</h3>
                                 <div class="flex items-center gap-2">
-                                    @if ($updateStatus === 'pending')
-                                        <span class="pill bg-amber-100 text-amber-700 border-amber-200">⏳ التحديث قيد
-                                            المراجعة</span>
-                                    @elseif ($updateStatus === 'rejected')
-                                        <span class="pill bg-rose-100 text-rose-700 border-rose-200">❌ طلب التحديث
-                                            مرفوض</span>
-                                    @endif
+                                    @foreach ($statusNotices as [$nLabel, $nStatus, $nReason])
+                                        @if ($nStatus === 'pending')
+                                            <div
+                                                class="bg-amber-50 border-b border-amber-100 p-3 px-6 flex items-center gap-3 text-amber-800 text-xs font-bold">
+                                                <span class="text-lg">⏳</span>
+                                                <p>طلب تعديل ({{ $nLabel }}) قيد مراجعة الإدارة، ولن يظهر التغيير إلا
+                                                    بعد الاعتماد.</p>
+                                            </div>
+                                        @elseif ($nStatus === 'rejected')
+                                            <div
+                                                class="bg-rose-50 border-b border-rose-100 p-3 px-6 flex items-start gap-3 text-rose-800 text-xs font-bold">
+                                                <span class="text-lg shrink-0">❌</span>
+                                                <div>
+                                                    <p class="font-black">تم رفض طلب تعديل ({{ $nLabel }})</p>
+                                                    @if ($nReason)
+                                                        <p
+                                                            class="text-[11px] mt-1 bg-white/60 p-2 rounded-lg border border-rose-200">
+                                                            <span class="font-black">السبب:</span> {{ $nReason }}
+                                                        </p>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        @endif
+                                    @endforeach
                                     @if ($expiryBadge)
                                         <span class="pill {{ $expiryBadge[1] }}">{{ $expiryBadge[0] }}</span>
                                     @endif
@@ -917,29 +957,49 @@
                         <hr class="border-slate-100">
 
                         <div>
-                            <h4 class="text-xs font-bold text-slate-700 mb-3">السجل التجاري والتراخيص</h4>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label class="field-label">رقم السجل التجاري (CR)</label>
-                                    <input type="text" name="commercial_id"
-                                        value="{{ old('commercial_id', $agency->commercial_id ?? '') }}" required
-                                        class="field-input">
-                                </div>
-                                <div>
-                                    <label class="field-label">تاريخ انتهاء السجل الجديد</label>
-                                    <input type="date" name="cr_expiry_date" required
-                                        value="{{ old('cr_expiry_date', $crExpiry ? \Carbon\Carbon::parse($crExpiry)->format('Y-m-d') : '') }}"
-                                        class="field-input">
-                                </div>
-                                <div class="md:col-span-2">
-                                    <label class="field-label">إرفاق صورة / ملف السجل المجدد (PDF / Image)</label>
-                                    <input type="file" name="cr_document" accept="image/*,application/pdf"
-                                        class="field-file file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
-                                    <p class="text-[10px] text-slate-400 mt-1">عند تقديم الطلب سيتم إرساله للوحة تحكم
-                                        الأدمن للتدقيق والموافقة.</p>
-                                </div>
-                            </div>
-                        </div>
+    <h4 class="text-xs font-bold text-slate-700 mb-3">📜 السجل التجاري</h4>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+            <label class="field-label">رقم السجل التجاري (CR)</label>
+            <input type="text" name="commercial_id" required class="field-input"
+                value="{{ old('commercial_id', $agency->commercial_id) }}">
+        </div>
+        <div>
+            <label class="field-label">تاريخ انتهاء السجل</label>
+            <input type="date" name="cr_expiry_date" required class="field-input"
+                value="{{ old('cr_expiry_date', $crExpiry ? \Carbon\Carbon::parse($crExpiry)->format('Y-m-d') : '') }}">
+        </div>
+        <div class="md:col-span-2">
+            <label class="field-label">ملف السجل المجدد (اختياري)</label>
+            <input type="file" name="cr_document" accept="image/*,application/pdf"
+                class="field-file file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+        </div>
+    </div>
+</div>
+
+<hr class="border-slate-100">
+
+<div>
+    <h4 class="text-xs font-bold text-slate-700 mb-3">🪪 ترخيص المزاولة</h4>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+            <label class="field-label">رقم الترخيص</label>
+            <input type="text" name="license_number" required class="field-input"
+                value="{{ old('license_number', $agency->license_number) }}">
+        </div>
+        <div>
+            <label class="field-label">تاريخ انتهاء الترخيص</label>
+            <input type="date" name="license_expiry_date" required class="field-input"
+                value="{{ old('license_expiry_date', $licExpiry ? \Carbon\Carbon::parse($licExpiry)->format('Y-m-d') : '') }}">
+        </div>
+        <div class="md:col-span-2">
+            <label class="field-label">صورة / ملف الترخيص المجدد (اختياري)</label>
+            <input type="file" name="license_document" accept="image/*,application/pdf"
+                class="field-file file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+            <p class="text-[10px] text-slate-400 mt-1">أي تعديل يُرسل للأدمن للمراجعة ولا يُطبّق مباشرة.</p>
+        </div>
+    </div>
+</div>
 
                         <div class="pt-2 flex gap-3">
                             <button type="submit"

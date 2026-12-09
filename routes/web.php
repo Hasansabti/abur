@@ -401,6 +401,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/agencies/{agency}/approve-cr', [AdminController::class, 'approveCrUpdate'])->name('agencies.approve-cr');
             Route::post('/agencies/{agency}/reject-cr', [AdminController::class, 'rejectCrUpdate'])->name('agencies.reject-cr');
 
+            Route::post('agencies/{id}/approve-license', [AdminController::class, 'approveLicenseUpdate'])->name('agencies.approve-license');
+Route::post('agencies/{id}/reject-license',  [AdminController::class, 'rejectLicenseUpdate'])->name('agencies.reject-license');
+Route::post('agencies/{id}/approve-profile', [AdminController::class, 'approveProfileUpdate'])->name('agencies.approve-profile');
+Route::post('agencies/{id}/reject-profile',  [AdminController::class, 'rejectProfileUpdate'])->name('agencies.reject-profile');
+
             // رفض الرحلة
             Route::post('/reject/{id}', [AdminController::class, 'rejectTrip'])->name('reject_trip');
 

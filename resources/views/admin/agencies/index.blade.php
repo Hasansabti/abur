@@ -87,16 +87,29 @@
             if (!$url) {
                 return '<div class="' . $box . '">🏢</div>';
             }
-            return '<img src="' . e($url) . '" alt="' . e($agency->name) . '" '
-                . 'class="w-12 h-12 rounded-2xl object-cover border border-slate-200 shrink-0" '
-                . 'onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'' . $box . '\',textContent:\'🏢\'}))">';
+            return '<img src="' .
+                e($url) .
+                '" alt="' .
+                e($agency->name) .
+                '" ' .
+                'class="w-12 h-12 rounded-2xl object-cover border border-slate-200 shrink-0" ' .
+                'onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'' .
+                $box .
+                '\',textContent:\'🏢\'}))">';
         };
 
         $statusLabels = ['active' => 'نشطة', 'pending' => 'قيد الانضمام', 'blocked' => 'محظورة'];
 
         // العدّاد يأتي من الكنترولر (إجمالي كل الصفحات)، مع احتياط للصفحة الحالية
-        $crPendingCount = $crPendingCount ?? $agencies->where('cr_status', 'pending')->count();
-
+        $crPendingCount =
+            $crPendingCount ??
+            $agencies
+                ->filter(
+                    fn($a) => $a->cr_status === 'pending' ||
+                        $a->license_status === 'pending' ||
+                        $a->profile_status === 'pending',
+                )
+                ->count();
         $inp =
             'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none';
         $openId = (int) old('_agency_id');
@@ -230,8 +243,14 @@
                         ),
                     );
                 @endphp
+                @php
+                    $hasPending =
+                        $agency->cr_status === 'pending' ||
+                        $agency->license_status === 'pending' ||
+                        $agency->profile_status === 'pending';
+                @endphp
 
-                <div data-status="{{ $agency->status }}" data-cr="{{ $agency->cr_status }}"
+                <div data-status="{{ $agency->status }}" data-cr="{{ $hasPending ? 'pending' : '' }}"
                     data-search="{{ $searchText }}" x-show="matches($el)"
                     class="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition-all flex flex-col overflow-hidden">
 
@@ -268,61 +287,52 @@
                         </div>
 
                         {{-- طلب تحديث سجل معلق --}}
+                        @if ($agency->profile_status === 'pending' && $agency->pending_profile)
+                            @php $pp = $agency->pending_profile; @endphp
+                            @include('admin.agencies._pending-box', [
+                                'title' => 'طلب تعديل البيانات الأساسية',
+                                'approveRoute' => route('admin.agencies.approve-profile', $agency->id),
+                                'rejectRoute' => route('admin.agencies.reject-profile', $agency->id),
+                                'docUrl' => null,
+                                'rows' => collect([
+                                    'name' => 'الاسم',
+                                    'commercial_name' => 'الاسم التجاري',
+                                    'email' => 'الإيميل',
+                                    'phone' => 'الجوال',
+                                ])->filter(fn($l, $k) => array_key_exists($k, $pp))->mapWithKeys(fn($l, $k) => [$l => [$agency->{$k}, $pp[$k]]])->all(),
+                            ])
+                        @endif
+
                         @if ($agency->cr_status === 'pending')
-                            @php $pendingCrDoc = $resolveStorage($agency->pending_cr_document_path); @endphp
-                            <div
-                                class="p-3.5 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl space-y-3">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-black text-amber-800">📑 طلب تحديث السجل التجاري</span>
-                                    <span
-                                        class="text-[10px] bg-amber-200/60 text-amber-900 font-bold px-2 py-0.5 rounded-md">بانتظار
-                                        الاعتماد</span>
-                                </div>
+                            @include('admin.agencies._pending-box', [
+                                'title' => 'طلب تحديث السجل التجاري',
+                                'approveRoute' => route('admin.agencies.approve-cr', $agency->id),
+                                'rejectRoute' => route('admin.agencies.reject-cr', $agency->id),
+                                'docUrl' => $resolveStorage($agency->pending_cr_document_path),
+                                'rows' => [
+                                    'رقم السجل' => [$agency->commercial_id, $agency->pending_commercial_id],
+                                    'تاريخ الانتهاء' => [
+                                        $fmtDate($agency->cr_expiry_date),
+                                        $fmtDate($agency->pending_cr_expiry_date),
+                                    ],
+                                ],
+                            ])
+                        @endif
 
-                                <div
-                                    class="grid grid-cols-2 gap-2 text-xs bg-white/70 p-2.5 rounded-xl border border-amber-100">
-                                    <div>
-                                        <span class="block text-[10px] text-slate-400 font-bold">الرقم الجديد</span>
-                                        <span
-                                            class="font-mono font-black text-slate-800">{{ $agency->pending_commercial_id ?? '—' }}</span>
-                                    </div>
-                                    <div>
-                                        <span class="block text-[10px] text-slate-400 font-bold">الانتهاء الجديد</span>
-                                        <span
-                                            class="font-mono font-black text-slate-800">{{ $fmtDate($agency->pending_cr_expiry_date) ?? '—' }}</span>
-                                    </div>
-                                </div>
-
-                                <div class="flex items-center justify-between gap-2 flex-wrap">
-                                    @if ($pendingCrDoc)
-                                        <a href="{{ $pendingCrDoc }}" target="_blank" rel="noopener"
-                                            class="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-3 py-1.5 rounded-xl border border-indigo-100 transition-colors">
-                                            📄 معاينة الوثيقة ↗
-                                        </a>
-                                    @else
-                                        <span class="text-[10px] text-slate-400 italic">لم يتم إرفاق ملف جديد</span>
-                                    @endif
-
-                                    <div class="flex items-center gap-2">
-                                        <form action="{{ route('admin.agencies.approve-cr', $agency->id) }}" method="POST"
-                                            onsubmit="return confirm('هل أنت متأكد من اعتماد بيانات السجل التجاري الجديدة؟')">
-                                            @csrf
-                                            <button type="submit"
-                                                class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition-all">
-                                                اعتماد ✓
-                                            </button>
-                                        </form>
-                                        <form action="{{ route('admin.agencies.reject-cr', $agency->id) }}" method="POST"
-                                            onsubmit="return confirm('هل تريد رفض طلب التحديث؟')">
-                                            @csrf
-                                            <button type="submit"
-                                                class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs font-bold border border-rose-200/60 transition-all">
-                                                رفض
-                                            </button>
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
+                        @if ($agency->license_status === 'pending')
+                            @include('admin.agencies._pending-box', [
+                                'title' => 'طلب تحديث ترخيص المزاولة',
+                                'approveRoute' => route('admin.agencies.approve-license', $agency->id),
+                                'rejectRoute' => route('admin.agencies.reject-license', $agency->id),
+                                'docUrl' => $resolveStorage($agency->pending_license_document_path),
+                                'rows' => [
+                                    'رقم الترخيص' => [$agency->license_number, $agency->pending_license_number],
+                                    'تاريخ الانتهاء' => [
+                                        $fmtDate($agency->license_expiry_date),
+                                        $fmtDate($agency->pending_license_expiry_date),
+                                    ],
+                                ],
+                            ])
                         @endif
 
                         {{-- السجل التجاري + ترخيص المزاولة --}}
@@ -489,13 +499,13 @@
                             <p class="text-xs font-black text-slate-500 mb-2">بيانات الوكالة</p>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                                 @foreach ([
-                                    'اسم الوكالة' => $agency->name,
-                                    'صاحب الوكالة / الاسم التجاري' => $agency->commercial_name,
-                                    'البريد الإلكتروني' => $agency->email,
-                                    'رقم الجوال' => $agency->phone,
-                                    'الآيبان (IBAN)' => $agency->ibanA,
-                                    'الحالة' => $statusLabels[$agency->status] ?? $agency->status,
-                                ] as $label => $value)
+            'اسم الوكالة' => $agency->name,
+            'صاحب الوكالة / الاسم التجاري' => $agency->commercial_name,
+            'البريد الإلكتروني' => $agency->email,
+            'رقم الجوال' => $agency->phone,
+            'الآيبان (IBAN)' => $agency->ibanA,
+            'الحالة' => $statusLabels[$agency->status] ?? $agency->status,
+        ] as $label => $value)
                                     <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
                                         <p class="text-[10px] font-bold text-slate-400 mb-0.5">{{ $label }}</p>
                                         <p dir="auto" class="font-black text-slate-800 break-words">
@@ -562,10 +572,10 @@
                             <p class="text-xs font-black text-slate-500 mb-2">إعدادات العمولة</p>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
                                 @foreach ([
-                                    'عمولة المسافر' => $agency->commission_per_passenger,
-                                    'الحد الأدنى' => $agency->min_booking_commission,
-                                    'الحد الأعلى' => $agency->max_booking_commission,
-                                ] as $label => $value)
+            'عمولة المسافر' => $agency->commission_per_passenger,
+            'الحد الأدنى' => $agency->min_booking_commission,
+            'الحد الأعلى' => $agency->max_booking_commission,
+        ] as $label => $value)
                                     <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
                                         <p class="text-[10px] font-bold text-slate-400 mb-0.5">{{ $label }}</p>
                                         <p class="font-black text-slate-800">{{ filled($value) ? $value . ' ر.س' : '—' }}
