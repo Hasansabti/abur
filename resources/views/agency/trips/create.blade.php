@@ -702,7 +702,7 @@
                     {{-- تاريخ الانطلاق --}}
                     <div class="mt-5">
                         <label for="departure_at_input" class="field-label">تاريخ الانطلاق</label>
-                        <input type="datetime-local" name="departure_at" id="departure_at_input" required
+                        <input type="datetime-local" name="departure_at" id="departure_at_input" 
                             x-model="departureAt" class="field-input @error('departure_at') is-invalid @enderror">
                         @error('departure_at')
                             <p class="field-error">⚠️ {{ $message }}</p>
@@ -2811,29 +2811,30 @@
 
             // ───────────── الحسابات البنكية ─────────────
             Alpine.data('bankAccounts', (items) => {
-                const make = (r = {}) => ({
-                    id: uid(),
-                    bank_name: r.bank_name ?? '',
-                    iban: r.iban ?? '',
-                    account_number: r.account_number ?? '',
-                    qr_code: r.qr_code ?? '',
-                    preview: r.qr_url ?? '',
-                });
-                return {
-                    add() {
-                        this.rows.push(make());
-                        this.$dispatch('input');
-                    },
-                    remove(i) {
-                        if (this.rows.length > 1) this.rows.splice(i, 1);
-                        this.$dispatch('input');
-                    },
-                    pick(row, e) {
-                        const file = e.target.files?.[0];
-                        if (file) row.preview = URL.createObjectURL(file);
-                    },
-                };
-            });
+    const make = (r = {}) => ({
+        id: uid(),
+        bank_name: r.bank_name ?? '',
+        iban: r.iban ?? '',
+        account_number: r.account_number ?? '',
+        qr_code: r.qr_code ?? '',
+        preview: r.qr_url ?? '',
+    });
+    return {
+        rows: (items && items.length ? items : [{}]).map(make),   // ← السطر الناقص
+        add() {
+            this.rows.push(make());
+            this.$dispatch('input');
+        },
+        remove(i) {
+            if (this.rows.length > 1) this.rows.splice(i, 1);
+            this.$dispatch('input');
+        },
+        pick(row, e) {
+            const file = e.target.files?.[0];
+            if (file) row.preview = URL.createObjectURL(file);
+        },
+    };
+});
         });
     </script>
 @endsection

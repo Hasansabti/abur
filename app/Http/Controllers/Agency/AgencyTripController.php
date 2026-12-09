@@ -347,7 +347,7 @@ class AgencyTripController extends Controller
             'to_city'                 => [$isDraft ? 'nullable' : 'required', 'string', 'max:255'],
             'transport_type'          => [$isDraft ? 'nullable' : 'required', 'in:bus,flight'],
             'trip_type'               => [$isDraft ? 'nullable' : 'required', 'in:one_way,round_trip'],
-            'departure_at'            => [$isDraft ? 'nullable' : 'required', 'date'],
+            'departure_at' => [Rule::requiredIf(!$isDraft && !$request->boolean('is_recurring')), 'nullable', 'date'],
             'arrival_at'              => ['nullable', 'date', 'after_or_equal:departure_at'],
             'return_at'               => ['nullable', 'date', 'after_or_equal:departure_at'],
 
@@ -425,7 +425,7 @@ class AgencyTripController extends Controller
             'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
             'recurrence_days'         => ['nullable', 'array'],
             'recurrence_days.*'       => ['integer', 'between:0,6'],
-            'recurrence_ends_on'      => ['nullable', 'date', 'after:departure_at'],
+            'recurrence_ends_on' => ['nullable', 'date', Rule::when($request->filled('departure_at'), ['after:departure_at'])],
             'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ]);
 
@@ -526,6 +526,8 @@ class AgencyTripController extends Controller
             $imagePath = null;
             if ($request->hasFile("bank_images.{$index}")) {
                 $imagePath = $request->file("bank_images.{$index}")->store('banks_qr', 'public');
+            } elseif ($old = $request->input("old_bank_images.{$index}")) {
+                $imagePath = $this->copyPublicFile($old, 'banks_qr');
             }
             $formattedBanks[] = [
                 'bank_name'      => $name,
@@ -680,7 +682,7 @@ class AgencyTripController extends Controller
             'to_city'                 => [$isDraft ? 'nullable' : 'required', 'string', 'max:255'],
             'transport_type'          => [$isDraft ? 'nullable' : 'required', 'in:bus,flight'],
             'trip_type'               => [$isDraft ? 'nullable' : 'required', 'in:one_way,round_trip'],
-            'departure_at'            => [$isDraft ? 'nullable' : 'required', 'date'],
+            'departure_at' => [Rule::requiredIf(!$isDraft && !$request->boolean('is_recurring')), 'nullable', 'date'],
             'arrival_at'              => ['nullable', 'date', 'after_or_equal:departure_at'],
             'return_at'               => ['nullable', 'date', 'after_or_equal:departure_at'],
 
@@ -764,7 +766,7 @@ class AgencyTripController extends Controller
             'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
             'recurrence_days'         => ['nullable', 'array'],
             'recurrence_days.*'       => ['integer', 'between:0,6'],
-            'recurrence_ends_on'      => ['nullable', 'date', 'after:departure_at'],
+            'recurrence_ends_on' => ['nullable', 'date', Rule::when($request->filled('departure_at'), ['after:departure_at'])],
             'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ]);
 
@@ -892,10 +894,11 @@ class AgencyTripController extends Controller
             if (empty($name)) {
                 continue;
             }
-            $imagePath = $oldBankAccounts[$index]['qr_code'] ?? null;
+            $imagePath = $request->input("old_bank_images.{$index}") ?: null;
             if ($request->hasFile("bank_images.{$index}")) {
-                if ($imagePath && Storage::disk('public')->exists($imagePath)) {
-                    Storage::disk('public')->delete($imagePath);
+                $oldTripQrs = collect($oldBankAccounts)->pluck('qr_code')->filter()->all();
+                if ($imagePath && in_array($imagePath, $oldTripQrs, true) && Storage::disk('public')->exists($imagePath)) {
+                    Storage::disk('public')->delete($imagePath); // نحذف فقط ملف الرحلة نفسها، ما نلمس ملفات الوكالة
                 }
                 $imagePath = $request->file("bank_images.{$index}")->store('banks_qr', 'public');
             }
@@ -1328,7 +1331,10 @@ class AgencyTripController extends Controller
             ->where(fn($q) => $q->whereNull('room_type')->orWhere('room_type', '!=', 'blocked'))
             ->pluck('seat_number')->map(fn($s) => (string) $s)->values();
 
-        return view('agency.trips.create', compact('trip', 'drivers', 'vehicles', 'bookedSeatLabels'));
+        $agency = Agency::with('bankAccounts')->find($agencyId);
+        $bankAccounts = $agency ? $agency->bankAccounts : collect();
+
+        return view('agency.trips.create', compact('trip', 'drivers', '$bankAccounts', 'vehicles', 'bookedSeatLabels'));
     }
 
     //صفحة طلبات خاصة
