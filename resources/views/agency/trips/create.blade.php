@@ -298,7 +298,7 @@
                 'id' => 'seatmap',
                 'title' => 'تصميم الباص وخريطة المقاعد',
                 'short' => 'الباص',
-                'hint' => 'ارسم شكل الباص: اضغط على أي خانة لتحويلها مقعد أو ممر، وزِد أو احذف صفوف وأعمدة.',
+                'hint' => 'اختر نوع المركبة وعدد المقاعد، ثم ارسم الشكل: اضغط على أي خانة لتحويلها مقعد أو ممر.',
             ],
             [
                 'id' => 'finish',
@@ -316,7 +316,6 @@
                 'transport_type',
                 'route_type',
                 'cover_image',
-                'total_seats',
                 'user_id',
                 'private_trip_request_id',
                 'is_private',
@@ -359,6 +358,8 @@
                 'driver_id',
                 'notes',
                 'seat_layout',
+                'total_seats',
+
             ],
             8 => [
                 'bank_',
@@ -632,22 +633,7 @@
                             </div>
                         @endif
 
-                        {{-- نوع المركبة وعدد المقاعد --}}
-                        <div class="card !p-6">
-                            <label class="field-label"
-                                x-text="transport === 'flight' ? 'نوع الطائرة وعدد المقاعد' : 'نوع المركبة وعدد المقاعد'">نوع
-                                المركبة وعدد المقاعد</label>
-                            <select name="total_seats" required @change="seats = $event.target.value"
-                                class="field-input @error('total_seats') is-invalid @enderror">
-                                <option value="" disabled :selected="!seats">اختر النوع وعدد المقاعد...</option>
-                                <template x-for="o in seatOptions" :key="o.value">
-                                    <option :value="o.value" x-text="o.text" :selected="o.value == seats"></option>
-                                </template>
-                            </select>
-                            @error('total_seats')
-                                <p class="field-error">{{ $message }}</p>
-                            @enderror
-                        </div>
+                        
                     </div>
                 </section>
             </div>
@@ -1415,6 +1401,22 @@
 
             {{-- الخطوة 7: تصميم الباص --}}
             <div class="step-panel flex flex-col gap-6" data-step="7" x-show="step === 7" x-cloak>
+                {{-- نوع المركبة وعدد المقاعد --}}
+                        <div class="card !p-6">
+                            <label class="field-label"
+                                x-text="transport === 'flight' ? 'نوع الطائرة وعدد المقاعد' : 'نوع المركبة وعدد المقاعد'">نوع
+                                المركبة وعدد المقاعد</label>
+                            <select name="total_seats" required @change="seats = $event.target.value"
+                                class="field-input @error('total_seats') is-invalid @enderror">
+                                <option value="" disabled :selected="!seats">اختر النوع وعدد المقاعد...</option>
+                                <template x-for="o in seatOptions" :key="o.value">
+                                    <option :value="o.value" x-text="o.text" :selected="o.value == seats"></option>
+                                </template>
+                            </select>
+                            @error('total_seats')
+                                <p class="field-error">{{ $message }}</p>
+                            @enderror
+                        </div>
                 <section class="card" x-data="seatDesigner(@js($seatLayoutSaved), @js($bookedSeatLabels))">
                     <h2 class="card-title">
                         <span class="card-icon bg-sky-100 text-sky-600"
@@ -1472,12 +1474,11 @@
 
                     {{-- الباص --}}
                     <div class="overflow-x-auto soft-scroll pb-2">
-                        <div class="mx-auto w-fit rounded-[2rem] border-2 border-slate-200 bg-slate-50/60 p-5 sm:p-6">
-                            <div
-                                class="flex items-center justify-between mb-4 pb-3 border-b border-dashed border-slate-200 text-[10px] font-black text-slate-400">
-                                <span>⬆️ مقدمة الباص</span>
-                                <span class="text-base">🛞</span>
-                            </div>
+                        <div class="mx-auto w-fit rounded-[2rem] border-2 border-slate-200 bg-slate-50/60 p-5 sm:p-6" dir="ltr">
+    <div class="flex items-center justify-between mb-4 pb-3 border-b border-dashed border-slate-200 text-[10px] font-black text-slate-400">
+        <span class="text-base">🛞</span>
+        <span>مقدمة الباص ⬆️</span>
+    </div>
 
                             <div class="flex flex-col gap-1.5">
                                 <template x-for="(row, r) in grid" :key="r">
@@ -2488,24 +2489,30 @@
                         return this.grid[r].some(c => this.isLocked(c));
                     },
 
-                    nextLabel() {
-                        const used = new Set(this.grid.flat().filter(Boolean).map(Number));
-                        let n = 1;
-                        while (used.has(n)) n++;
-                        return String(n);
-                    },
+                    // ترقيم حسب الموقع (صف ثم عمود) ويتخطى أرقام المقاعد المحجوزة
+autoNumber() {
+    const lockedNums = new Set(this.booked.map(String));
+    let n = 0;
+    this.grid = this.grid.map(r => r.map(c => {
+        if (!c) return null;
+        if (this.isLocked(c)) return c;
+        do { n++; } while (lockedNums.has(String(n)));
+        return String(n);
+    }));
+},
 
-                    touch() {
-                        this.customized = true;
-                        this.$dispatch('input');
-                    },
+touch() {
+    this.autoNumber();
+    this.customized = true;
+    this.$dispatch('input');
+},
 
-                    toggle(r, c) {
-                        const cell = this.grid[r][c];
-                        if (this.isLocked(cell)) return;
-                        this.grid[r][c] = cell ? null : this.nextLabel();
-                        this.touch();
-                    },
+toggle(r, c) {
+    const cell = this.grid[r][c];
+    if (this.isLocked(cell)) return;
+    this.grid[r][c] = cell ? null : 'new';   // رقم مؤقت، يترقّم في touch()
+    this.touch();
+},
                     addRow() {
                         this.grid.push(Array(this.cols || 5).fill(null));
                         this.touch();
@@ -2530,12 +2537,7 @@
                         this.grid.forEach(r => r.splice(last, 1));
                         this.touch();
                     },
-                    renumber() {
-                        if (this.booked.length) return;
-                        let n = 0;
-                        this.grid = this.grid.map(r => r.map(c => c ? String(++n) : null));
-                        this.touch();
-                    },
+                    
                     mirror() {
     if (this.booked.length && !confirm('فيه حجوزات على الرحلة. أرقام المقاعد بتبقى نفسها لكن أماكنها بتنعكس في الخريطة. تكمل؟')) return;
     this.grid = this.grid.map(r => [...r].reverse());
