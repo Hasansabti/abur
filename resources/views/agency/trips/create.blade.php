@@ -497,21 +497,21 @@
                 </div>
 
                 <ol class="grid gap-1 mt-5" :style="`grid-template-columns:repeat(${steps.length},minmax(0,1fr))`">
-    <template x-for="(s, i) in steps" :key="s.id">
-        <li>
-            <button type="button" @click="go(i + 1)" class="step-btn"
-                :class="{
-                    active: step === i + 1,
-                    done: step !== i + 1 && completed.includes(i + 1) && !errorSteps.includes(i + 1),
-                    error: step !== i + 1 && errorSteps.includes(i + 1)
-                }"
-                :aria-current="step === i + 1 ? 'step' : false" :title="s.title">
-                <span class="step-circle" x-text="mark(i + 1)"></span>
-                <span class="step-name hidden sm:block" x-text="s.short"></span>
-            </button>
-        </li>
-    </template>
-</ol>
+                    <template x-for="(s, i) in steps" :key="s.id">
+                        <li>
+                            <button type="button" @click="go(i + 1)" class="step-btn"
+                                :class="{
+                                    active: step === i + 1,
+                                    done: step !== i + 1 && completed.includes(i + 1) && !errorSteps.includes(i + 1),
+                                    error: step !== i + 1 && errorSteps.includes(i + 1)
+                                }"
+                                :aria-current="step === i + 1 ? 'step' : false" :title="s.title">
+                                <span class="step-circle" x-text="mark(i + 1)"></span>
+                                <span class="step-name hidden sm:block" x-text="s.short"></span>
+                            </button>
+                        </li>
+                    </template>
+                </ol>
             </nav>
 
 
@@ -1454,7 +1454,7 @@
                             <button type="button" @click="mirror()"
                                 class="btn !py-2 !px-4 !text-xs bg-white border border-slate-200 text-slate-700"
                                 title="قلب الباص: اليمين يصير يسار والعكس">↔️ عكس</button>
-                            
+
                             <button type="button" @click="resetTemplate()"
                                 class="btn !py-2 !px-4 !text-xs bg-amber-50 border border-amber-200 text-amber-800">↺
                                 القالب الافتراضي</button>
@@ -1463,10 +1463,15 @@
 
                     {{-- تنبيه لو تغيّر عدد المقاعد في الخطوة الأولى بعد التخصيص --}}
                     <p x-show="customized && seats && Number(seats) !== seatCount" x-cloak x-transition
-                        class="mb-4 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-2.5">
-                        ⚠️ اخترت في الخطوة الأولى <span x-text="seats"></span> مقعد، لكن خريطتك فيها <span
-                            x-text="seatCount"></span>.
-                        المعتمد عند الحفظ هو عدد مقاعد الخريطة.
+                        class="mb-4 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                            ⚠️ اخترت في الخطوة الأولى <span x-text="seats"></span> مقعد، لكن خريطتك فيها
+                            <span x-text="seatCount"></span>. المعتمد عند الحفظ هو عدد مقاعد الخريطة.
+                        </span>
+                        <button type="button" @click="resetTemplate()" x-show="!booked.length"
+                            class="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-[11px] font-black hover:bg-amber-600">
+                            تطبيق قالب <span x-text="seats"></span> مقعد
+                        </button>
                     </p>
 
                     {{-- الباص: نفس هيكل صفحة العميل --}}
@@ -1590,16 +1595,18 @@
 
                                     {{-- شبكة المقاعد: نفس مقاسات صفحة العميل (h-12 / gap-x-2 / gap-y-4 / padding 8%) --}}
                                     <div class="grid gap-y-4 gap-x-2 relative z-10 pt-3 pb-5"
-    :style="`padding-inline:8%; grid-template-columns:repeat(${Math.max(cols, 1)},minmax(0,1fr))`">
-    <template x-for="item in cells" :key="item.r + '-' + item.c">
-        <button type="button" @click="toggle(item.r, item.c)" :disabled="isLocked(item.cell)"
-            :title="isLocked(item.cell) ? 'مقعد محجوز، لا يمكن حذفه' : (item.cell ? 'اضغط لحذف المقعد' : 'اضغط لإضافة مقعد')"
-            class="seat-cell"
-            :class="!item.cell ? 'off' : (isLocked(item.cell) ? 'booked' : 'on')"
-            style="width:100%; height:3rem; border-radius:.75rem .75rem .5rem .5rem"
-            x-text="item.cell || ''"></button>
-    </template>
-</div>
+                                        :style="`padding-inline:8%; grid-template-columns:repeat(${Math.max(cols, 1)},minmax(0,1fr))`">
+                                        <template x-for="item in cells" :key="item.r + '-' + item.c">
+                                            <button type="button" @click="toggle(item.r, item.c)"
+                                                :disabled="isLocked(item.cell)"
+                                                :title="isLocked(item.cell) ? 'مقعد محجوز، لا يمكن حذفه' : (item.cell ?
+                                                    'اضغط لحذف المقعد' : 'اضغط لإضافة مقعد')"
+                                                class="seat-cell"
+                                                :class="!item.cell ? 'off' : (isLocked(item.cell) ? 'booked' : 'on')"
+                                                style="width:100%; height:3rem; border-radius:.75rem .75rem .5rem .5rem"
+                                                x-text="item.cell || ''"></button>
+                                        </template>
+                                    </div>
                                 </div>
 
                                 {{-- المؤخرة --}}
@@ -2583,12 +2590,27 @@
                             this.grid = makeTemplate(this.$data.transport, this.$data.seats);
                         }
                         this.autoNumber();
-                        // لو ما خصّصنا التصميم، نتبع اختيار النوع/العدد في الخطوة الأولى
-                        const follow = () => {
-                            if (!this.customized) this.resetTemplate(false);
-                        };
-                        this.$watch('seats', follow);
-                        this.$watch('transport', follow);
+                        // تغيير الوسيلة (باص ↔ طيران): التصميم القديم ما يصلح للوسيلة الجديدة، فنرجع للقالب
+                        this.$watch('transport', () => {
+                            if (this.booked.length) return; // فيه حجوزات: ما نلمس الخريطة
+                            this.$nextTick(() => this.resetTemplate(false));
+                        });
+
+                        // تغيير العدد: لو الخريطة غير مخصصة نتبعه مباشرة، ولو مخصصة نسأل
+                        this.$watch('seats', (val) => {
+                            if (!val) return;
+                            if (!this.customized) {
+                                this.resetTemplate(false);
+                                return;
+                            }
+                            if (this.booked.length) return;
+                            if (Number(val) !== this.seatCount &&
+                                confirm(
+                                    'غيّرت عدد المقاعد. تبي نطبّق القالب الجديد؟ (تعديلاتك على الخريطة بتضيع)'
+                                    )) {
+                                this.resetTemplate(false);
+                            }
+                        });
                     },
 
                     get cols() {
