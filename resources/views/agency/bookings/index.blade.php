@@ -1643,12 +1643,12 @@
                                                         </tr>
                                                     </table>
 
-                                                    <div class="rc-title">الفاتورة</div>
+                                                    <div class="rc-title">سند القبض</div>
 
                                                     <table class="rc-meta">
                                                         <tr>
                                                             <td style="text-align:right">
-                                                                رقم الفاتورة <b>R{{ $booking->id }}</b>
+                                                                رقم فاتورة <b>R{{ $booking->id }}</b>
                                                             </td>
                                                             <td style="text-align:center">أنشئ بواسطة المدير</td>
                                                             <td style="text-align:left">
