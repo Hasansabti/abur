@@ -163,165 +163,185 @@ class ClientController extends Controller
 
     // عرض الرحلات
     public function trips(Request $request)
-    {
-        $selectedType = $request->query('type', 'bus');
-        $fromCity     = $request->query('from_city');
-        $toCity       = $request->query('to_city');
-        $date         = $request->query('date');
-        $triptype     = $request->query('triptype');
-        $sortBy       = $request->query('sort_by', 'latest');
+{
+    $selectedType = $request->query('type', 'bus');
+    $fromCity     = $request->query('from_city');
+    $toCity       = $request->query('to_city');
+    $date         = $request->query('date');
+    $triptype     = $request->query('triptype');
+    $sortBy       = $request->query('sort_by', 'latest');
 
-        $query = Trip::query()->with('agency.ratings', 'recurrenceTemplate');
-        $this->applyClientVisibility($query);
-        $query->where('is_template', false);   // القالب ما يظهر للعميل أبداً
+    $query = Trip::query()->with('agency.ratings', 'recurrenceTemplate');
+    $this->applyClientVisibility($query);
+    $query->where('is_template', false);   // القالب ما يظهر للعميل أبداً
 
-        // استبعاد الرحلات الخاصة وطلبات الرحلات الخاصة
-        $query->where(function ($q) {
-            $q->where('is_private', 0)
-                ->orWhereNull('is_private');
-        })->whereNull('private_trip_request_id');
+    // استبعاد الرحلات الخاصة وطلبات الرحلات الخاصة
+    $query->where(function ($q) {
+        $q->where('is_private', 0)
+            ->orWhereNull('is_private');
+    })->whereNull('private_trip_request_id');
 
-        $agencies = Agency::select('id', 'name')->get();
+    $agencies = Agency::select('id', 'name')->get();
 
-        if ($selectedType) {
-            $query->where('transport_type', $selectedType);
-        }
-        if ($fromCity) {
-            $query->where('from_city', $fromCity);
-        }
-        if ($toCity) {
-            $query->where('to_city', $toCity);
-        }
-        if ($triptype) {
-            $query->where('trip_type', $triptype);
-        }
-
-        if ($date) {
-            $query->whereDate('departure_at', $date);
-        } else {
-            $query->where('departure_at', '>=', today());
-        }
-
-        // الأقرب موعداً أولاً
-        $rawTrips = $query->orderBy('departure_at')->get();
-
-        $availableTrips = $rawTrips->map(function ($trip) {
-
-            $defaultImage = $trip->transport_type === 'flight'
-                ? 'https://media.istockphoto.com/id/481413202/photo/passenger-airliner-flight-in-the-blue-sky.jpg?s=2048x2048&w=is&k=20&c=C8STBVw9bykfUx2b6zU3NDyR17-gEerpy31Ok2i-Rzs='
-                : 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=800';
-
-            $finalCover = $trip->cover_image
-                ? (str_starts_with($trip->cover_image, 'http')
-                    ? $trip->cover_image
-                    : asset(str_starts_with($trip->cover_image, 'storage/') ? $trip->cover_image : 'storage/' . $trip->cover_image))
-                : $defaultImage;
-
-            $roomOptions = $trip->room_options ?? [];
-            if (is_string($roomOptions)) {
-                $roomOptions = json_decode($roomOptions, true) ?? [];
-            }
-
-            $lowestRoomPrice = collect($roomOptions)
-                ->pluck('price')
-                ->map(fn($price) => (float) $price)
-                ->filter(fn($price) => $price > 0)
-                ->min() ?? ($trip->price ?? 0);
-
-            return (object)[
-                'id'                  => $trip->id,
-                'title'               => $this->publicTitle($trip),
-                'cover_image'         => $finalCover,
-                'route_type'          => match ($trip->route_type) {
-                    'international' => 'خارجية',
-                    'domestic'      => 'محلية',
-                    default         => $trip->route_type ?? 'غير محدد',
-                },
-                'agency_name'         => $trip->agency?->name ?? 'وكالة عبور المعتمدة',
-                'agency_logo'         => $trip->agency?->iconA
-                    ? (str_starts_with($trip->agency->iconA, 'http')
-                        ? $trip->agency->iconA
-                        : asset(str_starts_with($trip->agency->iconA, 'storage/') ? $trip->agency->iconA : 'storage/' . $trip->agency->iconA))
-                    : null,
-                'status'              => $trip->status,
-                'route'               => $trip->from_city . ' ⬅️ ' . $trip->to_city,
-                'trip_type'           => $trip->trip_type === 'one_way' ? 'ذهاب فقط' : 'ذهاب وعودة',
-                'transport_type'      => $trip->transport_type,
-                'vehicle_model'       => $trip->transport_type === 'flight' ? 'طيران - ' . $trip->title : 'حافلة مريحة',
-                'rating'              => $trip->agency?->general_rating ?? 0,
-                'ratings_count'       => $trip->agency?->ratings_count ?? 0,
-                'prices'              => $lowestRoomPrice,
-                'room_options'        => $roomOptions,
-                'shared_room_price'   => $trip->shared_room_price,
-                'allows_shared_rooms' => $trip->allows_shared_rooms,
-                'price'               => $trip->price,
-                'date'                => $trip->departure_at ? Carbon::parse($trip->departure_at)->format('Y-m-d') : null,
-                'departure_at'        => $trip->departure_at,
-                'return_date'         => $trip->return_at ? Carbon::parse($trip->return_at)->format('Y-m-d') : null,
-                'return_at'           => $trip->return_at,
-                'amenities'           => $trip->transport_type === 'flight' ? ['WiFi', 'Snacks', 'USB'] : ['WiFi', 'AC', 'Snacks'],
-                'duration_days'       => $trip->duration_days,
-
-                // الرحلات المشروطة
-                'is_conditional'        => (bool) ($trip->is_conditional ?? false),
-                'min_seats_required'    => $trip->min_seats_required ?? 1,
-                'threshold_deadline_at' => $trip->threshold_deadline_at,
-                'total_seats'           => $trip->total_seats ?? 0,
-                'available_seats'       => $trip->available_seats ?? 0,
-
-                'recurrence_parent_id' => $trip->recurrence_parent_id,
-                'recurrence_type'      => $trip->recurrenceTemplate?->recurrence_type,
-                'recurrence_interval'  => $trip->recurrenceTemplate?->recurrence_interval ?? 1,
-
-                // الباص الثاني (مفعّل من الوكالة)
-                'is_second_bus'         => !empty($trip->parent_trip_id),
-                'parent_trip_id'        => $trip->parent_trip_id ?? null,
-            ];
-        });
-
-        if ($sortBy === 'top_rated') {
-            $availableTrips = $availableTrips->sortByDesc('rating')->values();
-        }
-
-        if ($request->expectsJson() || $request->wantsJson()) {
-            return response()->json($availableTrips->values(), 200, [], JSON_UNESCAPED_UNICODE);
-        }
-
-        $hiddenStatuses = ['pending', 'rejected', 'draft', 'published'];
-
-        $scheduledTrips = $availableTrips
-            ->filter(fn($t) => $t->recurrence_parent_id && !in_array($t->status, $hiddenStatuses))
-            ->groupBy('recurrence_parent_id')
-            ->map(function ($group) {
-                $group = $group->sortBy('departure_at')->values();
-                $first = $group->first();
-
-                $first->occurrences = $group->take(8)->map(fn($t) => (object) [
-                    'id'              => $t->id,
-                    'departure_at'    => Carbon::parse($t->departure_at)->toDateTimeString(), // ← الجديد
-
-                    'date'            => Carbon::parse($t->departure_at)->locale('ar')->translatedFormat('D j M'),
-                    'time'            => Carbon::parse($t->departure_at)->format('h:i A'),
-                    'available_seats' => $t->available_seats,
-                ])->all();
-                $first->occurrences_count = $group->count();
-
-                return $first;
-            })
-            ->sortBy('departure_at')
-            ->values();
-
-        // المجدولة تطلع من القوائم العادية
-        $availableTrips = $availableTrips->filter(fn($t) => !$t->recurrence_parent_id)->values();
-
-        return view('client.trips', [
-            'availableTrips' => $availableTrips,
-            'scheduledTrips' => $scheduledTrips,
-            'selectedType'   => $selectedType,
-            'agencies'       => $agencies,
-
-        ]);
+    if ($selectedType) {
+        $query->where('transport_type', $selectedType);
     }
+    if ($fromCity) {
+        $query->where('from_city', $fromCity);
+    }
+    if ($toCity) {
+        $query->where('to_city', $toCity);
+    }
+    if ($triptype) {
+        $query->where('trip_type', $triptype);
+    }
+
+    if ($date) {
+        $query->whereDate('departure_at', $date);
+    } else {
+        $query->where('departure_at', '>=', today());
+    }
+
+    // الأقرب موعداً أولاً
+    $rawTrips = $query->orderBy('departure_at')->get();
+
+    /*
+     * 🔗 احتياط: إذا التكرارات انولدت بدون recurrence_parent_id،
+     * نربطها بالقالب اللي يطابقها (نفس الوكالة + العنوان + المسار + نوع النقل).
+     */
+    $templateKey = fn($t) => implode('|', [
+        $t->agency_id,
+        $this->publicTitle($t),
+        $t->from_city,
+        $t->to_city,
+        $t->transport_type,
+    ]);
+
+    $templatesByKey = Trip::where('is_template', true)
+        ->get()
+        ->groupBy($templateKey)
+        ->map(fn($g) => $g->first());
+
+    $availableTrips = $rawTrips->map(function ($trip) use ($templatesByKey, $templateKey) {
+
+        $defaultImage = $trip->transport_type === 'flight'
+            ? 'https://media.istockphoto.com/id/481413202/photo/passenger-airliner-flight-in-the-blue-sky.jpg?s=2048x2048&w=is&k=20&c=C8STBVw9bykfUx2b6zU3NDyR17-gEerpy31Ok2i-Rzs='
+            : 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=800';
+
+        $finalCover = $trip->cover_image
+            ? (str_starts_with($trip->cover_image, 'http')
+                ? $trip->cover_image
+                : asset(str_starts_with($trip->cover_image, 'storage/') ? $trip->cover_image : 'storage/' . $trip->cover_image))
+            : $defaultImage;
+
+        $roomOptions = $trip->room_options ?? [];
+        if (is_string($roomOptions)) {
+            $roomOptions = json_decode($roomOptions, true) ?? [];
+        }
+
+        $lowestRoomPrice = collect($roomOptions)
+            ->pluck('price')
+            ->map(fn($price) => (float) $price)
+            ->filter(fn($price) => $price > 0)
+            ->min() ?? ($trip->price ?? 0);
+
+        // القالب: من العلاقة، وإلا من المطابقة
+        $template = $trip->recurrenceTemplate ?: $templatesByKey->get($templateKey($trip));
+        $parentId = $trip->recurrence_parent_id ?: $template?->id;
+
+        return (object)[
+            'id'                  => $trip->id,
+            'title'               => $this->publicTitle($trip),
+            'cover_image'         => $finalCover,
+            'route_type'          => match ($trip->route_type) {
+                'international' => 'خارجية',
+                'domestic'      => 'محلية',
+                default         => $trip->route_type ?? 'غير محدد',
+            },
+            'agency_name'         => $trip->agency?->name ?? 'وكالة عبور المعتمدة',
+            'agency_logo'         => $trip->agency?->iconA
+                ? (str_starts_with($trip->agency->iconA, 'http')
+                    ? $trip->agency->iconA
+                    : asset(str_starts_with($trip->agency->iconA, 'storage/') ? $trip->agency->iconA : 'storage/' . $trip->agency->iconA))
+                : null,
+            'status'              => $trip->status,
+            'route'               => $trip->from_city . ' ⬅️ ' . $trip->to_city,
+            'trip_type'           => $trip->trip_type === 'one_way' ? 'ذهاب فقط' : 'ذهاب وعودة',
+            'transport_type'      => $trip->transport_type,
+            'vehicle_model'       => $trip->transport_type === 'flight' ? 'طيران - ' . $trip->title : 'حافلة مريحة',
+            'rating'              => $trip->agency?->general_rating ?? 0,
+            'ratings_count'       => $trip->agency?->ratings_count ?? 0,
+            'prices'              => $lowestRoomPrice,
+            'room_options'        => $roomOptions,
+            'shared_room_price'   => $trip->shared_room_price,
+            'allows_shared_rooms' => $trip->allows_shared_rooms,
+            'price'               => $trip->price,
+            'date'                => $trip->departure_at ? Carbon::parse($trip->departure_at)->format('Y-m-d') : null,
+            'departure_at'        => $trip->departure_at,
+            'return_date'         => $trip->return_at ? Carbon::parse($trip->return_at)->format('Y-m-d') : null,
+            'return_at'           => $trip->return_at,
+            'amenities'           => $trip->transport_type === 'flight' ? ['WiFi', 'Snacks', 'USB'] : ['WiFi', 'AC', 'Snacks'],
+            'duration_days'       => $trip->duration_days,
+
+            // الرحلات المشروطة
+            'is_conditional'        => (bool) ($trip->is_conditional ?? false),
+            'min_seats_required'    => $trip->min_seats_required ?? 1,
+            'threshold_deadline_at' => $trip->threshold_deadline_at,
+            'total_seats'           => $trip->total_seats ?? 0,
+            'available_seats'       => $trip->available_seats ?? 0,
+
+            // التكرار (الربط الفعلي أو بالمطابقة مع القالب)
+            'recurrence_parent_id' => $parentId,
+            'recurrence_type'      => $template?->recurrence_type,
+            'recurrence_interval'  => $template?->recurrence_interval ?? 1,
+
+            // الباص الثاني (مفعّل من الوكالة)
+            'is_second_bus'         => !empty($trip->parent_trip_id),
+            'parent_trip_id'        => $trip->parent_trip_id ?? null,
+        ];
+    });
+
+    if ($sortBy === 'top_rated') {
+        $availableTrips = $availableTrips->sortByDesc('rating')->values();
+    }
+
+    if ($request->expectsJson() || $request->wantsJson()) {
+        return response()->json($availableTrips->values(), 200, [], JSON_UNESCAPED_UNICODE);
+    }
+
+    $hiddenStatuses = ['pending', 'rejected', 'draft', 'published'];
+
+    $scheduledTrips = $availableTrips
+        ->filter(fn($t) => $t->recurrence_parent_id && !in_array($t->status, $hiddenStatuses))
+        ->groupBy('recurrence_parent_id')
+        ->map(function ($group) {
+            $group = $group->sortBy('departure_at')->values();
+            $first = $group->first();
+
+            $first->occurrences = $group->take(8)->map(fn($t) => (object) [
+                'id'              => $t->id,
+                'departure_at'    => Carbon::parse($t->departure_at)->toDateTimeString(),
+                'date'            => Carbon::parse($t->departure_at)->locale('ar')->translatedFormat('D j M'),
+                'time'            => Carbon::parse($t->departure_at)->format('h:i A'),
+                'available_seats' => $t->available_seats,
+            ])->all();
+            $first->occurrences_count = $group->count();
+
+            return $first;
+        })
+        ->sortBy('departure_at')
+        ->values();
+
+    // المجدولة تطلع من القوائم العادية
+    $availableTrips = $availableTrips->filter(fn($t) => !$t->recurrence_parent_id)->values();
+
+    return view('client.trips', [
+        'availableTrips' => $availableTrips,
+        'scheduledTrips' => $scheduledTrips,
+        'selectedType'   => $selectedType,
+        'agencies'       => $agencies,
+    ]);
+}
 
     //طلب رحلة خاصة
     public function storePrivateTrip(Request $request)

@@ -97,10 +97,7 @@
             {{-- أدوات الإضافة والتصدير --}}
             <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
                 {{-- زر إضافة فرد كادر جديد --}}
-                <button type="button" onclick="openModal('create-staff-modal')"
-                    class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-5 py-3 rounded-2xl transition-all shadow-md flex items-center gap-2 text-xs">
-                    <span>👨‍💼 إضافة فرد كادر جديد</span>
-                </button>
+                
 
                 <div class="relative w-full sm:w-auto" @click.away="showExport = false">
                     <div x-show="showExport"
