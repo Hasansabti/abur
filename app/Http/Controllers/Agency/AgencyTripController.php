@@ -1334,7 +1334,7 @@ class AgencyTripController extends Controller
         $agency = Agency::with('bankAccounts')->find($agencyId);
         $bankAccounts = $agency ? $agency->bankAccounts : collect();
 
-        return view('agency.trips.create', compact('trip', 'drivers', '$bankAccounts', 'vehicles', 'bookedSeatLabels'));
+        return view('agency.trips.create', compact('trip', 'drivers', 'bankAccounts', 'vehicles', 'bookedSeatLabels'));
     }
 
     //صفحة طلبات خاصة
