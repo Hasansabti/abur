@@ -18,18 +18,39 @@ class RefundController extends Controller
     /* ---------- نفس هيلبرز BookingController ---------- */
     private function getAgencyId()
     {
-        if (auth('agency')->check()) return auth('agency')->id();
-        if (auth('employee')->check()) return auth('employee')->user()->agency_id;
-        if (session()->has('agency_id')) return session('agency_id');
+        if (auth('agency')->check()) {
+            return auth('agency')->id();
+        }
+
+        if (auth('employee')->check()) {
+            return auth('employee')->user()->agency_id;
+        }
+
+        if (session()->has('agency_id')) {
+            return session('agency_id');
+        }
+
         return null;
     }
 
     private function getOperatorName(): string
     {
-        if (auth('employee')->check()) return auth('employee')->user()->name . ' (موظف)';
-        if (auth('agency')->check()) return auth('agency')->user()->name . ' (مالك الوكالة)';
-        if (session()->has('employee_name')) return session('employee_name') . ' (موظف)';
-        if (session()->has('agency_name')) return session('agency_name');
+        if (auth('employee')->check()) {
+            return auth('employee')->user()->name . ' (موظف)';
+        }
+
+        if (auth('agency')->check()) {
+            return auth('agency')->user()->name . ' (مالك الوكالة)';
+        }
+
+        if (session()->has('employee_name')) {
+            return session('employee_name') . ' (موظف)';
+        }
+
+        if (session()->has('agency_name')) {
+            return session('agency_name');
+        }
+
         return 'نظام الوكالة الآلي';
     }
 
@@ -59,8 +80,7 @@ class RefundController extends Controller
     public function store(Request $request, Booking $booking)
     {
         $agencyId = $this->getAgencyId();
-        abort_if(!$agencyId || (int) $booking->agency_id !== (int) $agencyId, 403);
-
+abort_unless($this->ownsBooking($booking), 403);
         $data = $request->validate([
             'type'            => 'required|in:price_reduction,overpayment',
             'amount'          => 'required|numeric|min:0.01',
@@ -275,7 +295,7 @@ class RefundController extends Controller
     public function print(BookingRefund $refund, string $doc)
     {
         abort_unless(in_array($doc, ['voucher', 'credit_note']), 404);
-        abort_if((int) $refund->agency_id !== (int) $this->getAgencyId(), 403);
+abort_unless($this->ownsBooking($refund->booking), 403);
         abort_if($doc === 'credit_note' && $refund->type !== 'price_reduction', 404);
 
         $refund->load(['booking.bookingSeats', 'booking.trip.agency', 'seat']);
