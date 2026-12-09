@@ -97,7 +97,7 @@
             {{-- أدوات الإضافة والتصدير --}}
             <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
                 {{-- زر إضافة فرد كادر جديد --}}
-                
+
 
                 <div class="relative w-full sm:w-auto" @click.away="showExport = false">
                     <div x-show="showExport"
@@ -296,30 +296,83 @@
                                         جاهز ومعتمد
                                     </span>
                                 </td>
-                                <td class="p-6 text-left flex items-center justify-end gap-2">
-                                    {{-- زر تعيين المركبة والسائق والكادر --}}
-                                    <button type="button" onclick="openModal('assign-modal-{{ $transaction['id'] }}')"
-                                        class="bg-teal-50 hover:bg-teal-600 hover:text-white border border-teal-200 text-teal-700 px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1">
-                                        🚌 تخصيص الطاقم والمركبة
-                                    </button>
+                                <td class="p-6 text-left">
+                                    <div x-data="{
+                                        open: false,
+                                        x: 0,
+                                        y: 0,
+                                        up: false,
+                                        toggle() {
+                                            if (this.open) return this.open = false;
+                                            const r = this.$refs.btn.getBoundingClientRect();
+                                            this.up = (window.innerHeight - r.bottom) < 300;
+                                            this.x = Math.min(Math.max(8, r.left), window.innerWidth - 232);
+                                            this.y = this.up ? window.innerHeight - r.top + 6 : r.bottom + 6;
+                                            this.open = true;
+                                        },
+                                        pick(id) { this.open = false;
+                                            openModal(id + '{{ $transaction['id'] }}'); }
+                                    }" @keydown.escape.window="open = false"
+                                        @scroll.window="open = false" @resize.window="open = false" class="inline-block">
 
-                                    <button type="button" onclick="openModal('ratings-modal-{{ $transaction['id'] }}')"
-                                        class="bg-amber-50 hover:bg-amber-500 hover:text-white border border-amber-200 text-amber-700 px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1">
-                                        ⭐ التقييمات
-                                    </button>
-                                    <button type="button" onclick="openModal('manifest-modal-{{ $transaction['id'] }}')"
-                                        class="bg-indigo-50 hover:bg-indigo-600 hover:text-white border border-indigo-100 text-indigo-700 px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1">
-                                        👁️ البيان الأمني
-                                    </button>
-                                    <button type="button"
-                                        onclick="openModal('customers-modal-{{ $transaction['id'] }}')"
-                                        class="bg-sky-50 hover:bg-sky-600 hover:text-white border border-sky-200 text-sky-700 px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1">
-                                        👥 العملاء
-                                    </button>
-                                    <button type="button" onclick="openModal('busmap-modal-{{ $transaction['id'] }}')"
-                                        class="bg-slate-50 hover:bg-slate-800 hover:text-white border border-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1">
-                                        💺 كروكي الباص
-                                    </button>
+                                        <button x-ref="btn" type="button" @click="toggle()"
+                                            :class="open ? 'bg-slate-900 text-white border-slate-900' :
+                                                'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'"
+                                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-black transition-all duration-200 shadow-sm">
+                                            <span>إجراءات</span>
+                                            <svg class="w-3.5 h-3.5 transition-transform duration-200"
+                                                :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor"
+                                                viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                                    d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        </button>
+
+                                        {{-- fixed حتى لا يُقصّ داخل الجدول القابل للتمرير --}}
+                                        <div x-show="open" x-cloak @click.outside="open = false"
+                                            x-transition:enter="transition ease-out duration-150"
+                                            x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                                            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                            x-transition:leave="transition ease-in duration-100"
+                                            x-transition:leave-start="opacity-100 scale-100"
+                                            x-transition:leave-end="opacity-0 scale-95"
+                                            :style="`left:${x}px; ${up ? 'bottom:' : 'top:'}${y}px`"
+                                            class="fixed z-40 w-56 bg-white rounded-2xl shadow-2xl border border-slate-100 p-1.5 text-right origin-top"
+                                            style="display:none">
+
+                                            <button type="button" @click="pick('assign-modal-')"
+                                                class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition-colors">
+                                                <span
+                                                    class="w-7 h-7 rounded-lg bg-teal-50 flex items-center justify-center">🚌</span>
+                                                تخصيص الطاقم والمركبة
+                                            </button>
+                                            <button type="button" @click="pick('manifest-modal-')"
+                                                class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors">
+                                                <span
+                                                    class="w-7 h-7 rounded-lg bg-indigo-50 flex items-center justify-center">👁️</span>
+                                                البيان الأمني
+                                            </button>
+                                            <button type="button" @click="pick('customers-modal-')"
+                                                class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-slate-700 hover:bg-sky-50 hover:text-sky-700 transition-colors">
+                                                <span
+                                                    class="w-7 h-7 rounded-lg bg-sky-50 flex items-center justify-center">👥</span>
+                                                العملاء
+                                            </button>
+                                            <button type="button" @click="pick('busmap-modal-')"
+                                                class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-slate-700 hover:bg-slate-100 transition-colors">
+                                                <span
+                                                    class="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center">💺</span>
+                                                كروكي الباص
+                                            </button>
+                                            <div class="my-1 border-t border-slate-100"></div>
+                                            <button type="button" @click="pick('ratings-modal-')"
+                                                class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors">
+                                                <span
+                                                    class="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center">⭐</span>
+                                                التقييمات
+                                            </button>
+                                        </div>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
