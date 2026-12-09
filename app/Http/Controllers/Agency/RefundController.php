@@ -73,6 +73,37 @@ class RefundController extends Controller
 
         return max(0, round($gross - $refundedAll, 2));
     }
+    class RefundController extends Controller
+{
+    /* ---------- هيلبرز ---------- */
+    private function getAgencyId()
+    {
+        if (auth('agency')->check()) return auth('agency')->id();
+        if (auth('employee')->check()) return auth('employee')->user()->agency_id;
+        if (session()->has('agency_id')) return session('agency_id');
+        if (auth()->check() && (auth()->user()->agency ?? null)) return auth()->user()->agency->id;
+        return null;
+    }
+
+    /** هل الحجز يتبع الوكالة الحالية؟ (مباشرة أو عن طريق الرحلة) */
+    private function ownsBooking(Booking $booking): bool
+    {
+        $agencyId = $this->getAgencyId();
+        if (!$agencyId) return false;
+
+        $owner = $booking->agency_id ?: Trip::where('id', $booking->trip_id)->value('agency_id');
+        return (int) $owner === (int) $agencyId;
+    }
+
+    private function getOperatorName(): string
+    {
+        if (auth('employee')->check()) return auth('employee')->user()->name . ' (موظف)';
+        if (auth('agency')->check()) return auth('agency')->user()->name . ' (مالك الوكالة)';
+        if (session()->has('employee_name')) return session('employee_name') . ' (موظف)';
+        if (session()->has('agency_name')) return session('agency_name');
+        return 'نظام الوكالة الآلي';
+    }
+
 
     /* =========================================================
        تنفيذ الاسترجاع
@@ -80,7 +111,7 @@ class RefundController extends Controller
     public function store(Request $request, Booking $booking)
     {
         $agencyId = $this->getAgencyId();
-abort_unless($this->ownsBooking($booking), 403);
+        abort_unless($this->ownsBooking($booking), 403);
         $data = $request->validate([
             'type'            => 'required|in:price_reduction,overpayment',
             'amount'          => 'required|numeric|min:0.01',
@@ -116,8 +147,10 @@ abort_unless($this->ownsBooking($booking), 403);
                 $amount = round((float) $data['amount'], 2);
                 $type   = $data['type'];
 
-                if (!empty($data['booking_seat_id'])
-                    && !BookingSeat::where('id', $data['booking_seat_id'])->where('booking_id', $b->id)->exists()) {
+                if (
+                    !empty($data['booking_seat_id'])
+                    && !BookingSeat::where('id', $data['booking_seat_id'])->where('booking_id', $b->id)->exists()
+                ) {
                     throw new \DomainException('المقعد المختار لا يتبع هذا الحجز.');
                 }
 
@@ -295,7 +328,7 @@ abort_unless($this->ownsBooking($booking), 403);
     public function print(BookingRefund $refund, string $doc)
     {
         abort_unless(in_array($doc, ['voucher', 'credit_note']), 404);
-abort_unless($this->ownsBooking($refund->booking), 403);
+        abort_unless($this->ownsBooking($refund->booking), 403);
         abort_if($doc === 'credit_note' && $refund->type !== 'price_reduction', 404);
 
         $refund->load(['booking.bookingSeats', 'booking.trip.agency', 'seat']);
