@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 class RefundController extends Controller
 {
     /* ---------- نفس هيلبرز BookingController ---------- */
-    private function getAgencyId()
+      private function getAgencyId()
     {
         if (auth('agency')->check()) {
             return auth('agency')->id();
@@ -54,6 +54,30 @@ class RefundController extends Controller
         return 'نظام الوكالة الآلي';
     }
 
+
+    /** هل الحجز يتبع الوكالة الحالية؟ (مباشرة أو عن طريق الرحلة) */
+    private function ownsBooking(Booking $booking): bool
+    {
+        $agencyId = $this->getAgencyId();
+        if (!$agencyId) return false;
+
+        $owner = $booking->agency_id ?: Trip::where('id', $booking->trip_id)->value('agency_id');
+        return (int) $owner === (int) $agencyId;
+    }
+
+    /** ضريبة الحجز: تُقرأ/تُحفظ فقط إذا كان vat_amount عمود فعلي في جدول bookings */
+    private function hasVatColumn(Booking $b): bool
+    {
+        return array_key_exists('vat_amount', $b->getAttributes());
+    }
+
+    private function vatOf(Booking $b): float
+    {
+        return $this->hasVatColumn($b) ? (float) $b->vat_amount : 0.0;
+    }
+
+    
+
     /* ---------- حساب المدفوع الفعلي حالياً (بعد خصم المرتجعات) ---------- */
     private function paidNow(Booking $b): float
     {
@@ -66,24 +90,12 @@ class RefundController extends Controller
         if ($paymentsSum > 0) {
             $gross = $paymentsSum;                                         // سجل الدفعات لا يتغير
         } elseif (in_array($b->payment_status, ['paid', 'paidof'])) {
-            $gross = (float) $b->total_amount + (float) $b->vat_amount + $reducedSum;   // السعر الأصلي قبل التخفيض
+            $gross = (float) $b->total_amount + $this->vatOf($b) + $reducedSum;   // السعر الأصلي قبل التخفيض
         } else {
             $gross = (float) $b->cash_paid + $refundedAll;                 // cash_paid ينقص مع كل استرجاع
         }
 
         return max(0, round($gross - $refundedAll, 2));
-    }
-
- 
- 
-    /** هل الحجز يتبع الوكالة الحالية؟ (مباشرة أو عن طريق الرحلة) */
-    private function ownsBooking(Booking $booking): bool
-    {
-        $agencyId = $this->getAgencyId();
-        if (!$agencyId) return false;
-
-        $owner = $booking->agency_id ?: Trip::where('id', $booking->trip_id)->value('agency_id');
-        return (int) $owner === (int) $agencyId;
     }
 
     /* =========================================================
@@ -92,7 +104,8 @@ class RefundController extends Controller
     public function store(Request $request, Booking $booking)
     {
         $agencyId = $this->getAgencyId();
-        abort_unless($this->ownsBooking($booking), 403);
+        abort_unless($agencyId && $this->ownsBooking($booking), 403);
+
         $data = $request->validate([
             'type'            => 'required|in:price_reduction,overpayment',
             'amount'          => 'required|numeric|min:0.01',
@@ -108,14 +121,14 @@ class RefundController extends Controller
             'reason.required'       => 'سبب الاسترجاع مطلوب للتوثيق.',
         ]);
 
-        // منع التكرار (ضغط مرتين / إعادة إرسال)
-        $dup = BookingRefund::where('booking_id', $booking->id)
-            ->where('idempotency_key', $data['idempotency_key'])->first();
-        if ($dup) {
-            return $this->success($dup, 'تم تسجيل هذه العملية مسبقاً.');
-        }
-
         try {
+            // منع التكرار (ضغط مرتين / إعادة إرسال)
+            $dup = BookingRefund::where('booking_id', $booking->id)
+                ->where('idempotency_key', $data['idempotency_key'])->first();
+            if ($dup) {
+                return $this->success($dup, 'تم تسجيل هذه العملية مسبقاً.');
+            }
+
             $refund = DB::transaction(function () use ($booking, $data, $request, $agencyId) {
 
                 /** @var Booking $b */
@@ -128,14 +141,12 @@ class RefundController extends Controller
                 $amount = round((float) $data['amount'], 2);
                 $type   = $data['type'];
 
-                if (
-                    !empty($data['booking_seat_id'])
-                    && !BookingSeat::where('id', $data['booking_seat_id'])->where('booking_id', $b->id)->exists()
-                ) {
+                if (!empty($data['booking_seat_id'])
+                    && !BookingSeat::where('id', $data['booking_seat_id'])->where('booking_id', $b->id)->exists()) {
                     throw new \DomainException('المقعد المختار لا يتبع هذا الحجز.');
                 }
 
-                $totalBefore = round((float) $b->total_amount + (float) $b->vat_amount, 2);
+                $totalBefore = round((float) $b->total_amount + $this->vatOf($b), 2);
                 $paidBefore  = $this->paidNow($b);
 
                 // الحد الأعلى المسموح
@@ -151,8 +162,8 @@ class RefundController extends Controller
 
                 if ($type === 'price_reduction') {
                     // توزيع المبلغ بين السعر والضريبة بنفس النسبة
-                    $vatPart   = ($b->vat_amount > 0 && $totalBefore > 0)
-                        ? round($amount * (float) $b->vat_amount / $totalBefore, 2) : 0.0;
+                    $vatPart   = ($this->vatOf($b) > 0 && $totalBefore > 0)
+                        ? round($amount * $this->vatOf($b) / $totalBefore, 2) : 0.0;
                     $pricePart = round($amount - $vatPart, 2);
 
                     if (!$b->booked_by_agency && (float) $b->platform_commission > 0 && (float) $b->total_amount > 0) {
@@ -160,7 +171,9 @@ class RefundController extends Controller
                     }
 
                     $b->total_amount = max(0, round((float) $b->total_amount - $pricePart, 2));
-                    $b->vat_amount   = max(0, round((float) $b->vat_amount - $vatPart, 2));
+                    if ($this->hasVatColumn($b)) {
+                        $b->vat_amount = max(0, round((float) $b->vat_amount - $vatPart, 2));
+                    }
 
                     if (isset($b->subtotal_amount)) {
                         $b->subtotal_amount = max(0, round((float) $b->subtotal_amount - $pricePart, 2));
@@ -187,7 +200,7 @@ class RefundController extends Controller
                 $b->refunded_amount = round((float) ($b->refunded_amount ?? 0) + $amount, 2);
 
                 // حالة الدفع
-                $totalAfter = round((float) $b->total_amount + (float) $b->vat_amount, 2);
+                $totalAfter = round((float) $b->total_amount + $this->vatOf($b), 2);
                 if ($totalAfter <= 0.009) {
                     $b->payment_status = 'refunded';
                 } elseif ($b->booked_by_agency) {
@@ -309,10 +322,10 @@ class RefundController extends Controller
     public function print(BookingRefund $refund, string $doc)
     {
         abort_unless(in_array($doc, ['voucher', 'credit_note']), 404);
+        $refund->load(['booking.bookingSeats', 'booking.trip.agency', 'seat']);
+
         abort_unless($this->ownsBooking($refund->booking), 403);
         abort_if($doc === 'credit_note' && $refund->type !== 'price_reduction', 404);
-
-        $refund->load(['booking.bookingSeats', 'booking.trip.agency', 'seat']);
 
         return view('agency.bookings.refund_print', [
             'refund' => $refund,
