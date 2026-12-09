@@ -684,7 +684,9 @@ class AgencyController extends Controller
             })
 
             ->with([
-                'trip.recurrenceParent:id,title',        // ← بدل 'trip'
+                'agency',
+                'trip.agency',
+                'trip.recurrenceParent:id,title',
                 'bookingSeats.room',
                 'invoices',
                 'user',
@@ -692,6 +694,8 @@ class AgencyController extends Controller
                 'modificationRequests' => fn($q) => $q->latest(),
                 'cashReceipts',
                 'extraCharges',
+                'payments',
+                'refunds',
             ]);
         $search = trim($request->input('x_search', $request->input('search')));
 
@@ -2386,33 +2390,32 @@ class AgencyController extends Controller
                 })->values();
 
             // ===== خريطة المقاعد للكروكي =====
-            // ===== خريطة المقاعد للكروكي =====
-$seatMap = [];
-foreach ($trip->bookings as $b) {
-    $st = strtolower((string) $b->status);
-    if (in_array($st, $excluded)) continue;
+            $seatMap = [];
+            foreach ($trip->bookings as $b) {
+                $st = strtolower((string) $b->status);
+                if (in_array($st, $excluded)) continue;
 
-    foreach ($b->bookingSeats as $s) {
-        $raw  = $s->seat_number;
-        $nums = is_array($raw) ? $raw : [trim((string) $raw, '[]" ')];
-        $pName = trim(str_replace('(مقعد إضافي)', '', (string) ($s->passenger_name ?? $b->customer_name)));
+                foreach ($b->bookingSeats as $s) {
+                    $raw  = $s->seat_number;
+                    $nums = is_array($raw) ? $raw : [trim((string) $raw, '[]" ')];
+                    $pName = trim(str_replace('(مقعد إضافي)', '', (string) ($s->passenger_name ?? $b->customer_name)));
 
-        $isLocked = $st === 'locked'
-            || in_array($s->room_type, ['blocked', 'closed'], true)
-            || str_contains($pName, 'مغلق');
+                    $isLocked = $st === 'locked'
+                        || in_array($s->room_type, ['blocked', 'closed'], true)
+                        || str_contains($pName, 'مغلق');
 
-        foreach ($nums as $n) {
-            $n = trim((string) $n);
-            if ($n === '' || str_starts_with(strtoupper($n), 'H')) continue;
+                    foreach ($nums as $n) {
+                        $n = trim((string) $n);
+                        if ($n === '' || str_starts_with(strtoupper($n), 'H')) continue;
 
-            $seatMap[$n] = [
-                'name'   => $pName,
-                'gender' => strtolower((string) ($s->gender ?? 'male')),
-                'locked' => $isLocked,
-            ];
-        }
-    }
-}
+                        $seatMap[$n] = [
+                            'name'   => $pName,
+                            'gender' => strtolower((string) ($s->gender ?? 'male')),
+                            'locked' => $isLocked,
+                        ];
+                    }
+                }
+            }
 
             return [
                 'id'             => $trip->id,

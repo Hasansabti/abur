@@ -1126,7 +1126,12 @@
                             $mainPassengers = collect($seatsData)->where('room_type', '!=', 'additional')->count();
                             $hasSharedSeat = collect($seatsData)->contains('is_shared', true);
 
-                            $agencyObj = $trip?->agency;
+                            $agencyObj = $booking->agency ?? $trip?->agency;
+                            $licenseNo = trim((string) ($agencyObj->license_number ?? ''));
+                            $crNo = trim(
+                                (string) ($agencyObj->commercial_id ?? ($agencyObj->commercial_register ?? '')),
+                            );
+                            $agName = $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر');
                             $agencyLogo = null;
                             if (!empty($agencyObj?->iconA)) {
                                 $agencyLogo = str_starts_with($agencyObj->iconA, 'http')
@@ -1956,13 +1961,10 @@
                                                 <img src="{{ $agencyLogo }}" alt="" class="rc-logo">
                                             @endif
                                             <div class="rc-agency-name">
-                                                {{ $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر') }}
+                                                {{ $agName }}
                                             </div>
-                                            @if (!empty($agencyObj?->commercial_register))
-                                                <div class="rc-small">السجل التجاري:
-                                                    {{ $agencyObj->commercial_register }}
-                                                </div>
-                                            @endif
+                                            @if ($licenseNo)<div class="rc-small">رقم الترخيص: {{ $licenseNo }}</div>@endif
+@if ($crNo)<div class="rc-small">السجل التجاري: {{ $crNo }}</div>@endif
                                         </td>
                                     </tr>
                                 </table>
@@ -2232,15 +2234,19 @@
     @php
         $issue = $booking->created_at;
         $arriveAt = $dep?->copy()->subMinutes(30); // الحضور قبل الإقلاع بـ 30 دقيقة
-        $passengers = $booking->bookingSeats->pluck('passenger_name')->filter()->unique()->implode('، ');
-        $ownerNid = trim(
-            (string) ($booking->bookingSeats->first()->passenger_national_id ?? ($booking->user->national_id ?? '')),
+        // ركاب فعليون فقط (بدون المقاعد الإضافية)
+        $mainSeats = $booking->bookingSeats->filter(
+            fn($s) => !$s->is_extra && empty($s->parent_seat_id) && $cleanRoom($s->room_type) !== 'additional',
         );
+
+        $passengers = $mainSeats->pluck('passenger_name')->filter()->unique()->implode('، ');
+
+        $ownerNid = trim((string) ($booking->customer_national_id ?: $mainSeats->first()->passenger_national_id ?? ''));
         $ownerNid =
             $ownerNid === '' || $ownerNid === '0000000000' || str_starts_with($ownerNid, '99000000') ? '-' : $ownerNid;
-        $licenseNo = $agencyObj->license_number ?? '';
-        $crNo = $agencyObj->commercial_id ?? ($agencyObj->commercial_register ?? '');
-        $agName = $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر');
+
+        $tkMen = $mainSeats->filter($isMale)->count();
+        $tkWomen = $mainSeats->filter($isFemale)->count();
 
         // مبلغ النقل = المقاعد الإضافية فقط، والباقي سكن
         $transportAmt = 0;
@@ -2353,8 +2359,8 @@
                             </tr>
                             <tr>
                                 <td>{{ $mealText === 'بدون' ? 'سكن' : 'شامل' }}</td>
-                                <td>{{ $toAr($menCount) }}</td>
-                                <td>{{ $toAr($womenCount) }}</td>
+                                <td>{{ $toAr($tkMen) }}</td>
+                                <td>{{ $toAr($tkWomen) }}</td>
                             </tr>
                             <tr>
                                 <th>عدد المقاعد</th>
