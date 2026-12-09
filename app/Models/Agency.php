@@ -40,7 +40,9 @@ class Agency extends Authenticatable
         'license_expiry_date',
         'license_document_path',
 
-        'pending_license_number', 'pending_license_expiry_date', 'pending_license_document_path', 'license_status'
+        'pending_license_number', 'pending_license_expiry_date', 'pending_license_document_path', 'license_status',
+        'license_rejection_reason', 'pending_profile', 'profile_status',
+'profile_rejection_reason', 'cr_rejection_reason',
     ];
 
     protected $hidden = [
@@ -64,6 +66,7 @@ class Agency extends Authenticatable
             'min_booking_commission' => 'decimal:2',
             'max_booking_commission' => 'decimal:2',
             'whatsapp_extra_rate' => 'decimal:2',
+            'pending_profile' => 'array',
         ];
     }
 

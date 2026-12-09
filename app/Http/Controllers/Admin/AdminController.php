@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 
+use Illuminate\Validation\ValidationException;
+
 class AdminController extends Controller
 {
     public function index()
@@ -343,53 +345,127 @@ class AdminController extends Controller
 
 
     public function approveCrUpdate($agencyId)
-    {
-        $agency = Agency::findOrFail($agencyId);
-
-        if ($agency->cr_status !== 'pending') {
-            return redirect()->back()->with('error', 'لا يوجد طلب تحديث سجل تجاري معلق لهذه الوكالة.');
-        }
-
-        // حذف ملف السجل القديم إن وجد
-        if ($agency->pending_cr_document_path && $agency->cr_document_path && $agency->cr_document_path !== $agency->pending_cr_document_path) {
-            Storage::disk('public')->delete($agency->cr_document_path);
-        }
-
-        // نقل البيانات المعلقة إلى الحقول المعتمدة الرسمية
-        $agency->update([
-            'commercial_id'            => $agency->pending_commercial_id ?? $agency->commercial_id,
-            'cr_expiry_date'           => $agency->pending_cr_expiry_date ?? $agency->cr_expiry_date,
-            'cr_document_path'         => $agency->pending_cr_document_path ?? $agency->cr_document_path,
-            'cr_status'                => 'approved',
-            'pending_commercial_id'    => null,
-            'pending_cr_expiry_date'   => null,
-            'pending_cr_document_path' => null,
-        ]);
-
-        return redirect()->back()->with('success', 'تم اعتماد السجل التجاري الجديد للوكالة بنجاح.');
+{
+    $agency = Agency::findOrFail($agencyId);
+    if ($agency->cr_status !== 'pending') {
+        return back()->with('error', 'لا يوجد طلب تحديث سجل تجاري معلق.');
     }
 
-    /**
-     * رفض طلب تحديث السجل التجاري
-     */
-    public function rejectCrUpdate($agencyId)
-    {
-        $agency = Agency::findOrFail($agencyId);
-
-        // حذف الملف المعلق الذي تم رفعه
-        if ($agency->pending_cr_document_path) {
-            Storage::disk('public')->delete($agency->pending_cr_document_path);
-        }
-
-        $agency->update([
-            'cr_status'                => 'rejected',
-            'pending_commercial_id'    => null,
-            'pending_cr_expiry_date'   => null,
-            'pending_cr_document_path' => null,
-        ]);
-
-        return redirect()->back()->with('success', 'تم رفض طلب تحديث السجل وإلغاء المرفقات المعلقة.');
+    // احذف القديم فقط لو فيه ملف جديد فعلاً
+    if ($agency->pending_cr_document_path && $agency->cr_document_path) {
+        Storage::disk('public')->delete($agency->cr_document_path);
     }
+
+    $agency->update([
+        'commercial_id'            => $agency->pending_commercial_id ?? $agency->commercial_id,
+        'cr_expiry_date'           => $agency->pending_cr_expiry_date ?? $agency->cr_expiry_date,
+        'cr_document_path'         => $agency->pending_cr_document_path ?? $agency->cr_document_path,
+        'cr_status'                => 'approved',
+        'cr_rejection_reason'      => null,
+        'pending_commercial_id'    => null,
+        'pending_cr_expiry_date'   => null,
+        'pending_cr_document_path' => null,
+    ]);
+
+    return back()->with('success', 'تم اعتماد السجل التجاري الجديد.');
+}
+
+public function rejectCrUpdate(Request $request, $agencyId)
+{
+    $request->validate(['reason' => 'nullable|string|max:500']);
+    $agency = Agency::findOrFail($agencyId);
+
+    if ($agency->pending_cr_document_path) {
+        Storage::disk('public')->delete($agency->pending_cr_document_path);
+    }
+    $agency->update([
+        'cr_status'                => 'rejected',
+        'cr_rejection_reason'      => $request->reason,
+        'pending_commercial_id'    => null,
+        'pending_cr_expiry_date'   => null,
+        'pending_cr_document_path' => null,
+    ]);
+
+    return back()->with('success', 'تم رفض طلب تحديث السجل.');
+}
+
+public function approveLicenseUpdate($agencyId)
+{
+    $agency = Agency::findOrFail($agencyId);
+    if ($agency->license_status !== 'pending') {
+        return back()->with('error', 'لا يوجد طلب تحديث ترخيص معلق.');
+    }
+
+    if ($agency->pending_license_document_path && $agency->license_document_path) {
+        Storage::disk('public')->delete($agency->license_document_path);
+    }
+
+    $agency->update([
+        'license_number'                => $agency->pending_license_number ?? $agency->license_number,
+        'license_expiry_date'           => $agency->pending_license_expiry_date ?? $agency->license_expiry_date,
+        'license_document_path'         => $agency->pending_license_document_path ?? $agency->license_document_path,
+        'license_status'                => 'approved',
+        'license_rejection_reason'      => null,
+        'pending_license_number'        => null,
+        'pending_license_expiry_date'   => null,
+        'pending_license_document_path' => null,
+    ]);
+
+    return back()->with('success', 'تم اعتماد ترخيص المزاولة الجديد.');
+}
+
+public function rejectLicenseUpdate(Request $request, $agencyId)
+{
+    $request->validate(['reason' => 'nullable|string|max:500']);
+    $agency = Agency::findOrFail($agencyId);
+
+    if ($agency->pending_license_document_path) {
+        Storage::disk('public')->delete($agency->pending_license_document_path);
+    }
+    $agency->update([
+        'license_status'                => 'rejected',
+        'license_rejection_reason'      => $request->reason,
+        'pending_license_number'        => null,
+        'pending_license_expiry_date'   => null,
+        'pending_license_document_path' => null,
+    ]);
+
+    return back()->with('success', 'تم رفض طلب تحديث الترخيص.');
+}
+
+public function approveProfileUpdate($agencyId)
+{
+    $agency = Agency::findOrFail($agencyId);
+    $pending = $agency->pending_profile;
+
+    if ($agency->profile_status !== 'pending' || empty($pending)) {
+        return back()->with('error', 'لا يوجد طلب تعديل بيانات معلق.');
+    }
+
+    // تأكد أن الإيميل ما انأخذ بعد تقديم الطلب
+    if (isset($pending['email']) && Agency::where('email', $pending['email'])->where('id', '!=', $agency->id)->exists()) {
+        return back()->with('error', 'البريد الإلكتروني المطلوب مستخدم لحساب آخر، ارفض الطلب أو تواصل مع الوكالة.');
+    }
+
+    $agency->update(array_merge(
+        collect($pending)->only(['name', 'commercial_name', 'email', 'phone'])->all(),
+        ['pending_profile' => null, 'profile_status' => 'approved', 'profile_rejection_reason' => null]
+    ));
+
+    return back()->with('success', 'تم اعتماد تعديل بيانات الوكالة.');
+}
+
+public function rejectProfileUpdate(Request $request, $agencyId)
+{
+    $request->validate(['reason' => 'nullable|string|max:500']);
+    Agency::findOrFail($agencyId)->update([
+        'pending_profile'          => null,
+        'profile_status'           => 'rejected',
+        'profile_rejection_reason' => $request->reason,
+    ]);
+
+    return back()->with('success', 'تم رفض تعديل البيانات.');
+}
 
     //اعتماد الرحلات
     public function pendingTrips()
