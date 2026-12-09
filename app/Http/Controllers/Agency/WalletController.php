@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Agency;
 
 use App\Http\Controllers\Controller;
 use App\Models\PayoutRequest;
+use App\Models\Trip;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -33,29 +34,27 @@ class WalletController extends Controller
             })
             ->update(['status' => 'available']);
 
-        // 1. جلب الأرصدة المحسوبة تلقائياً وإعدادات العمولة الخاصة بالوكالة
+        // 1. الأرصدة وإعدادات العمولة
         $pendingBalance   = $agency->pending_balance;
         $availableBalance = $agency->available_balance;
 
-        // تفاصيل العمولة الجديدة لكل مسافر والحدود
         $commissionPerPassenger = $agency->commission_per_passenger ?? 0.0;
         $minBookingCommission   = $agency->min_booking_commission;
         $maxBookingCommission   = $agency->max_booking_commission;
 
-        // 2. حساب إجمالي التحويلات البنكية المكتملة وإجمالي الأرباح الصافية
+        // 2. إجمالي التحويلات البنكية المكتملة وإجمالي الأرباح
         $totalApprovedPayouts = $agency->payoutRequests()
             ->whereIn('status', ['approved', 'completed'])
             ->sum('requested_amount');
 
-        // إجمالي الأرباح = الرصيد المتاح + الرصيد المعلق + المبالغ التي تم تحويلها بنكياً بالفعل
         $totalEarnings = $availableBalance + $pendingBalance + $totalApprovedPayouts;
 
-        // 3. حساب استهلاك الواتساب للشهر الحالي
+        // 3. استهلاك الواتساب للشهر الحالي
         $whatsappUsage = $agency->calculateCurrentMonthWhatsappFee();
 
-        // 4. بناء استعلام الحركات المالية مع دعم البحث والفلترة
+        // 4. استعلام الحركات المالية مع البحث والفلترة
         $transactionsQuery = $agency->transactions()
-            ->with(['booking.bookingSeats'])
+            ->with(['booking.bookingSeats', 'booking.trip'])
             ->latest();
 
         if ($request->filled('search')) {
@@ -64,6 +63,11 @@ class WalletController extends Controller
 
         if ($request->filled('type') && $request->type !== 'all') {
             $transactionsQuery->where('type', $request->type);
+        }
+
+        // فلتر رحلة محددة (يؤثر أيضاً على تصدير CSV)
+        if ($request->filled('trip_id')) {
+            $transactionsQuery->whereHas('booking', fn($b) => $b->where('trip_id', $request->trip_id));
         }
 
         if ($request->filled('date_range')) {
@@ -84,12 +88,11 @@ class WalletController extends Controller
             $handle = fopen('php://temp', 'r+');
             fputs($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
-            fputcsv($handle, ['رقم المرجع', 'التاريخ', 'النوع', 'الوصف', 'الإجمالي (ر.س)', 'تفاصيل العمولة', 'عمولة المنصة (ر.س)', 'الصافي للمحفظة (ر.س)', 'الحالة']);
+            fputcsv($handle, ['رقم المرجع', 'التاريخ', 'الرحلة', 'النوع', 'الوصف', 'الإجمالي (ر.س)', 'تفاصيل العمولة', 'عمولة المنصة (ر.س)', 'الصافي للمحفظة (ر.س)', 'الحالة']);
 
             foreach ($exportTransactions as $trx) {
                 $isBooking = $trx->type === 'booking_credit';
 
-                // الأولوية للقيم المخزنة على الحركة، ثم القيم المخزنة على الحجز
                 $commissionAmount = $isBooking
                     ? (float) ($trx->commission_amount ?? $trx->booking?->platform_commission ?? 0)
                     : 0.00;
@@ -105,6 +108,7 @@ class WalletController extends Controller
                 fputcsv($handle, [
                     '#TRX-' . $trx->id,
                     $trx->created_at->format('Y-m-d H:i'),
+                    $trx->booking?->trip?->title ?? '—',
                     $trx->type,
                     $trx->description,
                     number_format($gross, 2),
@@ -128,18 +132,36 @@ class WalletController extends Controller
             ]);
         }
 
-        // 6. جلب سجل الحركات المالية مع الترقيم
+        // 6. سجل الحركات مع الترقيم
         $transactions = $transactionsQuery->paginate(15, ['*'], 'transactions_page');
 
-        // 7. جلب سجل طلبات السحب
+        // 7. سجل طلبات السحب
         $payoutRequests = $agency->payoutRequests()
             ->latest()
             ->paginate(10, ['*'], 'payouts_page');
 
-        // 8. التحقق مما إذا كان هناك طلب سحب قيد المعالجة
+        // 8. هل يوجد طلب سحب قيد المعالجة
         $hasPendingPayout = $agency->payoutRequests()
             ->where('status', 'pending')
             ->exists();
+
+        // 9. بيانات عرض "كل رحلة لحالها" + قائمة فلتر الرحلات
+        $view = $request->query('view', 'all') === 'trips' ? 'trips' : 'all';
+
+        $tripOptions      = collect();
+        $tripsSummary     = collect();
+        $tripTransactions = collect();
+
+        if ($view === 'all') {
+            // خيارات فلتر الرحلة
+            $tripOptions = Trip::where('agency_id', $agency->id)
+                ->where('is_template', false)
+                ->whereHas('bookings')
+                ->orderByDesc('departure_at')
+                ->get(['id', 'title', 'departure_at']);
+        } else {
+            [$tripsSummary, $tripTransactions] = $this->buildTripsData($agency);
+        }
 
         return view('agency.wallet.index', compact(
             'agency',
@@ -153,8 +175,66 @@ class WalletController extends Controller
             'hasPendingPayout',
             'commissionPerPassenger',
             'minBookingCommission',
-            'maxBookingCommission'
+            'maxBookingCommission',
+            'tripOptions',
+            'tripsSummary',
+            'tripTransactions'
         ));
+    }
+
+    /**
+     * ملخص مالي لكل رحلة + حركاتها (آخر 15 لكل رحلة)
+     * يرجع [$tripsSummary, $tripTransactions]
+     */
+    private function buildTripsData($agency): array
+    {
+        $all = $agency->transactions()
+            ->with(['booking.trip', 'booking.bookingSeats'])
+            ->whereHas('booking')
+            ->latest()
+            ->get()
+            ->filter(fn($t) => $t->booking && $t->booking->trip);
+
+        $byTrip = $all->groupBy(fn($t) => $t->booking->trip_id);
+
+        $tripsSummary = $byTrip->map(function ($rows, $tripId) {
+            $trip    = $rows->first()->booking->trip;
+            $credits = $rows->where('type', 'booking_credit');
+
+            $commission = 0.0;
+            $net        = 0.0;
+            $gross      = 0.0;
+            $passengers = 0;
+
+            foreach ($credits as $trx) {
+                $c = (float) ($trx->commission_amount ?? $trx->booking?->platform_commission ?? 0);
+                $commission += $c;
+                $net        += (float) $trx->amount;
+                $gross      += (float) ($trx->gross_amount ?? ($trx->amount + $c));
+                $passengers += (int) ($trx->passengers_count
+                    ?? $trx->booking->bookingSeats->where('is_extra', 0)->count());
+            }
+
+            return (object) [
+                'id'               => $tripId,
+                'title'            => $trip->title,
+                'from_city'        => $trip->from_city,
+                'to_city'          => $trip->to_city,
+                'departure_at'     => $trip->departure_at,
+                'status'           => $trip->status,
+                'bookings_count'   => $credits->pluck('booking_id')->unique()->count(),
+                'passengers_count' => $passengers,
+                'gross'            => $gross,
+                'commission'       => $commission,
+                'net'              => $net,
+                'pending_net'      => (float) $credits->where('status', 'pending')->sum('amount'),
+                'available_net'    => (float) $credits->whereIn('status', ['available', 'completed'])->sum('amount'),
+            ];
+        })->values();
+
+        $tripTransactions = $byTrip->map(fn($rows) => $rows->take(15)->values());
+
+        return [$tripsSummary, $tripTransactions];
     }
 
     /**
@@ -192,7 +272,6 @@ class WalletController extends Controller
                 $whatsappData = $agency->calculateCurrentMonthWhatsappFee();
                 $whatsappFee = $whatsappData['extra_fee'];
 
-                // تصحيح العملية الحسابية للخصم (المبلغ المطلوب ناقص رسوم الواتساب)
                 $netPayout = max(0, $requestedAmount - $whatsappFee);
 
                 PayoutRequest::create([
