@@ -1516,7 +1516,7 @@
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
                                             @click="openAction('points')">⭐ صرف نقاط</button>
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
-                                            @click="showActions = false; go('ticket')">🎫 طباعة التذكرة (الطويلة)</button>
+                                            @click="showActions = false; go('ticket')">🎫 طباعة التذكرة</button>
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
                                             @click="showActions = false; go('sale')">🧾 طباعة فاتورة مبيعات</button>
 
@@ -1630,12 +1630,14 @@
                                                                     <img src="{{ $agencyLogo }}" alt=""
                                                                         class="rc-logo">
                                                                 @endif
-                                                                <div class="rc-agency-name">
-                                                                    {{ $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر') }}
-                                                                </div>
-                                                                @if (!empty($agencyObj?->commercial_register))
+                                                                <div class="rc-agency-name">{{ $agName }}</div>
+                                                                @if ($licenseNo)
+                                                                    <div class="rc-small">رقم الترخيص: {{ $licenseNo }}
+                                                                    </div>
+                                                                @endif
+                                                                @if ($crNo)
                                                                     <div class="rc-small">السجل التجاري:
-                                                                        {{ $agencyObj->commercial_register }}</div>
+                                                                        {{ $crNo }}</div>
                                                                 @endif
                                                             </td>
                                                         </tr>
@@ -1963,8 +1965,12 @@
                                             <div class="rc-agency-name">
                                                 {{ $agName }}
                                             </div>
-                                            @if ($licenseNo)<div class="rc-small">رقم الترخيص: {{ $licenseNo }}</div>@endif
-@if ($crNo)<div class="rc-small">السجل التجاري: {{ $crNo }}</div>@endif
+                                            @if ($licenseNo)
+                                                <div class="rc-small">رقم الترخيص: {{ $licenseNo }}</div>
+                                            @endif
+                                            @if ($crNo)
+                                                <div class="rc-small">السجل التجاري: {{ $crNo }}</div>
+                                            @endif
                                         </td>
                                     </tr>
                                 </table>
@@ -2233,6 +2239,13 @@
     @endif
     @php
         $issue = $booking->created_at;
+        $fromCity = trim((string) ($trip->from_city ?? ''));
+        $toCity = trim((string) ($trip->to_city ?? ''));
+        $roundTrip = true; // false = ذهاب فقط
+        $routeText =
+            $fromCity && $toCity
+                ? 'من ' . $fromCity . ' الى ' . $toCity . ($roundTrip ? ' الى ' . $fromCity : '')
+                : $trip->title ?? '-';
         $arriveAt = $dep?->copy()->subMinutes(30); // الحضور قبل الإقلاع بـ 30 دقيقة
         // ركاب فعليون فقط (بدون المقاعد الإضافية)
         $mainSeats = $booking->bookingSeats->filter(
@@ -2339,7 +2352,7 @@
                             </tr>
                             <tr>
                                 <th>جهة السفر</th>
-                                <td>{{ $trip->title ?? '-' }}</td>
+                                <td>{{ $routeText }}</td>
                             </tr>
                             <tr>
                                 <th>وقت الحضور</th>
@@ -2461,7 +2474,7 @@
                                     <td><b>رقم الهوية :</b> {{ $ownerNid }}</td>
                                 </tr>
                                 <tr>
-                                    <td><b>البرنامج :</b> {{ $trip->title ?? '-' }}</td>
+                                    <td><b>البرنامج :</b> {{ $routeText }}</td>
                                     <td><b>المدة :</b> {{ $tripDays ? $tripDays . ' أيام' : '' }}</td>
                                 </tr>
                                 <tr>

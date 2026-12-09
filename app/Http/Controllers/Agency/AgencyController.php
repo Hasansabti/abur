@@ -597,14 +597,15 @@ class AgencyController extends Controller
             'commercial_id'   => 'required|string|max:50',
             'cr_expiry_date'  => 'required|date',
             'cr_document'     => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'license_number' => 'nullable|string|max:50',
         ]);
 
         $dataToUpdate = [
-            // البيانات العادية تتحدث فوراً
             'name'            => $validated['name'],
             'commercial_name' => $validated['commercial_name'],
             'email'           => $validated['email'],
             'phone'           => $validated['phone'],
+            'license_number' => $validated['license_number'] ?? $agency->license_number,
         ];
 
         // التحقق هل تم إدخال رقم سجل جديد أو تاريخ جديد أو إرفاق ملف جديد
