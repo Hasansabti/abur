@@ -399,7 +399,10 @@
             'routeType' => old('route_type', $trip->route_type ?: 'domestic'),
             'departureAt' => old('departure_at', $dt($trip->departure_at ?? null)),
             'returnAt' => old('return_at', $dt($trip->return_at ?? null)),
-            'seats' => (string) old('total_seats', $trip->total_seats ?? ''),
+            'seats' => (string) old(
+                'total_seats',
+                $trip->total_seats ?: (old('transport_type', $trip->transport_type ?: 'bus') === 'bus' ? 49 : ''),
+            ),
             'isConditional' => $bool('is_conditional', $trip->is_conditional ?? false),
             'hasBreakfast' => $bool('bf_price_active', !empty($trip->breakfast_price)),
             'hasLunch' => $bool('ln_price_active', !empty($trip->lunch_price)),
@@ -2354,7 +2357,9 @@
                 init() {
                     // عند تغيير وسيلة النقل: نصفّر المقاعد إن لم تكن ضمن الخيارات الجديدة
                     this.$watch('transport', () => {
-                        if (!this.seatOptions.some(o => o.value == this.seats)) this.seats = '';
+                        if (!this.seatOptions.some(o => o.value == this.seats)) {
+                            this.seats = this.isBus ? '49' : '';
+                        }
                         if (!this.seatOptions.some(o => o.value == this.overflowSeats)) this
                             .overflowSeats = '';
                     });
@@ -2607,7 +2612,7 @@
                             if (Number(val) !== this.seatCount &&
                                 confirm(
                                     'غيّرت عدد المقاعد. تبي نطبّق القالب الجديد؟ (تعديلاتك على الخريطة بتضيع)'
-                                    )) {
+                                )) {
                                 this.resetTemplate(false);
                             }
                         });
