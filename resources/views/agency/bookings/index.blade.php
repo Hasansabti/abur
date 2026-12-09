@@ -62,27 +62,45 @@
         };
 
         // تاريخ هجري رقمي (dd/MM/yyyy) أو اسم اليوم
-$hijriFmt = function ($date, $pattern = 'dd/MM/yyyy') {
-    try {
-        if (!$date || !class_exists(\IntlDateFormatter::class)) return '';
-        $f = new \IntlDateFormatter(
-            'ar-SA-u-ca-islamic-umalqura-nu-latn',
-            \IntlDateFormatter::NONE, \IntlDateFormatter::NONE,
-            'Asia/Riyadh', null, $pattern
-        );
-        return $f->format(\Carbon\Carbon::parse($date)->setTimezone('Asia/Riyadh'));
-    } catch (\Throwable $e) { return ''; }
-};
-// أرقام هندية للتذكرة
-$toAr = fn($s) => strtr((string) $s, ['0'=>'٠','1'=>'١','2'=>'٢','3'=>'٣','4'=>'٤','5'=>'٥','6'=>'٦','7'=>'٧','8'=>'٨','9'=>'٩']);
+        $hijriFmt = function ($date, $pattern = 'dd/MM/yyyy') {
+            try {
+                if (!$date || !class_exists(\IntlDateFormatter::class)) {
+                    return '';
+                }
+                $f = new \IntlDateFormatter(
+                    'ar-SA-u-ca-islamic-umalqura-nu-latn',
+                    \IntlDateFormatter::NONE,
+                    \IntlDateFormatter::NONE,
+                    'Asia/Riyadh',
+                    null,
+                    $pattern,
+                );
+                return $f->format(\Carbon\Carbon::parse($date)->setTimezone('Asia/Riyadh'));
+            } catch (\Throwable $e) {
+                return '';
+            }
+        };
+        // أرقام هندية للتذكرة
+        $toAr = fn($s) => strtr((string) $s, [
+            '0' => '٠',
+            '1' => '١',
+            '2' => '٢',
+            '3' => '٣',
+            '4' => '٤',
+            '5' => '٥',
+            '6' => '٦',
+            '7' => '٧',
+            '8' => '٨',
+            '9' => '٩',
+        ]);
 
-$saleTerms = [
-    'في حالة إلغاء الحجز يتم خصم قيمة المقعد.',
-    'في حالة حجز النقل فقط يتم تحديد موعد العودة في حال التسجيل.',
-    'الوكالة غير مسؤولة عن فقدان الشنط عند الذهاب والعودة.',
-    'يلتزم العميل بتوجيهات الوكالة في حال تغيير مواعيد الرحلة أو أي تغيير أثناء يجري برنامج الرحلة بما يتناسب مع الطرفين.',
-    'لا يشترط تحديد المقعد في الذهاب والعودة ويتم تحديدها من قبل الوكالة بما يتناسب مع مصلحة الجميع.',
-];
+        $saleTerms = [
+            'في حالة إلغاء الحجز يتم خصم قيمة المقعد.',
+            'في حالة حجز النقل فقط يتم تحديد موعد العودة في حال التسجيل.',
+            'الوكالة غير مسؤولة عن فقدان الشنط عند الذهاب والعودة.',
+            'يلتزم العميل بتوجيهات الوكالة في حال تغيير مواعيد الرحلة أو أي تغيير أثناء يجري برنامج الرحلة بما يتناسب مع الطرفين.',
+            'لا يشترط تحديد المقعد في الذهاب والعودة ويتم تحديدها من قبل الوكالة بما يتناسب مع مصلحة الجميع.',
+        ];
 
         // اسم طريقة الدفع بالعربي
         $payLabel = fn($m) => match (strtolower((string) $m)) {
@@ -188,7 +206,6 @@ $saleTerms = [
         }
     }"
         @keydown.escape.window="showTrackingModal = false; showMessageModal = false">
-
         {{-- تنبيهات النجاح والخطأ --}}
         @if (session('success') || session('error'))
             <div id="statusModal"
@@ -1493,10 +1510,10 @@ $saleTerms = [
                                             @click="openAction('credit')">💰 إضافة رصيد</button>
                                         <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
                                             @click="openAction('points')">⭐ صرف نقاط</button>
-                                            <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
-    @click="showActions = false; go('ticket')">🎫 طباعة التذكرة (الطويلة)</button>
-<button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
-    @click="showActions = false; go('sale')">🧾 طباعة فاتورة مبيعات</button>
+                                        <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
+                                            @click="showActions = false; go('ticket')">🎫 طباعة التذكرة (الطويلة)</button>
+                                        <button type="button" class="block w-full px-3 py-2.5 hover:bg-slate-50"
+                                            @click="showActions = false; go('sale')">🧾 طباعة فاتورة مبيعات</button>
 
                                         {{-- ✅ جديد: استرجاع مبلغ للعميل --}}
                                         @if (!$closed)
@@ -2067,301 +2084,436 @@ $saleTerms = [
             </template>
         @endif
     @endforeach
-@if (!$closed)
-@php
-    $refundableNow = max(0, $paidAmount - $extraPaidTotal);
-    $maxReduction  = min($refundableNow, max(0, $totalWithVat - $extraPaidTotal));
-    $maxOverpaid   = max(0, $paidAmount - $totalWithVat);
-@endphp
-<template x-teleport="body">
-    <div x-show="modal === 'refund'" x-transition.opacity.duration.200ms style="display:none"
-         class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 overscroll-contain"
-         dir="rtl" @click.self="close()">
-        <template x-if="mounted.refund">
-            <div class="modal-pop bg-white w-full max-w-lg rounded-[2rem] p-6 shadow-2xl text-right space-y-4 max-h-[90vh] overflow-y-auto">
-                <div class="flex justify-between items-center border-b border-gray-100 pb-3">
-                    <h3 class="font-black text-gray-800">↩️ استرجاع مبلغ — BK-{{ $booking->id }}</h3>
-                    <button type="button" @click="close()" class="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
-                </div>
-
-                {{-- بعد النجاح --}}
-                <template x-if="refund.done">
-                    <div class="space-y-3 text-center">
-                        <div class="text-4xl">✅</div>
-                        <p class="text-sm font-black text-emerald-700" x-text="refund.done.message"></p>
-                        <p class="text-xs font-bold text-gray-500">رقم السند: <span x-text="refund.done.refund_no"></span></p>
-                        <div class="flex gap-2 justify-center flex-wrap">
-                            <a :href="refund.done.voucher_url" target="_blank" class="px-4 py-2 bg-rose-600 text-white text-xs font-black rounded-xl">🧾 سند الصرف</a>
-                            <a x-show="refund.done.credit_note_url" :href="refund.done.credit_note_url" target="_blank" class="px-4 py-2 bg-slate-700 text-white text-xs font-black rounded-xl">📄 الإشعار الدائن (فاتورة المرتجع)</a>
-                        </div>
-                        <button type="button" @click="close()" class="px-4 py-2 bg-gray-100 text-xs font-black rounded-xl">إغلاق وتحديث الصفحة</button>
-                    </div>
-                </template>
-
-                <template x-if="!refund.done">
-                    <div class="space-y-3">
-                        <div class="grid grid-cols-3 gap-2 text-center text-[11px] font-black">
-                            <div class="bg-gray-50 rounded-xl p-2">الإجمالي<br>{{ number_format($totalWithVat, 2) }}</div>
-                            <div class="bg-emerald-50 text-emerald-700 rounded-xl p-2">المدفوع<br>{{ number_format($paidAmount, 2) }}</div>
-                            <div class="bg-rose-50 text-rose-700 rounded-xl p-2">المتبقي<br>{{ number_format($remainingAmount, 2) }}</div>
+    @if (!$closed)
+        @php
+            $refundableNow = max(0, $paidAmount - $extraPaidTotal);
+            $maxReduction = min($refundableNow, max(0, $totalWithVat - $extraPaidTotal));
+            $maxOverpaid = max(0, $paidAmount - $totalWithVat);
+        @endphp
+        <template x-teleport="body">
+            <div x-show="modal === 'refund'" x-transition.opacity.duration.200ms style="display:none"
+                class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 overscroll-contain"
+                dir="rtl" @click.self="close()">
+                <template x-if="mounted.refund">
+                    <div
+                        class="modal-pop bg-white w-full max-w-lg rounded-[2rem] p-6 shadow-2xl text-right space-y-4 max-h-[90vh] overflow-y-auto">
+                        <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+                            <h3 class="font-black text-gray-800">↩️ استرجاع مبلغ — BK-{{ $booking->id }}</h3>
+                            <button type="button" @click="close()"
+                                class="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
                         </div>
 
-                        <div class="flex gap-2 bg-gray-50 p-1 rounded-xl">
-                            <label class="flex-1 cursor-pointer">
-                                <input type="radio" value="price_reduction" x-model="refund.type" class="hidden peer">
-                                <div class="text-center py-2 rounded-lg text-[11px] font-black text-gray-400 peer-checked:bg-white peer-checked:text-rose-600 peer-checked:shadow-sm">تخفيض سعر الحجز<br><span class="font-bold">حتى {{ number_format($maxReduction, 2) }}</span></div>
-                            </label>
-                            <label class="flex-1 cursor-pointer">
-                                <input type="radio" value="overpayment" x-model="refund.type" class="hidden peer">
-                                <div class="text-center py-2 rounded-lg text-[11px] font-black text-gray-400 peer-checked:bg-white peer-checked:text-rose-600 peer-checked:shadow-sm">رد مبلغ زائد<br><span class="font-bold">حتى {{ number_format($maxOverpaid, 2) }}</span></div>
-                            </label>
-                        </div>
-                        <p class="text-[10px] font-bold text-gray-400" x-show="refund.type === 'price_reduction'">يُخصم المبلغ من سعر الحجز ومن المدفوع، ويصدر سند صرف + إشعار دائن.</p>
-                        <p class="text-[10px] font-bold text-gray-400" x-show="refund.type === 'overpayment'">لا يتغير سعر الحجز؛ يُنقص المدفوع فقط ويصدر سند صرف.</p>
-
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-[11px] font-black text-gray-500 mb-1">المبلغ (ر.س)</label>
-                                <input type="number" step="0.01" min="0.01" x-model="refund.amount"
-                                       class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-rose-400">
+                        {{-- بعد النجاح --}}
+                        <template x-if="refund.done">
+                            <div class="space-y-3 text-center">
+                                <div class="text-4xl">✅</div>
+                                <p class="text-sm font-black text-emerald-700" x-text="refund.done.message"></p>
+                                <p class="text-xs font-bold text-gray-500">رقم السند: <span
+                                        x-text="refund.done.refund_no"></span></p>
+                                <div class="flex gap-2 justify-center flex-wrap">
+                                    <a :href="refund.done.voucher_url" target="_blank"
+                                        class="px-4 py-2 bg-rose-600 text-white text-xs font-black rounded-xl">🧾 سند
+                                        الصرف</a>
+                                    <a x-show="refund.done.credit_note_url" :href="refund.done.credit_note_url"
+                                        target="_blank"
+                                        class="px-4 py-2 bg-slate-700 text-white text-xs font-black rounded-xl">📄 الإشعار
+                                        الدائن (فاتورة المرتجع)</a>
+                                </div>
+                                <button type="button" @click="close()"
+                                    class="px-4 py-2 bg-gray-100 text-xs font-black rounded-xl">إغلاق وتحديث
+                                    الصفحة</button>
                             </div>
-                            <div>
-                                <label class="block text-[11px] font-black text-gray-500 mb-1">طريقة الصرف</label>
-                                <select x-model="refund.method" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
-                                    <option value="cash">نقداً</option>
-                                    <option value="bank_transfer">تحويل بنكي</option>
-                                    <option value="card">بطاقة (رد على البطاقة)</option>
-                                    <option value="pos">نقاط بيع</option>
-                                </select>
+                        </template>
+
+                        <template x-if="!refund.done">
+                            <div class="space-y-3">
+                                <div class="grid grid-cols-3 gap-2 text-center text-[11px] font-black">
+                                    <div class="bg-gray-50 rounded-xl p-2">
+                                        الإجمالي<br>{{ number_format($totalWithVat, 2) }}</div>
+                                    <div class="bg-emerald-50 text-emerald-700 rounded-xl p-2">
+                                        المدفوع<br>{{ number_format($paidAmount, 2) }}</div>
+                                    <div class="bg-rose-50 text-rose-700 rounded-xl p-2">
+                                        المتبقي<br>{{ number_format($remainingAmount, 2) }}</div>
+                                </div>
+
+                                <div class="flex gap-2 bg-gray-50 p-1 rounded-xl">
+                                    <label class="flex-1 cursor-pointer">
+                                        <input type="radio" value="price_reduction" x-model="refund.type"
+                                            class="hidden peer">
+                                        <div
+                                            class="text-center py-2 rounded-lg text-[11px] font-black text-gray-400 peer-checked:bg-white peer-checked:text-rose-600 peer-checked:shadow-sm">
+                                            تخفيض سعر الحجز<br><span class="font-bold">حتى
+                                                {{ number_format($maxReduction, 2) }}</span></div>
+                                    </label>
+                                    <label class="flex-1 cursor-pointer">
+                                        <input type="radio" value="overpayment" x-model="refund.type"
+                                            class="hidden peer">
+                                        <div
+                                            class="text-center py-2 rounded-lg text-[11px] font-black text-gray-400 peer-checked:bg-white peer-checked:text-rose-600 peer-checked:shadow-sm">
+                                            رد مبلغ زائد<br><span class="font-bold">حتى
+                                                {{ number_format($maxOverpaid, 2) }}</span></div>
+                                    </label>
+                                </div>
+                                <p class="text-[10px] font-bold text-gray-400" x-show="refund.type === 'price_reduction'">
+                                    يُخصم المبلغ من سعر الحجز ومن المدفوع، ويصدر سند صرف + إشعار دائن.</p>
+                                <p class="text-[10px] font-bold text-gray-400" x-show="refund.type === 'overpayment'">لا
+                                    يتغير سعر الحجز؛ يُنقص المدفوع فقط ويصدر سند صرف.</p>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] font-black text-gray-500 mb-1">المبلغ (ر.س)</label>
+                                        <input type="number" step="0.01" min="0.01" x-model="refund.amount"
+                                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-rose-400">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-black text-gray-500 mb-1">طريقة الصرف</label>
+                                        <select x-model="refund.method"
+                                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                                            <option value="cash">نقداً</option>
+                                            <option value="bank_transfer">تحويل بنكي</option>
+                                            <option value="card">بطاقة (رد على البطاقة)</option>
+                                            <option value="pos">نقاط بيع</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div x-show="refund.method !== 'cash'">
+                                    <label class="block text-[11px] font-black text-gray-500 mb-1">رقم المرجع <span
+                                            x-show="refund.method === 'bank_transfer'"
+                                            class="text-rose-500">*</span></label>
+                                    <input type="text" dir="ltr" x-model="refund.reference"
+                                        class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                                    <label class="block text-[11px] font-black text-gray-500 mt-2 mb-1">صورة إيصال التحويل
+                                        (اختياري)</label>
+                                    <input type="file" accept="image/*" x-ref="refundReceipt" class="text-xs">
+                                </div>
+
+                                <div>
+                                    <label class="block text-[11px] font-black text-gray-500 mb-1">المسافر المعني
+                                        (اختياري)</label>
+                                    <select x-model="refund.seat"
+                                        class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                                        <option value="">كل الحجز</option>
+                                        @foreach ($booking->bookingSeats as $bs)
+                                            <option value="{{ $bs->id }}">{{ $bs->passenger_name }} — مقعد
+                                                {{ $seatLabel($bs) }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[11px] font-black text-gray-500 mb-1">سبب الاسترجاع <span
+                                            class="text-rose-500">*</span></label>
+                                    <input type="text" maxlength="255" x-model="refund.reason"
+                                        placeholder="مثال: تعويض عن تأخير / خطأ في التسعير"
+                                        class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                                    <textarea rows="2" maxlength="1000" x-model="refund.notes" placeholder="ملاحظات إضافية (اختياري)"
+                                        class="w-full mt-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none"></textarea>
+                                </div>
+
+                                <p class="text-xs font-bold text-rose-600" x-text="refund.msg"></p>
+
+                                <div class="flex justify-end gap-3 pt-2">
+                                    <button type="button" @click="close()"
+                                        class="px-5 py-2.5 bg-gray-100 text-gray-700 text-xs font-bold rounded-xl">إلغاء</button>
+                                    <button type="button" :disabled="refund.busy || !refund.amount || !refund.reason"
+                                        @click="submitRefund($data, '{{ route('agency.bookings.refunds.store', $booking) }}', $refs.refundReceipt)"
+                                        class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl disabled:opacity-40">
+                                        تأكيد الاسترجاع
+                                    </button>
+                                </div>
                             </div>
-                        </div>
-
-                        <div x-show="refund.method !== 'cash'">
-                            <label class="block text-[11px] font-black text-gray-500 mb-1">رقم المرجع <span x-show="refund.method === 'bank_transfer'" class="text-rose-500">*</span></label>
-                            <input type="text" dir="ltr" x-model="refund.reference" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
-                            <label class="block text-[11px] font-black text-gray-500 mt-2 mb-1">صورة إيصال التحويل (اختياري)</label>
-                            <input type="file" accept="image/*" x-ref="refundReceipt" class="text-xs">
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] font-black text-gray-500 mb-1">المسافر المعني (اختياري)</label>
-                            <select x-model="refund.seat" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
-                                <option value="">كل الحجز</option>
-                                @foreach ($booking->bookingSeats as $bs)
-                                    <option value="{{ $bs->id }}">{{ $bs->passenger_name }} — مقعد {{ $seatLabel($bs) }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] font-black text-gray-500 mb-1">سبب الاسترجاع <span class="text-rose-500">*</span></label>
-                            <input type="text" maxlength="255" x-model="refund.reason" placeholder="مثال: تعويض عن تأخير / خطأ في التسعير"
-                                   class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
-                            <textarea rows="2" maxlength="1000" x-model="refund.notes" placeholder="ملاحظات إضافية (اختياري)"
-                                      class="w-full mt-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold outline-none"></textarea>
-                        </div>
-
-                        <p class="text-xs font-bold text-rose-600" x-text="refund.msg"></p>
-
-                        <div class="flex justify-end gap-3 pt-2">
-                            <button type="button" @click="close()" class="px-5 py-2.5 bg-gray-100 text-gray-700 text-xs font-bold rounded-xl">إلغاء</button>
-                            <button type="button" :disabled="refund.busy || !refund.amount || !refund.reason"
-                                    @click="submitRefund($data, '{{ route('agency.bookings.refunds.store', $booking) }}', $refs.refundReceipt)"
-                                    class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl disabled:opacity-40">
-                                تأكيد الاسترجاع
-                            </button>
-                        </div>
+                        </template>
                     </div>
                 </template>
             </div>
         </template>
-    </div>
-</template>
-@endif
-@php
-    $issue      = $booking->created_at;
-    $arriveAt   = $dep?->copy()->subMinutes(30);   // الحضور قبل الإقلاع بـ 30 دقيقة
-    $passengers = $booking->bookingSeats->pluck('passenger_name')->filter()->unique()->implode('، ');
-    $ownerNid   = trim((string) ($booking->bookingSeats->first()->passenger_national_id ?? ($booking->user->national_id ?? '')));
-    $ownerNid   = ($ownerNid === '' || $ownerNid === '0000000000' || str_starts_with($ownerNid, '99000000')) ? '-' : $ownerNid;
-    $licenseNo  = $agencyObj->license_number ?? '';
-    $crNo       = $agencyObj->commercial_id ?? ($agencyObj->commercial_register ?? '');
-    $agName     = $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر');
+    @endif
+    @php
+        $issue = $booking->created_at;
+        $arriveAt = $dep?->copy()->subMinutes(30); // الحضور قبل الإقلاع بـ 30 دقيقة
+        $passengers = $booking->bookingSeats->pluck('passenger_name')->filter()->unique()->implode('، ');
+        $ownerNid = trim(
+            (string) ($booking->bookingSeats->first()->passenger_national_id ?? ($booking->user->national_id ?? '')),
+        );
+        $ownerNid =
+            $ownerNid === '' || $ownerNid === '0000000000' || str_starts_with($ownerNid, '99000000') ? '-' : $ownerNid;
+        $licenseNo = $agencyObj->license_number ?? '';
+        $crNo = $agencyObj->commercial_id ?? ($agencyObj->commercial_register ?? '');
+        $agName = $agencyObj->name ?? ($trip->agency_name ?? 'وكالة السفر');
 
-    // مبلغ النقل = المقاعد الإضافية فقط، والباقي سكن
-    $transportAmt = 0;
-    foreach ($seatsData as $i => $sd) {
-        if (($sd['room_type'] ?? '') === 'additional') {
-            $transportAmt += ($seatLines[$i]['base'] ?? 0) + ($seatLines[$i]['room'] ?? 0);
+        // مبلغ النقل = المقاعد الإضافية فقط، والباقي سكن
+        $transportAmt = 0;
+        foreach ($seatsData as $i => $sd) {
+            if (($sd['room_type'] ?? '') === 'additional') {
+                $transportAmt += ($seatLines[$i]['base'] ?? 0) + ($seatLines[$i]['room'] ?? 0);
+            }
         }
-    }
-    $housingAmt = max(0, $totalWithVat - $transportAmt);
+        $housingAmt = max(0, $totalWithVat - $transportAmt);
 
-    $qrText = 'BK-' . $booking->id . '|' . $agName . '|' . number_format($totalWithVat, 2);
-    $qrSvg  = class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class)
-        ? \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(100)->margin(0)->generate($qrText)
-        : '';
-@endphp
+        $qrText = 'BK-' . $booking->id . '|' . $agName . '|' . number_format($totalWithVat, 2);
+        $qrSvg = '';
+        if (class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class)) {
+            try {
+                $qrSvg = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
+                    ->encoding('UTF-8')
+                    ->errorCorrection('M')
+                    ->size(100)
+                    ->margin(0)
+                    ->generate($qrText);
+            } catch (\Throwable $e) {
+                $qrSvg = ''; // لا نكسر صفحة الحجوزات بسبب الـ QR
+            }
+        }
+    @endphp
 
-{{-- ============ التذكرة الطويلة ============ --}}
-<template x-teleport="body">
-    <div x-show="modal === 'ticket'" x-transition.opacity.duration.200ms style="display:none" @click.self="close()"
-        class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm overflow-y-auto overscroll-contain p-4 text-right" dir="rtl">
-        <template x-if="mounted.ticket">
-            <div class="modal-pop max-w-sm mx-auto" @click.self="close()">
-                <div class="flex justify-between items-center mb-3 gap-3">
-                    <h3 class="text-white font-black text-sm">تذكرة رقم {{ $booking->id }}</h3>
-                    <div class="flex gap-2">
-                        <button type="button" onclick="printReceipt('ticket-{{ $booking->id }}')"
-                            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl">🖨️ طباعة</button>
-                        <button type="button" @click="close()"
-                            class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">إغلاق ✕</button>
-                    </div>
-                </div>
-
-                <div class="rc rc-ticket" id="ticket-{{ $booking->id }}">
-                    <div class="tk-head">
-                        <div class="rc-agency-name">{{ $agName }}</div>
-                        <div>فئة الترخيص: تنظيم الرحلات</div>
-                        @if ($licenseNo)<div>رقم الترخيص: {{ $toAr($licenseNo) }}</div>@endif
-                        @if ($crNo)<div>رقم السجل التجاري: {{ $toAr($crNo) }}</div>@endif
-                        <div>
-                            {{ $agencyObj->address ?? '' }}
-                            @if (!empty($agencyObj?->phone)) - جوال {{ $toAr($agencyObj->phone) }} @endif
+    {{-- ============ التذكرة الطويلة ============ --}}
+    <template x-teleport="body">
+        <div x-show="modal === 'ticket'" x-transition.opacity.duration.200ms style="display:none" @click.self="close()"
+            class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm overflow-y-auto overscroll-contain p-4 text-right"
+            dir="rtl">
+            <template x-if="mounted.ticket">
+                <div class="modal-pop max-w-sm mx-auto" @click.self="close()">
+                    <div class="flex justify-between items-center mb-3 gap-3">
+                        <h3 class="text-white font-black text-sm">تذكرة رقم {{ $booking->id }}</h3>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="printReceipt('ticket-{{ $booking->id }}')"
+                                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl">🖨️
+                                طباعة</button>
+                            <button type="button" @click="close()"
+                                class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">إغلاق
+                                ✕</button>
                         </div>
-                        <div class="tk-no">تذكرة رقم {{ $booking->id }}</div>
                     </div>
 
-                    <table>
-                        <tr><th>تاريخ الاصدار</th><td>{{ $toAr($hijriFmt($issue)) }} هـ</td></tr>
-                        <tr><th>الموافق</th><td>{{ $toAr($issue?->format('Y/m/d')) }} م</td></tr>
-                        <tr><th>اسم الراكب</th><td>{{ $passengers ?: $booking->customer_name }}</td></tr>
-                        <tr><th>صاحب التذكرة</th><td>{{ $booking->customer_name }}</td></tr>
-                        <tr><th>تاريخ السفر</th>
-                            <td>{{ $dep ? $hijriFmt($dep, 'EEEE') : '' }} &nbsp;|&nbsp; {{ $dep ? $toAr($hijriFmt($dep)) : '-' }}</td></tr>
-                        <tr><th>تاريخ العودة</th>
-                            <td>{{ $ret ? $hijriFmt($ret, 'EEEE') . ' | ' . $toAr($hijriFmt($ret)) : '' }}</td></tr>
-                        <tr><th>جهة السفر</th><td>{{ $trip->title ?? '-' }}</td></tr>
-                        <tr><th>وقت الحضور</th><td>{{ $arriveAt ? $toAr($arriveAt->format('g:i')) : '-' }}</td></tr>
-                        <tr><th>وقت المغادرة</th><td>{{ $dep ? $toAr($dep->format('g:i')) : '-' }}</td></tr>
-                    </table>
+                    <div class="rc rc-ticket" id="ticket-{{ $booking->id }}">
+                        <div class="tk-head">
+                            <div class="rc-agency-name">{{ $agName }}</div>
+                            <div>فئة الترخيص: تنظيم الرحلات</div>
+                            @if ($licenseNo)
+                                <div>رقم الترخيص: {{ $toAr($licenseNo) }}</div>
+                            @endif
+                            @if ($crNo)
+                                <div>رقم السجل التجاري: {{ $toAr($crNo) }}</div>
+                            @endif
+                            <div>
+                                {{ $agencyObj->address ?? '' }}
+                                @if (!empty($agencyObj?->phone))
+                                    - جوال {{ $toAr($agencyObj->phone) }}
+                                @endif
+                            </div>
+                            <div class="tk-no">تذكرة رقم {{ $booking->id }}</div>
+                        </div>
 
-                    <table>
-                        <tr><th>نوع الخدمة</th><th>رجال</th><th>نساء</th></tr>
-                        <tr><td>{{ $mealText === 'بدون' ? 'سكن' : 'شامل' }}</td>
-                            <td>{{ $toAr($menCount) }}</td><td>{{ $toAr($womenCount) }}</td></tr>
-                        <tr><th>عدد المقاعد</th><td colspan="2">{{ $toAr($booking->bookingSeats->count()) }}</td></tr>
-                    </table>
-
-                    <table>
-                        <tr><th>مبلغ النقل</th><td>{{ $transportAmt > 0 ? $toAr(number_format($transportAmt, 0, '.', '')) : '' }}</td></tr>
-                        <tr><th>مبلغ السكن</th><td>{{ $toAr(number_format($housingAmt, 0, '.', '')) }}</td></tr>
-                        <tr><th>الاجمالي</th><td>{{ $toAr(number_format($totalWithVat, 0, '.', '')) }}</td></tr>
-                        <tr><th>المدفوع</th><td>{{ $toAr(number_format($paidAmount, 0, '.', '')) }}</td></tr>
-                        <tr><th>المتبقي</th><td>{{ $remainingAmount > 0.009 ? $toAr(number_format($remainingAmount, 0, '.', '')) : '' }}</td></tr>
-                    </table>
-
-                    <table>
-                        <tr><th>ملاحظة</th></tr>
-                        <tr><td style="height:46px">الحضور قبل الوقت بـ ٣٠ دقيقة</td></tr>
-                    </table>
-
-                    @if ($qrSvg)<div class="rc-qr" style="text-align:center">{!! $qrSvg !!}</div>@endif
-                </div>
-            </div>
-        </template>
-    </div>
-</template>
-
-{{-- ============ فاتورة مبيعات ============ --}}
-<template x-teleport="body">
-    <div x-show="modal === 'sale'" x-transition.opacity.duration.200ms style="display:none" @click.self="close()"
-        class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm overflow-y-auto overscroll-contain p-4 text-right" dir="rtl">
-        <template x-if="mounted.sale">
-            <div class="modal-pop max-w-3xl mx-auto" @click.self="close()">
-                <div class="flex justify-between items-center mb-3 gap-3">
-                    <h3 class="text-white font-black text-sm">فاتورة مبيعات No. {{ $booking->id }}</h3>
-                    <div class="flex gap-2">
-                        <button type="button" onclick="printReceipt('sale-{{ $booking->id }}')"
-                            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl">🖨️ طباعة</button>
-                        <button type="button" @click="close()"
-                            class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">إغلاق ✕</button>
-                    </div>
-                </div>
-
-                <div class="rc rc-sale" id="sale-{{ $booking->id }}">
-                    <div class="sl-head">
-                        <div class="rc-agency-name" style="font-size:20px">{{ $agName }}</div>
-                        <div>لتنظيم الرحلات</div>
-                        <div>فئة الرخص: تنظيم الرحلات</div>
-                        <div>ترخيص رقم: {{ $licenseNo }} @if ($crNo) - س.ت {{ $crNo }} @endif</div>
-                    </div>
-
-                    <div class="sl-box">
-                        <div class="sl-title">فاتورة مبيعات</div>
-
-                        <table class="sl-top">
+                        <table>
                             <tr>
-                                <td style="width:50%"><b>اسم العميل :</b> {{ $booking->customer_name }}</td>
-                                <td style="width:50%"><b>التاريخ :</b> {{ $issue?->format('d/m/Y') }} م</td>
+                                <th>تاريخ الاصدار</th>
+                                <td>{{ $toAr($hijriFmt($issue)) }} هـ</td>
                             </tr>
                             <tr>
-                                <td><b>الموافق :</b> {{ $hijriFmt($issue) }} هـ</td>
-                                <td><b>No. :</b> <span style="color:#c00;font-weight:800">{{ $booking->id }}</span></td>
+                                <th>الموافق</th>
+                                <td>{{ $toAr($issue?->format('Y/m/d')) }} م</td>
+                            </tr>
+                            <tr>
+                                <th>اسم الراكب</th>
+                                <td>{{ $passengers ?: $booking->customer_name }}</td>
+                            </tr>
+                            <tr>
+                                <th>صاحب التذكرة</th>
+                                <td>{{ $booking->customer_name }}</td>
+                            </tr>
+                            <tr>
+                                <th>تاريخ السفر</th>
+                                <td>{{ $dep ? $hijriFmt($dep, 'EEEE') : '' }} &nbsp;|&nbsp;
+                                    {{ $dep ? $toAr($hijriFmt($dep)) : '-' }}</td>
+                            </tr>
+                            <tr>
+                                <th>تاريخ العودة</th>
+                                <td>{{ $ret ? $hijriFmt($ret, 'EEEE') . ' | ' . $toAr($hijriFmt($ret)) : '' }}</td>
+                            </tr>
+                            <tr>
+                                <th>جهة السفر</th>
+                                <td>{{ $trip->title ?? '-' }}</td>
+                            </tr>
+                            <tr>
+                                <th>وقت الحضور</th>
+                                <td>{{ $arriveAt ? $toAr($arriveAt->format('g:i')) : '-' }}</td>
+                            </tr>
+                            <tr>
+                                <th>وقت المغادرة</th>
+                                <td>{{ $dep ? $toAr($dep->format('g:i')) : '-' }}</td>
                             </tr>
                         </table>
 
-                        <table class="sl-fields">
+                        <table>
                             <tr>
-                                <td><b>رقم الهاتف :</b> {{ $booking->customer_phone ?: '-' }}</td>
-                                <td><b>رقم الهوية :</b> {{ $ownerNid }}</td>
+                                <th>نوع الخدمة</th>
+                                <th>رجال</th>
+                                <th>نساء</th>
                             </tr>
                             <tr>
-                                <td><b>البرنامج :</b> {{ $trip->title ?? '-' }}</td>
-                                <td><b>المدة :</b> {{ $tripDays ? $tripDays . ' أيام' : '' }}</td>
+                                <td>{{ $mealText === 'بدون' ? 'سكن' : 'شامل' }}</td>
+                                <td>{{ $toAr($menCount) }}</td>
+                                <td>{{ $toAr($womenCount) }}</td>
                             </tr>
                             <tr>
-                                <td><b>تاريخ السفر :</b> {{ $dep ? $hijriFmt($dep) : '-' }}</td>
-                                <td><b>السكن :</b> {{ $mealText === 'بدون' ? 'سكن' : 'شامل' }}</td>
-                            </tr>
-                            <tr>
-                                <td><b>تاريخ العودة :</b> {{ $ret ? $hijriFmt($ret) : '' }}</td>
-                                <td><b>وقت السفر :</b> {{ $arriveAt ? $arriveAt->format('g:i') : '-' }}</td>
+                                <th>عدد المقاعد</th>
+                                <td colspan="2">{{ $toAr($booking->bookingSeats->count()) }}</td>
                             </tr>
                         </table>
 
-                        <hr class="sl-hr">
-
-                        <table class="sl-pay">
+                        <table>
                             <tr>
-                                <td style="width:35%">@if ($qrSvg)<div class="rc-qr">{!! $qrSvg !!}</div>@endif</td>
-                                <td>
-                                    <div><b>اجمالي المبلغ :</b> {{ number_format($totalWithVat, 0) }} ريال</div>
-                                    <div><b>المدفوع :</b> {{ number_format($paidAmount, 0) }} ريال</div>
-                                    <div><b>المتبقي :</b> {{ number_format($remainingAmount, 0) }} ريال</div>
+                                <th>مبلغ النقل</th>
+                                <td>{{ $transportAmt > 0 ? $toAr(number_format($transportAmt, 0, '.', '')) : '' }}</td>
+                            </tr>
+                            <tr>
+                                <th>مبلغ السكن</th>
+                                <td>{{ $toAr(number_format($housingAmt, 0, '.', '')) }}</td>
+                            </tr>
+                            <tr>
+                                <th>الاجمالي</th>
+                                <td>{{ $toAr(number_format($totalWithVat, 0, '.', '')) }}</td>
+                            </tr>
+                            <tr>
+                                <th>المدفوع</th>
+                                <td>{{ $toAr(number_format($paidAmount, 0, '.', '')) }}</td>
+                            </tr>
+                            <tr>
+                                <th>المتبقي</th>
+                                <td>{{ $remainingAmount > 0.009 ? $toAr(number_format($remainingAmount, 0, '.', '')) : '' }}
                                 </td>
                             </tr>
                         </table>
 
-                        <div class="sl-terms">
-                            <div class="sl-terms-title">شروط واحكام</div>
-                            <ul>@foreach ($saleTerms as $t)<li>{{ $t }}</li>@endforeach</ul>
-                        </div>
-
-                        <table class="sl-sign">
-                            <tr><td>توقيع العميل<div class="rc-sign-line"></div></td><td>ختم الوكالة</td></tr>
+                        <table>
+                            <tr>
+                                <th>ملاحظة</th>
+                            </tr>
+                            <tr>
+                                <td style="height:46px">الحضور قبل الوقت بـ ٣٠ دقيقة</td>
+                            </tr>
                         </table>
 
-                        <div class="sl-foot">
-                            {{ $agencyObj->address ?? '' }}
-                            @if (!empty($agencyObj?->phone)) - جوال {{ $agencyObj->phone }} @endif
+                        @if ($qrSvg)
+                            <div class="rc-qr" style="text-align:center">{!! $qrSvg !!}</div>
+                        @endif
+                    </div>
+                </div>
+            </template>
+        </div>
+    </template>
+
+    {{-- ============ فاتورة مبيعات ============ --}}
+    <template x-teleport="body">
+        <div x-show="modal === 'sale'" x-transition.opacity.duration.200ms style="display:none" @click.self="close()"
+            class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm overflow-y-auto overscroll-contain p-4 text-right"
+            dir="rtl">
+            <template x-if="mounted.sale">
+                <div class="modal-pop max-w-3xl mx-auto" @click.self="close()">
+                    <div class="flex justify-between items-center mb-3 gap-3">
+                        <h3 class="text-white font-black text-sm">فاتورة مبيعات No. {{ $booking->id }}</h3>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="printReceipt('sale-{{ $booking->id }}')"
+                                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl">🖨️
+                                طباعة</button>
+                            <button type="button" @click="close()"
+                                class="px-4 py-2 bg-white/90 hover:bg-white text-gray-700 text-xs font-black rounded-xl">إغلاق
+                                ✕</button>
+                        </div>
+                    </div>
+
+                    <div class="rc rc-sale" id="sale-{{ $booking->id }}">
+                        <div class="sl-head">
+                            <div class="rc-agency-name" style="font-size:20px">{{ $agName }}</div>
+                            <div>لتنظيم الرحلات</div>
+                            <div>فئة الرخص: تنظيم الرحلات</div>
+                            <div>ترخيص رقم: {{ $licenseNo }} @if ($crNo)
+                                    - س.ت {{ $crNo }}
+                                @endif
+                            </div>
+                        </div>
+
+                        <div class="sl-box">
+                            <div class="sl-title">فاتورة مبيعات</div>
+
+                            <table class="sl-top">
+                                <tr>
+                                    <td style="width:50%"><b>اسم العميل :</b> {{ $booking->customer_name }}</td>
+                                    <td style="width:50%"><b>التاريخ :</b> {{ $issue?->format('d/m/Y') }} م</td>
+                                </tr>
+                                <tr>
+                                    <td><b>الموافق :</b> {{ $hijriFmt($issue) }} هـ</td>
+                                    <td><b>No. :</b> <span style="color:#c00;font-weight:800">{{ $booking->id }}</span>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <table class="sl-fields">
+                                <tr>
+                                    <td><b>رقم الهاتف :</b> {{ $booking->customer_phone ?: '-' }}</td>
+                                    <td><b>رقم الهوية :</b> {{ $ownerNid }}</td>
+                                </tr>
+                                <tr>
+                                    <td><b>البرنامج :</b> {{ $trip->title ?? '-' }}</td>
+                                    <td><b>المدة :</b> {{ $tripDays ? $tripDays . ' أيام' : '' }}</td>
+                                </tr>
+                                <tr>
+                                    <td><b>تاريخ السفر :</b> {{ $dep ? $hijriFmt($dep) : '-' }}</td>
+                                    <td><b>السكن :</b> {{ $mealText === 'بدون' ? 'سكن' : 'شامل' }}</td>
+                                </tr>
+                                <tr>
+                                    <td><b>تاريخ العودة :</b> {{ $ret ? $hijriFmt($ret) : '' }}</td>
+                                    <td><b>وقت السفر :</b> {{ $arriveAt ? $arriveAt->format('g:i') : '-' }}</td>
+                                </tr>
+                            </table>
+
+                            <hr class="sl-hr">
+
+                            <table class="sl-pay">
+                                <tr>
+                                    <td style="width:35%">
+                                        @if ($qrSvg)
+                                            <div class="rc-qr">{!! $qrSvg !!}</div>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        <div><b>اجمالي المبلغ :</b> {{ number_format($totalWithVat, 0) }} ريال</div>
+                                        <div><b>المدفوع :</b> {{ number_format($paidAmount, 0) }} ريال</div>
+                                        <div><b>المتبقي :</b> {{ number_format($remainingAmount, 0) }} ريال</div>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <div class="sl-terms">
+                                <div class="sl-terms-title">شروط واحكام</div>
+                                <ul>
+                                    @foreach ($saleTerms as $t)
+                                        <li>{{ $t }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+
+                            <table class="sl-sign">
+                                <tr>
+                                    <td>توقيع العميل<div class="rc-sign-line"></div>
+                                    </td>
+                                    <td>ختم الوكالة</td>
+                                </tr>
+                            </table>
+
+                            <div class="sl-foot">
+                                {{ $agencyObj->address ?? '' }}
+                                @if (!empty($agencyObj?->phone))
+                                    - جوال {{ $agencyObj->phone }}
+                                @endif
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </template>
-    </div>
-</template>
+            </template>
+        </div>
+    </template>
 
     {{-- ===================== نافذة التعديل (تُرسم عند أول فتح فقط) ===================== --}}
     <template x-teleport="body">
@@ -2930,7 +3082,8 @@ $saleTerms = [
                                                                             '0'">
 
                                                                     <div class="flex items-center gap-2">
-                                                                        <input type="checkbox" x-model="service.selected"
+                                                                        <input type="checkbox"
+                                                                            x-model="service.selected"
                                                                             class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-gray-300">
                                                                         <span class="text-[11px] font-bold text-gray-700"
                                                                             x-text="service.name"></span>
@@ -3192,26 +3345,107 @@ $saleTerms = [
         .rc .rc-notes li {
             margin-bottom: 2px;
         }
-        /* التذكرة الطويلة */
-.rc-ticket { max-width: 340px; margin: 0 auto; }
-.rc-ticket .tk-head { text-align: center; font-size: 11px; margin-bottom: 8px; }
-.rc-ticket .tk-no { font-weight: 800; font-size: 14px; margin-top: 6px; text-align: right; }
-.rc-ticket th { background: #fff; text-align: right; width: 38%; }
-.rc-ticket table { margin-bottom: 14px; }
 
-/* فاتورة مبيعات */
-.rc-sale .sl-head { text-align: center; margin-bottom: 14px; }
-.rc-sale .sl-box { border: 1px solid #111; padding: 16px 20px; }
-.rc-sale .sl-title { text-align: center; font-size: 15px; font-weight: 800; text-decoration: underline; margin-bottom: 10px; }
-.rc-sale table, .rc-sale td { border: none !important; text-align: right; font-size: 12px; padding: 6px 4px; }
-.rc-sale .sl-hr { border: 0; border-top: 1px solid #111; margin: 10px 0; }
-.rc-sale .sl-pay td { vertical-align: middle; line-height: 2; }
-.rc-sale .sl-terms { font-size: 11px; margin-top: 8px; }
-.rc-sale .sl-terms-title { font-weight: 800; text-decoration: underline; }
-.rc-sale .sl-terms ul { margin: 4px 0; padding: 0 16px 0 0; list-style: disc; }
-.rc-sale .sl-sign td { text-align: center; padding-top: 14px; }
-.rc-sale .sl-foot { border-top: 1px solid #111; margin-top: 16px; padding-top: 6px; text-align: center; font-weight: 700; }
-.rc .rc-qr svg { width: 100px; height: 100px; }
+        /* التذكرة الطويلة */
+        .rc-ticket {
+            max-width: 340px;
+            margin: 0 auto;
+        }
+
+        .rc-ticket .tk-head {
+            text-align: center;
+            font-size: 11px;
+            margin-bottom: 8px;
+        }
+
+        .rc-ticket .tk-no {
+            font-weight: 800;
+            font-size: 14px;
+            margin-top: 6px;
+            text-align: right;
+        }
+
+        .rc-ticket th {
+            background: #fff;
+            text-align: right;
+            width: 38%;
+        }
+
+        .rc-ticket table {
+            margin-bottom: 14px;
+        }
+
+        /* فاتورة مبيعات */
+        .rc-sale .sl-head {
+            text-align: center;
+            margin-bottom: 14px;
+        }
+
+        .rc-sale .sl-box {
+            border: 1px solid #111;
+            padding: 16px 20px;
+        }
+
+        .rc-sale .sl-title {
+            text-align: center;
+            font-size: 15px;
+            font-weight: 800;
+            text-decoration: underline;
+            margin-bottom: 10px;
+        }
+
+        .rc-sale table,
+        .rc-sale td {
+            border: none !important;
+            text-align: right;
+            font-size: 12px;
+            padding: 6px 4px;
+        }
+
+        .rc-sale .sl-hr {
+            border: 0;
+            border-top: 1px solid #111;
+            margin: 10px 0;
+        }
+
+        .rc-sale .sl-pay td {
+            vertical-align: middle;
+            line-height: 2;
+        }
+
+        .rc-sale .sl-terms {
+            font-size: 11px;
+            margin-top: 8px;
+        }
+
+        .rc-sale .sl-terms-title {
+            font-weight: 800;
+            text-decoration: underline;
+        }
+
+        .rc-sale .sl-terms ul {
+            margin: 4px 0;
+            padding: 0 16px 0 0;
+            list-style: disc;
+        }
+
+        .rc-sale .sl-sign td {
+            text-align: center;
+            padding-top: 14px;
+        }
+
+        .rc-sale .sl-foot {
+            border-top: 1px solid #111;
+            margin-top: 16px;
+            padding-top: 6px;
+            text-align: center;
+            font-weight: 700;
+        }
+
+        .rc .rc-qr svg {
+            width: 100px;
+            height: 100px;
+        }
     </style>
 
     <script>
@@ -3345,38 +3579,42 @@ $saleTerms = [
             }
         }
         async function submitRefund(ctx, url, fileInput) {
-    if (!ctx || ctx.refund.busy) return;
-    const r = ctx.refund;
-    if (!confirm('تأكيد استرجاع ' + r.amount + ' ر.س للعميل؟ سيتم تعديل الحجز وإصدار المستندات.')) return;
-    r.busy = true; r.msg = '';
-    try {
-        const fd = new FormData();
-        fd.append('type', r.type);
-        fd.append('amount', r.amount);
-        fd.append('method', r.method);
-        fd.append('reference', r.reference || '');
-        fd.append('reason', r.reason);
-        fd.append('notes', r.notes || '');
-        if (r.seat) fd.append('booking_seat_id', r.seat);
-        fd.append('idempotency_key', r.key);
-        if (fileInput && fileInput.files && fileInput.files[0]) fd.append('receipt', fileInput.files[0]);
+            if (!ctx || ctx.refund.busy) return;
+            const r = ctx.refund;
+            if (!confirm('تأكيد استرجاع ' + r.amount + ' ر.س للعميل؟ سيتم تعديل الحجز وإصدار المستندات.')) return;
+            r.busy = true;
+            r.msg = '';
+            try {
+                const fd = new FormData();
+                fd.append('type', r.type);
+                fd.append('amount', r.amount);
+                fd.append('method', r.method);
+                fd.append('reference', r.reference || '');
+                fd.append('reason', r.reason);
+                fd.append('notes', r.notes || '');
+                if (r.seat) fd.append('booking_seat_id', r.seat);
+                fd.append('idempotency_key', r.key);
+                if (fileInput && fileInput.files && fileInput.files[0]) fd.append('receipt', fileInput.files[0]);
 
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'Accept': 'application/json' },
-            body: fd
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success) {
-            const firstErr = data.errors ? Object.values(data.errors)[0][0] : null;
-            throw new Error(firstErr || data.message || 'تعذر تنفيذ الاسترجاع');
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        'Accept': 'application/json'
+                    },
+                    body: fd
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    const firstErr = data.errors ? Object.values(data.errors)[0][0] : null;
+                    throw new Error(firstErr || data.message || 'تعذر تنفيذ الاسترجاع');
+                }
+                r.done = data;
+            } catch (e) {
+                r.msg = e.message;
+            } finally {
+                r.busy = false;
+            }
         }
-        r.done = data;
-    } catch (e) {
-        r.msg = e.message;
-    } finally {
-        r.busy = false;
-    }
-}
     </script>
 @endsection
