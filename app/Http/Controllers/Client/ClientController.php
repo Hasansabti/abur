@@ -1597,7 +1597,6 @@ class ClientController extends Controller
             if ($booking->payment_method === 'bank') {
                 $this->sendBookingEmail($booking);
             }
-            return $this->buildSuccessResponse($request, $booking);
         } catch (\DomainException $e) {
             // أخطاء منطقية مقصودة (مقاعد محجوزة، غرف غير كافية...) رسالتها آمنة للعرض
             $this->deleteReceipt($receiptPath);
