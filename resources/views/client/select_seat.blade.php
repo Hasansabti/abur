@@ -573,7 +573,7 @@
                                     <div>
                                         <span class="block text-[11px] font-bold text-indigo-700/80">مدة الرحلة</span>
                                         <span class="text-xs font-bold text-indigo-950">
-                                            {{ $trip->duration_days ?? 0 }} أيام / {{ $trip->duration_days - 1 ?? 0 }}
+                                            {{ $trip->duration_days ?? 0 }} أيام / {{ $trip->duration_days - 2 ?? 0 }}
                                             ليالي
                                         </span>
                                     </div>
@@ -1061,8 +1061,7 @@
                                             </span>
                                             <span x-show="passengerSeats[seat] && passengerSeats[seat].length > 0"
                                                 class="bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold text-[10px] whitespace-nowrap shadow-sm flex items-center gap-1"
-                                                x-text="'تم التسكين (' + (passengerSeats[seat] || []).join('، ') + ') ✓'"
-                                                </span>
+                                                    x-text="'تم التسكين (' + (passengerSeats[seat] || []).join('، ') + ') ✓'"></span>
                                         </div>
                                     </template>
                                 </div>
