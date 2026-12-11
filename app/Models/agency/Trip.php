@@ -143,71 +143,83 @@ class Trip extends Model
     }
 
     private const DEFAULT_BUS_ROWS = [
-    '...SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS', 'SS.SS',
-    'SS...', 'SS...', 'SS...', 'SS.SS', 'SS.SS', 'SS.SS', 'SSSSS',
-];
+        '...SS',
+        'SS.SS',
+        'SS.SS',
+        'SS.SS',
+        'SS.SS',
+        'SS.SS',
+        'SS.SS',
+        'SS...',
+        'SS...',
+        'SS...',
+        'SS.SS',
+        'SS.SS',
+        'SS.SS',
+        'SSSSS',
+    ];
 
-public function hasCustomSeatLayout(): bool
-{
-    return !empty($this->seat_layout['rows']);
-}
-
-/** صفوف من الخلايا: رقم المقعد (int) أو null للممر/الفراغ */
-public function seatGrid(): array
-{
-    if ($this->hasCustomSeatLayout()) {
-        return array_map(
-            fn($row) => array_map(fn($c) => ($c === null || $c === '') ? null : (int) $c, $row),
-            $this->seat_layout['rows']
-        );
+    public function hasCustomSeatLayout(): bool
+    {
+        return !empty($this->seat_layout['rows']);
     }
 
-    // التخطيط الافتراضي (نفس المنطق القديم)
-    $total = (int) ($this->total_seats ?: 49);
-
-    if ($this->transport_type === 'flight') {
-        $patterns = [];
-        for ($left = $total; $left > 0; $left -= 6) {
-            if ($left >= 6) {
-                $patterns[] = 'SSS.SSS';
-                continue;
-            }
-            $row = '';
-            for ($c = 0; $c < $left; $c++) {
-                if ($c == 3) $row .= '.';
-                $row .= 'S';
-            }
-            $patterns[] = $row;
+    /** صفوف من الخلايا: رقم المقعد (int) أو null للممر/الفراغ */
+    public function seatGrid(): array
+    {
+        if ($this->hasCustomSeatLayout()) {
+            return array_map(
+                fn($row) => array_map(fn($c) => ($c === null || $c === '') ? null : (int) $c, $row),
+                $this->seat_layout['rows']
+            );
         }
-    } else {
-        $patterns = self::DEFAULT_BUS_ROWS;
-    }
 
-    $n = 0;
-    $grid = [];
-    foreach ($patterns as $p) {
-        $row = [];
-        foreach (str_split($p) as $ch) {
-            $row[] = ($ch === 'S' && $n < $total) ? ++$n : null;
+        // التخطيط الافتراضي (نفس المنطق القديم)
+        $total = (int) ($this->total_seats ?: 49);
+
+        if ($this->transport_type === 'flight') {
+            $patterns = [];
+            for ($left = $total; $left > 0; $left -= 6) {
+                if ($left >= 6) {
+                    $patterns[] = 'SSS.SSS';
+                    continue;
+                }
+                $row = '';
+                for ($c = 0; $c < $left; $c++) {
+                    if ($c == 3) $row .= '.';
+                    $row .= 'S';
+                }
+                $patterns[] = $row;
+            }
+        } else {
+            $patterns = self::DEFAULT_BUS_ROWS;
         }
-        $grid[] = $row;
+
+        $n = 0;
+        $grid = [];
+        foreach ($patterns as $p) {
+            $row = [];
+            foreach (str_split($p) as $ch) {
+                $row[] = ($ch === 'S' && $n < $total) ? ++$n : null;
+            }
+            $grid[] = $row;
+        }
+
+        while ($grid && !array_filter(end($grid))) {
+            array_pop($grid); // نشيل الصفوف الفاضية في الآخر
+        }
+
+        $w = max(array_map('count', $grid) ?: [1]);
+        return array_map(fn($r) => array_pad($r, $w, null), $grid);
     }
 
-    while ($grid && !array_filter(end($grid))) {
-        array_pop($grid); // نشيل الصفوف الفاضية في الآخر
+    /** أرقام المقاعد الفعلية مرتبة (ممكن فيها فجوات لو الوكالة حذفت مقاعد) */
+    public function seatNumbers(): array
+    {
+        $nums = array_values(array_unique(array_filter(array_merge(...$this->seatGrid()))));
+        sort($nums);
+        return $nums;
     }
-
-    $w = max(array_map('count', $grid) ?: [1]);
-    return array_map(fn($r) => array_pad($r, $w, null), $grid);
-}
-
-/** أرقام المقاعد الفعلية مرتبة (ممكن فيها فجوات لو الوكالة حذفت مقاعد) */
-public function seatNumbers(): array
-{
-    $nums = array_values(array_unique(array_filter(array_merge(...$this->seatGrid()))));
-    sort($nums);
-    return $nums;
-}
 
     /**
      * حدث ينفذ تلقائياً عند استرجاع أي رحلة لتحديث حالتها لحظياً
@@ -222,9 +234,9 @@ public function seatNumbers(): array
     }
 
     public function getDurationNightsAttribute(): int
-{
-    return max(0, (int) $this->duration_days - 2);
-}
+    {
+        return max(0, (int) $this->duration_days - 2);
+    }
     public function occurrences()
     {
         return $this->hasMany(Trip::class, 'recurrence_parent_id');
@@ -506,28 +518,28 @@ public function seatNumbers(): array
             ->where('departure_at', '>', now());
     }
     // App\Models\Trip
-public function recurrenceParent()
-{
-    return $this->belongsTo(Trip::class, 'recurrence_parent_id');
-}
-
-public function getIsScheduledAttribute(): bool
-{
-    return !is_null($this->recurrence_parent_id);
-}
-
-/** اسم الرحلة المجدولة: «اسم الرحلة الأم — يوم التاريخ» */
-public function getScheduleNameAttribute(): string
-{
-    if (!$this->recurrence_parent_id) {
-        return (string) $this->title;
+    public function recurrenceParent()
+    {
+        return $this->belongsTo(Trip::class, 'recurrence_parent_id');
     }
 
-    $parent = $this->recurrenceParent?->title ?: $this->title;
-    $date   = $this->departure_at
-        ? Carbon::parse($this->departure_at)->locale('ar')->translatedFormat('l d/m/Y')
-        : 'بدون تاريخ';
+    public function getIsScheduledAttribute(): bool
+    {
+        return !is_null($this->recurrence_parent_id);
+    }
 
-    return "{$parent} — {$date}";
-}
+    /** اسم الرحلة المجدولة: «اسم الرحلة الأم — يوم التاريخ» */
+    public function getScheduleNameAttribute(): string
+    {
+        if (!$this->recurrence_parent_id) {
+            return (string) $this->title;
+        }
+
+        $parent = $this->recurrenceParent?->title ?: $this->title;
+        $date   = $this->departure_at
+            ? Carbon::parse($this->departure_at)->locale('ar')->translatedFormat('l d/m/Y')
+            : 'بدون تاريخ';
+
+        return "{$parent} — {$date}";
+    }
 }
