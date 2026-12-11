@@ -35,30 +35,41 @@
     {{-- منطق Alpine --}}
     <script>
         function tripPicker(options) {
-    return {
-        open: false,
-        q: '',
-        options,
-        get filtered() {
-            const q = this.q.trim().toLowerCase();
-            return q ? this.options.filter(o => o.q.includes(q)) : this.options;
-        },
-        get groups() {
-            const m = {};
-            this.filtered.forEach(o => (m[o.group] ??= []).push(o));
-            return Object.entries(m);
-        },
-        get current() { return this.options.find(o => o.active); },
-        toggle() {
-            this.open = !this.open;
-            if (this.open) this.$nextTick(() => this.$refs.search.focus());
-        },
-        go(o) { if (o) window.location.href = o.url; }
-    };
-}
+            return {
+                open: false,
+                q: '',
+                options,
+                get filtered() {
+                    const q = this.q.trim().toLowerCase();
+                    return q ? this.options.filter(o => o.q.includes(q)) : this.options;
+                },
+                get groups() {
+                    const m = {};
+                    this.filtered.forEach(o => (m[o.group] ??= []).push(o));
+                    return Object.entries(m);
+                },
+                get current() {
+                    return this.options.find(o => o.active);
+                },
+                toggle() {
+                    this.open = !this.open;
+                    if (this.open) this.$nextTick(() => this.$refs.search.focus());
+                },
+                go(o) {
+                    if (o) window.location.href = o.url;
+                }
+            };
+        }
+
         function roomsBoard(cfg) {
             return {
-                viewMode: 'shared_allocation',
+                viewMode: (() => {
+                    try {
+                        return sessionStorage.getItem('roomsView') || 'shared_allocation';
+                    } catch (e) {
+                        return 'shared_allocation';
+                    }
+                })(),
                 showFull: false,
                 submitting: false,
                 waitingMales: cfg.males || [],
@@ -83,8 +94,13 @@
                 },
 
                 init() {
-                    // منع تمرير الصفحة خلف النوافذ المنبثقة
-                    const lock = () => document.body.classList.toggle('overflow-hidden', this.assign.open || this.move.open);
+                    this.$watch('viewMode', v => {
+                        try {
+                            sessionStorage.setItem('roomsView', v);
+                        } catch (e) {}
+                    });
+                    const lock = () => document.body.classList.toggle('overflow-hidden', this.assign.open || this.move
+                    .open);
                     this.$watch('assign.open', lock);
                     this.$watch('move.open', lock);
                 },
@@ -135,7 +151,8 @@
                             mismatch = t.guests.some(g => g.gender && g.gender !== s.gender);
                         }
                         if (t.gender && t.gender !== 'mixed' && t.gender !== s.gender) mismatch = true;
-                        if (mismatch && !confirm('اختلاف في الجنس بين المسافر والغرفة/المسافر الآخر، هل تريد المتابعة؟')) return;
+                        if (mismatch && !confirm('اختلاف في الجنس بين المسافر والغرفة/المسافر الآخر، هل تريد المتابعة؟'))
+                            return;
                     }
 
                     this.submitting = true;
@@ -197,7 +214,8 @@
         if ($activeTrip) {
             $roomOptions = is_array($activeTrip->room_options)
                 ? $activeTrip->room_options
-                : (json_decode($activeTrip->room_options ?? '[]', true) ?: []);
+                : (json_decode($activeTrip->room_options ?? '[]', true) ?:
+                []);
 
             $rc1 = (int) ($roomOptions['single']['count'] ?? 0);
             $rc2 = (int) ($roomOptions['double']['count'] ?? 0);
@@ -231,7 +249,13 @@
          |  ملاحظة: اسم الحقل الذي يربط الرحلة بالرحلة المجدولة يُفحص من القائمة
          |  أدناه، عدّل القائمة إن كان اسم الحقل عندك مختلفاً.
          ============================================================ */
-        $scheduleFields = ['recurrence_parent_id', 'schedule_id', 'scheduled_trip_id', 'trip_schedule_id', 'parent_trip_id'];
+        $scheduleFields = [
+            'recurrence_parent_id',
+            'schedule_id',
+            'scheduled_trip_id',
+            'trip_schedule_id',
+            'parent_trip_id',
+        ];
 
         $scheduleKeyOf = function ($t) use ($scheduleFields) {
             foreach ($scheduleFields as $f) {
@@ -266,31 +290,31 @@
             : collect();
         $siblingTitlesDiffer = $siblingTrips->pluck('title')->unique()->count() > 1;
         $tripOptions = collect();
-foreach ($scheduledGroups as $gKey => $gTrips) {
-    $target = $pickTarget($gTrips);
-    $tripOptions->push([
-        'group'  => 'الرحلات المجدولة',
-        'label'  => $gTrips->first()->title,
-        'meta'   => $gTrips->count() . ' رحلات',
-        'url'    => $tripUrl($target->id),
-        'active' => $activeKey === $gKey,
-        'q'      => mb_strtolower($gTrips->pluck('title')->unique()->implode(' ')),
-    ]);
-}
-foreach ($standaloneTrips as $t) {
-    $tripOptions->push([
-        'group'  => 'رحلات منفردة',
-        'label'  => $t->title,
-        'meta'   => $depLabel($t),
-        'url'    => $tripUrl($t->id),
-        'active' => !$activeKey && $selectedTripId == $t->id,
-        'q'      => mb_strtolower($t->title . ' ' . $depLabel($t) . ' #' . $t->id),
-    ]);
-}
+        foreach ($scheduledGroups as $gKey => $gTrips) {
+            $target = $pickTarget($gTrips);
+            $tripOptions->push([
+                'group' => 'الرحلات المجدولة',
+                'label' => $gTrips->first()->title,
+                'meta' => $gTrips->count() . ' رحلات',
+                'url' => $tripUrl($target->id),
+                'active' => $activeKey === $gKey,
+                'q' => mb_strtolower($gTrips->pluck('title')->unique()->implode(' ')),
+            ]);
+        }
+        foreach ($standaloneTrips as $t) {
+            $tripOptions->push([
+                'group' => 'رحلات منفردة',
+                'label' => $t->title,
+                'meta' => $depLabel($t),
+                'url' => $tripUrl($t->id),
+                'active' => !$activeKey && $selectedTripId == $t->id,
+                'q' => mb_strtolower($t->title . ' ' . $depLabel($t) . ' #' . $t->id),
+            ]);
+        }
 
-$sibIdx   = $activeTrip ? $siblingTrips->search(fn($t) => $t->id == $selectedTripId) : false;
-$prevTrip = ($sibIdx !== false && $sibIdx > 0) ? $siblingTrips[$sibIdx - 1] : null;
-$nextTrip = ($sibIdx !== false && $sibIdx < $siblingTrips->count() - 1) ? $siblingTrips[$sibIdx + 1] : null;
+        $sibIdx = $activeTrip ? $siblingTrips->search(fn($t) => $t->id == $selectedTripId) : false;
+        $prevTrip = $sibIdx !== false && $sibIdx > 0 ? $siblingTrips[$sibIdx - 1] : null;
+        $nextTrip = $sibIdx !== false && $sibIdx < $siblingTrips->count() - 1 ? $siblingTrips[$sibIdx + 1] : null;
 
         /* ============================================================
          | 2) دوال مساعدة
@@ -320,59 +344,63 @@ $nextTrip = ($sibIdx !== false && $sibIdx < $siblingTrips->count() - 1) ? $sibli
         $genderText = fn($g) => $g === 'male' ? 'ذكر' : ($g === 'female' ? 'أنثى' : 'غير محدد');
 
         $bedMap = config('bed_types');
-if (empty($bedMap) && class_exists(\App\Support\BedTypes::class)) {
-    $bedMap = \App\Support\BedTypes::all();
-}
-$bedLabels = collect($bedMap ?: [])->collapse()->all();
-
-// [مفرد, مزدوج] لكل نوع (كما هي عندك)
-$bedCounts = [ /* نفس المصفوفة الحالية */ ];
-
-$bedTypeLabel = fn($key) => $bedLabels[$key] ?? ($key ?: '—');
-
-$decodeJson = function ($v) {
-    if (is_string($v)) {
-        $t = trim($v);
-        if ($t !== '' && ($t[0] === '{' || $t[0] === '[')) {
-            return json_decode($t, true) ?: $v;
+        if (empty($bedMap) && class_exists(\App\Support\BedTypes::class)) {
+            $bedMap = \App\Support\BedTypes::all();
         }
-    }
-    return $v;
-};
+        $bedLabels = collect($bedMap ?: [])
+            ->collapse()
+            ->all();
 
-$seatBedKey = function ($s) use ($cleanType, $decodeJson) {
-    $full   = (string) $s->room_type;                       // مثل double_2
-    $base   = $cleanType($full);                            // double
-    $suffix = explode('_', $full, 2)[1] ?? null;            // 2
-    $shared = (string) ($s->shared_room_type ?? '');
+        // [مفرد, مزدوج] لكل نوع (كما هي عندك)
+        $bedCounts = [
+            /* نفس المصفوفة الحالية */
+        ];
 
-    $sources = [
-        $s->booking?->room_bed_types,
-        $s->bed_type ?? null,
-        $s->booking?->bed_type ?? null,
-        data_get($s->room_options, 'bed_type'),
-    ];
+        $bedTypeLabel = fn($key) => $bedLabels[$key] ?? ($key ?: '—');
 
-    foreach ($sources as $v) {
-        $v = $decodeJson($v);
-
-        if (is_array($v)) {
-            $v = $v[$full] ?? $v[$base] ?? ($shared !== '' ? ($v[$shared] ?? null) : null);
-            $v = $decodeJson($v);
-
-            // لو محفوظة كقائمة لكل غرفة: ["twin_beds","double_bed"]
-            if (is_array($v)) {
-                $idx = $suffix ? ((int) $suffix - 1) : 0;
-                $v = $v[$idx] ?? (reset($v) ?: null);
+        $decodeJson = function ($v) {
+            if (is_string($v)) {
+                $t = trim($v);
+                if ($t !== '' && ($t[0] === '{' || $t[0] === '[')) {
+                    return json_decode($t, true) ?: $v;
+                }
             }
-        }
-
-        if (is_string($v) && $v !== '') {
             return $v;
-        }
-    }
-    return null;
-};
+        };
+
+        $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
+            $full = (string) $s->room_type; // مثل double_2
+            $base = $cleanType($full); // double
+            $suffix = explode('_', $full, 2)[1] ?? null; // 2
+            $shared = (string) ($s->shared_room_type ?? '');
+
+            $sources = [
+                $s->booking?->room_bed_types,
+                $s->bed_type ?? null,
+                $s->booking?->bed_type ?? null,
+                data_get($s->room_options, 'bed_type'),
+            ];
+
+            foreach ($sources as $v) {
+                $v = $decodeJson($v);
+
+                if (is_array($v)) {
+                    $v = $v[$full] ?? ($v[$base] ?? ($shared !== '' ? $v[$shared] ?? null : null));
+                    $v = $decodeJson($v);
+
+                    // لو محفوظة كقائمة لكل غرفة: ["twin_beds","double_bed"]
+                    if (is_array($v)) {
+                        $idx = $suffix ? (int) $suffix - 1 : 0;
+                        $v = $v[$idx] ?? (reset($v) ?: null);
+                    }
+                }
+
+                if (is_string($v) && $v !== '') {
+                    return $v;
+                }
+            }
+            return null;
+        };
 
         // [مفرد, مزدوج] لكل نوع
         $bedCounts = [
@@ -387,7 +415,7 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
         ];
 
         $bedTypeLabel = fn($key) => $bedLabels[$key] ?? ($key ?: '—');
-        
+
         $typeCapacity = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
 
         $typeLabel = function ($type) {
@@ -576,8 +604,7 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
                     $bySuffix->count() === $need &&
                     $bySuffix->every(fn($g) => $g->count() <= $cap);
 
-                $chunks = $useSuffix ? $bySuffix->values() : $seats->chunk($cap);
-
+$chunks = $useSuffix ? $bySuffix->sortKeys(SORT_NATURAL)->values() : $seats->chunk($cap);
                 return $chunks->mapWithKeys(fn($c, $i) => [$k . '-' . $i => $c->values()])->all();
             })
             ->map(function ($seats) use (
@@ -633,9 +660,8 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
                     $primaryRoom?->id ?? ($primaryRoom?->room_uid ?? $seats->pluck('trip_room_id')->filter()->first());
 
                 $declaredGender = (string) ($primaryRoom?->gender_type ?? '');
-                $effectiveGender = $declaredGender !== ''
-                    ? $declaredGender
-                    : ($seats->pluck('gender')->filter()->first() ?? '');
+                $effectiveGender =
+                    $declaredGender !== '' ? $declaredGender : $seats->pluck('gender')->filter()->first() ?? '';
 
                 return (object) [
                     'seats' => $seats->values(),
@@ -730,12 +756,27 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
             ['label' => 'إجمالي الغرف بالرحلة', 'value' => $totalRooms ?? 0, 'icon' => '🔑', 'num' => 'text-slate-900'],
             ['label' => 'إجمالي الأسرة المتاحة', 'value' => $totalBeds ?? 0, 'icon' => '🛏️', 'num' => 'text-slate-900'],
             ['label' => 'الأسرة المشغولة', 'value' => $occupiedBeds ?? 0, 'icon' => '👥', 'num' => 'text-slate-900'],
-            ['label' => 'الأسرة الفارغة المتبقية', 'value' => $availableBeds ?? 0, 'icon' => '✨', 'num' => 'text-emerald-600'],
+            [
+                'label' => 'الأسرة الفارغة المتبقية',
+                'value' => $availableBeds ?? 0,
+                'icon' => '✨',
+                'num' => 'text-emerald-600',
+            ],
         ];
 
         $waitingPanels = [
-            ['var' => 'waitingMales', 'title' => '👨 مقاعد (ذكور)', 'badge' => 'bg-blue-50 text-blue-700', 'empty' => 'لا يوجد مقاعد رجال بالانتظار'],
-            ['var' => 'waitingFemales', 'title' => '👩 مقاعد (إناث)', 'badge' => 'bg-rose-50 text-rose-700', 'empty' => 'لا يوجد مقاعد نساء بالانتظار'],
+            [
+                'var' => 'waitingMales',
+                'title' => '👨 مقاعد (ذكور)',
+                'badge' => 'bg-blue-50 text-blue-700',
+                'empty' => 'لا يوجد مقاعد رجال بالانتظار',
+            ],
+            [
+                'var' => 'waitingFemales',
+                'title' => '👩 مقاعد (إناث)',
+                'badge' => 'bg-rose-50 text-rose-700',
+                'empty' => 'لا يوجد مقاعد نساء بالانتظار',
+            ],
         ];
     @endphp
 
@@ -806,103 +847,103 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
         </div>
 
         {{-- ===================== اختيار الرحلة ===================== --}}
-<div class="bg-white border border-slate-200/70 shadow-sm rounded-2xl p-5 mb-6 text-right space-y-4">
-    <div x-data="tripPicker(@js($tripOptions->values()))" @click.outside="open = false"
-        @keydown.escape.window="open = false" class="relative max-w-xl">
-        <label class="block text-[11px] font-black text-slate-500 mb-1.5">الرحلة المجدولة / الرحلة</label>
+        <div class="bg-white border border-slate-200/70 shadow-sm rounded-2xl p-5 mb-6 text-right space-y-4">
+            <div x-data="tripPicker(@js($tripOptions->values()))" @click.outside="open = false" @keydown.escape.window="open = false"
+                class="relative max-w-xl">
+                <label class="block text-[11px] font-black text-slate-500 mb-1.5">الرحلة المجدولة / الرحلة</label>
 
-        <button type="button" @click="toggle()" :aria-expanded="open"
-            class="w-full flex items-center justify-between gap-3 bg-slate-50 hover:bg-white text-slate-800 px-4 py-3 rounded-xl border border-slate-200 text-xs font-bold focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all cursor-pointer"
-            :class="open ? 'bg-white border-indigo-500 ring-4 ring-indigo-500/10' : ''">
-            <span class="flex items-center gap-2 min-w-0">
-                <span>🔎</span>
-                <span class="truncate" x-text="current ? current.label : 'اختر رحلة...'"></span>
-                <span x-show="current" class="text-[10px] font-mono text-slate-400 shrink-0" x-text="current?.meta"></span>
-            </span>
-            <svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform" :class="open ? 'rotate-180' : ''"
-                fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-            </svg>
-        </button>
+                <button type="button" @click="toggle()" :aria-expanded="open"
+                    class="w-full flex items-center justify-between gap-3 bg-slate-50 hover:bg-white text-slate-800 px-4 py-3 rounded-xl border border-slate-200 text-xs font-bold focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all cursor-pointer"
+                    :class="open ? 'bg-white border-indigo-500 ring-4 ring-indigo-500/10' : ''">
+                    <span class="flex items-center gap-2 min-w-0">
+                        <span>🔎</span>
+                        <span class="truncate" x-text="current ? current.label : 'اختر رحلة...'"></span>
+                        <span x-show="current" class="text-[10px] font-mono text-slate-400 shrink-0"
+                            x-text="current?.meta"></span>
+                    </span>
+                    <svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform" :class="open ? 'rotate-180' : ''"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </button>
 
-        <div x-show="open" x-cloak x-transition.opacity.duration.150ms
-            class="absolute z-40 mt-2 w-full bg-white border border-slate-200 rounded-2xl shadow-xl p-2">
-            <input type="text" x-ref="search" x-model="q" autocomplete="off"
-                @keydown.enter.prevent="go(filtered[0])"
-                placeholder="ابحث باسم الرحلة أو التاريخ أو الرقم..."
-                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-indigo-500 font-bold text-slate-700 mb-2">
+                <div x-show="open" x-cloak x-transition.opacity.duration.150ms
+                    class="absolute z-40 mt-2 w-full bg-white border border-slate-200 rounded-2xl shadow-xl p-2">
+                    <input type="text" x-ref="search" x-model="q" autocomplete="off"
+                        @keydown.enter.prevent="go(filtered[0])" placeholder="ابحث باسم الرحلة أو التاريخ أو الرقم..."
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-indigo-500 font-bold text-slate-700 mb-2">
 
-            <div class="max-h-72 overflow-y-auto custom-scrollbar space-y-2 pl-1">
-                <template x-for="[name, items] in groups" :key="name">
-                    <div>
-                        <div class="text-[10px] font-black text-slate-400 px-2 py-1" x-text="name"></div>
-                        <template x-for="o in items" :key="o.url">
-                            <button type="button" @click="go(o)"
-                                class="w-full flex items-center justify-between gap-2 text-right text-xs font-bold px-3 py-2 rounded-xl cursor-pointer transition-colors"
-                                :class="o.active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-50'">
-                                <span class="truncate" x-text="o.label"></span>
-                                <span class="text-[10px] font-mono shrink-0 px-1.5 py-0.5 rounded-md"
-                                    :class="o.active ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'"
-                                    x-text="o.meta"></span>
-                            </button>
+                    <div class="max-h-72 overflow-y-auto custom-scrollbar space-y-2 pl-1">
+                        <template x-for="[name, items] in groups" :key="name">
+                            <div>
+                                <div class="text-[10px] font-black text-slate-400 px-2 py-1" x-text="name"></div>
+                                <template x-for="o in items" :key="o.url">
+                                    <button type="button" @click="go(o)"
+                                        class="w-full flex items-center justify-between gap-2 text-right text-xs font-bold px-3 py-2 rounded-xl cursor-pointer transition-colors"
+                                        :class="o.active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-50'">
+                                        <span class="truncate" x-text="o.label"></span>
+                                        <span class="text-[10px] font-mono shrink-0 px-1.5 py-0.5 rounded-md"
+                                            :class="o.active ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'"
+                                            x-text="o.meta"></span>
+                                    </button>
+                                </template>
+                            </div>
                         </template>
+                        <div x-show="filtered.length === 0" class="text-[11px] text-slate-400 text-center py-6 font-bold">
+                            لا توجد رحلات مطابقة
+                        </div>
                     </div>
-                </template>
-                <div x-show="filtered.length === 0" class="text-[11px] text-slate-400 text-center py-6 font-bold">
-                    لا توجد رحلات مطابقة
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- أزرار الرحلات التابعة لنفس الرحلة المجدولة --}}
-    @if ($siblingTrips->count() > 1)
-        <div class="pt-4 border-t border-slate-100">
-            <div class="flex items-center justify-between gap-2 mb-2">
-                <span class="text-[11px] font-black text-slate-500">
-                    📅 رحلات نفس الجدولة ({{ $siblingTrips->count() }})
-                </span>
-                <div class="flex items-center gap-1.5">
-                    @if ($prevTrip)
-                        <a href="{{ $tripUrl($prevTrip->id) }}"
-                            class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-black text-slate-600 hover:border-indigo-300 hover:text-indigo-700">
-                            → السابقة
-                        </a>
-                    @endif
-                    @if ($nextTrip)
-                        <a href="{{ $tripUrl($nextTrip->id) }}"
-                            class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-black text-slate-600 hover:border-indigo-300 hover:text-indigo-700">
-                            التالية ←
-                        </a>
-                    @endif
                 </div>
             </div>
 
-            <div class="flex flex-wrap gap-2 max-h-40 overflow-y-auto custom-scrollbar">
-                @foreach ($siblingTrips as $st)
-                    @php
-                        $isCurrent = $st->id == $selectedTripId;
-                        $isPast = $st->departure_at && \Carbon\Carbon::parse($st->departure_at)->isPast();
-                    @endphp
-                    <a href="{{ $tripUrl($st->id) }}" @if ($isCurrent) aria-current="page" @endif
-                        class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-2
+            {{-- أزرار الرحلات التابعة لنفس الرحلة المجدولة --}}
+            @if ($siblingTrips->count() > 1)
+                <div class="pt-4 border-t border-slate-100">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="text-[11px] font-black text-slate-500">
+                            📅 رحلات نفس الجدولة ({{ $siblingTrips->count() }})
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            @if ($prevTrip)
+                                <a href="{{ $tripUrl($prevTrip->id) }}"
+                                    class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-black text-slate-600 hover:border-indigo-300 hover:text-indigo-700">
+                                    → السابقة
+                                </a>
+                            @endif
+                            @if ($nextTrip)
+                                <a href="{{ $tripUrl($nextTrip->id) }}"
+                                    class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-black text-slate-600 hover:border-indigo-300 hover:text-indigo-700">
+                                    التالية ←
+                                </a>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 max-h-40 overflow-y-auto custom-scrollbar">
+                        @foreach ($siblingTrips as $st)
+                            @php
+                                $isCurrent = $st->id == $selectedTripId;
+                                $isPast = $st->departure_at && \Carbon\Carbon::parse($st->departure_at)->isPast();
+                            @endphp
+                            <a href="{{ $tripUrl($st->id) }}" @if ($isCurrent) aria-current="page" @endif
+                                class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-2
                         {{ $isCurrent
                             ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
                             : ($isPast
                                 ? 'bg-slate-50 border-slate-200 text-slate-400 hover:text-indigo-700 hover:border-indigo-300'
                                 : 'bg-white border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-700') }}">
-                        <span class="font-mono">{{ $depLabel($st) }}</span>
-                        @if ($siblingTitlesDiffer)
-                            <span class="{{ $isCurrent ? 'text-indigo-100' : 'text-slate-400' }} font-medium">
-                                {{ \Illuminate\Support\Str::limit($st->title, 24) }}
-                            </span>
-                        @endif
-                    </a>
-                @endforeach
-            </div>
+                                <span class="font-mono">{{ $depLabel($st) }}</span>
+                                @if ($siblingTitlesDiffer)
+                                    <span class="{{ $isCurrent ? 'text-indigo-100' : 'text-slate-400' }} font-medium">
+                                        {{ \Illuminate\Support\Str::limit($st->title, 24) }}
+                                    </span>
+                                @endif
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
         </div>
-    @endif
-</div>
 
         @if (!$activeTrip)
             <div class="bg-white border border-slate-200/70 rounded-3xl p-8 text-center my-12">
@@ -945,8 +986,8 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
                                     <label for="{{ $fname }}"
                                         class="text-[11px] text-slate-500 mb-1.5 block font-bold">{{ $flabel }}</label>
                                     <input type="number" id="{{ $fname }}" name="{{ $fname }}"
-                                        value="{{ $fval }}" min="0" max="500" step="1" required
-                                        inputmode="numeric"
+                                        value="{{ $fval }}" min="0" max="500" step="1"
+                                        required inputmode="numeric"
                                         class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono outline-none focus:border-indigo-500">
                                 </div>
                             @endif
@@ -1140,7 +1181,9 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
                                                                     'gender' => $allocatedSeat->gender,
                                                                     'shared' => true,
                                                                     'booking_id' => $allocatedSeat->booking_id,
-                                                                    'group' => $room->id ? 'room-' . $room->id : 'uid-' . $room->room_uid,
+                                                                    'group' => $room->id
+                                                                        ? 'room-' . $room->id
+                                                                        : 'uid-' . $room->room_uid,
                                                                     'base' => '',
                                                                 ];
                                                             @endphp
@@ -1260,14 +1303,18 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
                                                 </div>
 
                                                 <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                                                    <span class="bg-white border border-slate-200 text-slate-600 px-2 py-0.5 rounded-md">
+                                                    <span
+                                                        class="bg-white border border-slate-200 text-slate-600 px-2 py-0.5 rounded-md">
                                                         {{ $block->count() }} {{ $block->count() > 1 ? 'غرف' : 'غرفة' }}
                                                     </span>
-                                                    <span class="bg-white border border-slate-200 text-slate-600 px-2 py-0.5 rounded-md">
+                                                    <span
+                                                        class="bg-white border border-slate-200 text-slate-600 px-2 py-0.5 rounded-md">
                                                         {{ $blockGuests }} نزلاء
                                                     </span>
                                                     @if ($blockAssigned === $block->count())
-                                                        <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">✓ مسكّن</span>
+                                                        <span
+                                                            class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">✓
+                                                            مسكّن</span>
                                                     @else
                                                         <span class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md">
                                                             ⏳ {{ $blockAssigned }}/{{ $block->count() }} مسكّن
@@ -1305,22 +1352,30 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
                                                                 @endif
                                                             </div>
 
-                                                            <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                                            <div
+                                                                class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                                                                 @if ($g->assigned)
-                                                                    <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">✓ مسكّن</span>
+                                                                    <span
+                                                                        class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">✓
+                                                                        مسكّن</span>
                                                                 @else
-                                                                    <span class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md">⏳ بانتظار تعيين رقم الغرفة</span>
+                                                                    <span
+                                                                        class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md">⏳
+                                                                        بانتظار تعيين رقم الغرفة</span>
                                                                 @endif
-                                                                <span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">
+                                                                <span
+                                                                    class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">
                                                                     {{ $g->guestCount }} نزلاء
                                                                 </span>
                                                                 @if ($g->bedTypes->isNotEmpty())
-                                                                    <span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">
+                                                                    <span
+                                                                        class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">
                                                                         {{ $g->bedTypes->implode(' / ') }}
                                                                     </span>
                                                                 @endif
                                                                 @if ($g->extraBeds)
-                                                                    <span class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md">
+                                                                    <span
+                                                                        class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md">
                                                                         + {{ $g->extraBeds }} سرير إضافي
                                                                     </span>
                                                                 @endif
@@ -1379,10 +1434,12 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
                                                             @endif
                                                         </div>
 
-                                                        <div class="p-3 bg-slate-50/70 border-t border-slate-100 grid grid-cols-2 gap-2">
+                                                        <div
+                                                            class="p-3 bg-slate-50/70 border-t border-slate-100 grid grid-cols-2 gap-2">
                                                             <div>
                                                                 <label
-                                                                    class="text-[10px] font-bold text-slate-500 block mb-1">رقم الغرفة:</label>
+                                                                    class="text-[10px] font-bold text-slate-500 block mb-1">رقم
+                                                                    الغرفة:</label>
                                                                 <div class="relative">
                                                                     <input type="text" value="{{ $g->roomNumber }}"
                                                                         maxlength="20" autocomplete="off"
@@ -1855,7 +1912,8 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
 
                             <div
                                 class="border-l border-slate-200 p-3 flex flex-col items-center justify-center text-center bg-white">
-                                <span class="text-[9px] font-black px-2 py-0.5 rounded-md mb-1 bg-slate-100 text-slate-700">
+                                <span
+                                    class="text-[9px] font-black px-2 py-0.5 rounded-md mb-1 bg-slate-100 text-slate-700">
                                     {{ $g->isShared ? '🔓 مشتركة' : '🔒 خاصة' }}
                                 </span>
                                 <span class="text-[11px] font-black text-slate-800 mb-1">{{ $printTypeLabel }}</span>
@@ -1959,7 +2017,7 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
             document.querySelectorAll('[data-print-report]').forEach(btn =>
                 btn.addEventListener('click', printCustomTable));
 
-            
+
 
             /* ---------- 1) حفظ رقم الغرفة والملاحظات عبر AJAX ---------- */
             const CSRF = @js(csrf_token());
@@ -2031,7 +2089,8 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
                 if (field === 'room_number' && value !== '') {
                     const duplicated = Array.from(document.querySelectorAll('.ajax-room-number-input'))
                         .some(o => o !== input && o.value.trim() === value);
-                    if (duplicated && !confirm(`رقم الغرفة ${value} مُدخل مسبقاً لغرفة أخرى. هل تريد المتابعة؟`)) {
+                    if (duplicated && !confirm(
+                        `رقم الغرفة ${value} مُدخل مسبقاً لغرفة أخرى. هل تريد المتابعة؟`)) {
                         input.value = input.dataset.original || '';
                         return;
                     }
@@ -2063,7 +2122,8 @@ $seatBedKey = function ($s) use ($cleanType, $decodeJson) {
                         })
                     });
 
-                    if (res.status === 419) throw new Error('انتهت صلاحية الجلسة، حدّث الصفحة ثم أعد المحاولة.');
+                    if (res.status === 419) throw new Error(
+                    'انتهت صلاحية الجلسة، حدّث الصفحة ثم أعد المحاولة.');
                     if (res.status === 401) throw new Error('يجب تسجيل الدخول من جديد.');
                     if (res.status === 403) throw new Error('ليست لديك صلاحية لتنفيذ هذا الإجراء.');
                     if (res.status === 429) throw new Error('محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة.');

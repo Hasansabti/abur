@@ -2330,7 +2330,7 @@ class AgencyController extends Controller
                         }
                         [$a->trip_room_id, $b->trip_room_id] = [$b->trip_room_id, $a->trip_room_id];
                     } else {
-                        if ($a->booking_id !== $b->booking_id) {
+                        if ($this->seatIsShared($t) || $a->booking_id != $t->booking_id) {
                             throw new \RuntimeException('التبديل بين الغرف الخاصة متاح داخل نفس الحجز فقط.');
                         }
                         $baseA = explode('_', (string) $a->room_type)[0];
@@ -2403,17 +2403,20 @@ class AgencyController extends Controller
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
-
-        AuditLog::create([
-            'agency_id'      => $this->getAgencyId(),
-            'trip_id'        => $trip->id,
-            'action_type'    => 'update',
-            'category'       => 'booking',
-            'amount_changed' => 0,
-            'seats_changed'  => 0,
-            'description'    => $log,
-            'operator_name'  => $this->getOperatorName(),
-        ]);
+        try {
+            AuditLog::create([
+                'agency_id'      => $this->getAgencyId(),
+                'trip_id'        => $trip->id,
+                'action_type'    => 'update',
+                'category'       => 'booking',
+                'amount_changed' => 0,
+                'seats_changed'  => 0,
+                'description'    => $log,
+                'operator_name'  => $this->getOperatorName(),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return back()->with('success', 'تم تحديث توزيع الغرف بنجاح.');
     }
