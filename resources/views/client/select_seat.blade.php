@@ -188,12 +188,12 @@
                             تقسيم رجال / سيدات
                         </span>
                     @endif
-                    @if (!empty($trip->is_security_approved))
+                    {{-- @if (!empty($trip->is_security_approved))
                         <span
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] md:text-xs font-bold bg-white/90 text-slate-800 shadow-lg">
                             🔒 معتمد أمنياً
                         </span>
-                    @endif
+                    @endif --}}
                 </div>
 
                 @if ($coverUrl)
