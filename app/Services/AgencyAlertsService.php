@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\Agency;
-use App\Models\Booking;
-use App\Models\BookingExtraCharge;
-use App\Models\Driver;
-use App\Models\PrivateTripRequest;
-use App\Models\Trip;
-use App\Models\Vehicle;
+use App\Models\Agency\Agency;
+use App\Models\Booking\Booking;
+use App\Models\Booking\BookingExtraCharge;
+use App\Models\Agency\Driver;
+use App\Models\Client\PrivateTripRequest;
+use App\Models\Agency\Trip;
+use App\Models\Agency\Vehicle;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Route;
 

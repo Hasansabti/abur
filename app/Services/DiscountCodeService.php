@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\DiscountCode;
+use App\Models\Agency\DiscountCode;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 

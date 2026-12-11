@@ -2,8 +2,8 @@
 
 namespace App\Mail;
 
-use App\Models\Booking;
-use App\Models\Trip;
+use App\Models\Booking\Booking;
+use App\Models\Agency\Trip;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;

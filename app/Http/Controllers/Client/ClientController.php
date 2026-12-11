@@ -11,11 +11,13 @@ use App\Models\Booking\BookingSeat;
 use App\Models\Agency\Agency;
 use App\Models\Agency\AgencyRating;
 use App\Models\Booking\Booking;
-use App\Models\Agency\PrivateTripRequest;
+use App\Models\Client\PrivateTripRequest;
 use App\Models\Client\Companion;
 use App\Models\Agency\Trip;
 use App\Models\Agency\TripSeatLog;
 use App\Models\Agency\TripRoom;
+
+
 
 use Illuminate\Support\Facades\Validator;
 use Carbon\Carbon;

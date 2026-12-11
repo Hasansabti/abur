@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
-use App\Models\Booking;
-use App\Models\CustomerPointTransaction;
-use App\Models\User;
+use App\Models\Booking\Booking;
+
+use App\Models\Agency\CustomerPointTransaction;
+use App\Models\Client\User;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

@@ -2,8 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\Booking;
-use App\Models\BookingInvoice;
+use App\Models\Booking\Booking;
+
+use App\Models\Booking\BookingInvoice;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 

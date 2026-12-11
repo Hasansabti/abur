@@ -2,7 +2,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use App\Models\Booking;
+use App\Models\Booking\Booking;
 use App\Models\AgencyTransaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;

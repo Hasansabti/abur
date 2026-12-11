@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
-use App\Models\AgencyTransaction;
-use App\Models\Booking;
-use App\Models\BookingExtraCharge;
+use App\Models\Agency\AgencyTransaction;
+use App\Models\Booking\Booking;
+
+use App\Models\Booking\BookingExtraCharge;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 

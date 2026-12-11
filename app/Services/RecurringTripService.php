@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\Trip;
+use App\Models\Agency\Trip;
 use Carbon\Carbon;
 use Generator;
 use Illuminate\Support\Facades\Storage;

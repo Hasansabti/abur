@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\agency\AgencySubscription;
+use App\Models\Agency\AgencySubscription;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;

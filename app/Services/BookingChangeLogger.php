@@ -2,8 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\Booking;
-use App\Models\BookingChangeLog;
+use App\Models\Booking\Booking;
+
+use App\Models\Booking\BookingChangeLog;
 
 class BookingChangeLogger
 {

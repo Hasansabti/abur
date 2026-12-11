@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\Agency;
-use App\Models\AgencyEmployee;
-use App\Models\agency\AgencySubscription;
-use App\Models\Driver;
-use App\Models\SubscriptionPlan;
-use App\Models\Trip;
-use App\Models\Vehicle;
+use App\Models\Agency\Agency;
+use App\Models\Agency\AgencyEmployee;
+use App\Models\Agency\AgencySubscription;
+use App\Models\Agency\Driver;
+use App\Models\Agency\SubscriptionPlan;
+use App\Models\Agency\Trip;
+use App\Models\Agency\Vehicle;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 

@@ -2,8 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\Booking;
-use App\Models\BookingMessageLog;
+use App\Models\Booking\Booking;
+
+use App\Models\Booking\BookingMessageLog;
 use Illuminate\Support\Facades\Http;
 
 class SmsService
