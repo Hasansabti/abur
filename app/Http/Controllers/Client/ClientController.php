@@ -35,7 +35,7 @@ use App\Mail\BookingTicketMail;
 
 use App\Models\Booking\BookingExtraCharge;
 
-use App\Models\BookingModificationRequest as ModReq;
+use App\Models\Booking\BookingModificationRequest as ModReq;
 use Illuminate\Support\Collection;
 
 
