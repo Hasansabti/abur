@@ -7,7 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
-use App\Models\Agency\Trip;
+
+use App\Models\Agency\Agency; // عدّل المسار إذا كان في مجلد آخر
+use App\Models\Agency\AgencyTransaction; // عدّل المسار حسب مجلده
+use App\Models\Agency\Trip; // عدّل المسار إذا كان في مجلد آخر
+use App\Models\Agency\TripRoom; 
+use App\Models\Client\User; 
 
 class Booking extends Model
 {
@@ -191,6 +196,6 @@ class Booking extends Model
 
     public function refunds()
 {
-    return $this->hasMany(\App\Models\BookingRefund::class)->latest();
+    return $this->hasMany(BookingRefund::class)->latest();
 }
 }
