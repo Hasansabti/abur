@@ -2120,7 +2120,6 @@
             `;
             doc.head.appendChild(printStyle);
 
-            // المحتوى مُهرَّب من الخادم بالكامل ({{ }}) فنسخه آمن
             doc.body.innerHTML = '<div class="w-full">' + printElement.innerHTML + '</div>';
 
             Array.from(doc.images).forEach(img => {
