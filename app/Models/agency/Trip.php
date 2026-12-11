@@ -352,7 +352,7 @@ public function seatNumbers(): array
 
     public function ratings()
     {
-        return $this->hasMany(\App\Models\AgencyRating::class, 'trip_id');
+        return $this->hasMany(\App\Models\Agency\AgencyRating::class, 'trip_id');
     }
 
     public function seatLogs()
@@ -411,7 +411,7 @@ public function seatNumbers(): array
                 ? "تم فتح الباص الثاني يدوياً للرحلة ({$this->title}) (رحلة #{$child->id})."
                 : "اكتملت مقاعد الرحلة ({$this->title}) فتم تفعيل الباص الثاني تلقائياً (رحلة #{$child->id}).";
 
-            \App\Models\AuditLog::create([
+            \App\Models\Agency\AuditLog::create([
                 'agency_id'      => $this->agency_id,
                 'trip_id'        => $child->id,
                 'action_type'    => 'update',
@@ -454,9 +454,9 @@ public function seatNumbers(): array
                 return 'الباص الثاني غير مفعّل أصلاً.';
             }
 
-            $hasBookings = \App\Models\Booking::where('trip_id', $child->id)
+            $hasBookings = \App\Models\Booking\Booking::where('trip_id', $child->id)
                 ->where('status', '!=', 'cancelled')->exists()
-                || \App\Models\BookingSeat::where('trip_id', $child->id)->exists();
+                || \App\Models\Booking\BookingSeat::where('trip_id', $child->id)->exists();
 
             if ($hasBookings) {
                 return 'لا يمكن إغلاق الباص الثاني لأن عليه حجوزات.';
@@ -464,7 +464,7 @@ public function seatNumbers(): array
 
             $child->update(['is_overflow_standby' => true, 'status' => 'draft']);
 
-            \App\Models\AuditLog::create([
+            \App\Models\Agency\AuditLog::create([
                 'agency_id'      => $this->agency_id,
                 'trip_id'        => $child->id,
                 'action_type'    => 'update',

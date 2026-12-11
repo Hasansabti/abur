@@ -4,8 +4,8 @@ namespace App\Models\Agency;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Models\SubscriptionPlan; 
-use App\Models\Agency; 
+use App\Models\Agency\SubscriptionPlan; 
+use App\Models\Agency\Agency; 
 
 
 class AgencySubscription extends Model

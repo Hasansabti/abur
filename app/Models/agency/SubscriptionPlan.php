@@ -4,7 +4,7 @@ namespace App\Models\Agency;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Models\agency\AgencySubscription;
+use App\Models\Agency\AgencySubscription;
 
 class SubscriptionPlan extends Model
 {
