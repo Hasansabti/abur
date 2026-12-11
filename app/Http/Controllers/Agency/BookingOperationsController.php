@@ -92,7 +92,7 @@ class BookingOperationsController extends Controller
             $chargeId = null;
 
             if (!empty($data['extra_charge_id'])) {
-                $charge = \App\Models\BookingExtraCharge::where('id', $data['extra_charge_id'])
+                $charge = \App\Models\Booking\BookingExtraCharge::where('id', $data['extra_charge_id'])
                     ->where('booking_id', $booking->id)
                     ->where('status', 'pending')
                     ->lockForUpdate()->first();
@@ -103,7 +103,7 @@ class BookingOperationsController extends Controller
                 $charge->update(['status' => 'paid', 'paid_at' => now(), 'paid_method' => 'cash']);
             }
 
-            $receipt = \App\Models\BookingCashReceipt::create([
+            $receipt = \App\Models\Booking\BookingCashReceipt::create([
                 'booking_id'      => $booking->id,
                 'agency_id'       => $agencyId,
                 'extra_charge_id' => $chargeId,
@@ -114,7 +114,7 @@ class BookingOperationsController extends Controller
             ]);
             $receipt->update(['receipt_no' => 'CR-' . str_pad($receipt->id, 6, '0', STR_PAD_LEFT)]);
 
-            \App\Models\AuditLog::create([
+            \App\Models\Agency\AuditLog::create([
                 'agency_id'      => $agencyId,
                 'trip_id'        => $booking->trip_id,
                 'action_type'    => 'increase',
@@ -133,7 +133,7 @@ class BookingOperationsController extends Controller
 
     public function printCashReceipt($id)
     {
-        $receipt = \App\Models\BookingCashReceipt::with(['booking.trip.agency', 'charge'])->findOrFail($id);
+        $receipt = \App\Models\Booking\BookingCashReceipt::with(['booking.trip.agency', 'charge'])->findOrFail($id);
         abort_unless((int) $receipt->agency_id === (int) $this->getAgencyId(), 403);
 
         return view('agency.bookings.cash_receipt', compact('receipt'));
@@ -248,7 +248,7 @@ class BookingOperationsController extends Controller
 
     public function printInvoice(Request $request, $invoice)
     {
-        $invoice = \App\Models\BookingInvoice::with(['booking.trip', 'items'])->findOrFail($invoice);
+        $invoice = \App\Models\Booking\BookingInvoice::with(['booking.trip', 'items'])->findOrFail($invoice);
         $this->assertAgencyBooking($invoice->booking);
 
         if ($request->boolean('pdf')) {
@@ -336,7 +336,7 @@ class BookingOperationsController extends Controller
             return $tx;
         });
 
-        $agency = \App\Models\Agency::find($this->agencyId());
+        $agency = \App\Models\Agency\Agency::find($this->agencyId());
 
         return response()->json([
             'transaction_id' => $tx->id,
@@ -481,7 +481,7 @@ class BookingOperationsController extends Controller
     public function mealsReport(Request $request)
     {
         $agencyId = $this->agencyId();
-        $query = \App\Models\BookingSeat::query()
+        $query = \App\Models\Booking\BookingSeat::query()
             ->with(['booking.trip'])
             ->whereHas('booking.trip', fn($q) => $q->where('agency_id', $agencyId))
             ->whereHas('booking', fn($q) => $q->whereNotIn('status', ['cancelled', 'requestC']))
@@ -526,7 +526,7 @@ class BookingOperationsController extends Controller
             'value' => $rows->sum(fn($s) => (float) ($s->meal_options['package_price'] ?? 0) + (float) $s->breakfast_price + (float) $s->lunch_price + (float) $s->dinner_price),
         ];
 
-        $trips = \App\Models\Trip::where('agency_id', $agencyId)->latest()->get(['id', 'title']);
+        $trips = \App\Models\Agency\Trip::where('agency_id', $agencyId)->latest()->get(['id', 'title']);
 
         if (in_array($request->get('export'), ['csv', 'xls', 'excel'], true)) {
             return $this->mealsExcelResponse($rows);

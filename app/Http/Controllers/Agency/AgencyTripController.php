@@ -13,7 +13,7 @@ use App\Models\Agency\Staff;
 use App\Models\Agency\Trip;
 use App\Models\Agency\AuditLog;
 use App\Models\Client\User;
-use App\Models\Agency\PrivateTripRequest;
+use App\Models\Client\PrivateTripRequest;
 
 
 // Facades & Utilities
@@ -570,7 +570,7 @@ class AgencyTripController extends Controller
 
         // تحديث حالة طلب الرحلة الخاصة إلى "مقبولة"
         if (!empty($data['private_trip_request_id'])) {
-            \App\Models\PrivateTripRequest::where('id', $data['private_trip_request_id'])
+            PrivateTripRequest::where('id', $data['private_trip_request_id'])
                 ->update(['status' => 'accepted']);
         }
 
@@ -943,7 +943,7 @@ class AgencyTripController extends Controller
 
         // ربط وتعديل حالة طلب الرحلة الخاصة
         if (!empty($data['private_trip_request_id'])) {
-            \App\Models\PrivateTripRequest::where('id', $data['private_trip_request_id'])
+            PrivateTripRequest::where('id', $data['private_trip_request_id'])
                 ->update(['status' => 'accepted']);
         }
 
@@ -1376,7 +1376,6 @@ class AgencyTripController extends Controller
 
         $requests = $query->latest()->paginate(10);
 
-        // إحصائيات سريعة للرأس
         // إحصائيات سريعة للرأس
         $stats = [
             'total'    => PrivateTripRequest::where(fn($q) => $q->where('agency_id', $agencyId)->orWhereNull('agency_id'))->count(),

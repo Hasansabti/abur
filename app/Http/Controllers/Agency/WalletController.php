@@ -17,7 +17,7 @@ class WalletController extends Controller
      */
     public function indexWallet(Request $request)
     {
-        /** @var \App\Models\Agency $agency */
+        /** @var \App\Models\Agency\Agency $agency */
         $agency = auth('agency')->user() ?? auth()->user()->agency;
 
         if (!$agency) {
@@ -243,7 +243,7 @@ class WalletController extends Controller
      */
     public function requestPayout(Request $request)
     {
-        /** @var \App\Models\Agency $agency */
+        /** @var \App\Models\Agency\Agency $agency */
         $agency = auth('agency')->user() ?? auth()->user()->agency;
 
         $availableBalance = $agency->available_balance;

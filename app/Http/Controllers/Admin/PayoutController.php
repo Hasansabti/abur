@@ -166,9 +166,9 @@ $commissionBookings = Booking::with([
         })->sortByDesc('net')->values();
 
         // رصيد الوكالة: الصافي − المسحوب − المعلق
-        $paidOut = (float) \App\Models\PayoutRequest::where('agency_id', $agency->id)
+        $paidOut = (float) \App\Models\Agency\PayoutRequest::where('agency_id', $agency->id)
             ->where('status', 'approved')->sum('requested_amount');
-        $pending = (float) \App\Models\PayoutRequest::where('agency_id', $agency->id)
+        $pending = (float) \App\Models\Agency\PayoutRequest::where('agency_id', $agency->id)
             ->where('status', 'pending')->sum('requested_amount');
 
         $balance = [

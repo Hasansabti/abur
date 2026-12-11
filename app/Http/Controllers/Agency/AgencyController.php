@@ -1311,12 +1311,12 @@ class AgencyController extends Controller
                     }
                 } elseif ($booking->payment_method === 'balance') {
                     // نرجع بالضبط المبلغ اللي انخصم فعلاً من الرصيد وقت الحجز
-                    $debited = abs((float) \App\Models\AgencyTransaction::where('booking_id', $booking->id)
+                    $debited = abs((float) \App\Models\Agency\AgencyTransaction::where('booking_id', $booking->id)
                         ->where('type', 'booking_debit')
                         ->sum('amount'));
 
                     if ($debited > 0) {
-                        \App\Models\AgencyTransaction::create([
+                        \App\Models\Agency\AgencyTransaction::create([
                             'agency_id'   => $booking->agency_id ?? $agencyId,
                             'booking_id'  => $booking->id,
                             'type'        => 'refund',
@@ -1835,7 +1835,7 @@ class AgencyController extends Controller
 
                 // 2. إذا لم يجد الحجز، يبحث عنه عن طريق معرف المقعد أو رقم المقعد في جدول BookingSeat
                 if (!$booking) {
-                    $seat = \App\Models\BookingSeat::where('id', $bookingId)
+                    $seat = \App\Models\Booking\BookingSeat::where('id', $bookingId)
                         ->orWhere('seat_number', $bookingId)
                         ->first();
 
