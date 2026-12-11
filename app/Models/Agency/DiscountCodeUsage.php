@@ -2,6 +2,8 @@
 
 namespace App\Models\Agency;
 
+use App\Models\Booking\Booking;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 

@@ -2,6 +2,9 @@
 
 namespace App\Models\Agency;
 
+use App\Models\Agency\Trip;
+
+
 use Illuminate\Database\Eloquent\Model;
 
 class AuditLog extends Model

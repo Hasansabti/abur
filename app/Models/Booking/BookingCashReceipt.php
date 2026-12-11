@@ -2,6 +2,11 @@
 
 namespace App\Models\Booking;
 
+
+
+
+use App\Models\Booking\BookingExtraCharge;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class BookingCashReceipt extends Model

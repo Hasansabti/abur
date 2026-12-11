@@ -2,6 +2,13 @@
 
 namespace App\Models\Client;
 
+
+use App\Models\Agency\Trip;
+
+use App\Models\Agency\Agency;
+
+
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

@@ -2,6 +2,9 @@
 
 namespace App\Models\Agency;
 
+
+use App\Models\Agency\DiscountCodeUsage;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 

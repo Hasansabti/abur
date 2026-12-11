@@ -2,6 +2,9 @@
 
 namespace App\Models\Client;
 
+use App\Models\Booking\Booking;
+
+
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;

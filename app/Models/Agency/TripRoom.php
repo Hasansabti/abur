@@ -2,6 +2,11 @@
 
 namespace App\Models\Agency;
 
+use App\Models\Agency\Trip;
+
+use App\Models\Booking\BookingSeat;
+
+
 use Illuminate\Database\Eloquent\Model;
 
 class TripRoom extends Model

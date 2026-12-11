@@ -2,6 +2,10 @@
 
 namespace App\Models\Booking;
 
+
+
+use App\Models\Booking\BookingInvoice;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 

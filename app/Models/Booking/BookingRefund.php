@@ -2,6 +2,10 @@
 
 namespace App\Models\Booking;
 
+
+use App\Models\Agency\Trip;
+use App\Models\Booking\BookingSeat;
+
 use Illuminate\Database\Eloquent\Model;
 
 class BookingRefund extends Model

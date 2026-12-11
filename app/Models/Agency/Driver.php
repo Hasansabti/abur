@@ -1,6 +1,9 @@
 <?php
 namespace App\Models\Agency;
 
+use App\Models\Agency\Trip;
+
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
