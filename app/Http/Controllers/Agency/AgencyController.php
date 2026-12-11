@@ -2330,14 +2330,16 @@ class AgencyController extends Controller
                         }
                         [$a->trip_room_id, $b->trip_room_id] = [$b->trip_room_id, $a->trip_room_id];
                     } else {
-                        if ($this->seatIsShared($t) || $a->booking_id != $t->booking_id) {
+                        if ($a->booking_id != $b->booking_id) {
                             throw new \RuntimeException('التبديل بين الغرف الخاصة متاح داخل نفس الحجز فقط.');
                         }
                         $baseA = explode('_', (string) $a->room_type)[0];
                         $baseB = explode('_', (string) $b->room_type)[0];
 
                         $this->ensureRoomSuffixes($trip->id, $a->booking_id, $baseA);
-                        if ($baseB !== $baseA) $this->ensureRoomSuffixes($trip->id, $a->booking_id, $baseB);
+                        if ($baseB !== $baseA) {
+                            $this->ensureRoomSuffixes($trip->id, $a->booking_id, $baseB);
+                        }
 
                         $a->refresh();
                         $b->refresh();
@@ -2372,7 +2374,7 @@ class AgencyController extends Controller
                 }
 
                 $t = $find($d['anchor_seat_id'] ?? 0);
-                if ($this->seatIsShared($t) || $a->booking_id !== $t->booking_id) {
+                if ($this->seatIsShared($t) || $a->booking_id != $t->booking_id) {
                     throw new \RuntimeException('النقل بين الغرف الخاصة متاح داخل نفس الحجز فقط.');
                 }
                 $base = explode('_', (string) $a->room_type)[0];
@@ -2403,6 +2405,7 @@ class AgencyController extends Controller
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
+
         try {
             AuditLog::create([
                 'agency_id'      => $this->getAgencyId(),
