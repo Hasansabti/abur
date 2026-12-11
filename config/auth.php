@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\User;
-use App\Models\Agency;
+use App\Models\Client\User;
+use App\Models\Agency\Agency;
 
 return [
 
@@ -84,19 +84,19 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => App\Models\User::class,
+            'model' => User::class,
         ],
         'agencies' => [ // بروفايدر يربط الجارد بمودل الوكالة الحقيقي
             'driver' => 'eloquent',
-            'model' => App\Models\Agency::class,
+            'model' => Agency::class,
         ],
         'agency_employees' => [
         'driver' => 'eloquent',
-        'model' => App\Models\AgencyEmployee::class,
+        'model' => AgencyEmployee::class,
         ],
         'admins' => [
             'driver' => 'eloquent',
-            'model' => App\Models\Admin::class,
+            'model' => App\Models\Admin\Admin::class,
         ],
     ],
     // 'providers' => [
