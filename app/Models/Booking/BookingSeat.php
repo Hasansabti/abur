@@ -1,6 +1,12 @@
 <?php
 namespace App\Models\Booking;
 
+use App\Models\Agency\Trip;
+use App\Models\Agency\TripRoom;
+use App\Models\Agency\TripSeatLog;
+use App\Models\Client\Companion;
+use App\Models\Client\User;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
