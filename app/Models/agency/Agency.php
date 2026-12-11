@@ -4,9 +4,12 @@ namespace App\Models\Agency;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Models\agency\AgencySubscription;
+use App\Models\Agency\AgencySubscription;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+
+use App\Models\Agency\Trip; 
+
 
 class Agency extends Authenticatable
 {
