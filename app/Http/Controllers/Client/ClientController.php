@@ -56,7 +56,7 @@ class ClientController extends Controller
             ->get();
 
         // الدفعات الإضافية المسددة لكل حجز (تُضاف للتكلفة الإجمالية الظاهرة)
-        $paidExtras = \App\Models\BookingExtraCharge::whereIn('booking_id', $bookings->pluck('id'))
+        $paidExtras = BookingExtraCharge::whereIn('booking_id', $bookings->pluck('id'))
             ->where('status', 'paid')
             ->get()
             ->groupBy('booking_id');
