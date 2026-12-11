@@ -2,6 +2,55 @@
 
 @section('content')
     @php
+        /* ───────── مكتبة الأيقونات (SVG مضمّنة، بنمط Lucide) ───────── */
+        $iconPaths = [
+            'bus' =>
+                '<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
+            'plane' =>
+                '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+            'hourglass' =>
+                '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+            'repeat' =>
+                '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+            'compass' =>
+                '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+            'search' => '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+            'swap' => '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+            'x' => '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+            'calendar' =>
+                '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+            'calendar-x' =>
+                '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m14 14-4 4"/><path d="m10 14 4 4"/>',
+            'clock' => '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+            'building' =>
+                '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+            'star' =>
+                '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+            'eye' => '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+            'ticket' =>
+                '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+            'arrow-left' => '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+            'arrow-up' => '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+            'badge-check' =>
+                '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/>',
+            'flame' =>
+                '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+            'check' => '<path d="M20 6 9 17l-5-5"/>',
+            'layout-grid' =>
+                '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+            'rows' =>
+                '<rect width="18" height="7" x="3" y="3" rx="1"/><rect width="18" height="7" x="3" y="14" rx="1"/>',
+        ];
+        $icon = fn(string $name, string $class = 'w-4 h-4', $stroke = 2) => new \Illuminate\Support\HtmlString(
+            '<svg xmlns="http://www.w3.org/2000/svg" class="' .
+                $class .
+                '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' .
+                $stroke .
+                '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' .
+                ($iconPaths[$name] ?? '') .
+                '</svg>',
+        );
+
         /* ───────── دوال مساعدة ───────── */
         $agencyLogo = function ($trip) {
             if (!empty($trip->agency_logo)) {
@@ -114,8 +163,12 @@
 
             {{-- ═════════ HERO ═════════ --}}
             <div class="relative text-center mb-6 md:mb-8 animate-fade-in">
-                <span class="absolute right-[8%] top-0 text-3xl md:text-5xl float-a select-none">🚌</span>
-                <span class="absolute left-[8%] top-2 text-3xl md:text-5xl float-b select-none">✈️</span>
+                <span class="absolute right-[8%] top-0 float-a select-none text-blue-500/70">
+                    {{ $icon('bus', 'w-10 h-10 md:w-14 md:h-14', 1.5) }}
+                </span>
+                <span class="absolute left-[8%] top-2 float-b select-none text-indigo-500/70">
+                    {{ $icon('plane', 'w-10 h-10 md:w-14 md:h-14', 1.5) }}
+                </span>
                 <h1 class="text-2xl md:text-5xl font-black text-slate-800 tracking-tight">وين وجهتك الجاية؟</h1>
                 <p class="text-slate-500 font-bold text-xs md:text-base mt-2">اختر رحلتك، وشوف المقاعد تنحجز لحظة بلحظة</p>
 
@@ -127,7 +180,7 @@
                                 'tab' => 'conditional',
                                 'id' => 'conditional-trips',
                                 'count' => $conditionalTrips->count(),
-                                'icon' => '⏳',
+                                'icon' => 'hourglass',
                                 'label' => 'مشروطة',
                                 'grad' => 'from-amber-400 to-orange-500',
                                 'shadow' => 'shadow-orange-500/30',
@@ -138,7 +191,7 @@
                                 'tab' => 'scheduled',
                                 'id' => 'scheduled-trips',
                                 'count' => $scheduledTrips->count(),
-                                'icon' => '🔁',
+                                'icon' => 'repeat',
                                 'label' => 'مجدولة',
                                 'grad' => 'from-violet-500 to-purple-600',
                                 'shadow' => 'shadow-violet-500/30',
@@ -149,7 +202,7 @@
                                 'tab' => 'standard',
                                 'id' => 'standard-trips',
                                 'count' => $standardTrips->count(),
-                                'icon' => '🚌',
+                                'icon' => 'bus',
                                 'label' => 'متاحة',
                                 'grad' => 'from-blue-500 to-indigo-600',
                                 'shadow' => 'shadow-blue-500/30',
@@ -167,8 +220,8 @@
                                 :class="tab === '{{ $s['tab'] }}' ? '{{ $s['active'] }}' : ''"
                                 class="h-[6.25rem] md:h-28 flex flex-col items-center justify-center gap-1.5 rounded-[1.4rem] transition-all duration-300 {{ $s['hover'] }} disabled:opacity-45 disabled:cursor-default disabled:hover:bg-transparent active:scale-[0.97]">
                                 <span
-                                    class="w-9 h-9 md:w-11 md:h-11 rounded-xl bg-gradient-to-br {{ $s['grad'] }} text-white text-base md:text-xl flex items-center justify-center shadow-md {{ $s['shadow'] }}">
-                                    {{ $s['icon'] }}
+                                    class="w-9 h-9 md:w-11 md:h-11 rounded-xl bg-gradient-to-br {{ $s['grad'] }} text-white flex items-center justify-center shadow-md {{ $s['shadow'] }}">
+                                    {{ $icon($s['icon'], 'w-5 h-5 md:w-6 md:h-6') }}
                                 </span>
                                 <span class="text-xl md:text-2xl font-black text-slate-800 dark:text-slate-100 leading-none"
                                     data-count="{{ $s['count'] }}">{{ $s['count'] }}</span>
@@ -195,12 +248,12 @@
                         <button type="button" @click="transportType = 'bus'; $nextTick(() => $el.form.submit())"
                             :class="transportType === 'bus' ? 'text-white' : 'text-slate-500 hover:text-slate-800'"
                             class="relative z-10 py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
-                            <span>🚌</span> بري (باص)
+                            {{ $icon('bus', 'w-4 h-4') }} بري (باص)
                         </button>
                         <button type="button" @click="transportType = 'flight'; $nextTick(() => $el.form.submit())"
                             :class="transportType === 'flight' ? 'text-white' : 'text-slate-500 hover:text-slate-800'"
                             class="relative z-10 py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
-                            <span>✈️</span> طيران
+                            {{ $icon('plane', 'w-4 h-4') }} طيران
                         </button>
                     </div>
 
@@ -209,7 +262,7 @@
                         <select name="sort_by" x-model="sort_by" @change="$nextTick(() => $el.form.submit())"
                             class="bg-transparent border-none text-sm font-bold text-slate-800 outline-none focus:ring-0 cursor-pointer flex-1">
                             <option value="latest">الرحلات الأحدث</option>
-                            <option value="top_rated">الأعلى تقييماً ⭐</option>
+                            <option value="top_rated">الأعلى تقييماً</option>
                         </select>
                     </div>
                 </div>
@@ -276,8 +329,9 @@
                             <label class="text-xs text-slate-500 font-bold">إلى</label>
                             <button type="button" @click="swap()" title="تبديل الوجهتين"
                                 class="text-[11px] font-black text-blue-600 hover:text-blue-800 flex items-center gap-1 group">
-                                <span
-                                    class="inline-block transition-transform duration-500 group-hover:rotate-180">⇄</span>
+                                <span class="inline-block transition-transform duration-500 group-hover:rotate-180">
+                                    {{ $icon('swap', 'w-3.5 h-3.5', 2.5) }}
+                                </span>
                                 تبديل
                             </button>
                         </div>
@@ -324,8 +378,8 @@
                             <select name="triptype" x-model="triptype"
                                 class="w-full bg-transparent border-none text-slate-800 font-bold p-0 focus:ring-0 outline-none text-sm cursor-pointer">
                                 <option value="">كل الأنواع</option>
-                                <option value="one_way">ذهاب فقط 🚌</option>
-                                <option value="round_trip">ذهاب وعودة 🔄</option>
+                                <option value="one_way">ذهاب فقط</option>
+                                <option value="round_trip">ذهاب وعودة</option>
                             </select>
                         </div>
                     </div>
@@ -341,8 +395,8 @@
 
                     <div class="flex flex-col justify-end">
                         <button type="submit"
-                            class="w-full h-[52px] bg-gradient-to-l from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-2xl transition-all shadow-lg shadow-blue-600/25 active:scale-[0.97]">
-                            ابحث الآن 🔍
+                            class="w-full h-[52px] bg-gradient-to-l from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-2xl transition-all shadow-lg shadow-blue-600/25 active:scale-[0.97] flex items-center justify-center gap-2">
+                            {{ $icon('search', 'w-4 h-4', 2.5) }} ابحث الآن
                         </button>
                     </div>
                 </div>
@@ -350,7 +404,9 @@
                 @if ($hasFilters)
                     <div class="mt-4 text-left">
                         <a href="{{ url()->current() }}?type={{ request('type', $transport_type ?? 'bus') }}"
-                            class="text-xs font-bold text-slate-500 hover:text-red-600 transition-colors">✕ مسح الفلاتر</a>
+                            class="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-red-600 transition-colors">
+                            {{ $icon('x', 'w-3.5 h-3.5', 2.5) }} مسح الفلاتر
+                        </a>
                     </div>
                 @endif
             </form>
@@ -420,7 +476,7 @@
 
             @if ($totalCount === 0)
                 <div class="text-center py-16 bg-white/95 rounded-3xl border border-slate-200 shadow-sm">
-                    <div class="text-5xl mb-3 float-a inline-block">🧭</div>
+                    <div class="mb-3 float-a inline-block text-slate-400">{{ $icon('compass', 'w-14 h-14', 1.5) }}</div>
                     <p class="text-slate-700 font-black text-lg">لا توجد رحلات تطابق بحثك</p>
                     <p class="text-slate-400 font-bold text-sm mt-1">جرّب تغيير المدينة أو التاريخ، أو امسح الفلاتر.</p>
                 </div>
@@ -440,7 +496,8 @@
                                     :class="tab === 'conditional' ?
                                         'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-orange-500/30' :
                                         'text-amber-800 hover:bg-amber-50'">
-                                    ⏳ تجميع <span class="opacity-70">({{ $conditionalTrips->count() }})</span>
+                                    {{ $icon('hourglass', 'w-4 h-4') }} تجميع <span
+                                        class="opacity-70">({{ $conditionalTrips->count() }})</span>
                                 </button>
                             @endif
                             @if ($scheduledTrips->isNotEmpty())
@@ -448,7 +505,8 @@
                                     :class="tab === 'scheduled' ?
                                         'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md shadow-violet-500/30' :
                                         'text-violet-800 hover:bg-violet-50'">
-                                    🔁 مجدولة <span class="opacity-70">({{ $scheduledTrips->count() }})</span>
+                                    {{ $icon('repeat', 'w-4 h-4') }} مجدولة <span
+                                        class="opacity-70">({{ $scheduledTrips->count() }})</span>
                                 </button>
                             @endif
                             @if ($standardTrips->isNotEmpty())
@@ -456,16 +514,20 @@
                                     :class="tab === 'standard' ?
                                         'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/30' :
                                         'text-blue-800 hover:bg-blue-50'">
-                                    🚌 متاحة <span class="opacity-70">({{ $standardTrips->count() }})</span>
+                                    {{ $icon('bus', 'w-4 h-4') }} متاحة <span
+                                        class="opacity-70">({{ $standardTrips->count() }})</span>
                                 </button>
                             @endif
                         </div>
 
                         <div class="relative md:w-64">
-                            <input type="text" x-model="q" placeholder="🔎 ابحث في النتائج..."
-                                class="w-full bg-slate-100 rounded-2xl border border-transparent focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 px-4 py-2.5 text-sm font-bold text-slate-800 outline-none transition-all">
+                            <span
+                                class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">{{ $icon('search', 'w-4 h-4') }}</span>
+                            <input type="text" x-model="q" placeholder="ابحث في النتائج..."
+                                class="w-full bg-slate-100 rounded-2xl border border-transparent focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 pr-10 pl-9 py-2.5 text-sm font-bold text-slate-800 outline-none transition-all">
                             <button type="button" x-show="q" @click="q = ''" style="display:none"
-                                class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 text-xs font-black">✕</button>
+                                aria-label="مسح"
+                                class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500">{{ $icon('x', 'w-4 h-4', 2.5) }}</button>
                         </div>
                     </div>
                 </div>
@@ -478,7 +540,9 @@
                         x-show="tab === 'all' || tab === 'conditional'" x-transition.opacity.duration.300ms>
                         <div class="flex items-center gap-3 mb-5">
                             <span
-                                class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white text-2xl flex items-center justify-center shadow-lg shadow-orange-500/30 pulse-soft">⏳</span>
+                                class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-lg shadow-orange-500/30 pulse-soft">
+                                {{ $icon('hourglass', 'w-6 h-6') }}
+                            </span>
                             <div>
                                 <h2 class="text-xl md:text-2xl font-black text-slate-800">رحلات تجميع المسافرين</h2>
                                 <p class="text-xs md:text-sm text-amber-700 font-bold mt-0.5">تنطلق فور اكتمال الحد الأدنى
@@ -537,7 +601,7 @@
                                                         alt="">
                                                 @else
                                                     <span
-                                                        class="w-7 h-7 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center text-xs shrink-0">🏢</span>
+                                                        class="w-7 h-7 rounded-full bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">{{ $icon('building', 'w-3.5 h-3.5') }}</span>
                                                 @endif
                                                 <span
                                                     class="text-xs font-bold text-amber-800 truncate">{{ $agencyName($trip) }}</span>
@@ -578,8 +642,12 @@
 
                                                 <div class="flex-1 min-w-0">
                                                     <p
-                                                        class="text-xs font-black {{ $remaining > 0 ? 'text-orange-600' : 'text-emerald-600' }}">
-                                                        {{ $remaining > 0 ? "باقي {$remaining} مقاعد لتأكيد الرحلة" : 'اكتمل الحد الأدنى! 🎉' }}
+                                                        class="text-xs font-black flex items-center gap-1 {{ $remaining > 0 ? 'text-orange-600' : 'text-emerald-600' }}">
+                                                        @if ($remaining > 0)
+                                                            باقي {{ $remaining }} مقاعد لتأكيد الرحلة
+                                                        @else
+                                                            {{ $icon('badge-check', 'w-4 h-4') }} اكتمل الحد الأدنى!
+                                                        @endif
                                                     </p>
                                                     <p class="text-[11px] font-bold text-amber-700/80 mb-2">
                                                         {{ $bookedSeats }} من {{ $minRequired }} مقعد محجوز</p>
@@ -599,8 +667,8 @@
                                                         {{ $trip->prices }} <small class="text-xs">ر.س</small></p>
                                                 </div>
                                                 <a href="{{ $detailsUrl }}" @click.stop
-                                                    class="cta-shine relative overflow-hidden bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold text-sm px-5 py-3 rounded-xl shadow-lg shadow-orange-500/30 transition-all active:scale-[0.96]">
-                                                    احجز مقعدك 🚀
+                                                    class="cta-shine relative overflow-hidden inline-flex items-center gap-2 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold text-sm px-5 py-3 rounded-xl shadow-lg shadow-orange-500/30 transition-all active:scale-[0.96]">
+                                                    احجز مقعدك {{ $icon('arrow-left', 'w-4 h-4', 2.5) }}
                                                 </a>
                                             </div>
                                         </div>
@@ -625,8 +693,8 @@
                         x-show="tab === 'all' || tab === 'scheduled'" x-transition.opacity.duration.300ms>
                         <div class="flex items-center gap-3 mb-5">
                             <span
-                                class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 text-white text-2xl flex items-center justify-center shadow-lg shadow-violet-500/30">
-                                <span class="inline-block spin-slow">🔁</span>
+                                class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 text-white flex items-center justify-center shadow-lg shadow-violet-500/30">
+                                <span class="inline-block spin-slow">{{ $icon('repeat', 'w-6 h-6') }}</span>
                             </span>
                             <div>
                                 <h2 class="text-xl md:text-2xl font-black text-slate-800">الرحلات المجدولة</h2>
@@ -764,7 +832,9 @@
 
                                                     <span
                                                         class="absolute top-4 right-4 flex items-center gap-1.5 bg-white/95 text-violet-700 font-black text-xs px-3.5 py-2 rounded-full shadow-lg">
-                                                        <span class="inline-block spin-slow">🔁</span> {{ $recLabel }}
+                                                        <span
+                                                            class="inline-block spin-slow">{{ $icon('repeat', 'w-3.5 h-3.5', 2.5) }}</span>
+                                                        {{ $recLabel }}
                                                     </span>
 
                                                     <span
@@ -822,7 +892,10 @@
                                                     class="md:col-span-2 p-5 md:p-7 flex flex-col gap-4 bg-gradient-to-b from-violet-50/70 to-white">
                                                     <div>
                                                         <div class="flex items-center justify-between mb-2">
-                                                            <p class="text-sm font-black text-slate-700">📅 اختر موعدك</p>
+                                                            <p class="text-sm font-black text-slate-700 flex items-center gap-1.5">
+                                                                <span class="text-violet-600">{{ $icon('calendar', 'w-4 h-4') }}</span>
+                                                                اختر موعدك
+                                                            </p>
                                                             <div class="flex gap-1.5">
                                                                 <button type="button" @click="scrollStrip(200)"
                                                                     aria-label="السابق"
@@ -890,15 +963,23 @@
                                                                         <p class="font-black text-lg"
                                                                             x-text="cur.month ? (cur.wd + ' ' + cur.day + ' ' + cur.month) : cur.date">
                                                                         </p>
-                                                                        <p class="text-violet-100 text-xs font-bold mt-0.5"
-                                                                            x-text="'🕐 الانطلاق ' + cur.time"></p>
+                                                                        <p class="text-violet-100 text-xs font-bold mt-0.5 flex items-center gap-1">
+                                                                            {{ $icon('clock', 'w-3.5 h-3.5') }}
+                                                                            <span x-text="'الانطلاق ' + cur.time"></span>
+                                                                        </p>
                                                                     </div>
                                                                     <span
-                                                                        class="text-[11px] font-black px-2.5 py-1 rounded-full"
+                                                                        class="text-[11px] font-black px-2.5 py-1 rounded-full inline-flex items-center gap-1"
                                                                         :class="cur.seats <= 3 ?
                                                                             'bg-amber-400 text-amber-950 animate-pulse' :
-                                                                            'bg-white/20 text-white'"
-                                                                        x-text="cur.seats <= 3 ? 'آخر المقاعد 🔥' : 'متاح ✓'"></span>
+                                                                            'bg-white/20 text-white'">
+                                                                        <span x-show="cur.seats <= 3"
+                                                                            class="inline-flex items-center gap-1">آخر المقاعد
+                                                                            {{ $icon('flame', 'w-3.5 h-3.5') }}</span>
+                                                                        <span x-show="cur.seats > 3"
+                                                                            class="inline-flex items-center gap-1">{{ $icon('check', 'w-3.5 h-3.5', 2.5) }}
+                                                                            متاح</span>
+                                                                    </span>
                                                                 </div>
 
                                                                 <div>
@@ -917,14 +998,17 @@
                                                                 </div>
 
                                                                 <a :href="cur.url"
-                                                                    class="cta-shine relative overflow-hidden text-center bg-white text-violet-700 hover:bg-violet-50 font-black text-sm py-3 rounded-xl shadow-md transition-all active:scale-[0.97]">
-                                                                    احجز هذا الموعد 🎟️
+                                                                    class="cta-shine relative overflow-hidden inline-flex items-center justify-center gap-2 bg-white text-violet-700 hover:bg-violet-50 font-black text-sm py-3 rounded-xl shadow-md transition-all active:scale-[0.97]">
+                                                                    {{ $icon('ticket', 'w-4 h-4') }} احجز هذا الموعد
                                                                 </a>
                                                             </div>
                                                         </template>
                                                         <template x-if="!cur">
-                                                            <p class="text-center font-black text-sm py-3">كل المواعيد
-                                                                مكتملة حالياً 😔</p>
+                                                            <p
+                                                                class="flex items-center justify-center gap-2 text-center font-black text-sm py-3">
+                                                                {{ $icon('calendar-x', 'w-5 h-5') }} كل المواعيد
+                                                                مكتملة حالياً
+                                                            </p>
                                                         </template>
                                                     </div>
 
@@ -969,7 +1053,7 @@
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
                             <div class="flex items-center gap-3">
                                 <span
-                                    class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-2xl flex items-center justify-center shadow-lg shadow-blue-500/30">🚌</span>
+                                    class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-500/30">{{ $icon('bus', 'w-6 h-6') }}</span>
                                 <div>
                                     <h2 class="text-xl md:text-2xl font-black text-slate-800">الرحلات المتاحة</h2>
                                     <p class="text-xs md:text-sm text-slate-500 font-bold mt-0.5">
@@ -982,10 +1066,12 @@
                             <div class="flex md:hidden bg-slate-200/70 p-1 rounded-xl items-center w-fit">
                                 <button type="button" @click="viewType = 'grid'"
                                     :class="viewType === 'grid' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'"
-                                    class="px-3 py-2 rounded-lg font-black text-xs transition-all">📊 مصغّرة</button>
+                                    class="px-3 py-2 rounded-lg font-black text-xs transition-all inline-flex items-center gap-1.5">
+                                    {{ $icon('layout-grid', 'w-3.5 h-3.5') }} مصغّرة</button>
                                 <button type="button" @click="viewType = 'list'"
                                     :class="viewType === 'list' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'"
-                                    class="px-3 py-2 rounded-lg font-black text-xs transition-all">📱 كاملة</button>
+                                    class="px-3 py-2 rounded-lg font-black text-xs transition-all inline-flex items-center gap-1.5">
+                                    {{ $icon('rows', 'w-3.5 h-3.5') }} كاملة</button>
                             </div>
                         </div>
 
@@ -1018,16 +1104,16 @@
                                             </div>
 
                                             <span
-                                                class="absolute top-2.5 right-2.5 bg-white/90 backdrop-blur-sm text-blue-700 font-black text-[10px] md:text-xs px-2.5 py-1 rounded-full shadow-sm">
-                                                {{ $trip->transport_type === 'flight' ? '✈️' : '🚌' }}
+                                                class="absolute top-2.5 right-2.5 inline-flex items-center gap-1 bg-white/90 backdrop-blur-sm text-blue-700 font-black text-[10px] md:text-xs px-2.5 py-1 rounded-full shadow-sm">
+                                                {{ $icon($trip->transport_type === 'flight' ? 'plane' : 'bus', 'w-3.5 h-3.5') }}
                                                 {{ in_array($trip->trip_type, ['round_trip', 'ذهاب وعودة']) ? 'ذهاب وعودة' : 'ذهاب فقط' }}
                                             </span>
 
                                             <div
                                                 class="hidden md:flex absolute inset-0 items-center justify-center bg-slate-900/30 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
                                                 <span
-                                                    class="bg-white text-slate-800 font-black text-sm px-5 py-2.5 rounded-full shadow-xl translate-y-3 group-hover:translate-y-0 transition-transform duration-300">
-                                                    👁️ شاهد التفاصيل
+                                                    class="inline-flex items-center gap-2 bg-white text-slate-800 font-black text-sm px-5 py-2.5 rounded-full shadow-xl translate-y-3 group-hover:translate-y-0 transition-transform duration-300">
+                                                    {{ $icon('eye', 'w-4 h-4') }} شاهد التفاصيل
                                                 </span>
                                             </div>
 
@@ -1047,7 +1133,7 @@
                                                             alt="">
                                                     @else
                                                         <span
-                                                            class="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] shrink-0">🏢</span>
+                                                            class="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-500 flex items-center justify-center shrink-0">{{ $icon('building', 'w-3 h-3') }}</span>
                                                     @endif
                                                     <span
                                                         class="text-[10px] md:text-xs font-bold text-slate-500 truncate">{{ $agencyName($trip) }}</span>
@@ -1056,7 +1142,8 @@
                                                 @if ($rating)
                                                     <span
                                                         class="flex items-center gap-1 text-[10px] md:text-xs font-black text-slate-700 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded-full shrink-0">
-                                                        <span class="text-amber-500">⭐</span>{{ $rating['value'] }}
+                                                        <span
+                                                            class="text-amber-500">{{ $icon('star', 'w-3 h-3 fill-current', 1.5) }}</span>{{ $rating['value'] }}
                                                         <span
                                                             class="text-slate-400 font-bold">({{ $rating['count'] }})</span>
                                                     </span>
@@ -1079,20 +1166,21 @@
                                             <div class="flex flex-wrap gap-1.5">
                                                 <span
                                                     class="inline-flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-lg text-[10px] md:text-xs text-slate-600 font-bold border border-slate-200/60">
-                                                    📅
+                                                    {{ $icon('calendar', 'w-3.5 h-3.5') }}
                                                     {{ $trip->date ?? \Carbon\Carbon::parse($trip->departure_at)->format('Y-m-d') }}
                                                 </span>
                                                 @if ($isRound && (!empty($trip->return_date) || !empty($trip->return_at)))
                                                     <span
                                                         class="inline-flex items-center gap-1 bg-amber-50 px-2 py-1 rounded-lg text-[10px] md:text-xs text-amber-700 font-bold border border-amber-200/60">
-                                                        🔄
+                                                        {{ $icon('repeat', 'w-3.5 h-3.5') }}
                                                         {{ $trip->return_date ?? \Carbon\Carbon::parse($trip->return_at)->format('Y-m-d') }}
                                                     </span>
                                                 @endif
                                                 @if ($days > 0)
                                                     <span
                                                         class="inline-flex items-center gap-1 bg-indigo-50 px-2 py-1 rounded-lg text-[10px] md:text-xs text-indigo-700 font-bold border border-indigo-200/60">
-                                                        ⏳ {{ $days }} أيام / {{ max(0, $days - 2) }} ليالٍ
+                                                        {{ $icon('hourglass', 'w-3.5 h-3.5') }} {{ $days }} أيام /
+                                                        {{ max(0, $days - 2) }} ليالٍ
                                                     </span>
                                                 @endif
                                             </div>
@@ -1125,8 +1213,10 @@
 
         {{-- زر الرجوع للأعلى --}}
         <button type="button" x-show="toTop" x-transition @click="window.scrollTo({ top: 0, behavior: 'smooth' })"
-            style="display:none"
-            class="fixed bottom-5 left-5 z-40 w-12 h-12 rounded-full bg-slate-900 text-white shadow-2xl hover:bg-blue-600 transition-colors flex items-center justify-center text-lg">↑</button>
+            style="display:none" aria-label="الرجوع للأعلى"
+            class="fixed bottom-5 left-5 z-40 w-12 h-12 rounded-full bg-slate-900 text-white shadow-2xl hover:bg-blue-600 transition-colors flex items-center justify-center">
+            {{ $icon('arrow-up', 'w-5 h-5', 2.5) }}
+        </button>
     </div>
 
     {{-- ═════════ التنسيقات ═════════ --}}
@@ -1257,6 +1347,9 @@
         /* تبويبات */
         .tab-pill {
             flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: .4rem;
             padding: .6rem 1rem;
             border-radius: 1rem;
             font-size: .8rem;
