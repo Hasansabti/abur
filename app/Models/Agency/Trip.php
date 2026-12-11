@@ -2,6 +2,11 @@
 
 namespace App\Models\Agency;
 
+use App\Models\Booking\Booking;
+use App\Models\Booking\BookingSeat;
+use App\Models\Client\PrivateTripRequest;
+use App\Models\Client\User;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
