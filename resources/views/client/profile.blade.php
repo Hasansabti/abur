@@ -3,208 +3,145 @@
 @section('content')
     @php
         $companionsList = collect($companions ?? []);
-        $unverifiedCompanions = $companionsList->filter(fn($c) => empty($c->id_document_path) && empty($c->id_image));
-        $unverifiedCount = $unverifiedCompanions->count();
-
         $paymentsHistory = collect($paymentsHistory ?? []);
         $totalPaid = $totalPaid ?? 0;
         $extraPaidTotal = $extraPaidTotal ?? 0;
+        $verified = is_null($user->is_verified) ? 0 : (int) $user->is_verified; // 0 لم يرفع | 1 موثق | 2 مرفوض | غير ذلك قيد المراجعة
+
+        // بيانات خفيفة للمرافقين (بدل تمرير الموديل كاملاً إلى الواجهة)
+        $companionsData = $companionsList
+            ->map(
+                fn($c) => [
+                    'id' => $c->id,
+                    'name' => $c->name,
+                    'national_id' => $c->national_id,
+                    'relationship' => $c->relationship ?? ($c->relation ?? 'مرافق'),
+                    'gender' => in_array($c->gender ?? '', ['female', 'أنثى']) ? 'female' : 'male',
+                    'birth_date' => !empty($c->birth_date) ? \Carbon\Carbon::parse($c->birth_date)->format('Y-m-d') : '',
+                    'verified' => !(empty($c->id_document_path) && empty($c->id_image)),
+                ],
+            )
+            ->values();
+        $unverifiedCount = $companionsData->where('verified', false)->count();
+
+        $ratingItems = [
+            'accommodation' => 'السكن',
+            'meals' => 'الوجبات',
+            'staff' => 'الكادر والمشرفون',
+            'organization' => 'التنظيم والالتزام',
+            'price_value' => 'السعر مقابل الخدمة',
+            'transport' => 'جودة النقل',
+            'services' => 'الخدمات الإضافية',
+        ];
+
+        // كلاسات مشتركة
+        $card = 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl';
+        $input =
+            'w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-100 outline-none transition focus:bg-white dark:focus:bg-slate-800 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10';
+        $btnPrimary =
+            'inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-sky-700 active:scale-[.98] disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700';
+        $btnGhost =
+            'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200 transition hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[.98]';
     @endphp
 
-    <div class="container mx-auto px-4 py-8 max-w-6xl animate-fade-in" x-data="{
+    <div class="mx-auto max-w-6xl px-4 py-6 sm:py-8" x-data="{
         tab: 'bookings',
         showPayments: false,
         openRating: false,
         openEditModal: false,
-        openCompanionModal: false,
         editBookingId: null,
         editNotes: '',
         editLoading: false,
         selectedTrip: {},
         idUploaded: false,
-        editCompanion: null,
-        companionForm: { id: null, name: '', national_id: '', relationship: '', gender: 'male', birth_date: '', has_document: false },
-        openCompanion(companion = null) {
-            if (companion) {
-                this.editCompanion = companion;
-                this.companionForm = {
-                    id: companion.id,
-                    name: companion.name || '',
-                    national_id: companion.national_id || '',
-                    relationship: companion.relationship || companion.relation || '',
-                    gender: companion.gender || 'male',
-                    birth_date: (companion.birth_date || '').substring(0, 10),
-                    has_document: !!(companion.id_document_path || companion.id_image)
-                };
-            } else {
-                this.editCompanion = null;
-                this.companionForm = { id: null, name: '', national_id: '', relationship: '', gender: 'male', birth_date: '', has_document: false };
-            }
-            this.openCompanionModal = true;
+        setTab(t) { this.tab = t; history.replaceState(null, '', '#' + t); },
+        init() {
+            const h = location.hash.replace('#', '');
+            if (['bookings', 'companions', 'settings'].includes(h)) this.tab = h;
         }
     }">
 
-        {{-- 1. الهيدر وصندوق معلومات المستخدم الأساسية --}}
-        <div
-            class="bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 rounded-3xl p-6 sm:p-10 mb-8 text-white relative overflow-hidden shadow-2xl border border-slate-800/80">
-            <!-- مؤثرات الضوء الخلفية -->
-            <div
-                class="absolute -right-20 -top-20 w-80 h-80 bg-sky-500 rounded-full blur-[130px] opacity-10 pointer-events-none">
-            </div>
-            <div
-                class="absolute -left-20 -bottom-20 w-80 h-80 bg-indigo-500 rounded-full blur-[130px] opacity-15 pointer-events-none">
-            </div>
-
-            <!-- العلامة المائية -->
-            <div class="absolute left-6 bottom-2 opacity-5 select-none pointer-events-none hidden md:block">
-                <h1 class="text-9xl font-black italic tracking-tighter text-white">OBOUR</h1>
-            </div>
-
-            <div class="relative z-10 flex flex-col lg:flex-row items-center gap-8">
-                <!-- الصورة الشخصية -->
-                <div class="relative group shrink-0">
-                    <div
-                        class="absolute inset-0 bg-gradient-to-tr from-sky-500 to-indigo-500 rounded-2xl blur opacity-30 group-hover:opacity-60 transition duration-500">
-                    </div>
+        {{-- ================= الهيدر ================= --}}
+        <header class="{{ $card }} p-5 sm:p-6 mb-6">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-5">
+                <div class="relative shrink-0 self-start sm:self-auto">
                     <img src="{{ $user->avatar ? asset($user->avatar) : 'https://ui-avatars.com/api/?name=' . urlencode($user->name) . '&background=0ea5e9&color=fff' }}"
-                        class="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl border-4 border-slate-900 shadow-2xl object-cover transform group-hover:scale-105 transition-all duration-500 relative z-10"
-                        alt="Profile">
-                    <span class="absolute top-2 right-2 flex h-4 w-4 z-20">
+                        alt="{{ $user->name }}" loading="lazy"
+                        class="h-20 w-20 rounded-2xl object-cover ring-1 ring-slate-200 dark:ring-slate-700">
+                    @if ($verified === 1)
                         <span
-                            class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span
-                            class="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-slate-950"></span>
-                    </span>
+                            class="absolute -bottom-1 -left-1 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-white dark:ring-slate-900"
+                            title="حساب موثق">
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd"
+                                    d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 111.4-1.4l3.8 3.8 6.8-6.8a1 1 0 011.4 0z"
+                                    clip-rule="evenodd" />
+                            </svg>
+                        </span>
+                    @endif
                 </div>
 
-                <!-- معلومات المستخدم الأساسية -->
-                <div class="text-center md:text-right flex-grow w-full">
-                    <div class="flex flex-col sm:flex-row items-center justify-center md:justify-start gap-3 mb-3">
-                        <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                            {{ $user->name }}
-                        </h1>
-
-                        @if ($user->is_verified === 1)
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white truncate">
+                            {{ $user->name }}</h1>
+                        @if ($verified === 1)
                             <span
-                                class="inline-flex items-center gap-1.5 bg-emerald-500/10 text-emerald-400 text-xs px-3 py-1 rounded-full font-bold border border-emerald-500/20">
-                                <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
-                                مسافر موثق الحساب
-                            </span>
+                                class="rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">حساب
+                                موثق</span>
                         @else
                             <span
-                                class="inline-flex items-center gap-1.5 bg-amber-500/10 text-amber-400 text-xs px-3 py-1 rounded-full font-bold border border-amber-500/20">
-                                <span class="w-2 h-2 bg-amber-400 rounded-full"></span>
-                                حساب غير موثق
-                            </span>
+                                class="rounded-full bg-amber-50 dark:bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">غير
+                                موثق</span>
                         @endif
                     </div>
-
-                    <!-- تفاصيل التواصل والبيانات -->
                     <div
-                        class="flex flex-wrap justify-center md:justify-start gap-x-6 gap-y-2 items-center text-slate-300 text-xs font-semibold">
-                        <div class="flex items-center gap-2 hover:text-white transition-colors">
-                            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z">
-                                </path>
-                            </svg>
-                            <span dir="ltr">{{ $user->phone }}</span>
-                        </div>
-                        <span class="hidden md:block text-slate-700">•</span>
-                        <div class="flex items-center gap-2 hover:text-white transition-colors">
-                            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2">
-                                </path>
-                            </svg>
-                            <span>{{ $user->national_id }}</span>
-                        </div>
-                        <span class="hidden md:block text-slate-700">•</span>
-                        <div class="flex items-center gap-2 hover:text-white transition-colors">
-                            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z">
-                                </path>
-                            </svg>
-                            <span>{{ $user->email }}</span>
-                        </div>
-                    </div>
-
-                    <!-- أزرار التبويبات -->
-                    <div class="mt-6 flex flex-wrap justify-center md:justify-start gap-2.5">
-                        <button @click="tab = 'bookings'"
-                            :class="tab === 'bookings' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' :
-                                'bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800'"
-                            class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2">
-                            <span>🎫</span> التذكرة الفعالة
-                        </button>
-                        <button @click="tab = 'companions'"
-                            :class="tab === 'companions' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' :
-                                'bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800'"
-                            class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2">
-                            <span>👨‍👩‍👧‍👦</span> المرافقون المسجلون
-                            @if ($unverifiedCount > 0)
-                                <span
-                                    class="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center animate-pulse"
-                                    title="مرافقون غير موثقين">{{ $unverifiedCount }}</span>
-                            @endif
-                        </button>
-                        <button @click="tab = 'settings'"
-                            :class="tab === 'settings' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' :
-                                'bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800'"
-                            class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2">
-                            <span>⚙️</span> إعدادات الحساب
-                        </button>
+                        class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                        <span dir="ltr">{{ $user->phone }}</span>
+                        <span>{{ $user->national_id }}</span>
+                        <span class="truncate">{{ $user->email }}</span>
                     </div>
                 </div>
 
-                <!-- الإحصائيات الجانبية -->
-                <div class="grid grid-cols-2 gap-3 w-full lg:w-auto shrink-0">
-                    <div
-                        class="bg-white/5 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-white/10 text-center min-w-[120px] hover:bg-white/10 transition duration-300">
-                        <p class="text-3xl font-black text-white mb-1">{{ $user->trips_count }}</p>
-                        <p class="text-[11px] text-slate-400 font-bold">إجمالي الرحلات</p>
+                <div class="grid grid-cols-2 gap-3 sm:w-64 shrink-0">
+                    <div class="rounded-xl bg-slate-50 dark:bg-slate-800 px-4 py-3 text-center">
+                        <p class="text-2xl font-black text-slate-900 dark:text-white">{{ $user->trips_count }}</p>
+                        <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">الرحلات</p>
                     </div>
-
-                    <div
-                        class="bg-amber-500/10 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-amber-500/20 text-center min-w-[120px] hover:bg-amber-500/15 transition duration-300">
-                        <p class="text-3xl font-black text-amber-400 mb-1">{{ $user->points ?? 0 }}</p>
-                        <p class="text-[11px] text-amber-300 font-bold">رصيد النقاط ✨</p>
+                    <div class="rounded-xl bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-center">
+                        <p class="text-2xl font-black text-amber-600 dark:text-amber-400">{{ $user->points ?? 0 }}</p>
+                        <p class="text-[11px] font-semibold text-amber-700/80 dark:text-amber-300/80">النقاط</p>
                     </div>
                 </div>
             </div>
-        </div>
+        </header>
 
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
 
+            {{-- ================= المحتوى الرئيسي ================= --}}
+            <main class="lg:col-span-8 min-w-0">
 
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-
-            {{-- المحتوى الرئيسي (التبويبات) --}}
-            <div class="lg:col-span-8 space-y-6">
-
-                {{-- التبويب الأول: أحدث تذكرة فعالة --}}
-                <div x-show="tab === 'bookings'" class="animate-fade-in space-y-4" x-transition>
-                    <div class="flex justify-between items-center mb-2">
-                        <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
-                            <span>🎫</span> أحدث تذكرة فعالة
-                        </h2>
-                        @if ($latestBooking)
-                            @if ($latestBooking->is_upcoming)
+                {{-- التبويبات --}}
+                <nav class="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800"
+                    role="tablist">
+                    @foreach ([['bookings', 'التذكرة الفعالة'], ['companions', 'المرافقون'], ['settings', 'بيانات الحساب']] as [$key, $label])
+                        <button type="button" role="tab" @click="setTab('{{ $key }}')"
+                            :aria-selected="tab === '{{ $key }}'"
+                            :class="tab === '{{ $key }}' ?
+                                'border-sky-600 text-sky-700 dark:text-sky-400' :
+                                'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'"
+                            class="relative -mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition">
+                            {{ $label }}
+                            @if ($key === 'companions' && $unverifiedCount > 0)
                                 <span
-                                    class="text-[11px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full flex items-center gap-1.5">
-                                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                                    تذكرة نشطة
-                                </span>
-                            @else
-                                <span
-                                    class="text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full">
-                                    آخر حجز
-                                </span>
+                                    class="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-black text-white">{{ $unverifiedCount }}</span>
                             @endif
-                        @endif
-                    </div>
+                        </button>
+                    @endforeach
+                </nav>
 
+                {{-- ===== التبويب 1: التذكرة ===== --}}
+                <section x-show="tab === 'bookings'" x-transition.opacity.duration.200ms>
                     @if ($latestBooking)
                         @php
                             $booking = $latestBooking;
@@ -213,115 +150,98 @@
                             [$from, $to] = array_pad(explode(' ⬅️ ', $booking->route), 2, '');
 
                             $stMap = [
-                                'upcoming' => ['رحلة قادمة', 'bg-sky-50 text-sky-700 border-sky-200'],
-                                'ongoing' => ['رحلة جارية', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
-                                'completed' => ['رحلة مكتملة', 'bg-slate-100 text-slate-600 border-slate-200'],
-                                'requestC' => ['طلب إلغاء قيد المراجعة', 'bg-amber-50 text-amber-700 border-amber-200'],
-                                'cancelled' => ['ملغاة', 'bg-rose-50 text-rose-700 border-rose-200'],
+                                'upcoming' => ['قادمة', 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400'],
+                                'ongoing' => ['جارية', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'],
+                                'completed' => ['مكتملة', 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'],
+                                'requestC' => ['طلب إلغاء قيد المراجعة', 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400'],
+                                'cancelled' => ['ملغاة', 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400'],
                             ];
-                            [$stText, $stClass] = $stMap[$booking->status] ?? [
-                                '—',
-                                'bg-slate-100 text-slate-600 border-slate-200',
-                            ];
+                            [$stText, $stClass] = $stMap[$booking->status] ?? ['—', 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'];
 
                             $payClass = match ($booking->payment_class) {
-                                'success' => 'text-emerald-700',
-                                'warning' => 'text-amber-700',
-                                'danger' => 'text-rose-700',
-                                default => 'text-slate-600',
+                                'success' => 'text-emerald-600 dark:text-emerald-400',
+                                'warning' => 'text-amber-600 dark:text-amber-400',
+                                'danger' => 'text-rose-600 dark:text-rose-400',
+                                default => 'text-slate-700 dark:text-slate-200',
                             };
                         @endphp
 
-                        <div
-                            class="bg-white rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden">
-
-                            {{-- الهيدر --}}
-                            <div class="p-5 pb-0 flex items-start justify-between gap-3">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <div
-                                        class="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center text-xl border
-                {{ $isFlight ? 'bg-indigo-50 border-indigo-100' : 'bg-amber-50 border-amber-100' }}">
-                                        {{ $isFlight ? '✈️' : '🚌' }}
-                                    </div>
-                                    <div class="min-w-0">
-                                        <h3 class="text-sm font-black text-slate-900 truncate">{{ $booking->title }}</h3>
-                                        <p class="text-[11px] font-mono font-bold text-slate-400 mt-0.5">
-                                            #TRP-{{ $booking->id }}</p>
-                                    </div>
+                        <article class="{{ $card }} overflow-hidden">
+                            <div class="flex items-start justify-between gap-3 p-5">
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-bold text-slate-400">
+                                        {{ $isFlight ? 'رحلة طيران' : 'رحلة برية' }} · <span
+                                            class="font-mono">#TRP-{{ $booking->id }}</span></p>
+                                    <h2 class="mt-1 truncate text-base font-black text-slate-900 dark:text-white">
+                                        {{ $booking->title }}</h2>
                                 </div>
                                 <span
-                                    class="shrink-0 text-[11px] font-black px-3 py-1 rounded-full border {{ $stClass }}">{{ $stText }}</span>
+                                    class="shrink-0 rounded-full px-3 py-1 text-[11px] font-bold {{ $stClass }}">{{ $stText }}</span>
                             </div>
 
                             {{-- المسار --}}
-                            <div class="mx-5 mt-4 p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                            <div class="mx-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-4">
                                 <div class="flex items-center gap-3">
-                                    <div class="flex-1 min-w-0">
-                                        <p class="text-base sm:text-lg font-black text-slate-900 truncate">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-lg font-black text-slate-900 dark:text-white">
                                             {{ $from }}</p>
-                                        <p class="text-[11px] font-semibold text-slate-500 mt-1">
+                                        <p class="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                                             {{ $booking->date }} · <span dir="ltr"
-                                                class="inline-block">{{ $booking->time }}</span>
-                                        </p>
+                                                class="inline-block">{{ $booking->time }}</span></p>
                                     </div>
-
-                                    <div class="flex items-center gap-1 w-16 sm:w-24 shrink-0">
-                                        <span class="w-2 h-2 rounded-full bg-slate-300"></span>
-                                        <span class="flex-1 border-t-2 border-dashed border-slate-300"></span>
-                                        <span class="w-2 h-2 rounded-full bg-slate-800"></span>
+                                    <div class="flex w-14 shrink-0 items-center gap-1 sm:w-20" aria-hidden="true">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-slate-300 dark:bg-slate-600"></span>
+                                        <span
+                                            class="flex-1 border-t-2 border-dashed border-slate-300 dark:border-slate-600"></span>
+                                        <span class="h-1.5 w-1.5 rounded-full bg-slate-700 dark:bg-slate-300"></span>
                                     </div>
-
-                                    <div class="flex-1 min-w-0 text-left">
-                                        <p class="text-base sm:text-lg font-black text-slate-900 truncate">
+                                    <div class="min-w-0 flex-1 text-left">
+                                        <p class="truncate text-lg font-black text-slate-900 dark:text-white">
                                             {{ $to }}</p>
-                                        <p class="text-[11px] font-semibold text-slate-500 mt-1">
+                                        <p class="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                                             {{ $isRound && $booking->return_date ? 'العودة ' . $booking->return_date : 'ذهاب فقط' }}
                                         </p>
                                     </div>
                                 </div>
+                                @if ($isRound && $booking->return_date)
+                                    <p
+                                        class="mt-3 border-t border-slate-200 dark:border-slate-700 pt-3 text-xs font-medium text-slate-600 dark:text-slate-300">
+                                        رحلة العودة: {{ $booking->return_date }} · <span dir="ltr"
+                                            class="inline-block">{{ $booking->return_time }}</span></p>
+                                @endif
                             </div>
 
-                            {{-- المبلغ والدفع --}}
-                            <div class="mx-5 mt-3 grid grid-cols-3 gap-2">
-                                <div class="col-span-1 p-3 rounded-2xl border border-slate-100 bg-white">
-                                    <span class="block text-[10px] font-bold text-slate-400 mb-1">الإجمالي</span>
-                                    <p class="text-base font-black text-slate-900 leading-none">
-                                        {{ $booking->price }} <span
-                                            class="text-[10px] font-bold text-emerald-600">ر.س</span>
-                                    </p>
+                            {{-- الدفع --}}
+                            <dl class="mx-5 mt-4 grid grid-cols-3 gap-3 text-sm">
+                                <div>
+                                    <dt class="text-[11px] font-semibold text-slate-400">الإجمالي</dt>
+                                    <dd class="mt-0.5 font-black text-slate-900 dark:text-white">
+                                        {{ $booking->price }} <span class="text-[10px] text-slate-400">ر.س</span></dd>
                                     @if (($booking->extra_paid_raw ?? 0) > 0)
-                                        <p class="text-[9px] font-bold text-amber-700 mt-1 leading-tight">
-                                            {{ $booking->base_price }} + {{ $booking->extra_paid }} إضافي
-                                        </p>
+                                        <dd class="text-[10px] font-semibold text-amber-600">
+                                            {{ $booking->base_price }} + {{ $booking->extra_paid }} إضافي</dd>
                                     @endif
                                 </div>
-                                <div class="col-span-1 p-3 rounded-2xl border border-slate-100 bg-white">
-                                    <span class="block text-[10px] font-bold text-slate-400 mb-1">حالة الدفع</span>
-                                    <p class="text-xs font-black {{ $payClass }}">{{ $booking->payment_text }}</p>
+                                <div>
+                                    <dt class="text-[11px] font-semibold text-slate-400">حالة الدفع</dt>
+                                    <dd class="mt-0.5 text-xs font-black {{ $payClass }}">
+                                        {{ $booking->payment_text }}</dd>
                                 </div>
-                                <div class="col-span-1 p-3 rounded-2xl border border-slate-100 bg-white">
-                                    <span class="block text-[10px] font-bold text-slate-400 mb-1">طريقة الدفع</span>
-                                    <p class="text-xs font-black text-slate-800">{{ $booking->payment_method }}</p>
+                                <div>
+                                    <dt class="text-[11px] font-semibold text-slate-400">طريقة الدفع</dt>
+                                    <dd class="mt-0.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                        {{ $booking->payment_method }}</dd>
                                 </div>
-                            </div>
+                            </dl>
 
-                            @if ($isRound && $booking->return_date)
-                                <p
-                                    class="mx-5 mt-3 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                                    ↩️ رحلة العودة: {{ $booking->return_date }} · <span dir="ltr"
-                                        class="inline-block">{{ $booking->return_time }}</span>
-                                </p>
-                            @endif
-
-                            {{-- الأزرار (نفس شروطك) --}}
+                            {{-- الأزرار --}}
                             <div
-                                class="mt-5 px-5 py-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                                class="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800 px-5 py-4">
                                 @if ($booking->has_ended && $booking->status === 'completed' && $booking->payment_status === 'paid')
                                     <button type="button"
                                         @click="openRating = true; selectedTrip = {id: {{ $booking->id }}, route: @js($booking->route)}"
-                                        class="px-4 py-2 bg-amber-400 hover:bg-amber-500 text-amber-950 rounded-xl text-xs font-black active:scale-95 transition">
-                                        ⭐ قيم رحلتك
-                                    </button>
+                                        class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-amber-950 transition hover:bg-amber-500 active:scale-[.98]">قيّم
+                                        رحلتك</button>
                                 @endif
 
                                 @if ($booking->status === 'upcoming' && $booking->is_upcoming)
@@ -329,18 +249,15 @@
                                         onsubmit="return confirm('هل أنت متأكد من رغبتك في طلب إلغاء هذا الحجز؟');">
                                         @csrf @method('DELETE')
                                         <button type="submit"
-                                            class="px-4 py-2 bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-bold active:scale-95 transition">
-                                            إلغاء الحجز
-                                        </button>
+                                            class="rounded-xl px-4 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-500/10">إلغاء
+                                            الحجز</button>
                                     </form>
                                 @endif
 
                                 @if ($booking->status === 'upcoming')
                                     <button type="button"
                                         @click="openEditModal = true; editBookingId = {{ $booking->id }}; editNotes = ''"
-                                        class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold active:scale-95 transition">
-                                        طلب تعديل ✏️
-                                    </button>
+                                        class="{{ $btnGhost }} !py-2 !text-xs">طلب تعديل</button>
                                 @endif
 
                                 @if (
@@ -348,132 +265,96 @@
                                         in_array($booking->payment_status, ['unpaid', 'pending', 'failed']) &&
                                         !in_array($booking->status, ['cancelled', 'completed']))
                                     <a href="{{ route('client.select_seat', ['id' => $booking->trip_id, 'booking_id' => $booking->id]) }}"
-                                        class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black active:scale-95 transition">
-                                        إكمال الحجز 🔄
-                                    </a>
+                                        class="rounded-xl bg-amber-500 px-4 py-2 text-xs font-black text-white transition hover:bg-amber-600 active:scale-[.98]">إكمال
+                                        الحجز</a>
                                 @endif
 
                                 @if (in_array($booking->status, ['confirmed', 'completed']) || $booking->payment_status === 'paid')
                                     <a href="{{ route('client.success', ['id' => $booking->id]) }}"
-                                        class="px-5 py-2 bg-slate-900 hover:bg-sky-600 text-white rounded-xl text-xs font-black active:scale-95 transition">
-                                        عرض التذكرة 📄
-                                    </a>
+                                        class="{{ $btnPrimary }} !py-2 !text-xs">عرض التذكرة</a>
                                 @endif
                             </div>
-                        </div>
+                        </article>
                     @else
-                        <div class="text-center py-16 bg-white rounded-3xl border border-dashed border-slate-200 p-6">
-                            <div class="text-5xl mb-3">🎫</div>
-                            <h3 class="text-slate-800 font-black text-base mb-1">لا توجد تذكرة فعالة حالياً</h3>
-                            <p class="text-slate-500 font-medium text-xs max-w-sm mx-auto mb-6">استكشف جميع الرحلات
-                                والوجهات المتاحة عبر منصة عبور وابدأ رحلتك الآن.</p>
-                            <a href="{{ route('client.trips') }}"
-                                class="inline-block px-6 py-3 bg-sky-600 text-white rounded-xl text-xs font-black shadow-md shadow-sky-600/20 hover:bg-sky-700 transition-all active:scale-95">
-                                احجز رحلتك الجديدة 🚀
-                            </a>
+                        <div class="{{ $card }} border-dashed px-6 py-14 text-center">
+                            <h3 class="text-base font-black text-slate-800 dark:text-slate-100">لا توجد تذكرة فعالة
+                                حالياً</h3>
+                            <p class="mx-auto mt-1 mb-5 max-w-sm text-xs text-slate-500 dark:text-slate-400">استكشف
+                                الرحلات والوجهات المتاحة عبر منصة عبور وابدأ رحلتك.</p>
+                            <a href="{{ route('client.trips') }}" class="{{ $btnPrimary }}">احجز رحلتك الآن</a>
                         </div>
                     @endif
-                </div>
+                </section>
 
-                {{-- التبويب الثاني: المرافقون المسجلون --}}
-                <div x-show="tab === 'companions'" class="animate-fade-in space-y-4" x-transition>
-                    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100">
-                        <div
-                            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
+                {{-- ===== التبويب 2: المرافقون ===== --}}
+                <section x-show="tab === 'companions'" x-cloak x-transition.opacity.duration.200ms>
+                    <div class="{{ $card }} p-5 sm:p-6">
+                        <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h2 class="text-lg font-black text-slate-900">المرافقون الدائمون 👨‍👩‍👧‍👦</h2>
-                                <p class="text-xs text-slate-500 font-medium mt-1">إدارة قائمة المرافقين لتسريع عملية الحجز
-                                    في الرحلات القادمة</p>
+                                <h2 class="text-base font-black text-slate-900 dark:text-white">المرافقون الدائمون</h2>
+                                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">احفظ بيانات مرافقيك لتسريع
+                                    الحجز القادم.</p>
                             </div>
-                            <button @click="openCompanion(null)"
-                                class="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-600/20 active:scale-95 flex items-center justify-center gap-1.5">
-                                <span>+ إضافة مرافق جديد</span>
-                            </button>
+                            <button type="button" @click="$dispatch('open-companion', null)"
+                                class="{{ $btnPrimary }}">+ مرافق جديد</button>
                         </div>
 
-                        {{-- ملخص التوثيق --}}
-                        @if ($companionsList->count() > 0)
+                        @if ($companionsData->count() > 0)
                             @if ($unverifiedCount > 0)
                                 <div
-                                    class="mb-5 p-4 bg-rose-50 border-2 border-rose-200 rounded-2xl flex items-start gap-3">
-                                    <span class="text-2xl shrink-0">⚠️</span>
-                                    <div class="flex-1">
-                                        <h4 class="text-sm font-black text-rose-900">
-                                            التوثيق إجباري: {{ $unverifiedCount }} من أصل {{ $companionsList->count() }}
-                                            {{ $unverifiedCount === 1 ? 'مرافق غير موثق' : 'مرافقين غير موثقين' }}
-                                        </h4>
-                                        <p class="text-xs font-bold text-rose-700/80 mt-1 leading-relaxed">
-                                            يجب رفع صورة الهوية أو الإقامة لكل مرافق غير موثق (اضغط "وثّق الآن" في كرت
-                                            المرافق).
-                                        </p>
-                                    </div>
+                                    class="mb-5 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 p-3.5 text-xs leading-relaxed text-rose-800 dark:text-rose-300">
+                                    <strong class="font-black">التوثيق إجباري:</strong>
+                                    {{ $unverifiedCount }} من {{ $companionsData->count() }} مرافقين بحاجة لرفع صورة
+                                    الهوية أو الإقامة.
                                 </div>
                             @else
                                 <div
-                                    class="mb-5 p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2.5 text-xs font-black text-emerald-800">
-                                    <span class="text-lg">✅</span> جميع المرافقين ({{ $companionsList->count() }}) موثقون
+                                    class="mb-5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 p-3 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                                    جميع المرافقين ({{ $companionsData->count() }}) موثقون
                                 </div>
                             @endif
                         @endif
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            @forelse($companionsList as $companion)
-                                @php
-                                    $isUnverified = empty($companion->id_image) && empty($companion->id_document_path);
-                                @endphp
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            @forelse ($companionsData as $c)
                                 <div
-                                    class="rounded-2xl p-4 border transition-all group relative {{ $isUnverified ? 'bg-rose-50/40 border-rose-300 hover:border-rose-400' : 'bg-slate-50 border-slate-200/80 hover:border-sky-300 hover:shadow-sm' }}">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="flex items-center gap-3">
-                                            <div
-                                                class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-lg shrink-0">
-                                                {{ in_array($companion->gender ?? '', ['female', 'أنثى']) ? '👩' : '👨' }}
-                                            </div>
-                                            <div>
-                                                <h3
-                                                    class="font-black text-slate-800 text-sm group-hover:text-sky-600 transition-colors flex items-center gap-2 flex-wrap">
-                                                    {{ $companion->name }}
-                                                    @if ($isUnverified)
-                                                        <span
-                                                            class="text-[9px] bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded-md border border-rose-200 font-bold"
-                                                            title="يرجى إرفاق صورة الهوية">غير موثق ⚠️</span>
-                                                    @else
-                                                        <span
-                                                            class="text-[9px] bg-emerald-50 text-emerald-600 px-1.5 py-0.5 rounded-md border border-emerald-200 font-bold">موثق
-                                                            ✓</span>
-                                                    @endif
-                                                </h3>
+                                    class="rounded-xl border p-4 transition {{ $c['verified'] ? 'border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-700' : 'border-rose-300 dark:border-rose-500/40 bg-rose-50/40 dark:bg-rose-500/5' }}">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <h3
+                                                class="truncate text-sm font-black text-slate-900 dark:text-white">
+                                                {{ $c['name'] }}</h3>
+                                            <div class="mt-1 flex flex-wrap items-center gap-1.5">
                                                 <span
-                                                    class="inline-block text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md mt-0.5 border border-sky-100">
-                                                    {{ $companion->relationship ?? ($companion->relation ?? 'مرافق') }}
-                                                </span>
+                                                    class="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">{{ $c['relationship'] }}</span>
+                                                <span
+                                                    class="rounded-md px-2 py-0.5 text-[10px] font-bold {{ $c['verified'] ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' }}">{{ $c['verified'] ? 'موثق' : 'غير موثق' }}</span>
                                             </div>
                                         </div>
-
-                                        <div class="flex items-center gap-1">
-                                            <button @click="openCompanion({{ json_encode($companion) }})"
-                                                class="text-slate-400 hover:text-sky-600 transition-colors p-1"
-                                                title="تعديل البيانات">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor"
+                                        <div class="flex shrink-0 items-center">
+                                            <button type="button" @click="$dispatch('open-companion', @js($c))"
+                                                class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-sky-600"
+                                                title="تعديل" aria-label="تعديل">
+                                                <svg class="h-4 w-4" fill="none" stroke="currentColor"
                                                     viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.4-9.4a2 2 0 112.8 2.8L11.8 15H9v-2.8l8.6-8.6z" />
                                                 </svg>
                                             </button>
-
                                             @if (Route::has('client.companions.destroy'))
-                                                <form action="{{ route('client.companions.destroy', $companion->id) }}"
+                                                <form action="{{ route('client.companions.destroy', $c['id']) }}"
                                                     method="POST"
                                                     onsubmit="return confirm('هل أنت متأكد من حذف هذا المرافق؟');">
                                                     @csrf @method('DELETE')
                                                     <button type="submit"
-                                                        class="text-slate-400 hover:text-rose-600 transition-colors p-1"
-                                                        title="حذف المرافق">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor"
+                                                        class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:text-rose-600"
+                                                        title="حذف" aria-label="حذف">
+                                                        <svg class="h-4 w-4" fill="none" stroke="currentColor"
                                                             viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round"
                                                                 stroke-width="2"
-                                                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                                d="M19 7l-.87 12.14A2 2 0 0116.14 21H7.86a2 2 0 01-2-1.86L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                                         </svg>
                                                     </button>
                                                 </form>
@@ -481,544 +362,576 @@
                                         </div>
                                     </div>
 
-                                    <div
-                                        class="mt-3 pt-3 border-t border-slate-200/60 grid grid-cols-2 gap-2 text-xs font-semibold text-slate-500">
+                                    <dl
+                                        class="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 dark:border-slate-800 pt-3 text-xs">
                                         <div>
-                                            <span class="block text-[10px] font-normal text-slate-400">رقم الهوية /
-                                                الإقامة</span>
-                                            <span class="text-slate-800 font-mono">{{ $companion->national_id }}</span>
+                                            <dt class="text-[10px] text-slate-400">رقم الهوية / الإقامة</dt>
+                                            <dd class="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                                {{ $c['national_id'] }}</dd>
                                         </div>
-                                        @if (!empty($companion->birth_date))
+                                        @if ($c['birth_date'])
                                             <div>
-                                                <span class="block text-[10px] font-normal text-slate-400">تاريخ
-                                                    الميلاد</span>
-                                                <span
-                                                    class="text-slate-800 font-mono">{{ \Carbon\Carbon::parse($companion->birth_date)->format('Y-m-d') }}</span>
+                                                <dt class="text-[10px] text-slate-400">تاريخ الميلاد</dt>
+                                                <dd class="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                                    {{ $c['birth_date'] }}</dd>
                                             </div>
                                         @endif
-                                    </div>
+                                    </dl>
 
-                                    @if ($isUnverified)
-                                        <button type="button" @click="openCompanion({{ json_encode($companion) }})"
-                                            class="mt-3 w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black transition-all active:scale-95 flex items-center justify-center gap-1.5">
-                                            🪪 وثّق الآن (إجباري)
-                                        </button>
-                                    @endif
+                                    @unless ($c['verified'])
+                                        <button type="button" @click="$dispatch('open-companion', @js($c))"
+                                            class="mt-3 w-full rounded-lg bg-rose-600 py-2 text-xs font-black text-white transition hover:bg-rose-700 active:scale-[.98]">وثّق
+                                            الآن</button>
+                                    @endunless
                                 </div>
                             @empty
                                 <div
-                                    class="col-span-full text-center py-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-                                    <div class="text-3xl mb-2">👨‍👩‍👧‍👦</div>
-                                    <p class="text-slate-500 font-bold text-xs">لا يوجد مرافقون مسجلون حالياً</p>
-                                    <button @click="openCompanion(null)"
-                                        class="mt-2 text-xs font-bold text-sky-600 hover:underline">
-                                        + إضافة مرافقك الأول الآن
-                                    </button>
+                                    class="col-span-full rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 py-10 text-center">
+                                    <p class="text-xs font-bold text-slate-500">لا يوجد مرافقون مسجلون حالياً</p>
+                                    <button type="button" @click="$dispatch('open-companion', null)"
+                                        class="mt-2 text-xs font-bold text-sky-600 hover:underline">+ أضف مرافقك
+                                        الأول</button>
                                 </div>
                             @endforelse
                         </div>
                     </div>
-                </div>
+                </section>
 
-                {{-- التبويب الثالث: إعدادات الحساب --}}
-                <div x-show="tab === 'settings'" class="animate-fade-in space-y-4" x-transition>
-                    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100">
-                        <h2 class="text-lg font-black text-slate-900 mb-6 pb-3 border-b border-slate-100">بيانات المسافر
-                            الشخصية 👤</h2>
+                {{-- ===== التبويب 3: بيانات الحساب ===== --}}
+                <section x-show="tab === 'settings'" x-cloak x-transition.opacity.duration.200ms>
+                    <div class="{{ $card }} p-5 sm:p-6">
+                        <h2 class="mb-5 text-base font-black text-slate-900 dark:text-white">بيانات المسافر</h2>
 
                         <form action="{{ route('client.profile.update') }}" method="POST" class="space-y-5">
                             @csrf @method('PUT')
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">الاسم الكامل <span
-                                            class="text-rose-500">*</span></label>
+                                    <label class="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">الاسم
+                                        الكامل <span class="text-rose-500">*</span></label>
                                     <input type="text" name="name" value="{{ old('name', $user->name) }}" required
-                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
+                                        class="{{ $input }}">
                                 </div>
-
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">تاريخ الميلاد</label>
+                                    <label
+                                        class="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">تاريخ
+                                        الميلاد</label>
                                     <input type="date" name="birth_date"
-                                        value="{{ old('birth_date', $user->birth_date) }}"
-                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
+                                        value="{{ old('birth_date', $user->birth_date) }}" class="{{ $input }}">
                                 </div>
-
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">الجنس <span
-                                            class="text-rose-500">*</span></label>
-                                    <select name="gender" required
-                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
+                                    <label class="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">الجنس
+                                        <span class="text-rose-500">*</span></label>
+                                    @php $g = old('gender', $user->gender); @endphp
+                                    <select name="gender" required class="{{ $input }}">
                                         <option value="">اختر الجنس</option>
-                                        <option value="male"
-                                            {{ old('gender', $user->gender) == 'male' || old('gender', $user->gender) == 'ذكر' ? 'selected' : '' }}>
-                                            ذكر 👨</option>
-                                        <option value="female"
-                                            {{ old('gender', $user->gender) == 'female' || old('gender', $user->gender) == 'أنثى' ? 'selected' : '' }}>
-                                            أنثى 👩</option>
+                                        <option value="male" @selected(in_array($g, ['male', 'ذكر']))>ذكر</option>
+                                        <option value="female" @selected(in_array($g, ['female', 'أنثى']))>أنثى</option>
                                     </select>
                                 </div>
-
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">المدينة</label>
+                                    <label
+                                        class="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">المدينة</label>
                                     <input type="text" name="city" value="{{ old('city', $user->city ?? '') }}"
-                                        placeholder="مثال: الرياض"
-                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
+                                        placeholder="مثال: الرياض" class="{{ $input }}">
                                 </div>
                             </div>
-
-                            <div class="flex items-center justify-end pt-4 border-t border-slate-100">
-                                <button type="submit"
-                                    class="px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-600/20 active:scale-95">
-                                    حفظ التغييرات
-                                </button>
+                            <div class="flex justify-end border-t border-slate-100 dark:border-slate-800 pt-4">
+                                <button type="submit" class="{{ $btnPrimary }}">حفظ التغييرات</button>
                             </div>
                         </form>
                     </div>
-                </div>
+                </section>
+            </main>
 
-            </div>
-
-            {{-- 3. القسم الجانبي (بطاقة التوثيق والخروج) --}}
-            <div class="lg:col-span-4 space-y-6">
+            {{-- ================= الشريط الجانبي ================= --}}
+            <aside class="space-y-5 lg:col-span-4">
                 @include('client.partials.notifications', ['notifications' => $notifications])
 
-                <div id="id-upload"
-                    class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm text-center relative overflow-hidden">
-                    <div class="relative z-10">
+                <div id="id-upload" class="{{ $card }} p-5">
+                    @if ($verified === 1)
+                        <h3 class="text-sm font-black text-slate-900 dark:text-white">الهوية موثقة</h3>
+                        <p
+                            class="mt-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 p-3 text-xs font-medium leading-relaxed text-emerald-700 dark:text-emerald-400">
+                            تم التحقق من حسابك، والحجز المباشر يعمل بكامل خصائصه.</p>
+                    @elseif ($verified === 0 || $verified === 2)
+                        <h3 class="text-sm font-black text-slate-900 dark:text-white">
+                            {{ $verified === 2 ? 'تم رفض المستند' : 'توثيق الهوية / الإقامة' }}</h3>
+                        <p
+                            class="mt-2 text-xs leading-relaxed {{ $verified === 2 ? 'rounded-xl bg-rose-50 dark:bg-rose-500/10 p-3 font-medium text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400' }}">
+                            {{ $verified === 2 ? 'تم رفض الصورة لعدم وضوح البيانات، يرجى رفع صورة أوضح.' : 'ارفع صورة هويتك الوطنية أو الإقامة لتأكيد حسابك.' }}
+                        </p>
 
-                        @if ($user->is_verified === 1)
-                            <div
-                                class="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 border border-emerald-100">
-                                ✅
-                            </div>
-                            <h3 class="text-base font-black text-slate-900 mb-1">الهوية/الإقامة موثقة</h3>
-                            <p
-                                class="text-xs text-emerald-700 font-semibold leading-relaxed mb-6 bg-emerald-50 py-2 px-3 rounded-xl border border-emerald-100">
-                                تم التحقق من حسابك بنجاح وميزة الحجز المباشر تـعمل بـكامل خصائصها 🚀
-                            </p>
-                        @elseif($user->is_verified === 0)
-                            <div
-                                class="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 border border-amber-100">
-                                🆔
-                            </div>
-                            <h3 class="text-base font-black text-slate-900 mb-1">توثيق الهوية/الإقامة</h3>
-                            <p class="text-xs text-slate-500 leading-relaxed mb-5">ارفع صورة هويتك الوطنية أو الإقامة
-                                لتأكيد الحساب ومطابقة بياناتك لدى الإدارة.</p>
+                        <form action="{{ route('client.profile.id') }}" method="POST" enctype="multipart/form-data"
+                            class="mt-4">
+                            @csrf
+                            <label class="block cursor-pointer">
+                                <span class="{{ $btnPrimary }} w-full"
+                                    :class="idUploaded && 'pointer-events-none opacity-70'"
+                                    x-text="idUploaded ? 'جاري رفع المستند...' : '{{ $verified === 2 ? 'إعادة رفع الهوية' : 'رفع صورة الهوية' }}'"></span>
+                                <input type="file" name="id_image" accept="image/*" class="hidden"
+                                    @change="idUploaded = true; $el.form.submit()">
+                            </label>
+                        </form>
+                    @else
+                        <h3 class="text-sm font-black text-slate-900 dark:text-white">قيد المراجعة</h3>
+                        <p
+                            class="mt-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 p-3 text-xs font-medium leading-relaxed text-amber-700 dark:text-amber-400">
+                            استلمنا هويتك وهي الآن قيد التدقيق.</p>
 
-                            <form action="{{ route('client.profile.id') }}" method="POST" enctype="multipart/form-data"
-                                class="block mb-3">
-                                @csrf
-                                <label class="cursor-pointer block">
-                                    <span
-                                        class="block py-3 px-4 bg-sky-600 text-white rounded-xl text-xs font-black shadow-md shadow-sky-600/20 hover:bg-sky-700 transition-all">
-                                        رفع صورة الهوية/الإقامة الآن 📤
-                                    </span>
-                                    <input type="file" name="id_image" accept="image/*" class="hidden"
-                                        @change="idUploaded = true; $el.form.submit()">
-                                </label>
-                            </form>
-                        @elseif($user->is_verified === 2)
-                            <div
-                                class="w-14 h-14 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 border border-rose-100">
-                                ❌
-                            </div>
-                            <h3 class="text-base font-black text-slate-900 mb-1">تم رفض المستند المرفوع</h3>
-                            <p
-                                class="text-xs text-rose-700 font-semibold leading-relaxed mb-5 bg-rose-50 py-2.5 px-3 rounded-xl border border-rose-100">
-                                تم رفض صورة الهوية لعدم وضوح البيانات، يرجى إعادة رفع صورة واضحة. ⚠️
-                            </p>
+                        <div x-data="{ showIdModal: false }" class="mt-3">
+                            <button type="button" @click="showIdModal = true"
+                                class="group relative block w-full overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                                <img src="{{ asset($user->id_image) }}" alt="معاينة" loading="lazy"
+                                    class="h-24 w-full object-cover blur-[4px] transition group-hover:scale-105">
+                                <span
+                                    class="absolute inset-0 flex items-center justify-center bg-slate-950/30 text-[11px] font-bold text-white">معاينة
+                                    المستند</span>
+                            </button>
 
-                            <form action="{{ route('client.profile.id') }}" method="POST" enctype="multipart/form-data"
-                                class="block mb-3">
-                                @csrf
-                                <label class="cursor-pointer block">
-                                    <span
-                                        class="block py-3 px-4 bg-sky-600 text-white rounded-xl text-xs font-black shadow-md shadow-sky-600/20 hover:bg-sky-700 transition-all">
-                                        إعادة رفع الهوية 📤
-                                    </span>
-                                    <input type="file" name="id_image" accept="image/*" class="hidden"
-                                        @change="idUploaded = true; $el.form.submit()">
-                                </label>
-                            </form>
-                        @else
-                            <div
-                                class="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 border border-amber-100 animate-pulse">
-                                ⏳
-                            </div>
-                            <h3 class="text-base font-black text-slate-900 mb-1">قيد المراجعة</h3>
-                            <p
-                                class="text-xs text-amber-700 font-semibold leading-relaxed mb-4 bg-amber-50 py-2 px-3 rounded-xl border border-amber-100">
-                                تم استلام الهوية بنجاح، وهي الآن قيد تدقيق البيانات ⚙️
-                            </p>
-
-                            <div x-data="{ showIdModal: false }">
-                                <div @click="showIdModal = true"
-                                    class="relative rounded-xl overflow-hidden mb-4 border border-slate-200 cursor-pointer group shadow-2xs">
-                                    <img src="{{ asset($user->id_image) }}"
-                                        class="w-full h-24 object-cover filter blur-[4px] group-hover:scale-105 transition duration-300"
-                                        alt="ID Preview">
-                                    <div class="absolute inset-0 bg-slate-950/30 flex items-center justify-center">
-                                        <span
-                                            class="bg-white/95 text-slate-800 text-[10px] font-bold px-2.5 py-1 rounded-lg shadow-sm">
-                                            🔒 معاينة المستند
-                                        </span>
+                            <template x-teleport="body">
+                                <div x-show="showIdModal" x-cloak x-transition.opacity
+                                    @keydown.escape.window="showIdModal = false"
+                                    class="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+                                    @click.self="showIdModal = false">
+                                    <div
+                                        class="w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-2xl">
+                                        <div class="mb-3 flex items-center justify-between">
+                                            <h3 class="text-sm font-black text-slate-800 dark:text-white">صورة
+                                                الهوية / الإقامة</h3>
+                                            <button type="button" @click="showIdModal = false"
+                                                class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200"
+                                                aria-label="إغلاق">✕</button>
+                                        </div>
+                                        <img src="{{ asset($user->id_image) }}" alt="صورة الهوية"
+                                            class="max-h-[70vh] w-full rounded-xl bg-slate-950 object-contain">
                                     </div>
                                 </div>
+                            </template>
+                        </div>
+                    @endif
 
-                                <template x-teleport="body">
-                                    <div x-show="showIdModal" x-cloak style="display: none;"
-                                        @keydown.escape.window="showIdModal = false"
-                                        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-                                        <div class="fixed inset-0" @click="showIdModal = false"></div>
-                                        <div
-                                            class="relative bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl z-10 border border-slate-100">
-                                            <div
-                                                class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
-                                                <h3 class="font-black text-slate-800 text-sm flex items-center gap-1.5">
-                                                    <span>🪪</span> معاينة صورة الهوية/الإقامة
-                                                </h3>
-                                                <button @click="showIdModal = false" type="button"
-                                                    class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">
-                                                    ✕
-                                                </button>
-                                            </div>
-                                            <div
-                                                class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center">
-                                                <img src="{{ asset($user->id_image) }}"
-                                                    class="w-full h-auto max-h-[75vh] object-contain" alt="صورة الهوية">
-                                            </div>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                        @endif
-
-                        {{-- 💰 زر سجل المدفوعات (يفتح مودال، مخفي افتراضياً) --}}
-                        <button type="button" @click="showPayments = true"
-                            class="w-full mb-3 py-3 px-4 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-xl text-xs font-bold hover:bg-emerald-100 transition-all flex items-center justify-center gap-2">
-                            <span>💰</span> سجل المدفوعات
-                        </button>
-
-                        <a href="#"
-                            class="block py-3 px-4 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold hover:bg-rose-50 hover:text-rose-600 transition-all text-center"
-                            onclick="event.preventDefault(); document.getElementById('user-logout-form').submit();">
-                            تسجيل الخروج 🚪
-                        </a>
-
+                    <div class="mt-5 space-y-2 border-t border-slate-100 dark:border-slate-800 pt-4">
+                        <button type="button" @click="showPayments = true" class="{{ $btnGhost }} w-full">سجل
+                            المدفوعات</button>
+                        <button type="button"
+                            onclick="document.getElementById('user-logout-form').submit();"
+                            class="w-full rounded-xl px-4 py-2.5 text-sm font-bold text-slate-500 transition hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:text-rose-600">تسجيل
+                            الخروج</button>
                         <form id="user-logout-form" action="{{ route('client.logout') }}" method="POST"
-                            class="hidden">
-                            @csrf
-                        </form>
-
-                        <template x-if="idUploaded">
-                            <div
-                                class="mt-3 p-2.5 bg-emerald-50 text-emerald-700 rounded-xl text-xs font-bold animate-pulse flex items-center justify-center gap-1 border border-emerald-100">
-                                <span>⏳ جاري معالجة ورفع المستند...</span>
-                            </div>
-                        </template>
+                            class="hidden">@csrf</form>
                     </div>
                 </div>
-            </div>
+            </aside>
         </div>
 
-        {{-- 💰 مودال المدفوعات (مخفي افتراضياً) --}}
-        <div x-show="showPayments" x-cloak x-transition @keydown.escape.window="showPayments = false"
-            class="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
-
-            <div @click.away="showPayments = false"
-                class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl relative border border-slate-100 text-right max-h-[85vh] flex flex-col"
+        {{-- ================= مودال المدفوعات ================= --}}
+        <div x-show="showPayments" x-cloak x-transition.opacity @keydown.escape.window="showPayments = false"
+            @click.self="showPayments = false"
+            class="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+            <div class="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl bg-white dark:bg-slate-900 shadow-2xl"
                 dir="rtl">
-
-                {{-- رأس ثابت --}}
-                <div class="p-5 sm:px-6 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
-                    <div class="flex items-center gap-3">
-                        <span
-                            class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg border border-emerald-100">💰</span>
-                        <h3 class="text-sm font-black text-slate-900">المدفوعات وسجل العمليات</h3>
-                    </div>
+                <div
+                    class="flex shrink-0 items-center justify-between border-b border-slate-100 dark:border-slate-800 p-5">
+                    <h3 class="text-sm font-black text-slate-900 dark:text-white">المدفوعات وسجل العمليات</h3>
                     <button type="button" @click="showPayments = false"
-                        class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">
-                        ✕
-                    </button>
+                        class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200"
+                        aria-label="إغلاق">✕</button>
                 </div>
 
-                {{-- المحتوى (سكرول داخلي) --}}
-                <div class="p-4 sm:p-6 space-y-4 overflow-y-auto">
-                    {{-- ملخص --}}
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-3.5 text-center">
-                            <p class="text-[10px] font-bold text-emerald-700 mb-1">إجمالي المدفوع</p>
-                            <p class="text-lg font-black text-emerald-800">{{ number_format($totalPaid, 2) }}
-                                <span class="text-[10px]">ر.س</span>
-                            </p>
+                <div class="space-y-4 overflow-y-auto p-5">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div class="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 p-3.5 text-center">
+                            <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">إجمالي المدفوع</p>
+                            <p class="mt-1 text-lg font-black text-emerald-800 dark:text-emerald-300">
+                                {{ number_format($totalPaid, 2) }} <span class="text-[10px]">ر.س</span></p>
                         </div>
-                        <div class="bg-amber-50 border border-amber-100 rounded-2xl p-3.5 text-center">
-                            <p class="text-[10px] font-bold text-amber-700 mb-1">مدفوعات إضافية مسددة</p>
-                            <p class="text-lg font-black text-amber-800">
-                                {{ number_format($extraPaidTotal, 2) }} <span class="text-[10px]">ر.س</span>
-                            </p>
+                        <div class="rounded-xl bg-amber-50 dark:bg-amber-500/10 p-3.5 text-center">
+                            <p class="text-[11px] font-bold text-amber-700 dark:text-amber-400">مدفوعات إضافية</p>
+                            <p class="mt-1 text-lg font-black text-amber-800 dark:text-amber-300">
+                                {{ number_format($extraPaidTotal, 2) }} <span class="text-[10px]">ر.س</span></p>
                         </div>
-                        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-center">
-                            <p class="text-[10px] font-bold text-slate-500 mb-1">طلبات دفع معلّقة</p>
-                            <p class="text-lg font-black text-slate-800">
+                        <div class="rounded-xl bg-slate-50 dark:bg-slate-800 p-3.5 text-center">
+                            <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">طلبات معلّقة</p>
+                            <p class="mt-1 text-lg font-black text-slate-800 dark:text-slate-100">
                                 {{ isset($pendingCharges) ? $pendingCharges->count() : 0 }}</p>
                         </div>
                     </div>
 
-                    {{-- القائمة --}}
                     @forelse ($paymentsHistory as $payment)
+                        @php $refunded = $payment['status'] === 'refunded'; @endphp
                         <div
-                            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border {{ $payment['type'] === 'extra' ? 'bg-amber-50/40 border-amber-200' : 'bg-slate-50 border-slate-200' }}">
-                            <div class="flex items-start gap-3">
-                                <span
-                                    class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-base {{ $payment['type'] === 'extra' ? 'bg-amber-100 text-amber-700' : 'bg-sky-100 text-sky-700' }}">
-                                    {{ $payment['type'] === 'extra' ? '➕' : '🎫' }}
-                                </span>
-                                <div>
-                                    <p class="text-xs font-black text-slate-900 flex items-center gap-2 flex-wrap">
-                                        {{ $payment['label'] }}
-                                        <span class="font-mono text-[10px] text-slate-500 font-bold">
-                                            #BK-{{ $payment['booking_id'] }}
-                                        </span>
-                                        @if ($payment['status'] === 'refunded')
-                                            <span
-                                                class="text-[9px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded-md border border-indigo-200 font-bold">تم
-                                                الاسترداد</span>
-                                        @else
-                                            <span
-                                                class="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded-md border border-emerald-200 font-bold">مدفوع
-                                                ✓</span>
-                                        @endif
-                                    </p>
-                                    @if (!empty($payment['description']))
-                                        <p class="text-[11px] font-semibold text-slate-500 mt-0.5 leading-relaxed">
-                                            {{ $payment['description'] }}</p>
+                            class="flex items-start justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+                            <div class="min-w-0">
+                                <p class="flex flex-wrap items-center gap-2 text-xs font-black text-slate-900 dark:text-white">
+                                    {{ $payment['label'] }}
+                                    <span class="font-mono text-[10px] font-bold text-slate-400">#BK-{{ $payment['booking_id'] }}</span>
+                                    <span
+                                        class="rounded-md px-1.5 py-0.5 text-[9px] font-bold {{ $refunded ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' }}">{{ $refunded ? 'تم الاسترداد' : 'مدفوع' }}</span>
+                                    @if ($payment['type'] === 'extra')
+                                        <span
+                                            class="rounded-md bg-amber-50 dark:bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 dark:text-amber-400">إضافي</span>
                                     @endif
-                                    <p class="text-[10px] font-semibold text-slate-400 mt-1" dir="ltr"
-                                        style="text-align: right">
-                                        {{ $payment['date'] }}
-                                        @if (!empty($payment['method']))
-                                            • {{ $payment['method'] }}
-                                        @endif
-                                    </p>
-                                </div>
+                                </p>
+                                @if (!empty($payment['description']))
+                                    <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                        {{ $payment['description'] }}</p>
+                                @endif
+                                <p class="mt-1 text-[10px] text-slate-400" dir="ltr" style="text-align:right">
+                                    {{ $payment['date'] }}@if (!empty($payment['method']))
+                                        • {{ $payment['method'] }}
+                                    @endif
+                                </p>
                             </div>
-
                             <p
-                                class="text-base font-black shrink-0 {{ $payment['status'] === 'refunded' ? 'text-indigo-700 line-through' : 'text-slate-900' }}">
-                                {{ number_format($payment['amount'], 2) }}
-                                <span class="text-[10px] font-bold text-emerald-600 no-underline">ر.س</span>
-                            </p>
+                                class="shrink-0 text-base font-black {{ $refunded ? 'text-indigo-600 line-through' : 'text-slate-900 dark:text-white' }}">
+                                {{ number_format($payment['amount'], 2) }} <span
+                                    class="text-[10px] font-bold text-slate-400">ر.س</span></p>
                         </div>
                     @empty
-                        <div class="text-center py-8 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-                            <div class="text-3xl mb-2">💰</div>
-                            <p class="text-slate-500 font-bold text-xs">لا توجد مدفوعات مسجلة حتى الآن</p>
-                        </div>
+                        <p
+                            class="rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 py-8 text-center text-xs font-bold text-slate-500">
+                            لا توجد مدفوعات مسجلة حتى الآن</p>
                     @endforelse
                 </div>
             </div>
         </div>
 
-        {{-- 4. مودال إضافة وتعديل المرافق (موحّد، مع توثيق إجباري) --}}
-        <div x-show="openCompanionModal"
-            class="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
-            x-transition x-cloak x-init="$watch('openCompanionModal', v => {
-                if (v) {
-                    idImagePreview = null;
-                    isScanning = false;
-                    scanSuccess = false;
-                    scanError = '';
-                    scanWarning = '';
-                    fileChosen = false;
-                }
-            })" x-data="{
-                idImagePreview: null,
+        {{-- ================= مودال المرافق (مكوّن مستقل) ================= --}}
+        <div x-data="companionModal('{{ route('client.companions.store') }}')" @open-companion.window="open($event.detail)"
+            x-show="isOpen" x-cloak x-transition.opacity @keydown.escape.window="isOpen = false"
+            @click.self="isOpen = false"
+            class="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+            <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl"
+                dir="rtl">
+                <div class="mb-5 flex items-center justify-between">
+                    <h2 class="text-base font-black text-slate-900 dark:text-white"
+                        x-text="isEdit ? 'تعديل بيانات المرافق' : 'إضافة مرافق جديد'"></h2>
+                    <button type="button" @click="isOpen = false"
+                        class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200"
+                        aria-label="إغلاق">✕</button>
+                </div>
+
+                <form :action="isEdit ? '/client/companions/update/' + form.id : storeUrl" method="POST"
+                    enctype="multipart/form-data" class="space-y-4" @submit="if (!canSubmit) $event.preventDefault()">
+                    @csrf
+                    <template x-if="isEdit"><input type="hidden" name="_method" value="PUT"></template>
+
+                    <div>
+                        <label class="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">الاسم الكامل
+                            <span class="text-rose-500">*</span></label>
+                        <input type="text" name="name" x-model="form.name" required
+                            placeholder="مثل: أحمد محمد علي" class="{{ $input }}">
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">رقم الهوية /
+                                الإقامة <span class="text-rose-500">*</span></label>
+                            <input type="text" name="national_id" x-model="form.national_id" required
+                                placeholder="10 أرقام" maxlength="10" minlength="10" pattern="[0-9]{10}"
+                                inputmode="numeric" class="{{ $input }} font-mono">
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">صلة القرابة
+                                <span class="text-rose-500">*</span></label>
+                            <select name="relationship" x-model="form.relationship" required
+                                class="{{ $input }}">
+                                <option value="" disabled>اختر الصلة</option>
+                                @foreach (['أب' => 'أب', 'أم' => 'أم', 'زوج/زوجة' => 'زوج / زوجة', 'ابن/ابنة' => 'ابن / ابنة', 'أخ/أخت' => 'أخ / أخت', 'مرافق' => 'مرافق آخر'] as $v => $l)
+                                    <option value="{{ $v }}">{{ $l }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">الجنس <span
+                                    class="text-rose-500">*</span></label>
+                            <select name="gender" x-model="form.gender" required class="{{ $input }}">
+                                <option value="male">ذكر</option>
+                                <option value="female">أنثى</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">تاريخ
+                                الميلاد</label>
+                            <input type="date" name="birth_date" x-model="form.birth_date"
+                                class="{{ $input }}">
+                        </div>
+                    </div>
+
+                    {{-- المستند --}}
+                    <div class="rounded-xl border p-4 transition"
+                        :class="scanError ? 'border-rose-300 bg-rose-50/50 dark:bg-rose-500/5' :
+                            (docRequired && !fileChosen ? 'border-amber-300 bg-amber-50/50 dark:bg-amber-500/5' :
+                                'border-slate-200 dark:border-slate-700')">
+                        <p class="mb-2 text-xs font-bold text-slate-800 dark:text-slate-100">
+                            صورة الهوية / الإقامة للتوثيق <span class="text-rose-500" x-show="docRequired">*
+                                إجباري</span>
+                        </p>
+
+                        <p x-show="isEdit && form.verified && !fileChosen"
+                            class="mb-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 p-2 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                            هذا المرافق موثق ولديه مستند مرفوع. ارفع صورة جديدة فقط إذا أردت تحديثه.</p>
+
+                        <div class="flex items-center gap-3">
+                            <label class="flex-1 cursor-pointer">
+                                <span
+                                    class="flex items-center justify-center rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 px-3 py-2.5 text-xs font-bold text-slate-600 dark:text-slate-300 transition hover:border-sky-500 hover:text-sky-600"
+                                    x-text="fileChosen ? 'تغيير الصورة' : 'اختر صورة الهوية'"></span>
+                                <input type="file" name="id_document" accept="image/*" class="hidden"
+                                    :required="docRequired" @change="scan($event)">
+                            </label>
+                            <template x-if="preview">
+                                <img :src="preview" alt=""
+                                    class="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover">
+                            </template>
+                        </div>
+
+                        <p x-show="isScanning" class="mt-2.5 flex items-center gap-2 text-[11px] font-bold text-sky-600">
+                            <svg class="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
+                                    stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor"
+                                    d="M4 12a8 8 0 018-8V0C5.37 0 0 5.37 0 12h4z"></path>
+                            </svg>
+                            جاري قراءة المستند ومطابقة البيانات...
+                        </p>
+                        <p x-show="scanSuccess" class="mt-2 text-[11px] font-bold text-emerald-600">تم التحقق وتطابقت
+                            البيانات.</p>
+                        <p x-show="scanWarning" x-text="scanWarning"
+                            class="mt-2 rounded-lg bg-amber-50 p-2 text-[11px] font-bold text-amber-700"></p>
+                        <p x-show="scanError" x-text="scanError"
+                            class="mt-2 rounded-lg bg-rose-50 p-2 text-[11px] font-bold text-rose-600"></p>
+                        <p x-show="docRequired && !fileChosen" class="mt-2 text-[10px] font-bold text-rose-600">لا يمكن
+                            الحفظ بدون رفع صورة الهوية.</p>
+                    </div>
+
+                    <div class="flex gap-3 pt-1">
+                        <button type="submit" :disabled="!canSubmit" class="{{ $btnPrimary }} flex-1"
+                            x-text="isScanning ? 'جاري فحص المستند...' : (isEdit ? 'حفظ التعديلات' : 'حفظ المرافق')"></button>
+                        <button type="button" @click="isOpen = false" class="{{ $btnGhost }}">إلغاء</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- ================= مودال التقييم ================= --}}
+        <div x-show="openRating" x-cloak x-transition.opacity @keydown.escape.window="openRating = false"
+            @click.self="openRating = false"
+            class="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+            x-data="{
+                ratings: { {{ collect($ratingItems)->keys()->map(fn($k) => "$k: 0")->implode(', ') }} },
+                hover: { key: null, val: 0 },
+                lit(key, i) { return (this.hover.key === key ? this.hover.val : this.ratings[key]) >= i; }
+            }">
+            <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl"
+                dir="rtl">
+                <div class="mb-5 flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-black text-slate-900 dark:text-white">تقييم تجربة الرحلة</h2>
+                        <p class="mt-1 text-xs font-semibold text-sky-600" x-text="selectedTrip.route"></p>
+                    </div>
+                    <button type="button" @click="openRating = false"
+                        class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200"
+                        aria-label="إغلاق">✕</button>
+                </div>
+
+                <form action="{{ route('client.ratings') }}" method="POST" class="space-y-5">
+                    @csrf
+                    <input type="hidden" name="booking_id" :value="selectedTrip.id">
+
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        @foreach ($ratingItems as $key => $label)
+                            <div
+                                class="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-800 p-3 {{ $loop->last && $loop->count % 2 ? 'md:col-span-2' : '' }}">
+                                <span class="text-xs font-bold text-slate-700 dark:text-slate-200">{{ $label }}</span>
+                                <div class="flex gap-0.5" dir="ltr" @mouseleave="hover = {key: null, val: 0}">
+                                    <template x-for="i in 5" :key="i">
+                                        <button type="button" @mouseenter="hover = {key: '{{ $key }}', val: i}"
+                                            @click="ratings.{{ $key }} = i"
+                                            :class="lit('{{ $key }}', i) ? 'text-amber-400' :
+                                                'text-slate-300 dark:text-slate-600'"
+                                            class="text-xl transition hover:scale-110 focus:outline-none">★</button>
+                                    </template>
+                                </div>
+                                <input type="hidden" name="{{ $key }}_rating" :value="ratings.{{ $key }}">
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div>
+                        <label class="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">ملاحظات إضافية
+                            (اختياري)</label>
+                        <textarea rows="3" name="comment" placeholder="اكتب ملاحظاتك لمساعدتنا على التحسين..."
+                            class="{{ $input }} resize-none"></textarea>
+                    </div>
+
+                    <button type="submit" class="{{ $btnPrimary }} w-full !bg-slate-900 hover:!bg-sky-600">إرسال
+                        التقييم</button>
+                </form>
+            </div>
+        </div>
+
+        @include('client.partials.modification-modal')
+    </div>
+
+    <style>
+        [x-cloak] {
+            display: none !important;
+        }
+    </style>
+
+    <script>
+        // مكوّن مودال المرافق + فحص الهوية (OCR) — يُحمَّل Tesseract عند أول رفع صورة فقط لتسريع الصفحة
+        function companionModal(storeUrl) {
+            const blank = { id: null, name: '', national_id: '', relationship: '', gender: 'male', birth_date: '', verified: false };
+            const norm = s => s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+            let tesseractPromise = null;
+
+            function loadTesseract() {
+                if (window.Tesseract) return Promise.resolve();
+                tesseractPromise ??= new Promise((resolve, reject) => {
+                    const s = document.createElement('script');
+                    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+                    s.onload = resolve;
+                    s.onerror = reject;
+                    document.head.appendChild(s);
+                });
+                return tesseractPromise;
+            }
+
+            return {
+                storeUrl,
+                isOpen: false,
+                isEdit: false,
+                form: { ...blank },
+                preview: null,
                 isScanning: false,
                 scanSuccess: false,
                 scanError: '',
                 scanWarning: '',
                 fileChosen: false,
-            
-                // الملف إجباري إلا إذا كان المرافق موثقاً مسبقاً وهو في وضع التعديل
-                get docRequired() {
-                    return !(editCompanion && companionForm.has_document);
-                },
-                // الحفظ مسموح فقط بعد نجاح فحص المستند، أو إذا كان موثقاً مسبقاً ولم يُرفع ملف جديد
+
+                get docRequired() { return !(this.isEdit && this.form.verified); },
                 get canSubmit() {
                     if (this.isScanning) return false;
                     if (this.fileChosen) return !this.scanError;
                     return !this.docRequired;
                 },
-            
-                async processIDCard(event) {
-                    const file = event.target.files[0];
-                    if (!file) {
-                        this.fileChosen = false;
-                        this.idImagePreview = null;
-                        this.scanSuccess = false;
-                        this.scanError = '';
-                        this.scanWarning = '';
-                        return;
-                    }
-            
-                    this.fileChosen = true;
-                    this.isScanning = true;
+
+                open(companion) {
+                    this.isEdit = !!companion;
+                    this.form = companion ? { ...blank, ...companion } : { ...blank };
+                    this.resetScan();
+                    this.isOpen = true;
+                },
+
+                resetScan() {
+                    this.preview = null;
+                    this.isScanning = false;
                     this.scanSuccess = false;
                     this.scanError = '';
                     this.scanWarning = '';
-            
-                    // 1. معاينة الصورة
+                    this.fileChosen = false;
+                },
+
+                async scan(event) {
+                    const file = event.target.files[0];
+                    if (!file) return this.resetScan();
+
+                    this.resetScan();
+                    this.fileChosen = true;
+                    this.isScanning = true;
+
                     const reader = new FileReader();
-                    reader.onload = (e) => { this.idImagePreview = e.target.result; };
+                    reader.onload = e => (this.preview = e.target.result);
                     reader.readAsDataURL(file);
-            
+
                     try {
-                        // 2. معالجة الصورة وتحسين التباين
-                        const img = await new Promise((resolve, reject) => {
+                        // تصغير الصورة وتحسين التباين
+                        const img = await new Promise((res, rej) => {
                             const i = new Image();
-                            i.onload = () => resolve(i);
-                            i.onerror = reject;
+                            i.onload = () => res(i);
+                            i.onerror = rej;
                             i.src = URL.createObjectURL(file);
                         });
-            
+                        const max = 1200;
+                        const ratio = Math.min(1, max / Math.max(img.width, img.height));
                         const canvas = document.createElement('canvas');
+                        canvas.width = Math.round(img.width * ratio);
+                        canvas.height = Math.round(img.height * ratio);
                         const ctx = canvas.getContext('2d');
-                        const maxDim = 1200;
-                        let width = img.width,
-                            height = img.height;
-            
-                        if (width > maxDim || height > maxDim) {
-                            if (width > height) {
-                                height = Math.round((height * maxDim) / width);
-                                width = maxDim;
-                            } else {
-                                width = Math.round((width * maxDim) / height);
-                                height = maxDim;
-                            }
-                        }
-            
-                        canvas.width = width;
-                        canvas.height = height;
-                        ctx.drawImage(img, 0, 0, width, height);
-            
-                        const imgData = ctx.getImageData(0, 0, width, height);
-                        const d = imgData.data;
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        URL.revokeObjectURL(img.src);
+
+                        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const d = data.data;
                         for (let i = 0; i < d.length; i += 4) {
                             let avg = (d[i] + d[i + 1] + d[i + 2]) / 3;
                             avg = avg > 120 ? 255 : (avg < 80 ? 0 : avg);
                             d[i] = d[i + 1] = d[i + 2] = avg;
                         }
-                        ctx.putImageData(imgData, 0, 0);
-            
-                        // 3. قراءة النص عبر Tesseract
-                        if (typeof Tesseract === 'undefined') {
-                            this.scanWarning = '⚠️ تعذر تشغيل الفحص التلقائي. يمكنك المتابعة وسيتم تدقيق المستند من الإدارة.';
+                        ctx.putImageData(data, 0, 0);
+
+                        try { await loadTesseract(); } catch (_) {}
+                        if (!window.Tesseract) {
+                            this.scanWarning = 'تعذر تشغيل الفحص التلقائي. يمكنك المتابعة وسيتم تدقيق المستند من الإدارة.';
                             return;
                         }
+
                         const result = await Tesseract.recognize(canvas, 'ara+eng');
-                        let normText = (result.data.text || '')
-                            .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
-                            .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
-            
-                        // 4.1 استخراج رقم الهوية
-                        let lines = normText.split('\n');
+                        const text = (result.data.text || '')
+                            .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c))
+                            .replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+
+                        // رقم الهوية
                         let foundID = '';
-                        for (let line of lines) {
-                            let sanitizedLine = line
-                                .replace(/[OoQ]/g, '0')
-                                .replace(/[Il|!\/]/g, '1')
-                                .replace(/[Zz]/g, '2')
-                                .replace(/[Ss]/g, '5')
-                                .replace(/B/g, '8');
-            
-                            let match = sanitizedLine.match(/\b[12]\d{9}\b/);
-                            if (match) { foundID = match[0]; break; }
-            
-                            let digitsOnly = sanitizedLine.replace(/[^\d]/g, '');
-                            let matchSub = digitsOnly.match(/[12]\d{9}/);
-                            if (matchSub) { foundID = matchSub[0]; break; }
+                        for (const line of text.split('\n')) {
+                            const s = line.replace(/[OoQ]/g, '0').replace(/[Il|!\/]/g, '1')
+                                .replace(/[Zz]/g, '2').replace(/[Ss]/g, '5').replace(/B/g, '8');
+                            const m = s.match(/\b[12]\d{9}\b/) || s.replace(/\D/g, '').match(/[12]\d{9}/);
+                            if (m) { foundID = m[0]; break; }
                         }
-            
-                        // 4.2 استخراج تاريخ الميلاد الميلادي (أقدم تاريخ في الهوية)
-                        const dateMatches = [...normText.matchAll(/(\d{1,4})[\/\-\.\\\|](\d{1,2})[\/\-\.\\\|](\d{1,4})/g)];
-                        let gregorianDates = [];
-            
-                        for (let m of dateMatches) {
-                            let p1 = parseInt(m[1]),
-                                p2 = parseInt(m[2]),
-                                p3 = parseInt(m[3]);
-                            let y, month, dd;
-                            if (p1 >= 1930 && p1 <= 2050) {
-                                y = p1;
-                                month = p2;
-                                dd = p3;
-                            } else if (p3 >= 1930 && p3 <= 2050) {
-                                y = p3;
-                                month = p2;
-                                dd = p1;
-                            }
-            
-                            if (y && month >= 1 && month <= 12 && dd >= 1 && dd <= 31) {
-                                gregorianDates.push({ y, month, d: dd });
-                            }
+
+                        // تاريخ الميلاد (أقدم تاريخ ميلادي)
+                        const dates = [];
+                        for (const m of text.matchAll(/(\d{1,4})[\/\-\.\\\|](\d{1,2})[\/\-\.\\\|](\d{1,4})/g)) {
+                            const [p1, p2, p3] = [+m[1], +m[2], +m[3]];
+                            let y, mo = p2, dd;
+                            if (p1 >= 1930 && p1 <= 2050) { y = p1; dd = p3; }
+                            else if (p3 >= 1930 && p3 <= 2050) { y = p3; dd = p1; }
+                            if (y && mo >= 1 && mo <= 12 && dd >= 1 && dd <= 31) dates.push({ y, mo, dd });
                         }
-            
-                        let extractedBirthDate = '';
-                        if (gregorianDates.length > 0) {
-                            gregorianDates.sort((a, b) => (a.y * 10000 + a.month * 100 + a.d) - (b.y * 10000 + b.month * 100 + b.d));
-                            let gDob = gregorianDates[0];
-                            extractedBirthDate = `${gDob.y}-${String(gDob.month).padStart(2, '0')}-${String(gDob.d).padStart(2, '0')}`;
-                        }
-            
-                        // 5. المطابقة والتعبئة التلقائية
-                        let hasError = false;
-                        let currentNationalId = companionForm.national_id;
-                        let currentName = companionForm.name;
-                        let currentBirthDate = companionForm.birth_date;
-            
-                        // أ. رقم الهوية
+                        dates.sort((a, b) => (a.y * 10000 + a.mo * 100 + a.dd) - (b.y * 10000 + b.mo * 100 + b.dd));
+                        const dob = dates[0]
+                            ? `${dates[0].y}-${String(dates[0].mo).padStart(2, '0')}-${String(dates[0].dd).padStart(2, '0')}`
+                            : '';
+
+                        // المطابقة والتعبئة
                         if (foundID) {
-                            if (currentNationalId && currentNationalId !== foundID) {
-                                this.scanError = `❌ رقم الهوية في المستند (${foundID}) لا يطابق الرقم المدخل (${currentNationalId})`;
-                                hasError = true;
-                            } else if (!currentNationalId) {
-                                companionForm.national_id = foundID;
+                            if (this.form.national_id && this.form.national_id !== foundID) {
+                                this.scanError = `رقم الهوية في المستند (${foundID}) لا يطابق الرقم المدخل (${this.form.national_id})`;
+                            } else if (!this.form.national_id) this.form.national_id = foundID;
+                        }
+                        if (!this.scanError && dob) {
+                            if (this.form.birth_date && this.form.birth_date !== dob) {
+                                this.scanError = `تاريخ الميلاد في المستند (${dob}) لا يطابق التاريخ المدخل (${this.form.birth_date})`;
+                            } else if (!this.form.birth_date) this.form.birth_date = dob;
+                        }
+                        if (!this.scanError && this.form.name) {
+                            const first = norm(this.form.name.trim().split(' ')[0]);
+                            if (first.length > 2 && !norm(text).includes(first)) {
+                                this.scanError = `الاسم المدخل (${this.form.name.trim().split(' ')[0]}) غير موجود في المستند المرفق.`;
                             }
                         }
-            
-                        // ب. تاريخ الميلاد
-                        if (!hasError && extractedBirthDate) {
-                            if (currentBirthDate && currentBirthDate !== extractedBirthDate) {
-                                this.scanError = `❌ تاريخ الميلاد في المستند (${extractedBirthDate}) لا يطابق التاريخ المدخل (${currentBirthDate})`;
-                                hasError = true;
-                            } else if (!currentBirthDate) {
-                                companionForm.birth_date = extractedBirthDate;
-                            }
+
+                        if (!this.scanError) {
+                            if (!foundID && !dob) {
+                                this.scanWarning = 'تعذر قراءة بيانات المستند تلقائياً. يمكنك المتابعة وسيتم تدقيقه من الإدارة، أو ارفع صورة أوضح.';
+                            } else this.scanSuccess = true;
                         }
-            
-                        // ج. الاسم
-                        if (!hasError && currentName) {
-                            let firstName = currentName.trim().split(' ')[0];
-                            let cleanNormText = normText.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
-                            let cleanFirstName = firstName.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
-            
-                            if (cleanFirstName.length > 2 && !cleanNormText.includes(cleanFirstName)) {
-                                this.scanError = `❌ الاسم المدخل (${firstName}) غير موجود داخل مستند الهوية المرفق.`;
-                                hasError = true;
-                            }
-                        }
-            
-                        if (!hasError) {
-                            if (!foundID && !extractedBirthDate) {
-                                // تعذرت القراءة: تحذير فقط، لا يمنع الحفظ (الملف مرفق وسيُراجع من الإدارة)
-                                this.scanWarning = '⚠️ تعذر قراءة بيانات المستند تلقائياً. يمكنك المتابعة وسيتم تدقيقه من الإدارة، أو ارفع صورة أوضح.';
-                            } else {
-                                this.scanSuccess = true;
-                            }
-                        }
-            
                     } catch (err) {
                         console.error('OCR Error:', err);
                         this.scanError = 'حدث خطأ أثناء قراءة المستند، يرجى اختيار صورة واضحة.';
@@ -1026,357 +939,7 @@
                         this.isScanning = false;
                     }
                 }
-            }">
-            <div @click.away="openCompanionModal = false"
-                class="bg-white w-full max-w-lg rounded-3xl p-6 sm:p-8 shadow-2xl relative border border-slate-100 text-right max-h-[90vh] overflow-y-auto"
-                dir="rtl">
-
-                <button type="button" @click="openCompanionModal = false"
-                    class="absolute top-6 left-6 text-slate-400 hover:text-slate-600 transition-colors">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
-                        </path>
-                    </svg>
-                </button>
-
-                <div class="text-center mb-6">
-                    <div
-                        class="w-12 h-12 bg-sky-50 text-sky-600 text-xl flex items-center justify-center rounded-2xl mx-auto mb-2 border border-sky-100">
-                        👨‍👩‍👧‍👦
-                    </div>
-                    <h2 class="text-lg font-black text-slate-900"
-                        x-text="editCompanion ? 'تعديل بيانات المرافق' : 'إضافة مرافق جديد'"></h2>
-                </div>
-
-                <form
-                    :action="editCompanion ? '/client/companions/update/' + companionForm.id :
-                        '{{ route('client.companions.store') }}'"
-                    method="POST" enctype="multipart/form-data" class="space-y-4"
-                    @submit="if (!canSubmit) { $event.preventDefault(); }">
-
-                    @csrf
-                    <template x-if="editCompanion">
-                        <input type="hidden" name="_method" value="PUT">
-                    </template>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل <span
-                                class="text-rose-500">*</span></label>
-                        <input type="text" name="name" x-model="companionForm.name" required
-                            placeholder="مثل: أحمد محمد علي"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 transition-all">
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهوية / الإقامة <span
-                                    class="text-rose-500">*</span></label>
-                            <input type="text" name="national_id" x-model="companionForm.national_id" required
-                                placeholder="10 أرقام" maxlength="10" minlength="10" pattern="[0-9]{10}"
-                                inputmode="numeric"
-                                class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 transition-all">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">صلة القرابة <span
-                                    class="text-rose-500">*</span></label>
-                            <select name="relationship" x-model="companionForm.relationship" required
-                                class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 transition-all">
-                                <option value="" disabled>اختر الصلة</option>
-                                <option value="أب">أب</option>
-                                <option value="أم">أم</option>
-                                <option value="زوج/زوجة">زوج / زوجة</option>
-                                <option value="ابن/ابنة">ابن / ابنة</option>
-                                <option value="أخ/أخت">أخ / أخت</option>
-                                <option value="مرافق">مرافق آخر</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- رفع وتوثيق المستند (إجباري) -->
-                    <div class="border-2 rounded-2xl p-4 text-right transition-all my-2"
-                        :class="scanError ? 'bg-rose-50/50 border-rose-300' :
-                            (docRequired && !fileChosen ? 'bg-amber-50/50 border-amber-300' :
-                                'bg-indigo-50/50 border-indigo-100')">
-                        <div class="flex items-center justify-between mb-2">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-base">🪪</span>
-                                <h3 class="text-xs font-bold text-slate-800">
-                                    صورة الهوية / الإقامة للتوثيق
-                                    <span class="text-rose-500" x-show="docRequired">* إجباري</span>
-                                </h3>
-                            </div>
-                            <span class="text-[10px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-lg font-bold">فحص
-                                الـ OCR ⚡</span>
-                        </div>
-
-                        <!-- حالة المرافق الموثق مسبقاً -->
-                        <div x-show="editCompanion && companionForm.has_document && !fileChosen"
-                            class="mb-2 text-[11px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 rounded-lg p-2">
-                            ✓ هذا المرافق موثق ولديه مستند مرفوع مسبقاً.
-                        </div>
-
-                        <div class="flex flex-col sm:flex-row items-center gap-3">
-                            <label class="w-full flex-1 cursor-pointer">
-                                <div
-                                    class="flex items-center justify-center gap-2 px-3 py-2.5 bg-white border-2 border-dashed border-indigo-200 hover:border-indigo-500 rounded-xl transition-all shadow-sm group">
-                                    <svg class="w-4 h-4 text-indigo-500 group-hover:scale-110 transition-transform"
-                                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M3 9a2 2 0 012-2h0.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    </svg>
-                                    <span class="text-xs font-bold text-slate-700"
-                                        x-text="fileChosen ? 'تغيير صورة الهوية' : 'اختر صورة الهوية للتحقق'"></span>
-                                    <input type="file" name="id_document" accept="image/*" class="hidden"
-                                        :required="docRequired" @change="processIDCard($event)">
-                                </div>
-                            </label>
-
-                            <template x-if="idImagePreview">
-                                <div
-                                    class="w-10 h-10 rounded-xl border border-slate-200 overflow-hidden shrink-0 shadow-sm">
-                                    <img :src="idImagePreview" class="w-full h-full object-cover">
-                                </div>
-                            </template>
-                        </div>
-
-                        <div x-show="isScanning"
-                            class="mt-2.5 flex items-center gap-2 text-[11px] text-indigo-600 font-bold">
-                            <svg class="animate-spin w-3.5 h-3.5 text-indigo-600" fill="none" viewBox="0 0 24 24">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
-                                    stroke-width="4"></circle>
-                                <path class="opacity-75" fill="currentColor"
-                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                                </path>
-                            </svg>
-                            جاري مطابقة بيانات المستند وتاريخ الميلاد تلقائياً...
-                        </div>
-                        <div x-show="scanSuccess"
-                            class="mt-2 text-[11px] text-emerald-600 font-bold flex items-center gap-1">
-                            <span>✅</span> تم التحقق وتطابق البيانات بنجاح!
-                        </div>
-                        <div x-show="scanWarning"
-                            class="mt-2 text-[11px] text-amber-700 font-bold bg-amber-50 p-2 rounded-lg border border-amber-200"
-                            x-text="scanWarning"></div>
-                        <div x-show="scanError"
-                            class="mt-2 text-[11px] text-rose-600 font-bold bg-rose-50 p-2 rounded-lg border border-rose-100"
-                            x-text="scanError"></div>
-
-                        <p class="text-[10px] text-rose-600 mt-2 font-bold" x-show="docRequired && !fileChosen">
-                            لا يمكن حفظ المرافق بدون رفع صورة الهوية.
-                        </p>
-                        <template x-if="editCompanion && companionForm.has_document">
-                            <p class="text-[10px] text-amber-600 mt-1.5 font-bold">ارفع صورة جديدة فقط إذا كنت
-                                ترغب في تحديث المستند الحالي.</p>
-                        </template>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">الجنس <span
-                                    class="text-rose-500">*</span></label>
-                            <select name="gender" x-model="companionForm.gender" required
-                                class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 transition-all">
-                                <option value="male">ذكر 👨</option>
-                                <option value="female">أنثى 👩</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ الميلاد</label>
-                            <input type="date" name="birth_date" x-model="companionForm.birth_date"
-                                class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 transition-all">
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-3 pt-3">
-                        <button type="submit" :disabled="!canSubmit"
-                            class="flex-1 py-3 bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-xl font-black text-xs shadow-md shadow-sky-600/20 transition-all active:scale-95"
-                            x-text="isScanning ? 'جاري فحص المستند...' : (editCompanion ? 'حفظ التعديلات ✅' : 'حفظ المرافق ✅')">
-                        </button>
-                        <button type="button" @click="openCompanionModal = false"
-                            class="px-5 py-3 bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-xl font-bold text-xs transition-all">
-                            إلغاء
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        {{-- 5. نافذة التقييم المنبثقة --}}
-        <div x-show="openRating"
-            class="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
-            x-transition x-cloak x-data="{
-                ratings: { accommodation: 0, meals: 0, staff: 0, organization: 0, price_value: 0, transport: 0, services: 0 },
-                hovers: { accommodation: 0, meals: 0, staff: 0, organization: 0, price_value: 0, transport: 0, services: 0 }
-            }">
-
-            <div @click.away="openRating = false"
-                class="bg-white w-full max-w-2xl rounded-3xl p-6 sm:p-8 shadow-2xl relative border border-slate-100 max-h-[90vh] overflow-y-auto text-right"
-                dir="rtl">
-
-                <button @click="openRating = false"
-                    class="absolute top-6 left-6 text-slate-400 hover:text-slate-600 transition-colors">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
-                        </path>
-                    </svg>
-                </button>
-
-                <div class="text-center mb-6">
-                    <div
-                        class="w-12 h-12 bg-amber-50 text-amber-500 text-xl flex items-center justify-center rounded-2xl mx-auto mb-2 border border-amber-100">
-                        ⭐
-                    </div>
-                    <h2 class="text-lg font-black text-slate-900">تقييم تجربة الرحلة مع الوكالة</h2>
-                    <p class="text-indigo-600 text-xs font-bold mt-1 bg-indigo-50 inline-block px-3 py-1 rounded-full"
-                        x-text="selectedTrip.route"></p>
-                </div>
-
-                <form action="{{ route('client.ratings') }}" method="POST" class="space-y-5">
-                    @csrf
-                    <input type="hidden" name="booking_id" :value="selectedTrip.id">
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">🏢 السكن الإقامي</span>
-                            <div class="flex gap-1" dir="ltr">
-                                <template x-for="i in 5">
-                                    <button type="button" @mouseenter="hovers.accommodation = i"
-                                        @mouseleave="hovers.accommodation = 0" @click="ratings.accommodation = i"
-                                        class="text-xl transition transform hover:scale-110 focus:outline-none"
-                                        :class="(hovers.accommodation >= i || ratings.accommodation >= i) ? 'text-amber-400' :
-                                        'text-slate-200'">★</button>
-                                </template>
-                            </div>
-                            <input type="hidden" name="accommodation_rating" :value="ratings.accommodation">
-                        </div>
-
-                        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">🍽️ الوجبات الغذائية</span>
-                            <div class="flex gap-1" dir="ltr">
-                                <template x-for="i in 5">
-                                    <button type="button" @mouseenter="hovers.meals = i" @mouseleave="hovers.meals = 0"
-                                        @click="ratings.meals = i"
-                                        class="text-xl transition transform hover:scale-110 focus:outline-none"
-                                        :class="(hovers.meals >= i || ratings.meals >= i) ? 'text-amber-400' : 'text-slate-200'">★</button>
-                                </template>
-                            </div>
-                            <input type="hidden" name="meals_rating" :value="ratings.meals">
-                        </div>
-
-                        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">👨‍💼 كادر العمل والمشرفين</span>
-                            <div class="flex gap-1" dir="ltr">
-                                <template x-for="i in 5">
-                                    <button type="button" @mouseenter="hovers.staff = i" @mouseleave="hovers.staff = 0"
-                                        @click="ratings.staff = i"
-                                        class="text-xl transition transform hover:scale-110 focus:outline-none"
-                                        :class="(hovers.staff >= i || ratings.staff >= i) ? 'text-amber-400' : 'text-slate-200'">★</button>
-                                </template>
-                            </div>
-                            <input type="hidden" name="staff_rating" :value="ratings.staff">
-                        </div>
-
-                        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">📅 التنظيم والالتزام</span>
-                            <div class="flex gap-1" dir="ltr">
-                                <template x-for="i in 5">
-                                    <button type="button" @mouseenter="hovers.organization = i"
-                                        @mouseleave="hovers.organization = 0" @click="ratings.organization = i"
-                                        class="text-xl transition transform hover:scale-110 focus:outline-none"
-                                        :class="(hovers.organization >= i || ratings.organization >= i) ? 'text-amber-400' :
-                                        'text-slate-200'">★</button>
-                                </template>
-                            </div>
-                            <input type="hidden" name="organization_rating" :value="ratings.organization">
-                        </div>
-
-                        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">💰 السعر مقابل الخدمة</span>
-                            <div class="flex gap-1" dir="ltr">
-                                <template x-for="i in 5">
-                                    <button type="button" @mouseenter="hovers.price_value = i"
-                                        @mouseleave="hovers.price_value = 0" @click="ratings.price_value = i"
-                                        class="text-xl transition transform hover:scale-110 focus:outline-none"
-                                        :class="(hovers.price_value >= i || ratings.price_value >= i) ? 'text-amber-400' :
-                                        'text-slate-200'">★</button>
-                                </template>
-                            </div>
-                            <input type="hidden" name="price_value_rating" :value="ratings.price_value">
-                        </div>
-
-                        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">🚌 جودة وراحة النقل</span>
-                            <div class="flex gap-1" dir="ltr">
-                                <template x-for="i in 5">
-                                    <button type="button" @mouseenter="hovers.transport = i"
-                                        @mouseleave="hovers.transport = 0" @click="ratings.transport = i"
-                                        class="text-xl transition transform hover:scale-110 focus:outline-none"
-                                        :class="(hovers.transport >= i || ratings.transport >= i) ? 'text-amber-400' :
-                                        'text-slate-200'">★</button>
-                                </template>
-                            </div>
-                            <input type="hidden" name="transport_rating" :value="ratings.transport">
-                        </div>
-
-                        <div
-                            class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 md:col-span-2">
-                            <span class="text-xs font-bold text-slate-700">🛠️ الخدمات الإضافية</span>
-                            <div class="flex gap-1" dir="ltr">
-                                <template x-for="i in 5">
-                                    <button type="button" @mouseenter="hovers.services = i"
-                                        @mouseleave="hovers.services = 0" @click="ratings.services = i"
-                                        class="text-xl transition transform hover:scale-110 focus:outline-none"
-                                        :class="(hovers.services >= i || ratings.services >= i) ? 'text-amber-400' :
-                                        'text-slate-200'">★</button>
-                                </template>
-                            </div>
-                            <input type="hidden" name="services_rating" :value="ratings.services">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-600 mb-1.5">ملاحظات إضافية (اختياري)</label>
-                        <textarea rows="3" name="comment" placeholder="اكتب ملاحظاتك لمساعدتنا في تحسين خدمات الرحلات..."
-                            class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium focus:bg-white focus:border-indigo-500 outline-none transition-all resize-none text-right"></textarea>
-                    </div>
-
-                    <button type="submit"
-                        class="w-full py-3.5 bg-slate-900 hover:bg-sky-600 text-white rounded-xl font-black text-xs shadow-md transition-all active:scale-95">
-                        إرسال التقييم ✨
-                    </button>
-                </form>
-            </div>
-        </div>
-
-        {{-- 6. نافذة طلب التعديل المنبثقة --}}
-        @include('client.partials.modification-modal')
-
-    </div>
-
-    {{-- التنسيقات والأنيميشن --}}
-    <style>
-        [x-cloak] {
-            display: none !important;
+            };
         }
-
-        .animate-fade-in {
-            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(8px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-    </style>
+    </script>
 @endsection
