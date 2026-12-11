@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Models\Trip;
-use App\Models\Agency;
-use App\Models\Booking;
-use App\Models\TripSeatLog;
-use App\Models\User;
-use App\Models\AuditLog;
+use App\Models\Agency\Trip;
+use App\Models\Agency\Agency;
+use App\Models\Booking\Booking;
+use App\Models\Agency\TripSeatLog;
+use App\Models\Client\User;
+use App\Models\Agency\AuditLog;
 
 use Illuminate\Validation\Rule;
 use Carbon\Carbon;

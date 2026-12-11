@@ -1,31 +1,36 @@
 <?php
 
-namespace App\Models;
+namespace App\Models\Agency;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class DiscountCodeUsage extends Model
+class AgencyTransaction extends Model
 {
     protected $fillable = [
-        'discount_code_id',
-        'booking_id',
         'agency_id',
-        'customer_id',
-        'customer_phone',
+        'booking_id',
+        'type',
         'amount',
+        'gross_amount',
+        'commission_amount',
+        'passengers_count',
+        'status',
+        'description'
     ];
 
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
+            'gross_amount'      => 'decimal:2',
+            'commission_amount' => 'decimal:2',
         ];
     }
 
-    public function discountCode(): BelongsTo
+    public function agency(): BelongsTo
     {
-        return $this->belongsTo(DiscountCode::class);
+        return $this->belongsTo(Agency::class);
     }
 
     public function booking(): BelongsTo

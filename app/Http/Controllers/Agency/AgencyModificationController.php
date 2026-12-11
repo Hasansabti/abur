@@ -3,7 +3,8 @@
 namespace App\Http\Controllers\Agency;
 
 use App\Http\Controllers\Controller;
-use App\Models\BookingModificationRequest;
+use App\Models\Booking\BookingModificationRequest;
+
 use App\Services\BookingModificationService;
 use Illuminate\Http\Request;
 

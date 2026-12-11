@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Agency;
 
 use App\Http\Controllers\Controller;
-use App\Models\agency\AgencySubscription;
-use App\Models\SubscriptionPlan;
+
+use App\Models\Agency\AgencySubscription;
+use App\Models\Agency\SubscriptionPlan;
+
 use App\Services\SubscriptionPaymentService;
 use App\Services\SubscriptionService;
 use Illuminate\Http\Request;

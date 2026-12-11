@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Models\Booking;
-use App\Models\AuditLog;
-use App\Models\AgencyTransaction;
-use App\Models\BookingExtraCharge;
+use App\Models\Booking\Booking;
+use App\Models\Agency\AuditLog;
+use App\Models\Agency\AgencyTransaction;
+use App\Models\Booking\BookingExtraCharge;
+
 use Illuminate\Support\Facades\Mail;
 use App\Mail\BookingTicketMail;
 use Illuminate\Support\Facades\Http;

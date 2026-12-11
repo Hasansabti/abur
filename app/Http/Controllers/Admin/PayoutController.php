@@ -3,16 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\PayoutRequest;
-use App\Models\AgencyTransaction;
-use App\Models\Agency;
+use App\Models\Agency\PayoutRequest;
+use App\Models\Agency\AgencyTransaction;
+use App\Models\Agency\Agency;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
-use App\Models\Booking;
-use App\Models\agency\AgencySubscription;
+use App\Models\Booking\Booking;
+use App\Models\Agency\AgencySubscription;
 
 class PayoutController extends Controller
 {

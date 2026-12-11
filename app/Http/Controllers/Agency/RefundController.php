@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Agency;
 
 use App\Http\Controllers\Controller;
-use App\Models\Agency;
-use App\Models\AuditLog;
-use App\Models\Booking;
-use App\Models\BookingRefund;
-use App\Models\BookingSeat;
-use App\Models\Trip;
+use App\Models\Agency\Agency;
+use App\Models\Agency\AuditLog;
+use App\Models\Booking\Booking;
+use App\Models\Booking\BookingRefund;
+use App\Models\Booking\BookingSeat;
+use App\Models\Agency\Trip;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;

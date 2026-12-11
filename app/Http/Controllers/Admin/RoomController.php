@@ -5,9 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Models\Trip;
-use App\Models\TripRoom;
-use App\Models\BookingSeat;
+
+use App\Models\Agency\Trip;
+use App\Models\Agency\TripRoom;
+use App\Models\Booking\BookingSeat;
 use Illuminate\Support\Facades\Log;
 
 class RoomController extends Controller

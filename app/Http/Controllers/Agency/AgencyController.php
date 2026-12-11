@@ -6,24 +6,25 @@ namespace App\Http\Controllers\Agency;
 use App\Http\Controllers\Controller;
 
 // Models
-use App\Models\Agency;
-use App\Models\Booking;
-use App\Models\Vehicle;
-use App\Models\BookingSeat;
-use App\Models\Driver;
-use App\Models\Trip;
-use App\Models\AuditLog;
-use App\Models\TripRoom;
-use App\Models\Staff;
-use App\Models\AgencyBankAccount;
-use App\Models\AgencyRating;
-use App\Models\AgencyEmployee;
-use App\Models\User;
+use App\Models\Agency\Agency;
+use App\Models\Booking\Booking;
+use App\Models\Agency\Vehicle;
+use App\Models\Booking\BookingSeat;
+use App\Models\Agency\Driver;
+use App\Models\Agency\Trip;
+use App\Models\Agency\AuditLog;
+use App\Models\Agency\TripRoom;
+use App\Models\Agency\Staff;
+use App\Models\Agency\AgencyBankAccount;
+use App\Models\Agency\AgencyRating;
+use App\Models\Agency\AgencyEmployee;
+use App\Models\Client\User;
 
 use App\Mail\PassengerMessageMail;
 
-use App\Models\BookingExtraCharge;
-use App\Models\AgencyTransaction;
+use App\Models\Booking\BookingExtraCharge;
+
+use App\Models\Agency\AgencyTransaction;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;

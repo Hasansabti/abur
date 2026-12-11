@@ -1,25 +1,28 @@
 <?php
 
-namespace App\Models;
+namespace App\Models\Agency;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class AgencyBankAccount extends Model
+class Vehicle extends Model
 {
     use HasFactory;
 
     protected $fillable = [
         'agency_id',
-        'bank_name',
-        'account_number',
-        'iban',
-        'qr_code',
-        'is_active',
+        'type',
+        'vehicle_model',
+        'plate_number',
+        'total_seats',
+        'check_date',
+        'status',
     ];
 
-    // العلاقة العكسية: الحساب البنكي ينتمي لوكالة واحدة
+    /**
+     * المركبة تنتمي إلى أسطول وكالة سفر محددة
+     */
     public function agency(): BelongsTo
     {
         return $this->belongsTo(Agency::class);

@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Agency;
 
 
-use App\Models\BookingSeat;
-use App\Models\Trip;
-use App\Models\Booking;
+use App\Models\Booking\BookingSeat;
+use App\Models\Agency\Trip;
+use App\Models\Booking\Booking;
 
 
 
-use App\Models\User;
+use App\Models\Client\User;
 
 
 // Facades & Utilities

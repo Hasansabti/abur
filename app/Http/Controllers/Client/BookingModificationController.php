@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
-use App\Models\Booking;
-use App\Models\BookingModificationRequest;
+
+use App\Models\Booking\Booking;
+use App\Models\Booking\BookingModificationRequest;
+use App\Models\Agency\Trip;
+use App\Models\Agency\BookingModificationRequest as Req;
+
 use App\Services\BookingModificationService;
 use Illuminate\Http\Request;
-use App\Models\Trip;
-use App\Models\BookingModificationRequest as Req;
 use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
 

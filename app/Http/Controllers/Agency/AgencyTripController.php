@@ -5,15 +5,15 @@ namespace App\Http\Controllers\Agency;
 use App\Http\Controllers\Controller;
 
 // Models
-use App\Models\Agency;
-use App\Models\Vehicle;
-use App\Models\BookingSeat;
-use App\Models\Driver;
-use App\Models\Staff;
-use App\Models\Trip;
-use App\Models\AuditLog;
-use App\Models\User;
-use App\Models\PrivateTripRequest;
+use App\Models\Agency\Agency;
+use App\Models\Agency\Vehicle;
+use App\Models\Booking\BookingSeat;
+use App\Models\Agency\Driver;
+use App\Models\Agency\Staff;
+use App\Models\Agency\Trip;
+use App\Models\Agency\AuditLog;
+use App\Models\Client\User;
+use App\Models\Agency\PrivateTripRequest;
 
 
 // Facades & Utilities

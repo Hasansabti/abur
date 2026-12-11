@@ -1,27 +1,23 @@
 <?php
 
-namespace App\Models;
+namespace App\Models\Agency;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class WhatsappLog extends Model
+class PayoutRequest extends Model
 {
     protected $fillable = [
-        'agency_id', 'booking_id', 'message_type', 'sent_at'
+        'agency_id', 'requested_amount', 'whatsapp_fee_deducted', 
+        'net_payout_amount', 'status', 'bank_receipt', 'admin_notes', 'processed_at'
     ];
 
     protected $casts = [
-        'sent_at' => 'datetime',
+        'processed_at' => 'datetime',
     ];
 
     public function agency(): BelongsTo
     {
         return $this->belongsTo(Agency::class);
-    }
-
-    public function booking(): BelongsTo
-    {
-        return $this->belongsTo(Booking::class);
     }
 }

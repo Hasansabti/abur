@@ -3,18 +3,20 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
-use App\Models\BookingSeat;
-use App\Models\Agency;
-use App\Models\AgencyRating;
-use App\Models\Booking;
-use App\Models\PrivateTripRequest;
-use App\Models\Companion;
-use App\Models\Trip;
-use App\Models\TripSeatLog;
-use App\Models\TripRoom;
+
+use App\Models\Client\User;
+use App\Models\Booking\BookingSeat;
+use App\Models\Agency\Agency;
+use App\Models\Agency\AgencyRating;
+use App\Models\Booking\Booking;
+use App\Models\Agency\PrivateTripRequest;
+use App\Models\Client\Companion;
+use App\Models\Agency\Trip;
+use App\Models\Agency\TripSeatLog;
+use App\Models\Agency\TripRoom;
+
 use Illuminate\Support\Facades\Validator;
 use Carbon\Carbon;
 use Illuminate\Validation\Rule;
@@ -27,10 +29,12 @@ use Illuminate\Support\Facades\Hash;
 use App\Services\BookingCalculator;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+
 use App\Mail\ContactFormMail;
 use App\Mail\BookingTicketMail;
 
-use App\Models\BookingExtraCharge;
+use App\Models\Booking\BookingExtraCharge;
+
 use App\Models\BookingModificationRequest as ModReq;
 use Illuminate\Support\Collection;
 

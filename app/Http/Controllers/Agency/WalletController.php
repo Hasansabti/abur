@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Agency;
 
 use App\Http\Controllers\Controller;
-use App\Models\PayoutRequest;
-use App\Models\Trip;
+use App\Models\Agency\PayoutRequest;
+use App\Models\Agency\Trip;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;

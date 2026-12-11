@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Agency;
 
 use App\Http\Controllers\Controller;
-use App\Models\AgencyTransaction;
-use App\Models\Booking;
-use App\Models\BookingAccessToken;
-use App\Models\Companion;
-use App\Models\User;
-use App\Models\WhatsappLog;
+use App\Models\Agency\AgencyTransaction;
+use App\Models\Booking\Booking;
+use App\Models\Booking\BookingAccessToken;
+use App\Models\Client\Companion;
+use App\Models\Client\User;
+use App\Models\Agency\WhatsappLog;
+
 use App\Services\BookingChangeLogger;
 use App\Services\DiscountCodeService;
 use App\Services\InvoiceService;

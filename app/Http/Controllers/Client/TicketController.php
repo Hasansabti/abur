@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
-use App\Models\Ticket;
+use App\Models\Client\Ticket;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 

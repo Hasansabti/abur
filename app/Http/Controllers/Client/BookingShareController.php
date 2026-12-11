@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
-use App\Models\BookingAccessToken;
+use App\Models\Booking\BookingAccessToken;
 
 class BookingShareController extends Controller
 {

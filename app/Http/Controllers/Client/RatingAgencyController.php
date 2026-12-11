@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
-use App\Models\Agency;
-use App\Models\AgencyRating;
+
+use App\Models\Agency\Agency;
+use App\Models\Agency\AgencyRating;
+
 use Illuminate\Http\Request;
 
 class RatingAgencyController extends Controller
