@@ -25,9 +25,13 @@ use App\Mail\PassengerMessageMail;
 use App\Models\Booking\BookingExtraCharge;
 
 use App\Models\Agency\AgencyTransaction;
+
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+
+use App\Services\AuditLogger as Audit;
+use Illuminate\Support\Facades\Schema;
 
 // Facades & Utilities
 use Illuminate\Http\Request;
@@ -304,6 +308,12 @@ class AgencyController extends Controller
                 $failed++;
             }
         }
+        Audit::record(
+            'messaging',
+            'send',
+            "إرسال رسالة ({$request->subject}) لمسافري ({$trip->title}): تم {$sent}، بدون إيميل {$noEmail}، فشل {$failed}.",
+            ['trip_id' => $trip->id, 'meta' => ['mode' => $request->mode]]
+        );
 
         $msg = "تم إرسال الرسالة إلى {$sent} مسافر/عميل.";
         if ($noEmail) $msg .= " ({$noEmail} بدون إيميل)";
@@ -364,6 +374,8 @@ class AgencyController extends Controller
             'license_document_path' => $licenseDocPath,
             'status'                => 'pending',
         ]);
+        Audit::record('security', 'create', "تسجيل وكالة جديدة ({$agency->name}) بانتظار الاعتماد.",
+    ['agency_id' => $agency->id, 'operator' => $agency->name]);
 
         auth()->guard('agency')->login($agency);
 
@@ -393,7 +405,7 @@ class AgencyController extends Controller
         }
         return view('agency.auth.login');
     }
-
+    ////////////////////////
     public function authenticate(Request $request)
     {
         $credentials = $request->validate([
@@ -432,6 +444,11 @@ class AgencyController extends Controller
 
             $request->session()->regenerate();
 
+            Audit::record('security', 'login', "تسجيل دخول مالك الوكالة ({$agency->name}).", [
+                'agency_id' => $agency->id,
+                'operator'  => $agency->name . ' (مالك الوكالة)',
+            ]);
+
             return redirect()->route('agency.dashboard');
         }
 
@@ -466,7 +483,20 @@ class AgencyController extends Controller
 
             $request->session()->regenerate();
 
+            Audit::record('security', 'login', "تسجيل دخول الموظف ({$employee->name}).", [
+                'agency_id' => $employee->agency_id,
+                'operator'  => $employee->name . ' (موظف)',
+            ]);
+
             return redirect()->route('agency.dashboard');
+        }
+        if ($known = ($agency ?? $employee)) {
+            Audit::record(
+                'security',
+                'login_failed',
+                "محاولة دخول فاشلة على ({$credentials['email']}).",
+                ['agency_id' => $agency?->id ?? $employee?->agency_id, 'operator' => 'غير مسجل دخول']
+            );
         }
 
         RateLimiter::hit($throttleKey, 60);
@@ -475,11 +505,12 @@ class AgencyController extends Controller
             'email' => 'بيانات الدخول غير صحيحة.',
         ])->onlyInput('email');
     }
-
+    /////////////////////////////////
 
 
     public function logout(Request $request)
     {
+        Audit::record('security', 'logout', 'تسجيل خروج.');
         if (auth('agency')->check()) {
             auth('agency')->logout();
         } elseif (auth('employee')->check()) {
@@ -826,6 +857,12 @@ class AgencyController extends Controller
             'status'      => 'pending',
             'created_by'  => $this->getOperatorName(),
         ]);
+        Audit::record(
+            'money',
+            'create',
+            "إنشاء فاتورة إضافية ({$data['amount']} ر.س) للحجز #{$booking->id}: {$data['description']}",
+            ['trip_id' => $booking->trip_id, 'booking_id' => $booking->id, 'amount' => '0']
+        );
 
         if ($booking->agency_note_status === 'pending') {
             $booking->update(['agency_note_status' => 'answered']);
@@ -856,6 +893,12 @@ class AgencyController extends Controller
         abort_unless($charge->agency_id == $this->getAgencyId(), 403);
         if ($charge->status === 'pending') {
             $charge->update(['status' => 'cancelled']);
+            Audit::record(
+                'money',
+                'delete',
+                "إلغاء طلب دفع إضافي ({$charge->amount} ر.س) للحجز #{$charge->booking_id}.",
+                ['trip_id' => $charge->booking?->trip_id, 'booking_id' => $charge->booking_id]
+            );
         }
         return back()->with('success', 'تم إلغاء طلب الدفع.');
     }
@@ -867,6 +910,12 @@ class AgencyController extends Controller
 
         abort_unless($agencyId && $tripAgencyId == $agencyId, 403);
         $booking->update(['agency_note_status' => 'answered']);
+        Audit::record(
+            'booking',
+            'update',
+            "إغلاق ملاحظة العميل على الحجز #{$booking->id}.",
+            ['trip_id' => $booking->trip_id, 'booking_id' => $booking->id]
+        );
         return back()->with('success', 'تم إغلاق الملاحظة.');
     }
 
@@ -1451,11 +1500,16 @@ class AgencyController extends Controller
 
     public function confirmEdit($id)
     {
-        $booking = Booking::findOrFail($id);
-
-        $booking->update([
-            'edit_notes' => 'done',
-        ]);
+        $booking = Booking::where('id', $id)
+            ->whereHas('trip', fn($q) => $q->where('agency_id', $this->getAgencyId()))
+            ->firstOrFail();                       // كان بدون فحص ملكية
+        $booking->update(['edit_notes' => 'done']);
+        Audit::record(
+            'booking',
+            'update',
+            "تأكيد وإغلاق طلب تعديل الحجز #{$booking->id}.",
+            ['trip_id' => $booking->trip_id, 'booking_id' => $booking->id]
+        );
 
         return back()->with('success', 'تم تأكيد وإغلاق طلب التعديل بنجاح.');
     }
@@ -1972,6 +2026,15 @@ class AgencyController extends Controller
         if ($isSeatTaken) {
             return redirect()->back()->with('error', 'عذراً، المقعد الجديد رقم (' . $newSeatNumber . ') محجوز بالفعل لمسافر آخر في هذه الرحلة! ⚠️');
         }
+        $oldSeat = $bookingSeat->seat_number;            // قبل update
+        $bookingSeat->update(['seat_number' => $newSeatNumber]);
+
+        Audit::record(
+            'booking',
+            'update',
+            "تغيير مقعد ({$bookingSeat->passenger_name}) من {$oldSeat} إلى {$newSeatNumber} - حجز #{$bookingSeat->booking_id}.",
+            ['trip_id' => $tripId, 'booking_id' => $bookingSeat->booking_id]
+        );
 
         $bookingSeat->update([
             'seat_number' => $newSeatNumber
@@ -2213,6 +2276,13 @@ class AgencyController extends Controller
 
         $seat->trip_room_id = $room->id;
         $seat->save();
+        Audit::record(
+            'rooms',
+            'assign',
+            "تسكين ({$seat->passenger_name}) في الغرفة " . ($room->room_number ?: $room->room_uid) . " - حجز #{$seat->booking_id}.",
+            ['trip_id' => $trip->id, 'booking_id' => $seat->booking_id]
+        );
+
 
         return redirect()->back()->with('success', "تمت عملية تسكين المسافر ({$seat->passenger_name}) بنجاح وتحديث المخطط الفندقي للرحلة.");
     }
@@ -2224,10 +2294,20 @@ class AgencyController extends Controller
 
         $seat = BookingSeat::findOrFail($seatId);
 
-        Trip::where('id', $seat->trip_id)->where('agency_id', $agencyId)->firstOrFail();
+        $trip = Trip::where('id', $seat->trip_id)->where('agency_id', $agencyId)->firstOrFail();
+        $seat->trip_room_id = null;
+        $seat->save();
+        Audit::record(
+            'rooms',
+            'remove',
+            "إخراج ({$seat->passenger_name}) من غرفته وإعادته للانتظار - حجز #{$seat->booking_id}.",
+            ['trip_id' => $trip->id, 'booking_id' => $seat->booking_id]
+        );
 
         $seat->trip_room_id = null;
         $seat->save();
+
+
 
         return redirect()->back()->with('success', 'تم إخراج المسافر من الغرفة وإعادته لقائمة الانتظار.');
     }
@@ -2407,16 +2487,7 @@ class AgencyController extends Controller
         }
 
         try {
-            AuditLog::create([
-                'agency_id'      => $this->getAgencyId(),
-                'trip_id'        => $trip->id,
-                'action_type'    => 'update',
-                'category'       => 'booking',
-                'amount_changed' => 0,
-                'seats_changed'  => 0,
-                'description'    => $log,
-                'operator_name'  => $this->getOperatorName(),
-            ]);
+            Audit::record('rooms', 'move', $log, ['trip_id' => $trip->id]);
         } catch (\Throwable $e) {
             report($e);
         }
@@ -2440,7 +2511,7 @@ class AgencyController extends Controller
             'license_expiry_date' => 'required|date',
         ]);
 
-        Driver::create([
+        $driver = Driver::create([
             'agency_id'           => $agencyId,
             'name'                => $validated['name'],
             'phone'               => $validated['phone'],
@@ -2449,6 +2520,8 @@ class AgencyController extends Controller
             'license_expiry_date' => $validated['license_expiry_date'],
             'status'              => 'available',
         ]);
+        Audit::record('resources', 'create', "إضافة كابتن ({$driver->name}) - هوية {$driver->national_id}.");
+
 
         return redirect()->back()->with('success', 'تم تسجيل الكابتن الجديد بنجاح وانضمامه لطاقم القيادة! 🎉');
     }
@@ -2465,7 +2538,7 @@ class AgencyController extends Controller
             'check_date'    => 'nullable|date',
         ]);
 
-        Vehicle::create([
+        $vehicle = Vehicle::create([
             'agency_id'     => $agencyId,
             'type'          => $validated['type'],
             'plate_number'  => $validated['plate_number'],
@@ -2474,6 +2547,8 @@ class AgencyController extends Controller
             'check_date'    => $validated['check_date'],
             'status'        => 'active',
         ]);
+        Audit::record('resources', 'create', "إضافة مركبة ({$vehicle->plate_number}) - {$vehicle->vehicle_model}.");
+
 
         return redirect()->back()->with('success', 'تم إضافة المركبة الجديدة وتثبيتها في أسطول المنصة بنجاح! 🚀');
     }
@@ -2492,7 +2567,7 @@ class AgencyController extends Controller
             $imagePath = $request->file('qr_code')->store('banks_qr', 'public');
         }
 
-        AgencyBankAccount::create([
+        $bank = AgencyBankAccount::create([
             'agency_id'      => $this->getAgencyId(),
             'bank_name'      => $request->bank_name,
             'account_number' => $request->account_number,
@@ -2500,6 +2575,7 @@ class AgencyController extends Controller
             'qr_code'        => $imagePath,
             'is_active'      => true,
         ]);
+        Audit::record('resources', 'create', "إضافة حساب بنكي ({$bank->bank_name}).");
 
         return redirect()->back()->with('success', 'تم إضافة الحساب البنكي بنجاح ✅');
     }
@@ -2922,38 +2998,48 @@ class AgencyController extends Controller
     public function auditLogsIndex(Request $request)
     {
         $agencyId = $this->getAgencyId();
-        $query = AuditLog::where('agency_id', $agencyId)->with('trip');
+        $base     = AuditLog::where('agency_id', $agencyId);
+        $query    = (clone $base)->with('trip:id,title');
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('description', 'like', "%{$search}%")
-                    ->orWhere('operator_name', 'like', "%{$search}%");
+            $s = trim($request->search);
+            $query->where(function ($q) use ($s) {
+                $q->where('description', 'like', "%{$s}%")
+                    ->orWhere('operator_name', 'like', "%{$s}%");
+
+                $digits = ltrim($s, '#');
+                if (ctype_digit($digits) && Schema::hasColumn('audit_logs', 'booking_id')) {
+                    $q->orWhere('booking_id', $digits);
+                }
             });
         }
 
         if ($request->filled('category')) {
-            $query->where('category', $request->category);
+            $cat = config('audit.legacy_categories.' . $request->category, $request->category);
+            $query->whereIn('category', $cat === 'booking' ? ['booking', 'bookings'] : [$cat]);
         }
-
-        if ($request->filled('action_type')) {
-            $query->where('action_type', $request->action_type);
-        }
-
-        if ($request->filled('trip_id')) {
-            $query->where('trip_id', $request->trip_id);
-        }
+        if ($request->filled('action_type')) $query->where('action_type', $request->action_type);
+        if ($request->filled('trip_id'))     $query->where('trip_id', $request->trip_id);
+        if ($request->filled('operator'))    $query->where('operator_name', $request->operator);
+        if ($request->filled('from'))        $query->whereDate('created_at', '>=', $request->from);
+        if ($request->filled('to'))          $query->whereDate('created_at', '<=', $request->to);
 
         $totalMoneyFlow = (clone $query)->sum('amount_changed');
         $totalSeatsFlow = (clone $query)->sum('seats_changed');
 
-        $logs = $query->latest()->paginate(15);
+        // عدّادات التبويبات (مع دمج bookings القديمة في booking)
+        $categoryCounts = (clone $base)->selectRaw('category, COUNT(*) as c')->groupBy('category')->pluck('c', 'category')
+            ->reduce(function ($carry, $count, $cat) {
+                $key = config('audit.legacy_categories.' . $cat, $cat ?: 'system');
+                $carry[$key] = ($carry[$key] ?? 0) + $count;
+                return $carry;
+            }, []);
+        $categoryCounts = collect($categoryCounts)->sortDesc();
 
-        $trips = Trip::where('agency_id', $agencyId)
-            ->select('id', 'title')
-            ->latest()
-            ->get();
+        $operators = (clone $base)->whereNotNull('operator_name')->distinct()->orderBy('operator_name')->pluck('operator_name');
+        $logs      = $query->latest()->paginate(20);
+        $trips     = Trip::where('agency_id', $agencyId)->select('id', 'title')->latest()->get();
 
-        return view('agency.reports.audit', compact('logs', 'totalMoneyFlow', 'totalSeatsFlow', 'trips'));
+        return view('agency.reports.audit', compact('logs', 'totalMoneyFlow', 'totalSeatsFlow', 'trips', 'categoryCounts', 'operators'));
     }
 }

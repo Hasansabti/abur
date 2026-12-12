@@ -7,6 +7,8 @@ use App\Models\Agency\AgencyEmployee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use App\Services\AuditLogger as Audit;
+
 
 class AgencyEmployeeController extends Controller
 {
@@ -78,7 +80,7 @@ class AgencyEmployeeController extends Controller
         // إذا كان الدور مدير نظام (admin)، نجعل مصفوفة الصلاحيات فارغة أو كاملة لأنه يملك كل شيء ضمناً
         $permissions = $request->role === 'admin' ? [] : ($request->permissions ?? []);
 
-        AgencyEmployee::create([
+        $emp = AgencyEmployee::create([
             'agency_id'   => $agencyId,
             'name'        => $request->name,
             'email'       => $request->email,
@@ -88,6 +90,13 @@ class AgencyEmployeeController extends Controller
             'is_active'   => true,
             'permissions' => $permissions, // حفظ الصلاحيات
         ]);
+        Audit::record(
+            'team',
+            'create',
+            "إضافة موظف ({$emp->name}) بدور ({$emp->role})" . ($permissions ? ' وصلاحيات: ' . implode('، ', $permissions) : '') . '.',
+            ['agency_id' => $agencyId]
+        );
+
 
         return redirect()->back()->with('success', 'تمت إضافة الموظف بنجاح.');
     }
@@ -112,6 +121,14 @@ class AgencyEmployeeController extends Controller
         ]);
 
         $permissions = $request->role === 'admin' ? [] : ($request->permissions ?? []);
+        $before = [
+            'name' => $employee->name,
+            'email' => $employee->email,
+            'phone' => $employee->phone,
+            'role' => $employee->role,
+            'permissions' => $employee->permissions ?? []
+        ];
+
 
         $employee->update([
             'name'        => $request->name,
@@ -120,8 +137,28 @@ class AgencyEmployeeController extends Controller
             'role'        => $request->role,
             'permissions' => $permissions,
         ]);
+        $after   = [
+            'name' => $request->name,
+            'email' => $request->email,
+            'phone' => $request->phone,
+            'role' => $request->role,
+            'permissions' => $permissions
+        ];
+        $changes = Audit::diff($before, $after, [
+            'name' => 'الاسم',
+            'email' => 'البريد',
+            'phone' => 'الجوال',
+            'role' => 'الدور',
+            'permissions' => 'الصلاحيات',
+        ]);
+        if ($request->filled('password')) {
+            $changes .= ($changes ? ' | ' : '') . 'تغيير كلمة المرور';
+        }
+        if ($changes) {
+            Audit::record('team', 'update', "تعديل الموظف ({$employee->name}): {$changes}", ['agency_id' => $agencyId]);
+        }
 
-        // تحديث كلمة المرور فقط إذا قام بإدخال كلمة مرور جديدة
+
         if ($request->filled('password')) {
             $employee->update([
                 'password' => Hash::make($request->password)

@@ -88,7 +88,7 @@ Route::prefix('agency')->name('agency.')->group(function () {
     });
 
     // ---------- 2.2 تتطلب تسجيل دخول (مالك أو موظف) ----------
-    Route::middleware(['auth:agency,employee', 'prevent-back'])->group(function () {
+    Route::middleware(['auth:agency,employee', 'prevent-back', 'audit.agency'])->group(function () {
 
         Route::get('/dashboard', [AgencyController::class, 'agencyDashboard'])->name('dashboard');
         Route::post('/logout', [AgencyController::class, 'logout'])->name('logout');

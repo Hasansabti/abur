@@ -46,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'check.agency.status' => \App\Http\Middleware\CheckAgencyStatus::class,
             'permission'          => \App\Http\Middleware\CheckPermission::class,
             'agency.status'       => \App\Http\Middleware\CheckAgencyStatus::class,
+            'audit.agency'         => \App\Http\Middleware\LogAgencyActivity::class,
         ]);
 
         // 2. استثناء ويبهوك ميسر من CSRF
