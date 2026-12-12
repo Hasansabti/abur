@@ -552,7 +552,7 @@
                     <div>
                         <label class="ab-label">عنوان الإيميل</label>
                         <input type="text" name="subject" required maxlength="150"
-                            placeholder="مثال: تنبيه مهم بخصوص رحلتكم" class="ab-input">
+                            placeholder="مثال: تنبيه مهم بخصوص رحلتكم أو رابط قروب واتساب" class="ab-input">
                     </div>
 
                     <div>
