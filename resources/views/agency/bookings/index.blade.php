@@ -129,9 +129,8 @@
         // true = سعر الغرفة لكل شخص | false = سعر الغرفة لكل غرفة (راجع منطق الحساب في الكونترولر)
         $roomPricePerPerson = true;
 
-        // المرافقون: مفتاحهم user_id_national_id
         if (!isset($companionDocs)) {
-            $companionDocs = \App\Models\Companion::whereIn(
+            $companionDocs = \App\Models\ClientCompanion::whereIn(
                 'user_id',
                 $bookingsList->pluck('user_id')->filter()->unique(),
             )
