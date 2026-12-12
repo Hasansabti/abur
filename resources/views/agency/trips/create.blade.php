@@ -1701,7 +1701,7 @@
                                         placeholder="رقم الحساب" required class="field-input !bg-white" dir="ltr">
 
                                     <label
-                                        class="relative overflow-hidden p-4 bg-white border border-dashed border-blue-200 rounded-xl text-center cursor-pointer hover:bg-blue-50 transition-colors duration-200 bg-cover bg-center"
+                                        class="md:col-span-3 justify-self-center w-40 aspect-square flex items-end justify-center relative overflow-hidden p-2 bg-white border border-dashed border-blue-200 rounded-xl text-center cursor-pointer hover:bg-blue-50 transition-colors duration-200 bg-contain bg-center bg-no-repeat"
                                         :style="row.preview ? `background-image:url('${row.preview}')` : ''">
                                         <input type="hidden" :name="`old_bank_images[${i}]`" :value="row.qr_code">
                                         <input type="file" :name="`bank_images[${i}]`" accept="image/*"
