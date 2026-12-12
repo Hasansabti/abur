@@ -130,7 +130,7 @@
         $roomPricePerPerson = true;
 
         if (!isset($companionDocs)) {
-            $companionDocs = \App\Models\ClientCompanion::whereIn(
+            $companionDocs = \App\Models\Client\Companion::whereIn(
                 'user_id',
                 $bookingsList->pluck('user_id')->filter()->unique(),
             )

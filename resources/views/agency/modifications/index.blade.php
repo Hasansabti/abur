@@ -32,7 +32,7 @@
             @php
                 [$label, $cls] = $statusMap[$r->status] ?? [$r->status, 'bg-gray-100 text-gray-600'];
                 $newTripId = $r->requested_changes['trip_id'] ?? null;
-                $newTrip   = $newTripId ? \App\Models\Trip::find($newTripId) : null;
+                $newTrip   = $newTripId ? \App\Models\Agency\Trip::find($newTripId) : null;
                 $oldTrip   = $r->booking?->trip;
             @endphp
 

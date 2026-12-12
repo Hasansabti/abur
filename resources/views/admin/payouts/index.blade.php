@@ -2,10 +2,10 @@
 
 @section('content')
     @php
-        $totalPlatformCommission = \App\Models\Booking::whereIn('payment_status', ['paid', 'paidof'])->sum(
+        $totalPlatformCommission = \App\Models\Booking\Booking::whereIn('payment_status', ['paid', 'paidof'])->sum(
             'platform_commission',
         );
-        $rawAgencies = $agencies ?? \App\Models\Agency::latest()->get();
+        $rawAgencies = $agencies ?? \App\Models\Agency\Agency::latest()->get();
 
         // تحضير بيانات الوكالات بصيغة خفيفة لـ Alpine.js
         $agenciesJson = $rawAgencies

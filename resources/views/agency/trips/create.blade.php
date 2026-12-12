@@ -19,7 +19,7 @@
             'private_trip_request_id',
             $trip->private_trip_request_id ?? request('private_request_id'),
         );
-        $targetUser = $user ?? ($trip->user ?? ($selectedUserId ? \App\Models\User::find($selectedUserId) : null));
+        $targetUser = $user ?? ($trip->user ?? ($selectedUserId ? \App\Models\Client\User::find($selectedUserId) : null));
         $hasCustomer = $targetUser || $selectedUserId;
 
         // ----- صورة الغلاف -----
@@ -168,7 +168,7 @@
         $bookedSeatLabels = $bookedSeatLabels ?? [];
         $overflowActive = $overflowTrip && !$overflowTrip->is_overflow_standby;
         $overflowHasBookings = $overflowTrip
-            ? \App\Models\BookingSeat::where('trip_id', $overflowTrip->id)->exists()
+            ? \App\Models\Booking\BookingSeat::where('trip_id', $overflowTrip->id)->exists()
             : false;
 
         $isRecurringChild = !empty($trip->recurrence_parent_id);
