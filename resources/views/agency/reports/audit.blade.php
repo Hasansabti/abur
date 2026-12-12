@@ -2,291 +2,217 @@
 
 @section('content')
     @php
-        $cats = config('audit.categories');
-        $acts = config('audit.actions');
+        $cats = config('audit.categories', []);
+        $acts = config('audit.actions', []);
+        $legacy = config('audit.legacy_categories', []);
 
-        // أسماء الكلاسات كاملة هنا (وليس في config) حتى يلتقطها Tailwind
+        // أسماء الكلاسات كاملة هنا حتى يلتقطها Tailwind
         $tones = [
-            'emerald' => 'bg-emerald-50 text-emerald-700 border-emerald-200/60',
-            'sky'     => 'bg-sky-50 text-sky-700 border-sky-200/60',
-            'amber'   => 'bg-amber-50 text-amber-700 border-amber-200/60',
-            'rose'    => 'bg-rose-50 text-rose-700 border-rose-200/60',
-            'indigo'  => 'bg-indigo-50 text-indigo-700 border-indigo-200/60',
-            'violet'  => 'bg-violet-50 text-violet-700 border-violet-200/60',
-            'slate'   => 'bg-slate-100 text-slate-700 border-slate-200/60',
+            'emerald' => 'bg-emerald-50 text-emerald-700',
+            'sky' => 'bg-sky-50 text-sky-700',
+            'amber' => 'bg-amber-50 text-amber-700',
+            'rose' => 'bg-rose-50 text-rose-700',
+            'indigo' => 'bg-indigo-50 text-indigo-700',
+            'violet' => 'bg-violet-50 text-violet-700',
+            'slate' => 'bg-slate-100 text-slate-700',
         ];
 
-        $catOf = fn($key) => $cats[config('audit.legacy_categories.' . $key, $key)] ?? ['label' => $key ?: 'غير مصنف', 'tone' => 'slate'];
-        $actOf = fn($key) => $acts[$key] ?? ['label' => $key ?: 'تعديل', 'tone' => 'sky'];
+        $catOf = fn($k) => $cats[$legacy[$k] ?? $k] ?? ['label' => $k ?: 'غير مصنف', 'tone' => 'slate'];
+        $actOf = fn($k) => $acts[$k] ?? ['label' => $k ?: 'تعديل', 'tone' => 'sky'];
 
-        $activeCat = config('audit.legacy_categories.' . request('category'), request('category'));
-        $totalCount = $categoryCounts->sum();
-        $hasFilters = request()->hasAny(['search', 'category', 'action_type', 'trip_id', 'operator', 'from', 'to']);
+        $activeCat = $legacy[request('category')] ?? request('category');
+        $url = fn(array $q) => request()->fullUrlWithQuery($q + ['page' => null]);
+
+        $today = now()->toDateString();
+        $ranges = [
+            'اليوم' => [$today, $today],
+            'آخر 7 أيام' => [now()->subDays(6)->toDateString(), $today],
+            'هذا الشهر' => [now()->startOfMonth()->toDateString(), $today],
+            'كل الفترات' => [null, null],
+        ];
+
+        // الفلاتر المفعّلة (تظهر كشارات قابلة للإزالة)
+        $chips = [];
+        if (request()->filled('search')) $chips['search'] = 'بحث: ' . request('search');
+        if (request()->filled('booking')) $chips['booking'] = 'حجز #' . request('booking');
+        if (request()->filled('action_type')) $chips['action_type'] = $actOf(request('action_type'))['label'];
+        if (request()->filled('trip_id')) $chips['trip_id'] = optional($trips->firstWhere('id', request('trip_id')))->title ?? 'رحلة';
+        if (request()->filled('operator')) $chips['operator'] = request('operator');
+        if (request()->filled('from')) $chips['from'] = 'من ' . request('from');
+        if (request()->filled('to')) $chips['to'] = 'إلى ' . request('to');
+
+        $net = $totals->money_in + $totals->money_out;
+        $days = $logs->getCollection()->groupBy(fn($l) => $l->created_at->toDateString());
+        $field = 'w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500';
     @endphp
 
-    <div dir="rtl" class="min-h-screen bg-slate-50/50 p-4 sm:p-6 lg:p-8 font-sans">
+    <div dir="rtl" class="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+        <header class="mb-5 flex flex-col md:flex-row md:items-end justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-black text-slate-900">سجل التدقيق</h1>
+                <p class="text-sm text-slate-500 mt-1">من عدّل، وش تغيّر، ومتى.</p>
+            </div>
+            <nav class="flex flex-wrap gap-1 bg-white border border-slate-200 rounded-xl p-1" aria-label="الفترة">
+                @foreach ($ranges as $label => [$from, $to])
+                    <a href="{{ $url(['from' => $from, 'to' => $to]) }}"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold {{ request('from') === $from && request('to') === $to ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100' }}">{{ $label }}</a>
+                @endforeach
+            </nav>
+        </header>
 
-        {{-- الهيدر --}}
-        <div
-            class="mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-            <div class="flex items-center gap-4">
-                <div
-                    class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 flex-shrink-0">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01">
-                        </path>
-                    </svg>
+        {{-- الملخص --}}
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-px bg-slate-200 border border-slate-200 rounded-2xl overflow-hidden mb-5">
+            <div class="col-span-2 bg-slate-900 text-white p-5">
+                <p class="text-xs text-slate-300">صافي المبالغ حسب الفلاتر</p>
+                <p class="text-3xl font-black tabular-nums mt-1">
+                    <bdi dir="ltr">{{ $net > 0 ? '+' : '' }}{{ number_format($net, 2) }}</bdi>
+                    <span class="text-sm font-normal text-slate-300">ر.س</span>
+                </p>
+                <div class="flex flex-wrap gap-4 mt-2 text-xs tabular-nums">
+                    <span class="text-emerald-300">إضافات {{ number_format($totals->money_in, 2) }}</span>
+                    <span class="text-rose-300">خصومات {{ number_format(abs($totals->money_out), 2) }}</span>
                 </div>
-                <div>
-                    <h1 class="text-xl font-bold text-slate-800">سجل التدقيق العملياتي والمالي</h1>
-                    <p class="text-xs text-slate-500 mt-1">كل التعديلات على الحجوزات والغرف والمحفظة والموظفين والإعدادات، مع
-                        من نفّذها ومتى.</p>
-                </div>
             </div>
-        </div>
+            <div class="bg-white p-5">
+                <p class="text-xs text-slate-500">صافي تغيّر المقاعد</p>
+                <p class="text-2xl font-black tabular-nums mt-1 text-slate-900">
+                    <bdi dir="ltr">{{ $totals->seats > 0 ? '+' : '' }}{{ (int) $totals->seats }}</bdi>
+                </p>
+            </div>
+            <div class="bg-white p-5">
+                <p class="text-xs text-slate-500">عدد الحركات</p>
+                <p class="text-2xl font-black tabular-nums mt-1 text-slate-900">{{ number_format($logs->total()) }}</p>
+            </div>
+        </section>
 
-        {{-- الإحصائيات --}}
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <p class="text-xs font-semibold text-slate-500 mb-1">صافي التدفق المالي (حسب الفلاتر)</p>
-                <h3
-                    class="text-2xl font-black font-mono {{ $totalMoneyFlow < 0 ? 'text-rose-600' : ($totalMoneyFlow > 0 ? 'text-emerald-600' : 'text-slate-800') }}">
-                    {{ $totalMoneyFlow > 0 ? '+' : '' }}{{ number_format($totalMoneyFlow, 2) }}
-                    <span class="text-xs font-sans font-normal text-slate-500">ر.س</span>
-                </h3>
-            </div>
-            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <p class="text-xs font-semibold text-slate-500 mb-1">صافي تغير المقاعد</p>
-                <h3
-                    class="text-2xl font-black font-mono {{ $totalSeatsFlow < 0 ? 'text-rose-600' : ($totalSeatsFlow > 0 ? 'text-sky-600' : 'text-slate-800') }}">
-                    {{ $totalSeatsFlow > 0 ? '+' . $totalSeatsFlow : $totalSeatsFlow }}
-                    <span class="text-xs font-sans font-normal text-slate-500">مقعد</span>
-                </h3>
-            </div>
-            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <p class="text-xs font-semibold text-slate-500 mb-1">عدد الحركات (حسب الفلاتر)</p>
-                <h3 class="text-2xl font-black text-slate-800 font-mono">{{ $logs->total() }}</h3>
-            </div>
-        </div>
-
-        {{-- تبويبات التصنيفات مع العدّادات --}}
-        <div class="flex gap-2 overflow-x-auto pb-2 mb-4">
-            <a href="{{ request()->fullUrlWithQuery(['category' => null, 'page' => null]) }}"
-                class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border transition {{ !$activeCat ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300' }}">
-                الكل <span class="opacity-70 font-mono">({{ $totalCount }})</span>
+        {{-- التصنيفات --}}
+        <div class="flex gap-5 overflow-x-auto border-b border-slate-200 mb-4">
+            <a href="{{ $url(['category' => null]) }}"
+                class="shrink-0 pb-2.5 text-sm font-bold border-b-2 {{ !$activeCat ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500' }}">
+                الكل ({{ $categoryCounts->sum() }})
             </a>
             @foreach ($categoryCounts as $key => $count)
-                @php $c = $catOf($key); @endphp
-                <a href="{{ request()->fullUrlWithQuery(['category' => $key, 'page' => null]) }}"
-                    class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border transition {{ $activeCat === $key ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300' }}">
-                    {{ $c['label'] }} <span class="opacity-70 font-mono">({{ $count }})</span>
+                <a href="{{ $url(['category' => $key]) }}"
+                    class="shrink-0 pb-2.5 text-sm font-bold border-b-2 {{ $activeCat === $key ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
+                    {{ $catOf($key)['label'] }} ({{ $count }})
                 </a>
             @endforeach
         </div>
 
         {{-- الفلاتر --}}
-        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 mb-6">
-            <form method="GET" action="{{ route('agency.reports.audit') }}"
-                class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-
-                @if ($activeCat)
-                    <input type="hidden" name="category" value="{{ $activeCat }}">
-                @endif
-
-                <div class="lg:col-span-3">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">بحث (بيان، مسؤول، رقم حجز)</label>
-                    <div class="relative">
-                        <span
-                            class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                            </svg>
-                        </span>
-                        <input type="text" name="search" value="{{ request('search') }}" placeholder="مثال: #120، أحمد..."
-                            class="w-full pr-9 pl-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm outline-none bg-slate-50/30">
-                    </div>
-                </div>
-
-                <div class="lg:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">نوع الحركة</label>
-                    <select name="action_type"
-                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none bg-white focus:ring-2 focus:ring-indigo-500">
-                        <option value="">كل الحركات</option>
-                        @foreach ($acts as $key => $a)
-                            <option value="{{ $key }}" @selected(request('action_type') === $key)>{{ $a['label'] }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="lg:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">الرحلة</label>
-                    <select name="trip_id"
-                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none bg-white focus:ring-2 focus:ring-indigo-500">
-                        <option value="">كل الرحلات</option>
-                        @foreach ($trips as $t)
-                            <option value="{{ $t->id }}" @selected(request('trip_id') == $t->id)>{{ $t->title }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="lg:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">المسؤول</label>
-                    <select name="operator"
-                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none bg-white focus:ring-2 focus:ring-indigo-500">
-                        <option value="">الجميع</option>
-                        @foreach ($operators as $op)
-                            <option value="{{ $op }}" @selected(request('operator') === $op)>{{ $op }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="lg:col-span-1">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">من</label>
-                    <input type="date" name="from" value="{{ request('from') }}"
-                        class="w-full px-2 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div class="lg:col-span-1">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">إلى</label>
-                    <input type="date" name="to" value="{{ request('to') }}"
-                        class="w-full px-2 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-
-                <div class="lg:col-span-1 flex items-center gap-2">
-                    <button type="submit"
-                        class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors">
-                        تصفية
-                    </button>
-                    @if ($hasFilters)
-                        <a href="{{ route('agency.reports.audit') }}" title="إلغاء الفلاتر"
-                            class="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </a>
-                    @endif
-                </div>
-            </form>
-        </div>
-
-        {{-- الجدول --}}
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-right border-collapse">
-                    <thead>
-                        <tr
-                            class="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs font-bold tracking-wider">
-                            <th class="py-3.5 px-4 text-center whitespace-nowrap">التاريخ والتوقيت</th>
-                            <th class="py-3.5 px-4 text-center whitespace-nowrap">الحركة</th>
-                            <th class="py-3.5 px-4 text-center whitespace-nowrap">التصنيف</th>
-                            <th class="py-3.5 px-4 text-center whitespace-nowrap">المبلغ</th>
-                            <th class="py-3.5 px-4 text-center whitespace-nowrap">المقاعد</th>
-                            <th class="py-3.5 px-4 min-w-[300px]">البيان</th>
-                            <th class="py-3.5 px-4 whitespace-nowrap">المسؤول</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 text-sm">
-                        @forelse($logs as $log)
-                            @php
-                                $a = $actOf($log->action_type);
-                                $c = $catOf($log->category);
-                                $bookingId = $log->booking_id ?? null;
-                            @endphp
-                            <tr class="hover:bg-slate-50/80 transition-colors">
-                                <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                    <span
-                                        class="block text-xs font-bold text-slate-700 font-mono">{{ $log->created_at->format('Y-m-d') }}</span>
-                                    <span
-                                        class="block text-[11px] text-slate-400 font-mono mt-0.5">{{ $log->created_at->format('h:i A') }}</span>
-                                </td>
-
-                                <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                    <span
-                                        class="inline-block px-2.5 py-1 border rounded-lg text-xs font-bold {{ $tones[$a['tone']] ?? $tones['slate'] }}">{{ $a['label'] }}</span>
-                                </td>
-
-                                <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                    <span
-                                        class="inline-block px-2.5 py-1 border rounded-md text-xs font-semibold {{ $tones[$c['tone']] ?? $tones['slate'] }}">{{ $c['label'] }}</span>
-                                </td>
-
-                                <td class="py-3.5 px-4 text-center font-bold font-mono whitespace-nowrap">
-                                    @if ((float) $log->amount_changed != 0)
-                                        <span class="{{ $log->amount_changed < 0 ? 'text-rose-600' : 'text-emerald-600' }}">
-                                            {{ $log->amount_changed > 0 ? '+' : '' }}{{ number_format($log->amount_changed, 2) }}
-                                            <span class="text-[10px] font-sans font-normal text-slate-400">ر.س</span>
-                                        </span>
-                                    @else
-                                        <span class="text-slate-300 font-normal">—</span>
-                                    @endif
-                                </td>
-
-                                <td class="py-3.5 px-4 text-center font-bold font-mono whitespace-nowrap">
-                                    @if ((int) $log->seats_changed != 0)
-                                        <span class="{{ $log->seats_changed < 0 ? 'text-rose-600' : 'text-emerald-600' }}">
-                                            {{ $log->seats_changed > 0 ? '+' : '' }}{{ $log->seats_changed }}
-                                        </span>
-                                    @else
-                                        <span class="text-slate-300 font-normal">—</span>
-                                    @endif
-                                </td>
-
-                                <td class="py-3.5 px-4 text-xs leading-relaxed">
-                                    <div
-                                        class="bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/50 text-slate-800 font-medium">
-                                        {{ $log->description }}
-                                    </div>
-                                    @if ($log->trip || $bookingId)
-                                        <div class="flex flex-wrap gap-1.5 mt-1.5">
-                                            @if ($log->trip)
-                                                <a href="{{ request()->fullUrlWithQuery(['trip_id' => $log->trip_id, 'page' => null]) }}"
-                                                    class="text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md hover:bg-indigo-100">
-                                                    {{ \Illuminate\Support\Str::limit($log->trip->title, 28) }}
-                                                </a>
-                                            @endif
-                                            @if ($bookingId)
-                                                <a href="{{ request()->fullUrlWithQuery(['search' => '#' . $bookingId, 'page' => null]) }}"
-                                                    class="text-[10px] font-bold font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md hover:bg-slate-200">
-                                                    حجز #{{ $bookingId }}
-                                                </a>
-                                            @endif
-                                        </div>
-                                    @endif
-                                </td>
-
-                                <td class="py-3.5 px-4 whitespace-nowrap">
-                                    <div
-                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100/80 rounded-lg text-slate-700 text-xs font-semibold border border-slate-200/50">
-                                        <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor"
-                                            viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                        </svg>
-                                        <span>{{ $log->operator_name }}</span>
-                                    </div>
-                                    @if (!empty($log->ip_address))
-                                        <span class="block text-[10px] font-mono text-slate-400 mt-1">{{ $log->ip_address }}</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="7" class="py-12 text-center text-slate-400">
-                                    <span class="text-sm font-semibold text-slate-500">لا توجد سجلات تطابق خيارات البحث.</span>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            @if ($logs->hasPages())
-                <div class="px-6 py-4 border-t border-slate-200 bg-slate-50/50">
-                    {{ $logs->appends(request()->query())->links() }}
-                </div>
+        <form method="GET" action="{{ route('agency.reports.audit') }}" class="grid sm:grid-cols-2 lg:grid-cols-7 gap-2 mb-3">
+            @if ($activeCat)
+                <input type="hidden" name="category" value="{{ $activeCat }}">
             @endif
-        </div>
+            @if (request()->filled('booking'))
+                <input type="hidden" name="booking" value="{{ request('booking') }}">
+            @endif
+
+            <input type="search" name="search" value="{{ request('search') }}" placeholder="بيان، مسؤول، أو #رقم الحجز"
+                aria-label="بحث" class="{{ $field }} lg:col-span-2">
+            <select name="action_type" aria-label="نوع الحركة" class="{{ $field }}">
+                <option value="">كل الحركات</option>
+                @foreach ($acts as $key => $a)
+                    <option value="{{ $key }}" @selected(request('action_type') === $key)>{{ $a['label'] }}</option>
+                @endforeach
+            </select>
+            <select name="trip_id" aria-label="الرحلة" class="{{ $field }}">
+                <option value="">كل الرحلات</option>
+                @foreach ($trips as $t)
+                    <option value="{{ $t->id }}" @selected(request('trip_id') == $t->id)>{{ $t->title }}</option>
+                @endforeach
+            </select>
+            <select name="operator" aria-label="المسؤول" class="{{ $field }}">
+                <option value="">كل المسؤولين</option>
+                @foreach ($operators as $op)
+                    <option value="{{ $op }}" @selected(request('operator') === $op)>{{ $op }}</option>
+                @endforeach
+            </select>
+            <div class="grid grid-cols-2 gap-2 lg:col-span-2">
+                <input type="date" name="from" value="{{ request('from') }}" aria-label="من تاريخ" title="من تاريخ" class="{{ $field }}">
+                <input type="date" name="to" value="{{ request('to') }}" aria-label="إلى تاريخ" title="إلى تاريخ" class="{{ $field }}">
+            </div>
+            <button class="h-10 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold sm:col-span-2 lg:col-span-7 lg:w-40 lg:justify-self-end">
+                تطبيق الفلاتر
+            </button>
+        </form>
+
+        @if ($chips)
+            <div class="flex flex-wrap items-center gap-2 mb-4">
+                @foreach ($chips as $param => $label)
+                    <a href="{{ $url([$param => null]) }}" aria-label="إزالة {{ $label }}"
+                        class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 text-xs font-semibold hover:bg-rose-50 hover:text-rose-700">{{ $label }} ✕</a>
+                @endforeach
+                <a href="{{ route('agency.reports.audit') }}" class="text-xs font-bold text-slate-500 underline">مسح الكل</a>
+            </div>
+        @endif
+
+        {{-- السجل مجمّع حسب اليوم --}}
+        @forelse ($days as $date => $items)
+            @php $d = $items->first()->created_at; @endphp
+            <h2 class="text-sm font-bold text-slate-700 mt-5 mb-2">
+                {{ $d->isToday() ? 'اليوم' : ($d->isYesterday() ? 'أمس' : $d->copy()->locale('ar')->translatedFormat('l j F')) }}
+                <span class="font-normal text-slate-400 tabular-nums">{{ $date }}</span>
+            </h2>
+
+            <ul class="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100 overflow-hidden">
+                @foreach ($items as $log)
+                    @php
+                        $a = $actOf($log->action_type);
+                        $c = $catOf($log->category);
+                        $money = (float) $log->amount_changed;
+                        $seats = (int) $log->seats_changed;
+                        $edge = $money < 0 ? 'border-rose-400' : ($money > 0 ? 'border-emerald-400' : 'border-transparent');
+                    @endphp
+                    <li class="grid gap-3 p-4 border-r-4 {{ $edge }} lg:grid-cols-[11rem_1fr_9rem_10rem] hover:bg-slate-50">
+                        <div>
+                            <span class="inline-block px-2 py-1 rounded-md text-xs font-bold {{ $tones[$a['tone']] ?? $tones['slate'] }}">{{ $a['label'] }}</span>
+                            <p class="text-xs text-slate-500 mt-1.5">
+                                {{ $c['label'] }}، <bdi dir="ltr" class="tabular-nums">{{ $log->created_at->format('h:i A') }}</bdi>
+                            </p>
+                        </div>
+
+                        <div class="min-w-0">
+                            <p class="text-sm text-slate-800 leading-relaxed break-words">{{ $log->description }}</p>
+                            <div class="flex flex-wrap gap-3 mt-1.5 text-xs font-bold">
+                                @if ($log->trip)
+                                    <a href="{{ $url(['trip_id' => $log->trip_id]) }}" class="text-indigo-700 hover:underline">{{ \Illuminate\Support\Str::limit($log->trip->title, 40) }}</a>
+                                @endif
+                                @if ($log->booking_id ?? null)
+                                    <a href="{{ $url(['booking' => $log->booking_id]) }}" class="text-slate-500 hover:underline">كل حركات الحجز #{{ $log->booking_id }}</a>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div class="text-sm font-bold tabular-nums lg:text-left">
+                            @if ($money != 0)
+                                <p class="{{ $money < 0 ? 'text-rose-600' : 'text-emerald-600' }}">
+                                    <bdi dir="ltr">{{ $money > 0 ? '+' : '' }}{{ number_format($money, 2) }}</bdi> ر.س
+                                </p>
+                            @endif
+                            @if ($seats != 0)
+                                <p class="text-slate-600 text-xs mt-1"><bdi dir="ltr">{{ $seats > 0 ? '+' : '' }}{{ $seats }}</bdi> مقعد</p>
+                            @endif
+                        </div>
+
+                        <div class="text-xs">
+                            <a href="{{ $url(['operator' => $log->operator_name]) }}" class="font-bold text-slate-700 hover:underline">{{ $log->operator_name ?: 'النظام' }}</a>
+                            @if (!empty($log->ip_address))
+                                <p class="text-slate-400 mt-1"><bdi dir="ltr">{{ $log->ip_address }}</bdi></p>
+                            @endif
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @empty
+            <div class="bg-white border border-dashed border-slate-300 rounded-2xl py-12 text-center">
+                <p class="text-sm font-bold text-slate-700">ما فيه حركات تطابق الفلاتر</p>
+                <a href="{{ route('agency.reports.audit') }}" class="inline-block mt-2 text-sm text-indigo-700 underline">عرض كل السجل</a>
+            </div>
+        @endforelse
+
+        @if ($logs->hasPages())
+            <div class="mt-5">{{ $logs->links() }}</div>
+        @endif
     </div>
 @endsection

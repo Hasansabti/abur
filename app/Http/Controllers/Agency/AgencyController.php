@@ -2995,51 +2995,80 @@ class AgencyController extends Controller
         return back()->with('success', 'تم دمج الرحلتين. لا تنسَ إبلاغ العملاء وإعادة تسكين الغرف المشتركة.');
     }
 
+    // استبدل الدالة القديمة بهذي داخل الكنترولر
     public function auditLogsIndex(Request $request)
     {
-        $agencyId = $this->getAgencyId();
-        $base     = AuditLog::where('agency_id', $agencyId);
-        $query    = (clone $base)->with('trip:id,title');
+        $request->validate([
+            'search'      => 'nullable|string|max:100',
+            'category'    => 'nullable|string|max:50',
+            'action_type' => 'nullable|string|max:50',
+            'operator'    => 'nullable|string|max:150',
+            'trip_id'     => 'nullable|integer',
+            'booking'     => 'nullable|integer',
+            'from'        => 'nullable|date',
+            'to'          => 'nullable|date',
+        ]);
+
+        $agencyId   = $this->getAgencyId();
+        $base       = AuditLog::where('agency_id', $agencyId);
+        $query      = clone $base;
+        $hasBooking = Schema::hasColumn('audit_logs', 'booking_id');
+        $legacy     = config('audit.legacy_categories', []);
 
         if ($request->filled('search')) {
             $s = trim($request->search);
-            $query->where(function ($q) use ($s) {
-                $q->where('description', 'like', "%{$s}%")
-                    ->orWhere('operator_name', 'like', "%{$s}%");
 
-                $digits = ltrim($s, '#');
-                if (ctype_digit($digits) && Schema::hasColumn('audit_logs', 'booking_id')) {
-                    $q->orWhere('booking_id', $digits);
-                }
-            });
+            // "#120" = الحجز 120 بالضبط (بدون ما يطلع #1200)
+            if ($hasBooking && preg_match('/^#(\d+)$/', $s, $m)) {
+                $query->where('booking_id', $m[1]);
+            } else {
+                $query->where(function ($q) use ($s, $hasBooking) {
+                    $q->where('description', 'like', "%{$s}%")
+                        ->orWhere('operator_name', 'like', "%{$s}%");
+
+                    if ($hasBooking && ctype_digit($s)) {
+                        $q->orWhere('booking_id', $s);
+                    }
+                });
+            }
         }
 
-        if ($request->filled('category')) {
-            $cat = config('audit.legacy_categories.' . $request->category, $request->category);
-            $query->whereIn('category', $cat === 'booking' ? ['booking', 'bookings'] : [$cat]);
-        }
+        if ($hasBooking && $request->filled('booking')) $query->where('booking_id', $request->booking);
         if ($request->filled('action_type')) $query->where('action_type', $request->action_type);
         if ($request->filled('trip_id'))     $query->where('trip_id', $request->trip_id);
         if ($request->filled('operator'))    $query->where('operator_name', $request->operator);
         if ($request->filled('from'))        $query->whereDate('created_at', '>=', $request->from);
         if ($request->filled('to'))          $query->whereDate('created_at', '<=', $request->to);
 
-        $totalMoneyFlow = (clone $query)->sum('amount_changed');
-        $totalSeatsFlow = (clone $query)->sum('seats_changed');
+        // العدّادات تتأثر بكل الفلاتر ما عدا التصنيف نفسه
+        $categoryCounts = (clone $query)->selectRaw('category, COUNT(*) as c')
+            ->groupBy('category')->get()
+            ->groupBy(fn($r) => $legacy[$r->category] ?? ($r->category ?: 'system'))
+            ->map(fn($rows) => $rows->sum('c'))
+            ->sortDesc();
 
-        // عدّادات التبويبات (مع دمج bookings القديمة في booking)
-        $categoryCounts = (clone $base)->selectRaw('category, COUNT(*) as c')->groupBy('category')->pluck('c', 'category')
-            ->reduce(function ($carry, $count, $cat) {
-                $key = config('audit.legacy_categories.' . $cat, $cat ?: 'system');
-                $carry[$key] = ($carry[$key] ?? 0) + $count;
-                return $carry;
-            }, []);
-        $categoryCounts = collect($categoryCounts)->sortDesc();
+        if ($request->filled('category')) {
+            $cat  = $legacy[$request->category] ?? $request->category;
+            $keys = array_merge([$cat], array_keys($legacy, $cat));
 
+            $query->where(function ($q) use ($cat, $keys) {
+                $q->whereIn('category', $keys);
+                if ($cat === 'system') {
+                    $q->orWhereNull('category')->orWhere('category', '');
+                }
+            });
+        }
+
+        $totals = (clone $query)->selectRaw('
+            COALESCE(SUM(CASE WHEN amount_changed > 0 THEN amount_changed ELSE 0 END), 0) as money_in,
+            COALESCE(SUM(CASE WHEN amount_changed < 0 THEN amount_changed ELSE 0 END), 0) as money_out,
+            COALESCE(SUM(seats_changed), 0) as seats
+        ')->first();
+
+        $logs      = $query->with('trip:id,title')->latest()->latest('id')->paginate(20)->withQueryString();
         $operators = (clone $base)->whereNotNull('operator_name')->distinct()->orderBy('operator_name')->pluck('operator_name');
-        $logs      = $query->latest()->paginate(20);
         $trips     = Trip::where('agency_id', $agencyId)->select('id', 'title')->latest()->get();
 
-        return view('agency.reports.audit', compact('logs', 'totalMoneyFlow', 'totalSeatsFlow', 'trips', 'categoryCounts', 'operators'));
+        return view('agency.reports.audit', compact('logs', 'totals', 'trips', 'categoryCounts', 'operators'));
     }
 }
