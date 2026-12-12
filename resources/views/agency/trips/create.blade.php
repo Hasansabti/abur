@@ -296,15 +296,15 @@
             ],
             [
                 'id' => 'seatmap',
-                'title' => 'تصميم الباص وخريطة المقاعد',
+                'title' => 'المركبة والكابتن وخريطة المقاعد',
                 'short' => 'المركبة',
-                'hint' => 'اختر نوع المركبة وعدد المقاعد، ثم ارسم الشكل: اضغط على أي خانة لتحويلها مقعد أو ممر.',
+                'hint' => 'اختر المركبة والكابتن وعدد المقاعد، ثم ارسم الشكل: اضغط على أي خانة لتحويلها مقعد أو ممر.',
             ],
             [
                 'id' => 'finish',
-                'title' => 'الدفع والتشغيل والنشر',
+                'title' => 'الدفع والنشر',
                 'short' => 'النشر',
-                'hint' => 'الحساب البنكي والمركبة والكابتن والشروط، ثم احفظ أو انشر.',
+                'hint' => 'الحساب البنكي والشروط، ثم احفظ أو انشر.',
             ],
         ];
 
@@ -348,28 +348,8 @@
                 'accommodation_only_discount',
                 'price',
             ],
-            7 => [
-                'bank_',
-                'iban_',
-                'account_number',
-                'old_bank_images',
-                'auto_split',
-                'vehicle_id',
-                'driver_id',
-                'notes',
-                'seat_layout',
-                'total_seats',
-            ],
-            8 => [
-                'bank_',
-                'iban_',
-                'account_number',
-                'old_bank_images',
-                'auto_split',
-                'vehicle_id',
-                'driver_id',
-                'notes',
-            ],
+            7 => ['auto_split', 'vehicle_id', 'driver_id', 'seat_layout', 'total_seats'],
+            8 => ['bank_', 'iban_', 'account_number', 'old_bank_images', 'notes'],
         ];
         $errorSteps = [];
         foreach ($errors->keys() as $errorKey) {
@@ -1419,6 +1399,55 @@
                         <p class="field-error">{{ $message }}</p>
                     @enderror
                 </div>
+                {{-- المركبة والكابتن --}}
+                <div class="card !p-6 grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                    <label
+                        class="md:col-span-2 order-last flex items-center gap-3 p-4 bg-amber-50 rounded-xl border border-amber-100 cursor-pointer">
+                        <input type="checkbox" name="auto_split" value="1" class="rounded text-amber-600"
+                            {{ $bool('auto_split', $trip->auto_split ?? false) ? 'checked' : '' }}>
+                        <span class="text-[10px] font-black text-amber-800 uppercase">فصل تلقائي (نساء / رجال)</span>
+                    </label>
+
+                    <div>
+                        <h2 class="text-base font-black mb-4 flex items-center gap-3 text-slate-800">
+                            <span class="card-icon !w-8 !h-8 !text-sm bg-slate-100 text-slate-600"
+                                x-text="transport === 'flight' ? '✈️' : '🚌'">🚌</span>
+                            المركبة المخصصة
+                        </h2>
+                        <select name="vehicle_id" class="field-input">
+                            <option value="" disabled
+                                {{ old('vehicle_id', $trip->vehicle_id ?? null) ? '' : 'selected' }}>اختر المركبة
+                                من
+                                الأسطول...</option>
+                            @foreach ($vehicles as $vehicle)
+                                <option value="{{ $vehicle->id }}"
+                                    {{ old('vehicle_id', $trip->vehicle_id ?? null) == $vehicle->id ? 'selected' : '' }}>
+                                    {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة
+                                    {{ $vehicle->total_seats }} مقعد
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-black mb-4 flex items-center gap-3 text-slate-800">
+                            <span class="card-icon !w-8 !h-8 !text-sm bg-slate-100 text-slate-600">🪪</span> كابتن
+                            الرحلة
+                        </h2>
+                        <select name="driver_id" class="field-input">
+                            <option value="" disabled
+                                {{ old('driver_id', $trip->driver_id ?? null) ? '' : 'selected' }}>اختر كابتن
+                                الرحلة...
+                            </option>
+                            @foreach ($drivers as $driver)
+                                <option value="{{ $driver->id }}"
+                                    {{ old('driver_id', $trip->driver_id ?? null) == $driver->id ? 'selected' : '' }}>
+                                    {{ $driver->name }} - ({{ $driver->phone }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
                 <section class="card" x-data="seatDesigner(@js($seatLayoutSaved), @js($bookedSeatLabels))">
                     <h2 class="card-title">
                         <span class="card-icon bg-sky-100 text-sky-600"
@@ -1468,7 +1497,7 @@
                     <p x-show="customized && seats && Number(seats) !== seatCount" x-cloak x-transition
                         class="mb-4 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                         <span>
-                            ⚠️ اخترت في الخطوة الأولى <span x-text="seats"></span> مقعد، لكن خريطتك فيها
+                            ⚠️ اخترت <span x-text="seats"></span> مقعد، لكن خريطتك فيها
                             <span x-text="seatCount"></span>. المعتمد عند الحفظ هو عدد مقاعد الخريطة.
                         </span>
                         <button type="button" @click="resetTemplate()" x-show="!booked.length"
@@ -1643,11 +1672,11 @@
                  ╚══════════════════════════════════════════════════════════════╝ --}}
             <div class="step-panel flex flex-col gap-6" data-step="8" x-show="step === 8" x-cloak>
 
-                {{-- ═════════════ البنك + المركبة والكابتن ═════════════ --}}
+                {{-- ═════════════ البنك ═════════════ --}}
                 <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
                     {{-- بيانات التحويل البنكي --}}
-                    <div class="card lg:col-span-2" x-data="bankAccounts(@js($savedAccounts))">
+                    <div class="card lg:col-span-3" x-data="bankAccounts(@js($savedAccounts))">
                         <div class="flex justify-between items-center mb-6">
                             <h2 class="text-base font-black flex items-center gap-3 text-slate-800">
                                 <span class="card-icon bg-slate-100">💳</span> بيانات التحويل البنكي
@@ -1687,58 +1716,6 @@
                                         class="absolute -top-2 -left-2 bg-red-500 hover:bg-red-600 text-white w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shadow-md transition-colors">✕</button>
                                 </div>
                             </template>
-                        </div>
-                    </div>
-
-                    {{-- المركبة والكابتن --}}
-                    <div class="card lg:col-span-1 space-y-6">
-                        <label
-                            class="flex items-center gap-3 p-4 bg-amber-50 rounded-xl border border-amber-100 cursor-pointer">
-                            <input type="checkbox" name="auto_split" value="1" class="rounded text-amber-600"
-                                {{ $bool('auto_split', $trip->auto_split ?? false) ? 'checked' : '' }}>
-                            <span class="text-[10px] font-black text-amber-800 uppercase">فصل تلقائي (نساء / رجال)</span>
-                        </label>
-
-                        <div>
-                            <h2 class="text-base font-black mb-4 flex items-center gap-3 text-slate-800">
-                                <span class="card-icon !w-8 !h-8 !text-sm bg-slate-100 text-slate-600"
-                                    x-text="transport === 'flight' ? '✈️' : '🚌'">🚌</span>
-                                المركبة المخصصة
-                            </h2>
-                            <select name="vehicle_id" class="field-input">
-                                <option value="" disabled
-                                    {{ old('vehicle_id', $trip->vehicle_id ?? null) ? '' : 'selected' }}>اختر المركبة
-                                    من
-                                    الأسطول...</option>
-                                @foreach ($vehicles as $vehicle)
-                                    <option value="{{ $vehicle->id }}"
-                                        {{ old('vehicle_id', $trip->vehicle_id ?? null) == $vehicle->id ? 'selected' : '' }}>
-                                        {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة
-                                        {{ $vehicle->total_seats }} مقعد
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <hr class="border-slate-100">
-
-                        <div>
-                            <h2 class="text-base font-black mb-4 flex items-center gap-3 text-slate-800">
-                                <span class="card-icon !w-8 !h-8 !text-sm bg-slate-100 text-slate-600">🪪</span> كابتن
-                                الرحلة
-                            </h2>
-                            <select name="driver_id" class="field-input">
-                                <option value="" disabled
-                                    {{ old('driver_id', $trip->driver_id ?? null) ? '' : 'selected' }}>اختر كابتن
-                                    الرحلة...
-                                </option>
-                                @foreach ($drivers as $driver)
-                                    <option value="{{ $driver->id }}"
-                                        {{ old('driver_id', $trip->driver_id ?? null) == $driver->id ? 'selected' : '' }}>
-                                        {{ $driver->name }} - ({{ $driver->phone }})
-                                    </option>
-                                @endforeach
-                            </select>
                         </div>
                     </div>
                 </section>
