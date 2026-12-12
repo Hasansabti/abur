@@ -333,580 +333,570 @@ class AgencyTripController extends Controller
     }
 
 
-    // ------------------------------------------------------------------
-    // معالجة إنشاء الرحلة
-<?php
+    private function tripRules(Request $request, bool $isDraft, ?int $agencyId): array
+    {
+        $isConditional = $request->boolean('is_conditional');
+        $isRecurring   = $request->boolean('is_recurring');
+        $hasDeparture  = $request->filled('departure_at');
 
-// أضف هذي الـ imports أعلى الكنترولر إذا ما كانت موجودة:
-// use Illuminate\Support\Facades\DB;
-// use Illuminate\Support\Facades\Storage;
-// use Illuminate\Validation\Rule;
+        // ✅ كل مركبة/سائق لازم تتبع نفس الوكالة
+        $scoped = function (string $table) use ($agencyId) {
+            $rule = Rule::exists($table, 'id');
+            return $agencyId ? $rule->where('agency_id', $agencyId) : $rule;
+        };
 
-// ------------------------------------------------------------------
-// قواعد التحقق المشتركة (كانت منسوخة في store و updateTrip وبدأت تختلف)
-// ------------------------------------------------------------------
-private function tripRules(Request $request, bool $isDraft, ?int $agencyId): array
-{
-    $isConditional = $request->boolean('is_conditional');
-    $isRecurring   = $request->boolean('is_recurring');
-    $hasDeparture  = $request->filled('departure_at');
+        $mustDiffer = fn(string $other, string $msg) => function ($attr, $value, $fail) use ($request, $other, $msg) {
+            if ($value && $value == $request->input($other)) {
+                $fail($msg);
+            }
+        };
 
-    // ✅ كل مركبة/سائق لازم تتبع نفس الوكالة
-    $scoped = function (string $table) use ($agencyId) {
-        $rule = Rule::exists($table, 'id');
-        return $agencyId ? $rule->where('agency_id', $agencyId) : $rule;
-    };
+        $req = $isDraft ? 'nullable' : 'required';
 
-    $mustDiffer = fn(string $other, string $msg) => function ($attr, $value, $fail) use ($request, $other, $msg) {
-        if ($value && $value == $request->input($other)) {
-            $fail($msg);
-        }
-    };
+        return [
+            'agency_id'               => ['nullable', 'exists:agencies,id'],
+            'user_id'                 => ['nullable', 'exists:users,id'],
+            'private_trip_request_id' => ['nullable', 'exists:private_trip_requests,id'],
+            'title'                   => ['required', 'string', 'max:255'],
+            'route_type'              => [$req, 'in:domestic,international'],
 
-    $req = $isDraft ? 'nullable' : 'required';
+            'from_city'      => [$req, 'string', 'max:255'],
+            'to_city'        => [$req, 'string', 'max:255'],
+            'transport_type' => [$req, 'in:bus,flight'],
+            'trip_type'      => [$req, 'in:one_way,round_trip'],
+            'departure_at'   => [Rule::requiredIf(!$isDraft && !$isRecurring), 'nullable', 'date'],
+            'arrival_at'     => ['nullable', 'date', Rule::when($hasDeparture, ['after_or_equal:departure_at'])],
+            'return_at'      => ['nullable', 'date', Rule::when($hasDeparture, ['after_or_equal:departure_at'])],
 
-    return [
-        'agency_id'               => ['nullable', 'exists:agencies,id'],
-        'user_id'                 => ['nullable', 'exists:users,id'],
-        'private_trip_request_id' => ['nullable', 'exists:private_trip_requests,id'],
-        'title'                   => ['required', 'string', 'max:255'],
-        'route_type'              => [$req, 'in:domestic,international'],
+            'is_conditional'        => ['nullable', 'boolean'],
+            'min_seats_required'    => [Rule::requiredIf(!$isDraft && $isConditional), 'nullable', 'integer', 'min:1'],
+            // before:departure_at يفشل لو departure_at فاضي (رحلة متكررة) فنفعّله فقط لما يكون موجود
+            'threshold_deadline_at' => [Rule::requiredIf(!$isDraft && $isConditional), 'nullable', 'date', Rule::when($hasDeparture, ['before:departure_at'])],
 
-        'from_city'      => [$req, 'string', 'max:255'],
-        'to_city'        => [$req, 'string', 'max:255'],
-        'transport_type' => [$req, 'in:bus,flight'],
-        'trip_type'      => [$req, 'in:one_way,round_trip'],
-        'departure_at'   => [Rule::requiredIf(!$isDraft && !$isRecurring), 'nullable', 'date'],
-        'arrival_at'     => ['nullable', 'date', Rule::when($hasDeparture, ['after_or_equal:departure_at'])],
-        'return_at'      => ['nullable', 'date', Rule::when($hasDeparture, ['after_or_equal:departure_at'])],
+            'total_seats' => [$req, 'integer', 'min:1'],
+            // available_seats يُحسب في السيرفر دائماً، لا نقبله من العميل
+            'price'       => [$req, 'numeric', 'min:0'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
 
-        'is_conditional'        => ['nullable', 'boolean'],
-        'min_seats_required'    => [Rule::requiredIf(!$isDraft && $isConditional), 'nullable', 'integer', 'min:1'],
-        // before:departure_at يفشل لو departure_at فاضي (رحلة متكررة) فنفعّله فقط لما يكون موجود
-        'threshold_deadline_at' => [Rule::requiredIf(!$isDraft && $isConditional), 'nullable', 'date', Rule::when($hasDeparture, ['before:departure_at'])],
+            'duration_days'        => [$req, 'integer', 'min:1'],
+            'vehicle_model'        => ['nullable', 'string', 'max:255'],
+            'auto_split'           => ['nullable'],
+            'allows_shared_rooms'  => ['nullable'],
+            'allow_to_add_seat'    => ['nullable'],
+            'is_private'           => ['nullable'],
+            'is_security_approved' => ['nullable'],
+            'features'             => ['nullable', 'array'],
+            'notes'                => ['nullable', 'string'],
 
-        'total_seats' => [$req, 'integer', 'min:1'],
-        // available_seats يُحسب في السيرفر دائماً، لا نقبله من العميل
-        'price'       => [$req, 'numeric', 'min:0'],
-        'cover_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+            'driver_id'  => ['nullable', $scoped('drivers')],
+            'vehicle_id' => ['nullable', $scoped('vehicles')],
 
-        'duration_days'        => [$req, 'integer', 'min:1'],
-        'vehicle_model'        => ['nullable', 'string', 'max:255'],
-        'auto_split'           => ['nullable'],
-        'allows_shared_rooms'  => ['nullable'],
-        'allow_to_add_seat'    => ['nullable'],
-        'is_private'           => ['nullable'],
-        'is_security_approved' => ['nullable'],
-        'features'             => ['nullable', 'array'],
-        'notes'                => ['nullable', 'string'],
+            'allow_accommodation_only'    => ['nullable', 'boolean'],
+            'accommodation_only_discount' => ['nullable', 'numeric', 'min:0'],
 
-        'driver_id'  => ['nullable', $scoped('drivers')],
-        'vehicle_id' => ['nullable', $scoped('vehicles')],
+            'bank_names'       => ['nullable', 'array'],
+            'bank_names.*'     => ['nullable', 'string', 'max:255'],
+            'iban_numbers'     => ['nullable', 'array'],
+            'iban_numbers.*'   => ['nullable', 'string', 'max:35'],
+            'bank_images'      => ['nullable', 'array'],
+            'bank_images.*'    => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+            'account_number'   => ['nullable', 'array'],
+            'account_number.*' => ['nullable', 'string', 'max:255'],
 
-        'allow_accommodation_only'    => ['nullable', 'boolean'],
-        'accommodation_only_discount' => ['nullable', 'numeric', 'min:0'],
+            'breakfast_price' => ['nullable', 'numeric', 'min:0'],
+            'lunch_price'     => ['nullable', 'numeric', 'min:0'],
+            'dinner_price'    => ['nullable', 'numeric', 'min:0'],
+            'price_bf_ln'     => ['nullable', 'numeric', 'min:0'],
+            'price_ln_dn'     => ['nullable', 'numeric', 'min:0'],
+            'price_bf_dn'     => ['nullable', 'numeric', 'min:0'],
+            'price_all_meals' => ['nullable', 'numeric', 'min:0'],
 
-        'bank_names'       => ['nullable', 'array'],
-        'bank_names.*'     => ['nullable', 'string', 'max:255'],
-        'iban_numbers'     => ['nullable', 'array'],
-        'iban_numbers.*'   => ['nullable', 'string', 'max:35'],
-        'bank_images'      => ['nullable', 'array'],
-        'bank_images.*'    => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-        'account_number'   => ['nullable', 'array'],
-        'account_number.*' => ['nullable', 'string', 'max:255'],
+            'room_options'                              => ['nullable', 'array'],
+            'room_options.*.price'                      => ['nullable', 'numeric', 'min:0'],
+            'room_options.*.count'                      => ['nullable', 'integer', 'min:0'],
+            'room_options.*.shared'                     => ['nullable', 'boolean'],
+            'room_options.*.packages'                   => ['nullable', 'array'],
+            'room_options.*.packages.*.name'            => ['nullable', 'string', 'max:255'],
+            'room_options.*.packages.*.price'           => ['nullable', 'numeric', 'min:0'],
+            'room_options.*.packages.*.meals'           => ['nullable', 'array'],
+            'room_options.*.packages.*.meals.breakfast' => ['nullable', 'boolean', 'in:0,1'],
+            'room_options.*.packages.*.meals.lunch'     => ['nullable', 'boolean', 'in:0,1'],
+            'room_options.*.packages.*.meals.dinner'    => ['nullable', 'boolean', 'in:0,1'],
 
-        'breakfast_price' => ['nullable', 'numeric', 'min:0'],
-        'lunch_price'     => ['nullable', 'numeric', 'min:0'],
-        'dinner_price'    => ['nullable', 'numeric', 'min:0'],
-        'price_bf_ln'     => ['nullable', 'numeric', 'min:0'],
-        'price_ln_dn'     => ['nullable', 'numeric', 'min:0'],
-        'price_bf_dn'     => ['nullable', 'numeric', 'min:0'],
-        'price_all_meals' => ['nullable', 'numeric', 'min:0'],
+            'extra_services'               => ['nullable', 'array'],
+            'extra_services.*.name'        => ['required_with:extra_services', 'string', 'max:255'],
+            'extra_services.*.price'       => ['nullable', 'numeric', 'min:0'],
+            'extra_services.*.description' => ['nullable', 'string', 'max:500'],
 
-        'room_options'                              => ['nullable', 'array'],
-        'room_options.*.price'                      => ['nullable', 'numeric', 'min:0'],
-        'room_options.*.count'                      => ['nullable', 'integer', 'min:0'],
-        'room_options.*.shared'                     => ['nullable', 'boolean'],
-        'room_options.*.packages'                   => ['nullable', 'array'],
-        'room_options.*.packages.*.name'            => ['nullable', 'string', 'max:255'],
-        'room_options.*.packages.*.price'           => ['nullable', 'numeric', 'min:0'],
-        'room_options.*.packages.*.meals'           => ['nullable', 'array'],
-        'room_options.*.packages.*.meals.breakfast' => ['nullable', 'boolean', 'in:0,1'],
-        'room_options.*.packages.*.meals.lunch'     => ['nullable', 'boolean', 'in:0,1'],
-        'room_options.*.packages.*.meals.dinner'    => ['nullable', 'boolean', 'in:0,1'],
+            'overflow_enabled'     => ['nullable', 'boolean'],
+            'overflow_total_seats' => [
+                Rule::requiredIf(!$isDraft && $request->boolean('overflow_enabled') && $request->input('transport_type') === 'bus'),
+                'nullable',
+                'integer',
+                'min:1',
+            ],
+            'overflow_vehicle_id' => ['nullable', $scoped('vehicles'), $mustDiffer('vehicle_id', 'الباص الثاني لازم يكون غير باص الرحلة الأولى.')],
+            'overflow_driver_id'  => ['nullable', $scoped('drivers'), $mustDiffer('driver_id', 'كابتن الباص الثاني لازم يكون غير كابتن الرحلة الأولى.')],
 
-        'extra_services'               => ['nullable', 'array'],
-        'extra_services.*.name'        => ['required_with:extra_services', 'string', 'max:255'],
-        'extra_services.*.price'       => ['nullable', 'numeric', 'min:0'],
-        'extra_services.*.description' => ['nullable', 'string', 'max:500'],
-
-        'overflow_enabled'     => ['nullable', 'boolean'],
-        'overflow_total_seats' => [
-            Rule::requiredIf(!$isDraft && $request->boolean('overflow_enabled') && $request->input('transport_type') === 'bus'),
-            'nullable', 'integer', 'min:1',
-        ],
-        'overflow_vehicle_id' => ['nullable', $scoped('vehicles'), $mustDiffer('vehicle_id', 'الباص الثاني لازم يكون غير باص الرحلة الأولى.')],
-        'overflow_driver_id'  => ['nullable', $scoped('drivers'), $mustDiffer('driver_id', 'كابتن الباص الثاني لازم يكون غير كابتن الرحلة الأولى.')],
-
-        'is_recurring'            => ['nullable', 'boolean'],
-        'recurrence_type'         => [Rule::requiredIf(!$isDraft && $isRecurring), 'nullable', 'in:daily,weekly,monthly'],
-        'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
-        'recurrence_days'         => ['nullable', 'array'],
-        'recurrence_days.*'       => ['integer', 'between:0,6'],
-        'recurrence_ends_on'      => ['nullable', 'date', Rule::when($hasDeparture, ['after:departure_at'])],
-        'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
-    ];
-}
-
-// ------------------------------------------------------------------
-// تطبيع الحقول المشتركة بين الإنشاء والتعديل
-// ------------------------------------------------------------------
-private function normalizeTripData(Request $request, array $data, ?Trip $trip = null): array
-{
-    // validate() ترجّع فقط الحقول المرسلة، فنثبّت القيم الافتراضية للحقول الغائبة
-    $data += [
-        'breakfast_price' => null,
-        'lunch_price'     => null,
-        'dinner_price'    => null,
-        'price_bf_ln'     => null,
-        'price_ln_dn'     => null,
-        'price_bf_dn'     => null,
-        'price_all_meals' => null,
-        'recurrence_type' => null,
-    ];
-
-    // boolean() بدل has(): has() ترجع true حتى لو القيمة "0" (hidden input)
-    $data['overflow_enabled']      = $request->boolean('overflow_enabled');
-    $data['auto_split']            = $request->boolean('auto_split');
-    $data['allows_shared_rooms']   = $request->boolean('allows_shared_rooms');
-    $data['is_security_approved']  = $request->boolean('is_security_approved');
-    $data['allow_to_add_seat']     = $request->boolean('allow_to_add_seat');
-
-    $data['is_private'] = $request->boolean('is_private')
-        || !empty($data['user_id'])
-        || !empty($data['private_trip_request_id']);
-
-    // الرحلة المشروطة: نفس القيمة اللي تحقّقنا منها (كان فيه تعارض بين boolean() و has())
-    $data['is_conditional'] = $request->boolean('is_conditional');
-    if (!$data['is_conditional']) {
-        $data['min_seats_required']    = null;
-        $data['threshold_deadline_at'] = null;
-    }
-
-    // التكرار
-    if ($trip && $trip->recurrence_parent_id) {
-        // رحلة مولّدة: ممنوع تفعيل الجدولة عليها، ولا نلمس حقول التكرار المحفوظة
-        $data['is_recurring'] = false;
-        unset(
-            $data['recurrence_type'],
-            $data['recurrence_interval'],
-            $data['recurrence_days'],
-            $data['recurrence_ends_on'],
-            $data['recurrence_horizon_days']
-        );
-    } else {
-        $data['is_recurring'] = $request->boolean('is_recurring');
-        if (!$data['is_recurring']) {
-            $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
-        } elseif ($data['recurrence_type'] !== 'weekly') {
-            $data['recurrence_days'] = null;
-        }
-    }
-
-    $data['allow_accommodation_only']    = $request->boolean('allow_accommodation_only');
-    $data['accommodation_only_discount'] = (float) ($request->input('accommodation_only_discount') ?? 0);
-
-    // الباص الاحتياطي يُعالج في syncOverflowTrip ولا يُحفظ مباشرة
-    unset($data['overflow_total_seats'], $data['overflow_vehicle_id'], $data['overflow_driver_id'], $data['available_seats']);
-
-    return $data;
-}
-
-private function recurringOverflowError(Request $request, array $data, ?Trip $trip = null): ?string
-{
-    if (!$request->boolean('is_recurring') || ($trip && $trip->recurrence_parent_id)) {
-        return null;
-    }
-    if (($data['transport_type'] ?? $trip?->transport_type) !== 'bus') {
-        return null;
-    }
-    $hasOverflow = $request->boolean('overflow_enabled')
-        || ($trip && Trip::where('parent_trip_id', $trip->id)->where('is_overflow_standby', false)->exists());
-
-    return $hasOverflow ? 'لا يمكن الجمع بين الرحلة المجدولة والباص الثاني الاحتياطي. اختر أحدهما.' : null;
-}
-
-private function splitBoundary(?string $transportType, int $totalSeats): int
-{
-    $half = intdiv($totalSeats, 2);
-    return $transportType === 'bus' ? $half + 4 : $half;
-}
-
-/** يمنع path traversal ومسارات خارج مجلد الـ QR (عدّل البادئة لو ملفات الوكالة في مجلد ثاني) */
-private function safePublicPath($path): ?string
-{
-    if (!is_string($path) || $path === '' || str_contains($path, '..') || !str_starts_with($path, 'banks_qr/')) {
-        return null;
-    }
-    return $path;
-}
-
-/**
- * يرجّع [الحسابات, ملفات تُحذف بعد نجاح الحفظ]
- * عند الإنشاء ننسخ الملف القديم، وعند التعديل نبقي المسار (إذا كان آمن).
- */
-private function buildBankAccounts(Request $request, ?Trip $trip = null): array
-{
-    $oldAccounts = [];
-    if ($trip) {
-        $oldAccounts = is_array($trip->bank_accounts)
-            ? $trip->bank_accounts
-            : (json_decode($trip->bank_accounts ?? '[]', true) ?? []);
-    }
-    $oldTripQrs = collect($oldAccounts)->pluck('qr_code')->filter()->all();
-
-    $banks = [];
-    foreach ((array) $request->input('bank_names', []) as $index => $name) {
-        if (empty($name)) {
-            continue;
-        }
-        $oldPath   = $this->safePublicPath($request->input("old_bank_images.{$index}"));
-        $imagePath = null;
-
-        if ($request->hasFile("bank_images.{$index}")) {
-            $imagePath = $request->file("bank_images.{$index}")->store('banks_qr', 'public');
-        } elseif ($oldPath) {
-            $imagePath = $trip ? $oldPath : $this->copyPublicFile($oldPath, 'banks_qr');
-        }
-
-        $banks[] = [
-            'bank_name'      => $name,
-            'iban'           => $request->input("iban_numbers.{$index}", ''),
-            'qr_code'        => $imagePath,
-            'account_number' => $request->input("account_number.{$index}", ''),
+            'is_recurring'            => ['nullable', 'boolean'],
+            'recurrence_type'         => [Rule::requiredIf(!$isDraft && $isRecurring), 'nullable', 'in:daily,weekly,monthly'],
+            'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
+            'recurrence_days'         => ['nullable', 'array'],
+            'recurrence_days.*'       => ['integer', 'between:0,6'],
+            'recurrence_ends_on'      => ['nullable', 'date', Rule::when($hasDeparture, ['after:departure_at'])],
+            'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
         ];
     }
 
-    // نحذف فقط ملفات الرحلة نفسها اللي ما عادت مستخدمة (بدل ما تتراكم يتيمة)
-    $toDelete = array_values(array_diff($oldTripQrs, array_filter(array_column($banks, 'qr_code'))));
+    // ------------------------------------------------------------------
+    // تطبيع الحقول المشتركة بين الإنشاء والتعديل
+    // ------------------------------------------------------------------
+    private function normalizeTripData(Request $request, array $data, ?Trip $trip = null): array
+    {
+        // validate() ترجّع فقط الحقول المرسلة، فنثبّت القيم الافتراضية للحقول الغائبة
+        $data += [
+            'breakfast_price' => null,
+            'lunch_price'     => null,
+            'dinner_price'    => null,
+            'price_bf_ln'     => null,
+            'price_ln_dn'     => null,
+            'price_bf_dn'     => null,
+            'price_all_meals' => null,
+            'recurrence_type' => null,
+        ];
 
-    return [$banks, $toDelete];
-}
+        // boolean() بدل has(): has() ترجع true حتى لو القيمة "0" (hidden input)
+        $data['overflow_enabled']      = $request->boolean('overflow_enabled');
+        $data['auto_split']            = $request->boolean('auto_split');
+        $data['allows_shared_rooms']   = $request->boolean('allows_shared_rooms');
+        $data['is_security_approved']  = $request->boolean('is_security_approved');
+        $data['allow_to_add_seat']     = $request->boolean('allow_to_add_seat');
 
-// ------------------------------------------------------------------
-// إنشاء الرحلة
-// ------------------------------------------------------------------
-public function store(Request $request)
-{
-    $isDraft = $request->input('action') === 'draft';
+        $data['is_private'] = $request->boolean('is_private')
+            || !empty($data['user_id'])
+            || !empty($data['private_trip_request_id']);
 
-    // الوكالة المسجلة هي المرجع دائماً (لا نثق بالقيمة المرسلة)
-    $agencyId = auth('agency')->id() ?? $request->input('agency_id') ?? $this->getAgencyId();
-    if (!$agencyId) {
-        return $request->wantsJson() || $request->is('api/*')
-            ? response()->json(['message' => 'عذراً، يجب تسجيل الدخول أولاً.'], 401)
-            : redirect()->back()->withErrors(['message' => 'عذراً، يجب تسجيل الدخول أولاً.']);
-    }
-    $agencyId = (int) $agencyId;
-
-    $data = $request->validate($this->tripRules($request, $isDraft, $agencyId));
-
-    if ($err = $this->recurringOverflowError($request, $data)) {
-        return redirect()->back()->withInput()->withErrors(['is_recurring' => $err]);
-    }
-
-    $data = $this->normalizeTripData($request, $data);
-    $data['agency_id'] = $agencyId;
-    $data['status']    = $isDraft ? 'draft' : 'pending';
-
-    // تصميم الباص والمقاعد
-    [$seatLayout, $layoutError] = $this->parseSeatLayout($request);
-    if ($layoutError) {
-        return redirect()->back()->withInput()->withErrors(['seat_layout' => $layoutError]);
-    }
-    $data['seat_layout'] = $seatLayout;
-    if ($seatLayout) {
-        $data['total_seats'] = $seatLayout['seat_count'];
-    }
-    // رحلة جديدة: ما فيها حجوزات، فالمتاح = الإجمالي دائماً
-    $data['available_seats'] = (int) ($data['total_seats'] ?? 0);
-    $data['split_boundary']  = $this->splitBoundary($data['transport_type'] ?? null, $data['available_seats']);
-
-    // الغرف + الوجبات + الخدمات الإضافية
-    $data['room_options'] = $this->buildRoomOptions($request, (bool) $data['allows_shared_rooms']);
-    if (!$isDraft && ($sharedError = $this->sharedRoomsError($data['room_options'], (bool) $data['allows_shared_rooms']))) {
-        return redirect()->back()->withInput()->withErrors(['room_options' => $sharedError]);
-    }
-    $data = $this->applyMealOptions($request, $data);
-    $data['extra_services'] = $this->formatExtraServices($request);
-
-    // ✅ فحص الاشتراك قبل رفع أي ملفات (كان بعدها فتبقى ملفات يتيمة عند الرفض)
-    if (!$isDraft) {
-        $subError = app(\App\Services\SubscriptionService::class)
-            ->publishError(Agency::findOrFail($agencyId), $data['overflow_enabled']);
-
-        if ($subError) {
-            return redirect()->back()->withInput()->withErrors(['subscription' => $subError]);
-        }
-    }
-
-    // الحسابات البنكية + صورة الغلاف
-    [$data['bank_accounts']] = $this->buildBankAccounts($request);
-    unset($data['bank_names'], $data['iban_numbers'], $data['bank_images'], $data['account_number']);
-
-    if ($request->hasFile('cover_image')) {
-        $data['cover_image'] = $request->file('cover_image')->store('trips_covers', 'public');
-    } else {
-        unset($data['cover_image']);
-    }
-
-    // ✅ كل شيء في transaction: لو فشل التوليد أو الباص الاحتياطي ما تبقى رحلة نصف مكتملة
-    $trip = DB::transaction(function () use ($data, $request, $isDraft) {
-        $trip = Trip::create($data)->load('agency');
-
-        if ($trip->is_recurring && !$isDraft) {
-            $trip->update(['is_template' => true]);
-            app(\App\Services\RecurringTripService::class)->generate($trip);
-        }
-        $this->syncOverflowTrip($trip, $request);
-
-        if (!empty($data['private_trip_request_id'])) {
-            PrivateTripRequest::where('id', $data['private_trip_request_id'])
-                ->update(['status' => 'accepted']);
+        // الرحلة المشروطة: نفس القيمة اللي تحقّقنا منها (كان فيه تعارض بين boolean() و has())
+        $data['is_conditional'] = $request->boolean('is_conditional');
+        if (!$data['is_conditional']) {
+            $data['min_seats_required']    = null;
+            $data['threshold_deadline_at'] = null;
         }
 
-        AuditLog::create([
-            'agency_id'      => $trip->agency_id ?? $this->getAgencyId(),
-            'trip_id'        => $trip->id,
-            'action_type'    => 'create',
-            'category'       => 'trips',
-            'amount_changed' => 0,
-            'seats_changed'  => 0,
-            'description'    => "تم إنشاء الرحلة بنجاح " . ($isDraft ? "كمسودة 📁" : "ونشرها فوراً ✨")
-                . ": العنوان ({$trip->title})، المسار من (" . ($trip->from_city ?? 'غير محدد')
-                . ") إلى (" . ($trip->to_city ?? 'غير محدد') . ").",
-            'operator_name'  => $this->getOperatorName(),
-        ]);
-
-        return $trip;
-    });
-
-    if ($request->wantsJson() || $request->is('api/*')) {
-        return response()->json([
-            'message' => $isDraft ? 'تم حفظ الرحلة كمسودة 📁' : 'تم نشر الرحلة بنجاح ✨',
-            'trip'    => $trip,
-        ], 201);
-    }
-
-    return redirect()->route('agency.dashboard')
-        ->with('success', $isDraft ? 'تم حفظ الرحلة في المسودة بنجاح 📁' : 'تم نشر الرحلة بنجاح ✨');
-}
-
-/** قراءة وفحص تصميم الباص. ترجع [layout|null, error|null] */
-private function parseSeatLayout(Request $request, ?Trip $trip = null): array
-{
-    $raw = $request->input('seat_layout');
-    if (blank($raw)) {
-        return [null, null]; // بدون تخصيص: يبقى القالب الافتراضي
-    }
-
-    // ✅ json_decode قد يرجّع string/int فيصير ['rows'] خطأ 500
-    $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
-    $rows    = is_array($decoded) ? ($decoded['rows'] ?? null) : null;
-    if (!is_array($rows) || !$rows || count($rows) > 40) {
-        return [null, 'تصميم الباص غير صالح.'];
-    }
-
-    $clean  = [];
-    $labels = [];
-    $width  = 0;
-
-    foreach ($rows as $row) {
-        if (!is_array($row) || !$row || count($row) > 9) {
-            return [null, 'تصميم الباص غير صالح.'];
+        // التكرار
+        if ($trip && $trip->recurrence_parent_id) {
+            // رحلة مولّدة: ممنوع تفعيل الجدولة عليها، ولا نلمس حقول التكرار المحفوظة
+            $data['is_recurring'] = false;
+            unset(
+                $data['recurrence_type'],
+                $data['recurrence_interval'],
+                $data['recurrence_days'],
+                $data['recurrence_ends_on'],
+                $data['recurrence_horizon_days']
+            );
+        } else {
+            $data['is_recurring'] = $request->boolean('is_recurring');
+            if (!$data['is_recurring']) {
+                $data['recurrence_type'] = $data['recurrence_ends_on'] = $data['recurrence_days'] = null;
+            } elseif ($data['recurrence_type'] !== 'weekly') {
+                $data['recurrence_days'] = null;
+            }
         }
-        $line = [];
-        foreach (array_values($row) as $cell) {
-            if ($cell === null || $cell === '') {
-                $line[] = null;
+
+        $data['allow_accommodation_only']    = $request->boolean('allow_accommodation_only');
+        $data['accommodation_only_discount'] = (float) ($request->input('accommodation_only_discount') ?? 0);
+
+        // الباص الاحتياطي يُعالج في syncOverflowTrip ولا يُحفظ مباشرة
+        unset($data['overflow_total_seats'], $data['overflow_vehicle_id'], $data['overflow_driver_id'], $data['available_seats']);
+
+        return $data;
+    }
+
+    private function recurringOverflowError(Request $request, array $data, ?Trip $trip = null): ?string
+    {
+        if (!$request->boolean('is_recurring') || ($trip && $trip->recurrence_parent_id)) {
+            return null;
+        }
+        if (($data['transport_type'] ?? $trip?->transport_type) !== 'bus') {
+            return null;
+        }
+        $hasOverflow = $request->boolean('overflow_enabled')
+            || ($trip && Trip::where('parent_trip_id', $trip->id)->where('is_overflow_standby', false)->exists());
+
+        return $hasOverflow ? 'لا يمكن الجمع بين الرحلة المجدولة والباص الثاني الاحتياطي. اختر أحدهما.' : null;
+    }
+
+    private function splitBoundary(?string $transportType, int $totalSeats): int
+    {
+        $half = intdiv($totalSeats, 2);
+        return $transportType === 'bus' ? $half + 4 : $half;
+    }
+
+    /** يمنع path traversal ومسارات خارج مجلد الـ QR (عدّل البادئة لو ملفات الوكالة في مجلد ثاني) */
+    private function safePublicPath($path): ?string
+    {
+        if (!is_string($path) || $path === '' || str_contains($path, '..') || !str_starts_with($path, 'banks_qr/')) {
+            return null;
+        }
+        return $path;
+    }
+
+    /**
+     * يرجّع [الحسابات, ملفات تُحذف بعد نجاح الحفظ]
+     * عند الإنشاء ننسخ الملف القديم، وعند التعديل نبقي المسار (إذا كان آمن).
+     */
+    private function buildBankAccounts(Request $request, ?Trip $trip = null): array
+    {
+        $oldAccounts = [];
+        if ($trip) {
+            $oldAccounts = is_array($trip->bank_accounts)
+                ? $trip->bank_accounts
+                : (json_decode($trip->bank_accounts ?? '[]', true) ?? []);
+        }
+        $oldTripQrs = collect($oldAccounts)->pluck('qr_code')->filter()->all();
+
+        $banks = [];
+        foreach ((array) $request->input('bank_names', []) as $index => $name) {
+            if (empty($name)) {
                 continue;
             }
-            if (!is_scalar($cell)) {
+            $oldPath   = $this->safePublicPath($request->input("old_bank_images.{$index}"));
+            $imagePath = null;
+
+            if ($request->hasFile("bank_images.{$index}")) {
+                $imagePath = $request->file("bank_images.{$index}")->store('banks_qr', 'public');
+            } elseif ($oldPath) {
+                $imagePath = $trip ? $oldPath : $this->copyPublicFile($oldPath, 'banks_qr');
+            }
+
+            $banks[] = [
+                'bank_name'      => $name,
+                'iban'           => $request->input("iban_numbers.{$index}", ''),
+                'qr_code'        => $imagePath,
+                'account_number' => $request->input("account_number.{$index}", ''),
+            ];
+        }
+
+        // نحذف فقط ملفات الرحلة نفسها اللي ما عادت مستخدمة (بدل ما تتراكم يتيمة)
+        $toDelete = array_values(array_diff($oldTripQrs, array_filter(array_column($banks, 'qr_code'))));
+
+        return [$banks, $toDelete];
+    }
+
+    // ------------------------------------------------------------------
+    // إنشاء الرحلة
+    // ------------------------------------------------------------------
+    public function store(Request $request)
+    {
+        $isDraft = $request->input('action') === 'draft';
+
+        // الوكالة المسجلة هي المرجع دائماً (لا نثق بالقيمة المرسلة)
+        $agencyId = auth('agency')->id() ?? $request->input('agency_id') ?? $this->getAgencyId();
+        if (!$agencyId) {
+            return $request->wantsJson() || $request->is('api/*')
+                ? response()->json(['message' => 'عذراً، يجب تسجيل الدخول أولاً.'], 401)
+                : redirect()->back()->withErrors(['message' => 'عذراً، يجب تسجيل الدخول أولاً.']);
+        }
+        $agencyId = (int) $agencyId;
+
+        $data = $request->validate($this->tripRules($request, $isDraft, $agencyId));
+
+        if ($err = $this->recurringOverflowError($request, $data)) {
+            return redirect()->back()->withInput()->withErrors(['is_recurring' => $err]);
+        }
+
+        $data = $this->normalizeTripData($request, $data);
+        $data['agency_id'] = $agencyId;
+        $data['status']    = $isDraft ? 'draft' : 'pending';
+
+        // تصميم الباص والمقاعد
+        [$seatLayout, $layoutError] = $this->parseSeatLayout($request);
+        if ($layoutError) {
+            return redirect()->back()->withInput()->withErrors(['seat_layout' => $layoutError]);
+        }
+        $data['seat_layout'] = $seatLayout;
+        if ($seatLayout) {
+            $data['total_seats'] = $seatLayout['seat_count'];
+        }
+        // رحلة جديدة: ما فيها حجوزات، فالمتاح = الإجمالي دائماً
+        $data['available_seats'] = (int) ($data['total_seats'] ?? 0);
+        $data['split_boundary']  = $this->splitBoundary($data['transport_type'] ?? null, $data['available_seats']);
+
+        // الغرف + الوجبات + الخدمات الإضافية
+        $data['room_options'] = $this->buildRoomOptions($request, (bool) $data['allows_shared_rooms']);
+        if (!$isDraft && ($sharedError = $this->sharedRoomsError($data['room_options'], (bool) $data['allows_shared_rooms']))) {
+            return redirect()->back()->withInput()->withErrors(['room_options' => $sharedError]);
+        }
+        $data = $this->applyMealOptions($request, $data);
+        $data['extra_services'] = $this->formatExtraServices($request);
+
+        // ✅ فحص الاشتراك قبل رفع أي ملفات (كان بعدها فتبقى ملفات يتيمة عند الرفض)
+        if (!$isDraft) {
+            $subError = app(\App\Services\SubscriptionService::class)
+                ->publishError(Agency::findOrFail($agencyId), $data['overflow_enabled']);
+
+            if ($subError) {
+                return redirect()->back()->withInput()->withErrors(['subscription' => $subError]);
+            }
+        }
+
+        // الحسابات البنكية + صورة الغلاف
+        [$data['bank_accounts']] = $this->buildBankAccounts($request);
+        unset($data['bank_names'], $data['iban_numbers'], $data['bank_images'], $data['account_number']);
+
+        if ($request->hasFile('cover_image')) {
+            $data['cover_image'] = $request->file('cover_image')->store('trips_covers', 'public');
+        } else {
+            unset($data['cover_image']);
+        }
+
+        // ✅ كل شيء في transaction: لو فشل التوليد أو الباص الاحتياطي ما تبقى رحلة نصف مكتملة
+        $trip = DB::transaction(function () use ($data, $request, $isDraft) {
+            $trip = Trip::create($data)->load('agency');
+
+            if ($trip->is_recurring && !$isDraft) {
+                $trip->update(['is_template' => true]);
+                app(\App\Services\RecurringTripService::class)->generate($trip);
+            }
+            $this->syncOverflowTrip($trip, $request);
+
+            if (!empty($data['private_trip_request_id'])) {
+                PrivateTripRequest::where('id', $data['private_trip_request_id'])
+                    ->update(['status' => 'accepted']);
+            }
+
+            AuditLog::create([
+                'agency_id'      => $trip->agency_id ?? $this->getAgencyId(),
+                'trip_id'        => $trip->id,
+                'action_type'    => 'create',
+                'category'       => 'trips',
+                'amount_changed' => 0,
+                'seats_changed'  => 0,
+                'description'    => "تم إنشاء الرحلة بنجاح " . ($isDraft ? "كمسودة 📁" : "ونشرها فوراً ✨")
+                    . ": العنوان ({$trip->title})، المسار من (" . ($trip->from_city ?? 'غير محدد')
+                    . ") إلى (" . ($trip->to_city ?? 'غير محدد') . ").",
+                'operator_name'  => $this->getOperatorName(),
+            ]);
+
+            return $trip;
+        });
+
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json([
+                'message' => $isDraft ? 'تم حفظ الرحلة كمسودة 📁' : 'تم نشر الرحلة بنجاح ✨',
+                'trip'    => $trip,
+            ], 201);
+        }
+
+        return redirect()->route('agency.dashboard')
+            ->with('success', $isDraft ? 'تم حفظ الرحلة في المسودة بنجاح 📁' : 'تم نشر الرحلة بنجاح ✨');
+    }
+
+    /** قراءة وفحص تصميم الباص. ترجع [layout|null, error|null] */
+    private function parseSeatLayout(Request $request, ?Trip $trip = null): array
+    {
+        $raw = $request->input('seat_layout');
+        if (blank($raw)) {
+            return [null, null]; // بدون تخصيص: يبقى القالب الافتراضي
+        }
+
+        // ✅ json_decode قد يرجّع string/int فيصير ['rows'] خطأ 500
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        $rows    = is_array($decoded) ? ($decoded['rows'] ?? null) : null;
+        if (!is_array($rows) || !$rows || count($rows) > 40) {
+            return [null, 'تصميم الباص غير صالح.'];
+        }
+
+        $clean  = [];
+        $labels = [];
+        $width  = 0;
+
+        foreach ($rows as $row) {
+            if (!is_array($row) || !$row || count($row) > 9) {
                 return [null, 'تصميم الباص غير صالح.'];
             }
-            $cell = (string) $cell;
-            if (!preg_match('/^\d{1,3}$/', $cell) || isset($labels[$cell])) {
-                return [null, 'ترقيم المقاعد غير صالح أو فيه رقم مكرر.'];
+            $line = [];
+            foreach (array_values($row) as $cell) {
+                if ($cell === null || $cell === '') {
+                    $line[] = null;
+                    continue;
+                }
+                if (!is_scalar($cell)) {
+                    return [null, 'تصميم الباص غير صالح.'];
+                }
+                $cell = (string) $cell;
+                if (!preg_match('/^\d{1,3}$/', $cell) || isset($labels[$cell])) {
+                    return [null, 'ترقيم المقاعد غير صالح أو فيه رقم مكرر.'];
+                }
+                $labels[$cell] = true;
+                $line[] = $cell;
             }
-            $labels[$cell] = true;
-            $line[] = $cell;
-        }
-        $width   = max($width, count($line));
-        $clean[] = $line;
-    }
-
-    foreach ($clean as &$line) {
-        $line = array_pad($line, $width, null);
-    }
-    unset($line);
-
-    $count = count($labels);
-    if ($count < 1 || $count > 300) {
-        return [null, 'لازم يكون في الباص مقعد واحد على الأقل (والحد الأعلى 300).'];
-    }
-
-    // حماية الحجوزات: ما نسمح بحذف مقعد عليه حجز
-    if ($trip) {
-        $missing = BookingSeat::where('trip_id', $trip->id)
-            ->where('seat_number', 'not like', 'H%')
-            ->where(fn($q) => $q->whereNull('room_type')->orWhere('room_type', '!=', 'blocked'))
-            ->whereNotIn('seat_number', array_map('strval', array_keys($labels)))
-            ->pluck('seat_number')->unique()->values();
-
-        if ($missing->isNotEmpty()) {
-            return [null, 'ما تقدر تحذف مقاعد عليها حجوزات: ' . $missing->implode('، ')];
-        }
-    }
-
-    return [['version' => 1, 'rows' => $clean, 'seat_count' => $count], null];
-}
-
-// ------------------------------------------------------------------
-// تحديث الرحلة
-// ------------------------------------------------------------------
-public function updateTrip(Request $request, $id)
-{
-    $agencyId = $this->getAgencyId();
-    $trip     = Trip::where('id', $id)->where('agency_id', $agencyId)->firstOrFail();
-    $isDraft  = $request->input('action') === 'draft';
-
-    // ✅ ممنوع تحويل رحلة منشورة (ربما عليها حجوزات) إلى مسودة: التحقق المخفف يحفظ حقول null على رحلة حية
-    if ($isDraft && $trip->status !== 'draft') {
-        return redirect()->back()->withInput()->withErrors([
-            'status' => 'لا يمكن إرجاع رحلة منشورة إلى مسودة.',
-        ]);
-    }
-
-    $data = $request->validate($this->tripRules($request, $isDraft, (int) $agencyId));
-    unset($data['agency_id']); // 🔒 لا نسمح بنقل الرحلة لوكالة أخرى
-
-    if ($err = $this->recurringOverflowError($request, $data, $trip)) {
-        return redirect()->back()->withInput()->withErrors(['is_recurring' => $err]);
-    }
-
-    $data = $this->normalizeTripData($request, $data, $trip);
-
-    // حالة الرحلة
-    $data['status'] = $isDraft ? 'draft' : (($trip->status === 'draft') ? 'pending' : $trip->status);
-
-    // تصميم الباص والمقاعد
-    [$seatLayout, $layoutError] = $this->parseSeatLayout($request, $trip);
-    if ($layoutError) {
-        return redirect()->back()->withInput()->withErrors(['seat_layout' => $layoutError]);
-    }
-    $data['seat_layout'] = $seatLayout; // null = رجوع للقالب الافتراضي
-    if ($seatLayout) {
-        $data['total_seats'] = $seatLayout['seat_count'];
-    }
-
-    $bookedSeatsCount = BookingSeat::where('trip_id', $trip->id)->count();
-    $newTotalSeats    = isset($data['total_seats']) ? (int) $data['total_seats'] : (int) ($trip->total_seats ?? 0);
-
-    // ✅ ما نسمح بتقليل المقاعد تحت عدد المحجوز (كان يطلع available=0 والرحلة مبيوعة زيادة)
-    if ($bookedSeatsCount > 0 && $newTotalSeats < $bookedSeatsCount) {
-        return redirect()->back()->withInput()->withErrors([
-            'total_seats' => "لا يمكن تقليل المقاعد إلى أقل من عدد المقاعد المحجوزة ({$bookedSeatsCount}).",
-        ]);
-    }
-
-    $data['available_seats'] = max(0, $newTotalSeats - $bookedSeatsCount);
-    $data['split_boundary']  = $this->splitBoundary($data['transport_type'] ?? $trip->transport_type, $newTotalSeats);
-
-    // الغرف + الوجبات + الخدمات الإضافية
-    $data['room_options'] = $this->buildRoomOptions($request, (bool) $data['allows_shared_rooms']);
-    if (!$isDraft && ($sharedError = $this->sharedRoomsError($data['room_options'], (bool) $data['allows_shared_rooms']))) {
-        return redirect()->back()->withInput()->withErrors(['room_options' => $sharedError]);
-    }
-    $data = $this->applyMealOptions($request, $data);
-    $data['extra_services'] = $this->formatExtraServices($request);
-
-    // فحص الاشتراك عند النشر
-    if (!$isDraft) {
-        $subError = app(\App\Services\SubscriptionService::class)->publishError(
-            Agency::findOrFail($trip->agency_id),
-            $data['overflow_enabled'] && !$trip->overflow_enabled,   // فقط لو يفعّله الحين
-            $trip->status === 'draft'                                // يُحسب كرحلة جديدة فقط لو كانت مسودة
-        );
-
-        if ($subError) {
-            return redirect()->back()->withInput()->withErrors(['subscription' => $subError]);
-        }
-    }
-
-    // الحسابات البنكية + صورة الغلاف (الحذف بعد نجاح الحفظ، مو قبله)
-    [$data['bank_accounts'], $filesToDelete] = $this->buildBankAccounts($request, $trip);
-    unset($data['bank_names'], $data['iban_numbers'], $data['bank_images'], $data['account_number']);
-
-    if ($request->hasFile('cover_image')) {
-        if ($trip->cover_image) {
-            $filesToDelete[] = $trip->cover_image;
-        }
-        $data['cover_image'] = $request->file('cover_image')->store('trips_covers', 'public');
-    } else {
-        unset($data['cover_image']);
-    }
-
-    $seatsChanged = 0;
-
-    DB::transaction(function () use ($trip, $data, $request, $isDraft, &$seatsChanged) {
-        $trip->fill($data);
-
-        if ($trip->isDirty('available_seats')) {
-            $seatsChanged = (int) $trip->available_seats - (int) $trip->getOriginal('available_seats');
+            $width   = max($width, count($line));
+            $clean[] = $line;
         }
 
-        $trip->save();
+        foreach ($clean as &$line) {
+            $line = array_pad($line, $width, null);
+        }
+        unset($line);
 
-        if ($trip->is_recurring && !$isDraft && !$trip->recurrence_parent_id) {
-            if (!$trip->is_template) {
-                $trip->update(['is_template' => true]);
+        $count = count($labels);
+        if ($count < 1 || $count > 300) {
+            return [null, 'لازم يكون في الباص مقعد واحد على الأقل (والحد الأعلى 300).'];
+        }
+
+        // حماية الحجوزات: ما نسمح بحذف مقعد عليه حجز
+        if ($trip) {
+            $missing = BookingSeat::where('trip_id', $trip->id)
+                ->where('seat_number', 'not like', 'H%')
+                ->where(fn($q) => $q->whereNull('room_type')->orWhere('room_type', '!=', 'blocked'))
+                ->whereNotIn('seat_number', array_map('strval', array_keys($labels)))
+                ->pluck('seat_number')->unique()->values();
+
+            if ($missing->isNotEmpty()) {
+                return [null, 'ما تقدر تحذف مقاعد عليها حجوزات: ' . $missing->implode('، ')];
             }
-            app(\App\Services\RecurringTripService::class)->generate($trip);
         }
 
-        $this->syncOverflowTrip($trip, $request);
-        $trip->openOverflowIfFull(); // لو التعديل خفّض السعة وصارت الرحلة ممتلئة
+        return [['version' => 1, 'rows' => $clean, 'seat_count' => $count], null];
+    }
 
-        if (!empty($data['private_trip_request_id'])) {
-            PrivateTripRequest::where('id', $data['private_trip_request_id'])
-                ->update(['status' => 'accepted']);
+    // ------------------------------------------------------------------
+    // تحديث الرحلة
+    // ------------------------------------------------------------------
+    public function updateTrip(Request $request, $id)
+    {
+        $agencyId = $this->getAgencyId();
+        $trip     = Trip::where('id', $id)->where('agency_id', $agencyId)->firstOrFail();
+        $isDraft  = $request->input('action') === 'draft';
+
+        // ✅ ممنوع تحويل رحلة منشورة (ربما عليها حجوزات) إلى مسودة: التحقق المخفف يحفظ حقول null على رحلة حية
+        if ($isDraft && $trip->status !== 'draft') {
+            return redirect()->back()->withInput()->withErrors([
+                'status' => 'لا يمكن إرجاع رحلة منشورة إلى مسودة.',
+            ]);
         }
 
-        AuditLog::create([
-            'agency_id'      => $trip->agency_id ?? $this->getAgencyId(),
-            'trip_id'        => $trip->id,
-            'action_type'    => 'update',
-            'category'       => 'trips',
-            'amount_changed' => 0,
-            'seats_changed'  => $seatsChanged,
-            'description'    => "تم تحديث بيانات الرحلة ({$trip->title}) - الحالة: " . ($isDraft ? 'مسودة' : 'منشورة'),
-            'operator_name'  => $this->getOperatorName(),
-        ]);
-    });
+        $data = $request->validate($this->tripRules($request, $isDraft, (int) $agencyId));
+        unset($data['agency_id']); // 🔒 لا نسمح بنقل الرحلة لوكالة أخرى
 
-    // الحذف الفعلي للملفات القديمة بعد نجاح الـ transaction
-    foreach (array_filter($filesToDelete) as $path) {
-        Storage::disk('public')->delete($path);
+        if ($err = $this->recurringOverflowError($request, $data, $trip)) {
+            return redirect()->back()->withInput()->withErrors(['is_recurring' => $err]);
+        }
+
+        $data = $this->normalizeTripData($request, $data, $trip);
+
+        // حالة الرحلة
+        $data['status'] = $isDraft ? 'draft' : (($trip->status === 'draft') ? 'pending' : $trip->status);
+
+        // تصميم الباص والمقاعد
+        [$seatLayout, $layoutError] = $this->parseSeatLayout($request, $trip);
+        if ($layoutError) {
+            return redirect()->back()->withInput()->withErrors(['seat_layout' => $layoutError]);
+        }
+        $data['seat_layout'] = $seatLayout; // null = رجوع للقالب الافتراضي
+        if ($seatLayout) {
+            $data['total_seats'] = $seatLayout['seat_count'];
+        }
+
+        $bookedSeatsCount = BookingSeat::where('trip_id', $trip->id)->count();
+        $newTotalSeats    = isset($data['total_seats']) ? (int) $data['total_seats'] : (int) ($trip->total_seats ?? 0);
+
+        // ✅ ما نسمح بتقليل المقاعد تحت عدد المحجوز (كان يطلع available=0 والرحلة مبيوعة زيادة)
+        if ($bookedSeatsCount > 0 && $newTotalSeats < $bookedSeatsCount) {
+            return redirect()->back()->withInput()->withErrors([
+                'total_seats' => "لا يمكن تقليل المقاعد إلى أقل من عدد المقاعد المحجوزة ({$bookedSeatsCount}).",
+            ]);
+        }
+
+        $data['available_seats'] = max(0, $newTotalSeats - $bookedSeatsCount);
+        $data['split_boundary']  = $this->splitBoundary($data['transport_type'] ?? $trip->transport_type, $newTotalSeats);
+
+        // الغرف + الوجبات + الخدمات الإضافية
+        $data['room_options'] = $this->buildRoomOptions($request, (bool) $data['allows_shared_rooms']);
+        if (!$isDraft && ($sharedError = $this->sharedRoomsError($data['room_options'], (bool) $data['allows_shared_rooms']))) {
+            return redirect()->back()->withInput()->withErrors(['room_options' => $sharedError]);
+        }
+        $data = $this->applyMealOptions($request, $data);
+        $data['extra_services'] = $this->formatExtraServices($request);
+
+        // فحص الاشتراك عند النشر
+        if (!$isDraft) {
+            $subError = app(\App\Services\SubscriptionService::class)->publishError(
+                Agency::findOrFail($trip->agency_id),
+                $data['overflow_enabled'] && !$trip->overflow_enabled,   // فقط لو يفعّله الحين
+                $trip->status === 'draft'                                // يُحسب كرحلة جديدة فقط لو كانت مسودة
+            );
+
+            if ($subError) {
+                return redirect()->back()->withInput()->withErrors(['subscription' => $subError]);
+            }
+        }
+
+        // الحسابات البنكية + صورة الغلاف (الحذف بعد نجاح الحفظ، مو قبله)
+        [$data['bank_accounts'], $filesToDelete] = $this->buildBankAccounts($request, $trip);
+        unset($data['bank_names'], $data['iban_numbers'], $data['bank_images'], $data['account_number']);
+
+        if ($request->hasFile('cover_image')) {
+            if ($trip->cover_image) {
+                $filesToDelete[] = $trip->cover_image;
+            }
+            $data['cover_image'] = $request->file('cover_image')->store('trips_covers', 'public');
+        } else {
+            unset($data['cover_image']);
+        }
+
+        $seatsChanged = 0;
+
+        DB::transaction(function () use ($trip, $data, $request, $isDraft, &$seatsChanged) {
+            $trip->fill($data);
+
+            if ($trip->isDirty('available_seats')) {
+                $seatsChanged = (int) $trip->available_seats - (int) $trip->getOriginal('available_seats');
+            }
+
+            $trip->save();
+
+            if ($trip->is_recurring && !$isDraft && !$trip->recurrence_parent_id) {
+                if (!$trip->is_template) {
+                    $trip->update(['is_template' => true]);
+                }
+                app(\App\Services\RecurringTripService::class)->generate($trip);
+            }
+
+            $this->syncOverflowTrip($trip, $request);
+            $trip->openOverflowIfFull(); // لو التعديل خفّض السعة وصارت الرحلة ممتلئة
+
+            if (!empty($data['private_trip_request_id'])) {
+                PrivateTripRequest::where('id', $data['private_trip_request_id'])
+                    ->update(['status' => 'accepted']);
+            }
+
+            AuditLog::create([
+                'agency_id'      => $trip->agency_id ?? $this->getAgencyId(),
+                'trip_id'        => $trip->id,
+                'action_type'    => 'update',
+                'category'       => 'trips',
+                'amount_changed' => 0,
+                'seats_changed'  => $seatsChanged,
+                'description'    => "تم تحديث بيانات الرحلة ({$trip->title}) - الحالة: " . ($isDraft ? 'مسودة' : 'منشورة'),
+                'operator_name'  => $this->getOperatorName(),
+            ]);
+        });
+
+        // الحذف الفعلي للملفات القديمة بعد نجاح الـ transaction
+        foreach (array_filter($filesToDelete) as $path) {
+            Storage::disk('public')->delete($path);
+        }
+
+        $actionMsg = $isDraft ? 'تم حفظ تعديلات المسودة 📁' : 'تم نشر/تحديث الرحلة بنجاح ✨';
+
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json(['message' => $actionMsg, 'trip' => $trip->load('agency')], 200);
+        }
+
+        return redirect()->route('agency.dashboard')->with('success', $actionMsg);
     }
-
-    $actionMsg = $isDraft ? 'تم حفظ تعديلات المسودة 📁' : 'تم نشر/تحديث الرحلة بنجاح ✨';
-
-    if ($request->wantsJson() || $request->is('api/*')) {
-        return response()->json(['message' => $actionMsg, 'trip' => $trip->load('agency')], 200);
-    }
-
-    return redirect()->route('agency.dashboard')->with('success', $actionMsg);
-}
 
     // ------------------------------------------------------------------
     // دوال مساعدة (مشتركة بين store و updateTrip)
