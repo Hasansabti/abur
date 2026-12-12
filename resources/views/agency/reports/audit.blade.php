@@ -49,7 +49,7 @@
     <div dir="rtl" class="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
         <header class="mb-5 flex flex-col md:flex-row md:items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-black text-slate-900">سجل التدقيق</h1>
+                <h1 class="text-2xl font-black text-slate-900">سجل الحركات</h1>
                 <p class="text-sm text-slate-500 mt-1">من عدّل، وش تغيّر، ومتى.</p>
             </div>
             <nav class="flex flex-wrap gap-1 bg-white border border-slate-200 rounded-xl p-1" aria-label="الفترة">
