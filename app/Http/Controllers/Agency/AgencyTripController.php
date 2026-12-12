@@ -336,23 +336,38 @@ class AgencyTripController extends Controller
     // ------------------------------------------------------------------
     // معالجة إنشاء الرحلة
     // ------------------------------------------------------------------
-    public function store(Request $request)
-    {
-        $isDraft       = $request->input('action') === 'draft';
-        $isConditional = $request->boolean('is_conditional');
 
-        $data = $request->validate([
-            'agency_id'               => ['nullable', 'exists:agencies,id'],
+    // ------------------------------------------------------------------
+    // قواعد التحقق المشتركة بين الإنشاء والتحديث
+    // ------------------------------------------------------------------
+    private function tripRules(Request $request, bool $isDraft, $agencyId): array
+    {
+        $isConditional = $request->boolean('is_conditional');
+        $required      = $isDraft ? 'nullable' : 'required';
+
+        // المركبة والكابتن لازم يكونون تابعين لنفس الوكالة
+        $ownVehicle = Rule::exists('vehicles', 'id')->where('agency_id', $agencyId);
+        $ownDriver  = Rule::exists('drivers', 'id')->where('agency_id', $agencyId);
+
+        // الباص الثاني لازم يختلف عن الأول
+        $differs = fn(string $other, string $message) => function ($attribute, $value, $fail) use ($request, $other, $message) {
+            if ($value && $value == $request->input($other)) {
+                $fail($message);
+            }
+        };
+
+        $money = ['nullable', 'numeric', 'min:0'];
+
+        return [
             'user_id'                 => ['nullable', 'exists:users,id'],
             'private_trip_request_id' => ['nullable', 'exists:private_trip_requests,id'],
             'title'                   => ['required', 'string', 'max:255'],
-            'route_type'              => [$isDraft ? 'nullable' : 'required', 'in:domestic,international'],
-
-            'from_city'               => [$isDraft ? 'nullable' : 'required', 'string', 'max:255'],
-            'to_city'                 => [$isDraft ? 'nullable' : 'required', 'string', 'max:255'],
-            'transport_type'          => [$isDraft ? 'nullable' : 'required', 'in:bus,flight'],
-            'trip_type'               => [$isDraft ? 'nullable' : 'required', 'in:one_way,round_trip'],
-            'departure_at' => [Rule::requiredIf(!$isDraft && !$request->boolean('is_recurring')), 'nullable', 'date'],
+            'route_type'              => [$required, 'in:domestic,international'],
+            'from_city'               => [$required, 'string', 'max:255'],
+            'to_city'                 => [$required, 'string', 'max:255'],
+            'transport_type'          => [$required, 'in:bus,flight'],
+            'trip_type'               => [$required, 'in:one_way,round_trip'],
+            'departure_at'            => [Rule::requiredIf(!$isDraft && !$request->boolean('is_recurring')), 'nullable', 'date'],
             'arrival_at'              => ['nullable', 'date', 'after_or_equal:departure_at'],
             'return_at'               => ['nullable', 'date', 'after_or_equal:departure_at'],
 
@@ -360,12 +375,11 @@ class AgencyTripController extends Controller
             'min_seats_required'      => [Rule::requiredIf(!$isDraft && $isConditional), 'nullable', 'integer', 'min:1'],
             'threshold_deadline_at'   => [Rule::requiredIf(!$isDraft && $isConditional), 'nullable', 'date', 'before:departure_at'],
 
-            'total_seats'             => [$isDraft ? 'nullable' : 'required', 'integer', 'min:1'],
+            'total_seats'             => [$required, 'integer', 'min:1'],
             'available_seats'         => ['nullable', 'integer', 'min:0', 'lte:total_seats'],
-            'price'                   => [$isDraft ? 'nullable' : 'required', 'numeric', 'min:0'],
+            'price'                   => [$required, 'numeric', 'min:0'],
             'cover_image'             => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-
-            'duration_days'           => [$isDraft ? 'nullable' : 'required', 'integer', 'min:1'],
+            'duration_days'           => [$required, 'integer', 'min:1'],
             'vehicle_model'           => ['nullable', 'string', 'max:255'],
             'auto_split'              => ['nullable'],
             'allows_shared_rooms'     => ['nullable'],
@@ -374,12 +388,11 @@ class AgencyTripController extends Controller
             'is_security_approved'    => ['nullable'],
             'features'                => ['nullable', 'array'],
             'notes'                   => ['nullable', 'string'],
-
-            'driver_id'               => ['nullable', 'exists:drivers,id'],
-            'vehicle_id'              => ['nullable', 'exists:vehicles,id'],
+            'driver_id'               => ['nullable', $ownDriver],
+            'vehicle_id'              => ['nullable', $ownVehicle],
 
             'allow_accommodation_only'    => ['nullable', 'boolean'],
-            'accommodation_only_discount' => ['nullable', 'numeric', 'min:0'],
+            'accommodation_only_discount' => $money,
 
             'bank_names'              => ['nullable', 'array'],
             'bank_names.*'            => ['nullable', 'string', 'max:255'],
@@ -390,21 +403,21 @@ class AgencyTripController extends Controller
             'account_number'          => ['nullable', 'array'],
             'account_number.*'        => ['nullable', 'string', 'max:255'],
 
-            'breakfast_price'         => ['nullable', 'numeric', 'min:0'],
-            'lunch_price'             => ['nullable', 'numeric', 'min:0'],
-            'dinner_price'            => ['nullable', 'numeric', 'min:0'],
-            'price_bf_ln'             => ['nullable', 'numeric', 'min:0'],
-            'price_ln_dn'             => ['nullable', 'numeric', 'min:0'],
-            'price_bf_dn'             => ['nullable', 'numeric', 'min:0'],
-            'price_all_meals'         => ['nullable', 'numeric', 'min:0'],
+            'breakfast_price'         => $money,
+            'lunch_price'             => $money,
+            'dinner_price'            => $money,
+            'price_bf_ln'             => $money,
+            'price_ln_dn'             => $money,
+            'price_bf_dn'             => $money,
+            'price_all_meals'         => $money,
 
             'room_options'                              => ['nullable', 'array'],
-            'room_options.*.price'                      => ['nullable', 'numeric', 'min:0'],
+            'room_options.*.price'                      => $money,
             'room_options.*.count'                      => ['nullable', 'integer', 'min:0'],
             'room_options.*.shared'                     => ['nullable', 'boolean'],
             'room_options.*.packages'                   => ['nullable', 'array'],
             'room_options.*.packages.*.name'            => ['nullable', 'string', 'max:255'],
-            'room_options.*.packages.*.price'           => ['nullable', 'numeric', 'min:0'],
+            'room_options.*.packages.*.price'           => $money,
             'room_options.*.packages.*.meals'           => ['nullable', 'array'],
             'room_options.*.packages.*.meals.breakfast' => ['nullable', 'boolean', 'in:0,1'],
             'room_options.*.packages.*.meals.lunch'     => ['nullable', 'boolean', 'in:0,1'],
@@ -412,7 +425,7 @@ class AgencyTripController extends Controller
 
             'extra_services'               => ['nullable', 'array'],
             'extra_services.*.name'        => ['required_with:extra_services', 'string', 'max:255'],
-            'extra_services.*.price'       => ['nullable', 'numeric', 'min:0'],
+            'extra_services.*.price'       => $money,
             'extra_services.*.description' => ['nullable', 'string', 'max:500'],
 
             'overflow_enabled'     => ['nullable', 'boolean'],
@@ -422,8 +435,8 @@ class AgencyTripController extends Controller
                 'integer',
                 'min:1',
             ],
-            'overflow_vehicle_id'  => ['nullable', 'exists:vehicles,id', 'different:vehicle_id'],
-            'overflow_driver_id'   => ['nullable', 'exists:drivers,id', 'different:driver_id'],
+            'overflow_vehicle_id'  => ['nullable', $ownVehicle, $differs('vehicle_id', 'الباص الثاني لازم يكون غير باص الرحلة الأولى.')],
+            'overflow_driver_id'   => ['nullable', $ownDriver, $differs('driver_id', 'كابتن الباص الثاني لازم يكون غير كابتن الرحلة الأولى.')],
 
             'is_recurring'            => ['nullable', 'boolean'],
             'recurrence_type'         => [Rule::requiredIf(!$isDraft && $request->boolean('is_recurring')), 'nullable', 'in:daily,weekly,monthly'],
@@ -432,19 +445,39 @@ class AgencyTripController extends Controller
             'recurrence_days.*'       => ['integer', 'between:0,6'],
             'recurrence_ends_on'      => ['nullable', 'date', Rule::when($request->filled('departure_at'), ['after:departure_at'])],
             'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
-        ]);
-
-        // ✅ validate() ترجّع فقط الحقول المرسلة، فنثبّت القيم الافتراضية للحقول الغائبة
-        $data += [
-            'breakfast_price' => null,
-            'lunch_price'     => null,
-            'dinner_price'    => null,
-            'price_bf_ln'     => null,
-            'price_ln_dn'     => null,
-            'price_bf_dn'     => null,
-            'price_all_meals' => null,
-            'recurrence_type' => null,
         ];
+    }
+
+    // ------------------------------------------------------------------
+    // معالجة إنشاء الرحلة
+    // ------------------------------------------------------------------
+    public function store(Request $request)
+    {
+        // الوكالة من الجلسة فقط، ولا نقبلها من الطلب أبداً
+        $agencyId = $this->getAgencyId();
+        if (!$agencyId) {
+            return $request->wantsJson() || $request->is('api/*')
+                ? response()->json(['message' => 'عذراً، يجب تسجيل الدخول أولاً.'], 401)
+                : redirect()->back()->withErrors(['message' => 'عذراً، يجب تسجيل الدخول أولاً.']);
+        }
+
+        $isDraft = $request->input('action') === 'draft';
+        $data    = $request->validate($this->tripRules($request, $isDraft, $agencyId));
+
+        // validate() ترجّع فقط الحقول المرسلة، فنثبّت القيم الافتراضية للحقول الغائبة
+        $data += [
+            'breakfast_price'    => null,
+            'lunch_price'        => null,
+            'dinner_price'       => null,
+            'price_bf_ln'        => null,
+            'price_ln_dn'        => null,
+            'price_bf_dn'        => null,
+            'price_all_meals'    => null,
+            'recurrence_type'    => null,
+            'recurrence_ends_on' => null,
+            'recurrence_days'    => null,
+        ];
+        $data['agency_id']        = $agencyId;
         $data['overflow_enabled'] = $request->boolean('overflow_enabled');
 
         if (
@@ -459,15 +492,6 @@ class AgencyTripController extends Controller
 
         // حالة الرحلة بناءً على الزر
         $data['status'] = $isDraft ? 'draft' : 'pending';
-
-        // تحديد الوكالة: إذا كان المستخدم وكالة مسجلة نستخدم حسابها دائماً (لا نثق بالقيمة المرسلة)
-        if (auth('agency')->check()) {
-            $data['agency_id'] = auth('agency')->id();
-        } elseif (empty($data['agency_id'])) {
-            return $request->wantsJson() || $request->is('api/*')
-                ? response()->json(['message' => 'عذراً، يجب تسجيل الدخول أولاً.'], 401)
-                : redirect()->back()->withErrors(['message' => 'عذراً، يجب تسجيل الدخول أولاً.']);
-        }
 
         $data['auto_split']           = $request->has('auto_split');
         $data['allows_shared_rooms']  = $request->has('allows_shared_rooms');
@@ -522,6 +546,16 @@ class AgencyTripController extends Controller
         $data = $this->applyMealOptions($request, $data);
         $data['extra_services'] = $this->formatExtraServices($request);
 
+        // فحص الاشتراك عند النشر (قبل رفع أي ملف)
+        if (!$isDraft) {
+            $subError = app(\App\Services\SubscriptionService::class)
+                ->publishError(Agency::findOrFail($agencyId), $data['overflow_enabled']);
+
+            if ($subError) {
+                return redirect()->back()->withInput()->withErrors(['subscription' => $subError]);
+            }
+        }
+
         // الحسابات البنكية
         $formattedBanks = [];
         foreach ((array) $request->input('bank_names', []) as $index => $name) {
@@ -542,7 +576,6 @@ class AgencyTripController extends Controller
             ];
         }
         $data['bank_accounts'] = $formattedBanks;
-        unset($data['bank_names'], $data['iban_numbers'], $data['bank_images'], $data['account_number']);
 
         // صورة الغلاف
         if ($request->hasFile('cover_image')) {
@@ -551,18 +584,16 @@ class AgencyTripController extends Controller
             unset($data['cover_image']);
         }
 
-        // فحص الاشتراك عند النشر
-        if (!$isDraft) {
-            $subError = app(\App\Services\SubscriptionService::class)
-                ->publishError(Agency::findOrFail($data['agency_id']), $data['overflow_enabled']);
-
-            if ($subError) {
-                return redirect()->back()->withInput()->withErrors(['subscription' => $subError]);
-            }
-        }
-
-        // حقول الباص الاحتياطي تُعالج في syncOverflowTrip ولا تُحفظ مباشرة (مثل updateTrip)
-        unset($data['overflow_total_seats'], $data['overflow_vehicle_id'], $data['overflow_driver_id']);
+        // حقول الباص الاحتياطي تُعالج في syncOverflowTrip ولا تُحفظ مباشرة
+        unset(
+            $data['bank_names'],
+            $data['iban_numbers'],
+            $data['bank_images'],
+            $data['account_number'],
+            $data['overflow_total_seats'],
+            $data['overflow_vehicle_id'],
+            $data['overflow_driver_id']
+        );
 
         // إنشاء الرحلة
         $trip = Trip::create($data)->load('agency');
@@ -580,7 +611,7 @@ class AgencyTripController extends Controller
         }
 
         AuditLog::create([
-            'agency_id'      => $trip->agency_id ?? $this->getAgencyId(),
+            'agency_id'      => $agencyId,
             'trip_id'        => $trip->id,
             'action_type'    => 'create',
             'category'       => 'trips',
@@ -602,6 +633,7 @@ class AgencyTripController extends Controller
         $msg = $isDraft ? 'تم حفظ الرحلة في المسودة بنجاح 📁' : 'تم نشر الرحلة بنجاح ✨';
         return redirect()->route('agency.dashboard')->with('success', $msg);
     }
+
     /** قراءة وفحص تصميم الباص. ترجع [layout|null, error|null] */
     private function parseSeatLayout(Request $request, ?Trip $trip = null): array
     {
@@ -674,136 +706,45 @@ class AgencyTripController extends Controller
         $agencyId = $this->getAgencyId();
         $trip     = Trip::where('id', $id)->where('agency_id', $agencyId)->firstOrFail();
         $isDraft  = $request->input('action') === 'draft';
-        $isConditional = $request->boolean('is_conditional');
 
-        $data = $request->validate([
-            'agency_id'               => ['nullable', 'exists:agencies,id'],
-            'user_id'                 => ['nullable', 'exists:users,id'],
-            'private_trip_request_id' => ['nullable', 'exists:private_trip_requests,id'],
-            'title'                   => ['required', 'string', 'max:255'],
-            'route_type'              => [$isDraft ? 'nullable' : 'required', 'in:domestic,international'],
+        $data = $request->validate($this->tripRules($request, $isDraft, $agencyId));
 
-            'from_city'               => [$isDraft ? 'nullable' : 'required', 'string', 'max:255'],
-            'to_city'                 => [$isDraft ? 'nullable' : 'required', 'string', 'max:255'],
-            'transport_type'          => [$isDraft ? 'nullable' : 'required', 'in:bus,flight'],
-            'trip_type'               => [$isDraft ? 'nullable' : 'required', 'in:one_way,round_trip'],
-            'departure_at' => [Rule::requiredIf(!$isDraft && !$request->boolean('is_recurring')), 'nullable', 'date'],
-            'arrival_at'              => ['nullable', 'date', 'after_or_equal:departure_at'],
-            'return_at'               => ['nullable', 'date', 'after_or_equal:departure_at'],
-
-            'is_conditional'          => ['nullable', 'boolean'],
-            'min_seats_required'      => [Rule::requiredIf(!$isDraft && $isConditional), 'nullable', 'integer', 'min:1'],
-            'threshold_deadline_at'   => [Rule::requiredIf(!$isDraft && $isConditional), 'nullable', 'date', 'before:departure_at'],
-
-            'total_seats'             => [$isDraft ? 'nullable' : 'required', 'integer', 'min:1'],
-            'available_seats'         => ['nullable', 'integer', 'min:0', 'lte:total_seats'],
-            'price'                   => [$isDraft ? 'nullable' : 'required', 'numeric', 'min:0'],
-            'cover_image'             => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-            'duration_days'           => [$isDraft ? 'nullable' : 'required', 'integer', 'min:1'],
-            'vehicle_model'           => ['nullable', 'string', 'max:255'],
-            'auto_split'              => ['nullable'],
-            'allows_shared_rooms'     => ['nullable'],
-            'allow_to_add_seat'       => ['nullable'],
-            'is_private'              => ['nullable'],
-            'is_security_approved'    => ['nullable'],
-            'features'                => ['nullable', 'array'],
-            'notes'                   => ['nullable', 'string'],
-            'driver_id'               => ['nullable', 'exists:drivers,id'],
-            'vehicle_id'              => ['nullable', 'exists:vehicles,id'],
-
-            'allow_accommodation_only'    => ['nullable', 'boolean'],
-            'accommodation_only_discount' => ['nullable', 'numeric', 'min:0'],
-
-            'bank_names'              => ['nullable', 'array'],
-            'bank_names.*'            => ['nullable', 'string', 'max:255'],
-            'iban_numbers'            => ['nullable', 'array'],
-            'iban_numbers.*'          => ['nullable', 'string', 'max:35'],
-            'bank_images'             => ['nullable', 'array'],
-            'bank_images.*'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
-            'account_number'          => ['nullable', 'array'],
-            'account_number.*'        => ['nullable', 'string', 'max:255'],
-
-            'breakfast_price'         => ['nullable', 'numeric', 'min:0'],
-            'lunch_price'             => ['nullable', 'numeric', 'min:0'],
-            'dinner_price'            => ['nullable', 'numeric', 'min:0'],
-            'price_bf_ln'             => ['nullable', 'numeric', 'min:0'],
-            'price_ln_dn'             => ['nullable', 'numeric', 'min:0'],
-            'price_bf_dn'             => ['nullable', 'numeric', 'min:0'],
-            'price_all_meals'         => ['nullable', 'numeric', 'min:0'],
-
-            'room_options'                              => ['nullable', 'array'],
-            'room_options.*.price'                      => ['nullable', 'numeric', 'min:0'],
-            'room_options.*.count'                      => ['nullable', 'integer', 'min:0'],
-            'room_options.*.shared'                     => ['nullable', 'boolean'],
-            'room_options.*.packages'                   => ['nullable', 'array'],
-            'room_options.*.packages.*.name'            => ['nullable', 'string', 'max:255'],
-            'room_options.*.packages.*.price'           => ['nullable', 'numeric', 'min:0'],
-            'room_options.*.packages.*.meals'           => ['nullable', 'array'],
-            'room_options.*.packages.*.meals.breakfast' => ['nullable', 'boolean', 'in:0,1'],
-            'room_options.*.packages.*.meals.lunch'     => ['nullable', 'boolean', 'in:0,1'],
-            'room_options.*.packages.*.meals.dinner'    => ['nullable', 'boolean', 'in:0,1'],
-
-            'extra_services'               => ['nullable', 'array'],
-            'extra_services.*.name'        => ['required_with:extra_services', 'string', 'max:255'],
-            'extra_services.*.price'       => ['nullable', 'numeric', 'min:0'],
-            'extra_services.*.description' => ['nullable', 'string', 'max:500'],
-
-            'overflow_enabled'     => ['nullable', 'boolean'],
-            'overflow_total_seats' => [
-                Rule::requiredIf(!$isDraft && $request->boolean('overflow_enabled') && $request->input('transport_type') === 'bus'),
-                'nullable',
-                'integer',
-                'min:1',
-            ],
-            'overflow_vehicle_id'  => ['nullable', 'exists:vehicles,id', function ($attribute, $value, $fail) use ($request) {
-                if ($value && $value == $request->input('vehicle_id')) {
-                    $fail('الباص الثاني لازم يكون غير باص الرحلة الأولى.');
-                }
-            }],
-            'overflow_driver_id'   => ['nullable', 'exists:drivers,id', function ($attribute, $value, $fail) use ($request) {
-                if ($value && $value == $request->input('driver_id')) {
-                    $fail('كابتن الباص الثاني لازم يكون غير كابتن الرحلة الأولى.');
-                }
-            }],
-
-            'is_recurring'            => ['nullable', 'boolean'],
-            'recurrence_type'         => [Rule::requiredIf(!$isDraft && $request->boolean('is_recurring')), 'nullable', 'in:daily,weekly,monthly'],
-            'recurrence_interval'     => ['nullable', 'integer', 'min:1', 'max:12'],
-            'recurrence_days'         => ['nullable', 'array'],
-            'recurrence_days.*'       => ['integer', 'between:0,6'],
-            'recurrence_ends_on' => ['nullable', 'date', Rule::when($request->filled('departure_at'), ['after:departure_at'])],
-            'recurrence_horizon_days' => ['nullable', 'integer', 'min:7', 'max:365'],
-        ]);
-
-        // ✅ قيم افتراضية للحقول الغائبة
         $data += [
-            'breakfast_price' => null,
-            'lunch_price'     => null,
-            'dinner_price'    => null,
-            'price_bf_ln'     => null,
-            'price_ln_dn'     => null,
-            'price_bf_dn'     => null,
-            'price_all_meals' => null,
-            'recurrence_type' => null,
+            'breakfast_price'    => null,
+            'lunch_price'        => null,
+            'dinner_price'       => null,
+            'price_bf_ln'        => null,
+            'price_ln_dn'        => null,
+            'price_bf_dn'        => null,
+            'price_all_meals'    => null,
+            'recurrence_type'    => null,
+            'recurrence_ends_on' => null,
+            'recurrence_days'    => null,
         ];
         $data['overflow_enabled'] = $request->boolean('overflow_enabled');
 
-        // 🔒 لا نسمح بنقل الرحلة لوكالة أخرى
-        unset($data['agency_id']);
+        $willBeBus      = ($data['transport_type'] ?? $trip->transport_type) === 'bus';
+        $activeOverflow = Trip::where('parent_trip_id', $trip->id)
+            ->where('is_overflow_standby', false)->first();
 
         // لا يجوز الجمع بين الرحلة المجدولة والباص الاحتياطي
-        $willBeBus = ($data['transport_type'] ?? $trip->transport_type) === 'bus';
-        $hasActiveOverflowNow = Trip::where('parent_trip_id', $trip->id)
-            ->where('is_overflow_standby', false)->exists();
-
         if (
             $request->boolean('is_recurring')
             && $willBeBus
-            && ($data['overflow_enabled'] || $hasActiveOverflowNow)
+            && ($data['overflow_enabled'] || $activeOverflow)
         ) {
             return redirect()->back()->withInput()->withErrors([
                 'is_recurring' => 'لا يمكن الجمع بين الرحلة المجدولة والباص الثاني الاحتياطي. اختر أحدهما.',
             ]);
+        }
+
+        // الباص الثاني المفتوح حقوله مقفلة وما تنرسل، فنقارن مع المحفوظ
+        if ($activeOverflow) {
+            foreach (['vehicle_id' => 'هذي المركبة مستخدمة في الباص الثاني.', 'driver_id' => 'هذا الكابتن مستخدم في الباص الثاني.'] as $field => $message) {
+                if (!empty($data[$field]) && $data[$field] == $activeOverflow->{$field}) {
+                    return redirect()->back()->withInput()->withErrors([$field => $message]);
+                }
+            }
         }
 
         // فحص الاشتراك عند النشر
@@ -818,8 +759,6 @@ class AgencyTripController extends Controller
                 return redirect()->back()->withInput()->withErrors(['subscription' => $subError]);
             }
         }
-
-        unset($data['overflow_total_seats'], $data['overflow_vehicle_id'], $data['overflow_driver_id']);
 
         // حالة الرحلة
         $data['status'] = $isDraft
@@ -869,8 +808,9 @@ class AgencyTripController extends Controller
         }
         $data['seat_layout'] = $seatLayout;               // null = رجوع للقالب الافتراضي
         if ($seatLayout) {
-            $data['total_seats'] = $seatLayout['seat_count']; // available_seats يتحسب بعدها تلقائياً
+            $data['total_seats'] = $seatLayout['seat_count'];
         }
+
         // المقاعد
         $bookedSeatsCount = BookingSeat::where('trip_id', $trip->id)->count();
         $newTotalSeats    = isset($data['total_seats']) ? (int) $data['total_seats'] : ($trip->total_seats ?? 50);
@@ -894,19 +834,27 @@ class AgencyTripController extends Controller
         $oldBankAccounts = is_array($trip->bank_accounts)
             ? $trip->bank_accounts
             : (json_decode($trip->bank_accounts ?? '[]', true) ?? []);
+        $oldTripQrs = collect($oldBankAccounts)->pluck('qr_code')->filter()->all();
+        $replacedQrs = [];
 
         foreach ((array) $request->input('bank_names', []) as $index => $name) {
             if (empty($name)) {
                 continue;
             }
-            $imagePath = $request->input("old_bank_images.{$index}") ?: null;
+            $old = $request->input("old_bank_images.{$index}") ?: null;
+
             if ($request->hasFile("bank_images.{$index}")) {
-                $oldTripQrs = collect($oldBankAccounts)->pluck('qr_code')->filter()->all();
-                if ($imagePath && in_array($imagePath, $oldTripQrs, true) && Storage::disk('public')->exists($imagePath)) {
-                    Storage::disk('public')->delete($imagePath); // نحذف فقط ملف الرحلة نفسها، ما نلمس ملفات الوكالة
+                if ($old && in_array($old, $oldTripQrs, true)) {
+                    $replacedQrs[] = $old;
                 }
                 $imagePath = $request->file("bank_images.{$index}")->store('banks_qr', 'public');
+            } elseif ($old && in_array($old, $oldTripQrs, true)) {
+                $imagePath = $old;
+            } else {
+                // صورة من خارج الرحلة: ننسخها حتى ما تنحذف النسخة الأصلية لاحقاً
+                $imagePath = $old ? $this->copyPublicFile($old, 'banks_qr') : null;
             }
+
             $formattedBanks[] = [
                 'bank_name'      => $name,
                 'iban'           => $request->input("iban_numbers.{$index}", ''),
@@ -915,17 +863,25 @@ class AgencyTripController extends Controller
             ];
         }
         $data['bank_accounts'] = $formattedBanks;
-        unset($data['bank_names'], $data['iban_numbers'], $data['bank_images'], $data['account_number']);
 
         // صورة الغلاف
+        $oldCover = null;
         if ($request->hasFile('cover_image')) {
-            if ($trip->cover_image && Storage::disk('public')->exists($trip->cover_image)) {
-                Storage::disk('public')->delete($trip->cover_image);
-            }
+            $oldCover = $trip->cover_image;
             $data['cover_image'] = $request->file('cover_image')->store('trips_covers', 'public');
         } else {
             unset($data['cover_image']);
         }
+
+        unset(
+            $data['bank_names'],
+            $data['iban_numbers'],
+            $data['bank_images'],
+            $data['account_number'],
+            $data['overflow_total_seats'],
+            $data['overflow_vehicle_id'],
+            $data['overflow_driver_id']
+        );
 
         $trip->fill($data);
 
@@ -935,6 +891,23 @@ class AgencyTripController extends Controller
         }
 
         $trip->save();
+
+        // نحذف الملفات القديمة بعد نجاح الحفظ فقط
+        $unused = array_diff($replacedQrs, array_column($formattedBanks, 'qr_code'));
+        if ($oldCover) {
+            $unused[] = $oldCover;
+        }
+        foreach ($unused as $path) {
+            // الرحلات المكررة أو الباص الثاني ممكن تشترك في نفس الملف
+            $shared = Trip::where('id', '!=', $trip->id)
+                ->where(fn($q) => $q->where('cover_image', $path)
+                    ->orWhere('bank_accounts', 'like', '%' . basename($path) . '%'))
+                ->exists();
+
+            if (!$shared) {
+                Storage::disk('public')->delete($path);
+            }
+        }
 
         if ($trip->is_recurring && !$isDraft && !$trip->recurrence_parent_id) {
             if (!$trip->is_template) {
@@ -955,7 +928,7 @@ class AgencyTripController extends Controller
         $actionMsg = $isDraft ? 'تم حفظ تعديلات المسودة 📁' : 'تم نشر/تحديث الرحلة بنجاح ✨';
 
         AuditLog::create([
-            'agency_id'      => $trip->agency_id ?? $this->getAgencyId(),
+            'agency_id'      => $trip->agency_id,
             'trip_id'        => $trip->id,
             'action_type'    => 'update',
             'category'       => 'trips',
@@ -974,6 +947,8 @@ class AgencyTripController extends Controller
 
         return redirect()->route('agency.dashboard')->with('success', $actionMsg);
     }
+
+
 
     // ------------------------------------------------------------------
     // دوال مساعدة (مشتركة بين store و updateTrip)
@@ -1561,8 +1536,12 @@ class AgencyTripController extends Controller
                 'gender'      => $seat->gender ?? 'male',
             ];
         }
-        Audit::record('security', 'export', "عرض البيان الأمني للرحلة ({$trip->title}) ويشمل " . count($passengers) . ' مسافر.',
-    ['trip_id' => $trip->id]);
+        Audit::record(
+            'security',
+            'export',
+            "عرض البيان الأمني للرحلة ({$trip->title}) ويشمل " . count($passengers) . ' مسافر.',
+            ['trip_id' => $trip->id]
+        );
 
         return response()->json([
             'trip' => [
@@ -1614,7 +1593,7 @@ class AgencyTripController extends Controller
             'driver2_national_id' => 'nullable|digits:10',
 
             // بيانات المركبة
-            'vehicle_id'          => 'nullable|exists:vehicles,id',
+            'vehicle_id'          => 'nullable| $ownVehicle',
             'plate_number'        => 'nullable|string|max:20',
             'vehicle_model'       => 'nullable|string|max:255',
             'total_seats'         => 'nullable|integer|min:1',
@@ -1811,11 +1790,17 @@ class AgencyTripController extends Controller
             });
 
             $trip->refresh();
-$after = ['driver' => $trip->driver_id, 'vehicle' => $trip->vehicle_id,
-          'staff'  => $trip->staff()->pluck('staffs.id')->map(fn($i) => (int) $i)->all()];
-Audit::record('resources', 'update',
-    "تحديث موارد الرحلة ({$trip->title}): " . (Audit::diff($before, $after, ['driver' => 'السائق', 'vehicle' => 'المركبة', 'staff' => 'الكادر']) ?: 'بدون تغيير'),
-    ['trip_id' => $trip->id]);
+            $after = [
+                'driver' => $trip->driver_id,
+                'vehicle' => $trip->vehicle_id,
+                'staff'  => $trip->staff()->pluck('staffs.id')->map(fn($i) => (int) $i)->all()
+            ];
+            Audit::record(
+                'resources',
+                'update',
+                "تحديث موارد الرحلة ({$trip->title}): " . (Audit::diff($before, $after, ['driver' => 'السائق', 'vehicle' => 'المركبة', 'staff' => 'الكادر']) ?: 'بدون تغيير'),
+                ['trip_id' => $trip->id]
+            );
 
 
             return redirect()->back()->with('success', 'تم تخصيص وتحديث السائقين والموارد بنجاح.');
