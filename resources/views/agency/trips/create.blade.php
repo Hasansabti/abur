@@ -328,7 +328,7 @@
                 'is_recurring',
                 'recurrence_',
                 'overflow_enabled',
-                'overflow_total_seats'
+                'overflow_total_seats',
             ],
             4 => ['features', 'extra_services'],
             5 => [
@@ -349,18 +349,7 @@
                 'accommodation_only_discount',
                 'price',
             ],
-            7 => [
-                'bank_',
-                'iban_',
-                'account_number',
-                'old_bank_images',
-                'auto_split',
-                'vehicle_id',
-                'driver_id',
-                'notes',
-                'seat_layout',
-                'total_seats',
-            ],
+            7 => ['seat_layout', 'total_seats'],
             8 => [
                 'bank_',
                 'iban_',
@@ -371,7 +360,8 @@
                 'driver_id',
                 'notes',
                 'overflow_vehicle_id',
-                'overflow_driver_id'
+                'overflow_driver_id',
+                'subscription',
             ],
         ];
         $errorSteps = [];
@@ -422,9 +412,9 @@
             'recurrenceDays' => array_map('intval', (array) old('recurrence_days', $trip->recurrence_days ?? [])),
 
             'vehicleId' => (string) old('vehicle_id', $trip->vehicle_id ?? ''),
-'driverId' => (string) old('driver_id', $trip->driver_id ?? ''),
-'overflowVehicleId' => (string) old('overflow_vehicle_id', $overflowTrip->vehicle_id ?? ''),
-'overflowDriverId' => (string) old('overflow_driver_id', $overflowTrip->driver_id ?? ''),
+            'driverId' => (string) old('driver_id', $trip->driver_id ?? ''),
+            'overflowVehicleId' => (string) old('overflow_vehicle_id', $overflowTrip->vehicle_id ?? ''),
+            'overflowDriverId' => (string) old('overflow_driver_id', $overflowTrip->driver_id ?? ''),
 
             'isEdit' => isset($trip->id),
             'dirty' => false,
@@ -1028,46 +1018,11 @@
                                     @enderror
                                 </div>
 
-                                    <p class="md:col-span-2 self-center text-[11px] font-bold text-sky-700">
-        سيارة وكابتن الباص الثاني تختارها من قسم المركبات في خطوة النشر.
-    </p>
-
-                                <div>
-                                    <label class="field-label">الباص الثاني من الأسطول</label>
-                                    <select name="overflow_vehicle_id"
-                                        :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
-                                        class="field-input @error('overflow_vehicle_id') is-invalid @enderror">
-                                        <option value="">يحدد لاحقاً</option>
-                                        @foreach ($vehicles as $vehicle)
-                                            <option value="{{ $vehicle->id }}"
-                                                {{ old('overflow_vehicle_id', $overflowTrip->vehicle_id ?? null) == $vehicle->id ? 'selected' : '' }}>
-                                                {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة
-                                                {{ $vehicle->total_seats }} مقعد
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    @error('overflow_vehicle_id')
-                                        <p class="field-error">{{ $message }}</p>
-                                    @enderror
-                                </div>
-
-                                <div>
-                                    <label class="field-label">كابتن الباص الثاني</label>
-                                    <select name="overflow_driver_id"
-                                        :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}"
-                                        class="field-input @error('overflow_driver_id') is-invalid @enderror">
-                                        <option value="">يحدد لاحقاً</option>
-                                        @foreach ($drivers as $driver)
-                                            <option value="{{ $driver->id }}"
-                                                {{ old('overflow_driver_id', $overflowTrip->driver_id ?? null) == $driver->id ? 'selected' : '' }}>
-                                                {{ $driver->name }} - ({{ $driver->phone }})
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    @error('overflow_driver_id')
-                                        <p class="field-error">{{ $message }}</p>
-                                    @enderror
-                                </div>
+                                {{-- ملاحظة: مركبة وكابتن الباص الثاني تُختار من خطوة النشر فقط (الخطوة 8)،
+                                     وما نكررها هنا حتى ما يتكرر نفس اسم الحقل في النموذج فتُمسح القيمة المختارة. --}}
+                                <p class="md:col-span-2 self-center text-[11px] font-bold text-sky-700">
+                                    🚌 سيارة وكابتن الباص الثاني تختارها من قسم المركبات في خطوة النشر (الخطوة الأخيرة).
+                                </p>
                             </div>
 
                             <p class="mt-4 text-[11px] text-slate-400 font-medium leading-relaxed">
@@ -1703,53 +1658,64 @@
                     </div>
 
                     {{-- المركبات والكباتن --}}
-<div class="card lg:col-span-1 space-y-5">
-    <label class="flex items-center gap-3 p-4 bg-amber-50 rounded-xl border border-amber-100 cursor-pointer">
-        <input type="checkbox" name="auto_split" value="1" class="rounded text-amber-600"
-            {{ $bool('auto_split', $trip->auto_split ?? false) ? 'checked' : '' }}>
-        <span class="text-[10px] font-black text-amber-800">فصل تلقائي (نساء / رجال)</span>
-    </label>
+                    <div class="card lg:col-span-1 space-y-5">
+                        <label
+                            class="flex items-center gap-3 p-4 bg-amber-50 rounded-xl border border-amber-100 cursor-pointer">
+                            <input type="checkbox" name="auto_split" value="1" class="rounded text-amber-600"
+                                {{ $bool('auto_split', $trip->auto_split ?? false) ? 'checked' : '' }}>
+                            <span class="text-[10px] font-black text-amber-800">فصل تلقائي (نساء / رجال)</span>
+                        </label>
 
-    @foreach ([['', 'vehicleId', 'driverId', false], ['overflow_', 'overflowVehicleId', 'overflowDriverId', true]] as [$prefix, $vModel, $dModel, $second])
-        <div class="p-4 rounded-2xl border {{ $second ? 'border-sky-200 bg-sky-50/40' : 'border-slate-200' }}"
-            @if ($second) x-show="overflowOn" x-cloak @endif>
-            <h2 class="text-sm font-black text-slate-800 mb-3">
-                @if ($second)
-                    الباص الثاني
-                    <span class="text-xs text-sky-700" x-show="overflowSeats" x-text="`(${overflowSeats} مقعد)`"></span>
-                @else
-                    <span x-text="overflowOn ? 'الباص الأول' : 'المركبة المخصصة'"></span>
-                    <span class="text-xs text-slate-500" x-show="seats" x-text="`(${seats} مقعد)`"></span>
-                @endif
-            </h2>
+                        @foreach ([['', 'vehicleId', 'driverId', false], ['overflow_', 'overflowVehicleId', 'overflowDriverId', true]] as [$prefix, $vModel, $dModel, $second])
+                            <div class="p-4 rounded-2xl border {{ $second ? 'border-sky-200 bg-sky-50/40' : 'border-slate-200' }}"
+                                @if ($second) x-show="overflowOn" x-cloak @endif>
+                                <h2 class="text-sm font-black text-slate-800 mb-3">
+                                    @if ($second)
+                                        الباص الثاني
+                                        <span class="text-xs text-sky-700" x-show="overflowSeats"
+                                            x-text="`(${overflowSeats} مقعد)`"></span>
+                                    @else
+                                        <span x-text="overflowOn ? 'الباص الأول' : 'المركبة المخصصة'"></span>
+                                        <span class="text-xs text-slate-500" x-show="seats"
+                                            x-text="`(${seats} مقعد)`"></span>
+                                    @endif
+                                </h2>
 
-            <label class="field-label">المركبة من الأسطول</label>
-            <select name="{{ $prefix }}vehicle_id" x-model="{{ $vModel }}" class="field-input !bg-white"
-                @if ($second) :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}" @endif>
-                <option value="">يحدد لاحقاً</option>
-                @foreach ($vehicles as $vehicle)
-                    <option value="{{ $vehicle->id }}">
-                        {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة {{ $vehicle->total_seats }}
-                    </option>
-                @endforeach
-            </select>
-            @error($prefix . 'vehicle_id') <p class="field-error">{{ $message }}</p> @enderror
+                                <label class="field-label">المركبة من الأسطول</label>
+                                <select name="{{ $prefix }}vehicle_id" x-model="{{ $vModel }}"
+                                    class="field-input !bg-white"
+                                    @if ($second) :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}" @endif>
+                                    <option value="">يحدد لاحقاً</option>
+                                    @foreach ($vehicles as $vehicle)
+                                        <option value="{{ $vehicle->id }}">
+                                            {{ $vehicle->vehicle_model }} - ({{ $vehicle->plate_number }}) | سعة
+                                            {{ $vehicle->total_seats }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error($prefix . 'vehicle_id')
+                                    <p class="field-error">{{ $message }}</p>
+                                @enderror
 
-            <label class="field-label mt-3">الكابتن</label>
-            <select name="{{ $prefix }}driver_id" x-model="{{ $dModel }}" class="field-input !bg-white"
-                @if ($second) :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}" @endif>
-                <option value="">يحدد لاحقاً</option>
-                @foreach ($drivers as $driver)
-                    <option value="{{ $driver->id }}">{{ $driver->name }} - ({{ $driver->phone }})</option>
-                @endforeach
-            </select>
-            @error($prefix . 'driver_id') <p class="field-error">{{ $message }}</p> @enderror
-        </div>
-    @endforeach
+                                <label class="field-label mt-3">الكابتن</label>
+                                <select name="{{ $prefix }}driver_id" x-model="{{ $dModel }}"
+                                    class="field-input !bg-white"
+                                    @if ($second) :disabled="!overflowOn || {{ $overflowActive ? 'true' : 'false' }}" @endif>
+                                    <option value="">يحدد لاحقاً</option>
+                                    @foreach ($drivers as $driver)
+                                        <option value="{{ $driver->id }}">{{ $driver->name }} -
+                                            ({{ $driver->phone }})</option>
+                                    @endforeach
+                                </select>
+                                @error($prefix . 'driver_id')
+                                    <p class="field-error">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        @endforeach
 
-    <p x-show="sameVehicle" x-cloak class="field-error">اخترت نفس المركبة للباصين.</p>
-    <p x-show="sameDriver" x-cloak class="field-error">اخترت نفس الكابتن للباصين.</p>
-</div>
+                        <p x-show="sameVehicle" x-cloak class="field-error">اخترت نفس المركبة للباصين.</p>
+                        <p x-show="sameDriver" x-cloak class="field-error">اخترت نفس الكابتن للباصين.</p>
+                    </div>
 
                 </section>
 
@@ -2426,8 +2392,10 @@
                         };
                     }
                     if (n === 8 && (this.sameVehicle || this.sameDriver)) {
-    return { report: () => this.scrollToStepper() };
-}
+                        return {
+                            report: () => this.scrollToStepper()
+                        };
+                    }
                     return null;
                 },
 
@@ -2498,11 +2466,11 @@
                     return this.isRecurring && !this.overflowOn;
                 },
                 get sameVehicle() {
-    return this.overflowOn && this.vehicleId !== '' && this.vehicleId === this.overflowVehicleId;
-},
-get sameDriver() {
-    return this.overflowOn && this.driverId !== '' && this.driverId === this.overflowDriverId;
-},
+                    return this.overflowOn && this.vehicleId !== '' && this.vehicleId === this.overflowVehicleId;
+                },
+                get sameDriver() {
+                    return this.overflowOn && this.driverId !== '' && this.driverId === this.overflowDriverId;
+                },
 
                 // الأيام = فرق التواريخ + 1، والليالي = الأيام - 2 (لا تقل عن صفر)
                 get days() {
@@ -2830,30 +2798,30 @@ get sameDriver() {
 
             // ───────────── الحسابات البنكية ─────────────
             Alpine.data('bankAccounts', (items) => {
-    const make = (r = {}) => ({
-        id: uid(),
-        bank_name: r.bank_name ?? '',
-        iban: r.iban ?? '',
-        account_number: r.account_number ?? '',
-        qr_code: r.qr_code ?? '',
-        preview: r.qr_url ?? '',
-    });
-    return {
-        rows: (items && items.length ? items : [{}]).map(make),   // ← السطر الناقص
-        add() {
-            this.rows.push(make());
-            this.$dispatch('input');
-        },
-        remove(i) {
-            if (this.rows.length > 1) this.rows.splice(i, 1);
-            this.$dispatch('input');
-        },
-        pick(row, e) {
-            const file = e.target.files?.[0];
-            if (file) row.preview = URL.createObjectURL(file);
-        },
-    };
-});
+                const make = (r = {}) => ({
+                    id: uid(),
+                    bank_name: r.bank_name ?? '',
+                    iban: r.iban ?? '',
+                    account_number: r.account_number ?? '',
+                    qr_code: r.qr_code ?? '',
+                    preview: r.qr_url ?? '',
+                });
+                return {
+                    rows: (items && items.length ? items : [{}]).map(make),
+                    add() {
+                        this.rows.push(make());
+                        this.$dispatch('input');
+                    },
+                    remove(i) {
+                        if (this.rows.length > 1) this.rows.splice(i, 1);
+                        this.$dispatch('input');
+                    },
+                    pick(row, e) {
+                        const file = e.target.files?.[0];
+                        if (file) row.preview = URL.createObjectURL(file);
+                    },
+                };
+            });
         });
     </script>
 @endsection
