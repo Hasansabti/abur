@@ -178,69 +178,71 @@ class AgencyEmployeeController extends Controller
 
         $employee->is_active = !$employee->is_active;
         $employee->save();
+        Audit::record('team', 'update', "{$statusText} حساب الموظف ({$employee->name}).", ['agency_id' => $agencyId]);
+
 
         $statusText = $employee->is_active ? 'تفعيل' : 'تجميد';
         return redirect()->back()->with('success', "تم {$statusText} حساب الموظف بنجاح.");
     }
 
-    public function authenticateEmployee(Request $request)
-    {
-        $credentials = $request->validate([
-            'email'    => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
+    // public function authenticateEmployee(Request $request)
+    // {
+    //     $credentials = $request->validate([
+    //         'email'    => ['required', 'email'],
+    //         'password' => ['required', 'string'],
+    //     ]);
 
-        // جلب الموظف مع بيانات الوكالة التابع لها
-        $employee = AgencyEmployee::with('agency')->where('email', $credentials['email'])->first();
+    //     // جلب الموظف مع بيانات الوكالة التابع لها
+    //     $employee = AgencyEmployee::with('agency')->where('email', $credentials['email'])->first();
 
-        if ($employee && Hash::check($credentials['password'], $employee->password)) {
+    //     if ($employee && Hash::check($credentials['password'], $employee->password)) {
 
-            // 1️⃣ التحقق من حالة حساب الموظف
-            if (!$employee->is_active) {
-                return back()->withErrors([
-                    'email' => 'عذراً، حساب الموظف هذا معطل حالياً من قبل إدارة الوكالة.',
-                ])->onlyInput('email');
-            }
+    //         // 1️⃣ التحقق من حالة حساب الموظف
+    //         if (!$employee->is_active) {
+    //             return back()->withErrors([
+    //                 'email' => 'عذراً، حساب الموظف هذا معطل حالياً من قبل إدارة الوكالة.',
+    //             ])->onlyInput('email');
+    //         }
 
-            // 2️⃣ التحقق من حالة حساب الوكالة التابع لها الموظف
-            if (!$employee->agency || $employee->agency->status !== 'active') {
-                return back()->withErrors([
-                    'email' => 'عذراً، لا يمكنك الدخول لأن حساب الوكالة قيد المراجعة أو معطل حالياً.',
-                ])->onlyInput('email');
-            }
+    //         // 2️⃣ التحقق من حالة حساب الوكالة التابع لها الموظف
+    //         if (!$employee->agency || $employee->agency->status !== 'active') {
+    //             return back()->withErrors([
+    //                 'email' => 'عذراً، لا يمكنك الدخول لأن حساب الوكالة قيد المراجعة أو معطل حالياً.',
+    //             ])->onlyInput('email');
+    //         }
 
-            // 3️⃣ تسجيل الدخول عبر الـ Guard الخاص بالموظفين
-            auth()->guard('employee')->login($employee, $request->has('remember'));
+    //         // 3️⃣ تسجيل الدخول عبر الـ Guard الخاص بالموظفين
+    //         auth()->guard('employee')->login($employee, $request->has('remember'));
 
-            // 4️⃣ تعيين بيانات الجلسة (Session)
-            session([
-                'employee_logged_in' => true,
-                'employee_id'        => $employee->id,
-                'employee_name'      => $employee->name,
-                'employee_role'      => $employee->role,
+    //         // 4️⃣ تعيين بيانات الجلسة (Session)
+    //         session([
+    //             'employee_logged_in' => true,
+    //             'employee_id'        => $employee->id,
+    //             'employee_name'      => $employee->name,
+    //             'employee_role'      => $employee->role,
 
-                'agency_id'          => $employee->agency_id,
-                'agency_name'        => $employee->agency->name,
-            ]);
+    //             'agency_id'          => $employee->agency_id,
+    //             'agency_name'        => $employee->agency->name,
+    //         ]);
 
-            $request->session()->regenerate();
+    //         $request->session()->regenerate();
 
-            return redirect()->route('agency.dashboard');
-        }
+    //         return redirect()->route('agency.dashboard');
+    //     }
 
-        return back()->withErrors([
-            'email' => 'بيانات الدخول غير صحيحة.',
-        ])->onlyInput('email');
-    }
-    public function logoutEmployee(Request $request)
-    {
-        auth()->guard('employee')->logout();
+    //     return back()->withErrors([
+    //         'email' => 'بيانات الدخول غير صحيحة.',
+    //     ])->onlyInput('email');
+    // }
+    // public function logoutEmployee(Request $request)
+    // {
+    //     auth()->guard('employee')->logout();
 
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+    //     $request->session()->invalidate();
+    //     $request->session()->regenerateToken();
 
-        return redirect()->route('employee.login');
-    }
+    //     return redirect()->route('employee.login');
+    // }
 
     /**
      * حذف موظف
@@ -250,6 +252,9 @@ class AgencyEmployeeController extends Controller
         $agencyId = auth('agency')->id() ?? session('agency_id');
         $employee = AgencyEmployee::where('agency_id', $agencyId)->findOrFail($id);
 
+        $name = $employee->name;
+$employee->delete();
+Audit::record('team', 'delete', "حذف الموظف ({$name}).", ['agency_id' => $agencyId]);
         $employee->delete();
 
         return redirect()->back()->with('success', 'تم حذف الموظف بنجاح.');

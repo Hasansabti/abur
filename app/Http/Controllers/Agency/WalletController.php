@@ -10,178 +10,192 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+use App\Services\AuditLogger as Audit;
+
 class WalletController extends Controller
 {
     /**
      * عرض شاشة المحفظة الرئيسية للوكالة
      */
     public function indexWallet(Request $request)
-    {
-        /** @var \App\Models\Agency\Agency $agency */
-        $agency = auth('agency')->user() ?? auth()->user()->agency;
+{
+    /** @var \App\Models\Agency\Agency $agency */
+    $agency = auth('agency')->user() ?? auth()->user()->agency;
 
-        if (!$agency) {
-            return redirect()->route('login')->with('error', 'جلسة العمل غير صالحة.');
+    if (!$agency) {
+        return redirect()->route('login')->with('error', 'جلسة العمل غير صالحة.');
+    }
+
+    // 0. تحويل المعاملات المالية للرحلات المكتملة من "معلق" إلى "متاح للسحب" تلقائياً
+    $released = $agency->transactions()
+        ->where('status', 'pending')
+        ->whereHas('booking', function ($query) {
+            $query->whereIn('status', ['completed', 'تمت الرحلة'])
+                ->orWhereHas('trip', function ($tripQuery) {
+                    $tripQuery->whereIn('status', ['completed', 'تمت الرحلة']);
+                });
+        })
+        ->update(['status' => 'available']);
+
+    if ($released > 0) {
+        Audit::record(
+            'wallet',
+            'update',
+            "تحويل {$released} حركة من معلّق إلى متاح تلقائياً بعد اكتمال الرحلات.",
+            ['agency_id' => $agency->id, 'operator' => 'النظام']
+        );
+    }
+
+    // 1. الأرصدة وإعدادات العمولة
+    $pendingBalance   = $agency->pending_balance;
+    $availableBalance = $agency->available_balance;
+
+    $commissionPerPassenger = $agency->commission_per_passenger ?? 0.0;
+    $minBookingCommission   = $agency->min_booking_commission;
+    $maxBookingCommission   = $agency->max_booking_commission;
+
+    // 2. إجمالي التحويلات البنكية المكتملة وإجمالي الأرباح
+    $totalApprovedPayouts = $agency->payoutRequests()
+        ->whereIn('status', ['approved', 'completed'])
+        ->sum('requested_amount');
+
+    $totalEarnings = $availableBalance + $pendingBalance + $totalApprovedPayouts;
+
+    // 3. استهلاك الواتساب للشهر الحالي
+    $whatsappUsage = $agency->calculateCurrentMonthWhatsappFee();
+
+    // 4. استعلام الحركات المالية مع البحث والفلترة
+    $transactionsQuery = $agency->transactions()
+        ->with(['booking.bookingSeats', 'booking.trip'])
+        ->latest();
+
+    if ($request->filled('search')) {
+        $transactionsQuery->where('description', 'like', '%' . $request->search . '%');
+    }
+
+    if ($request->filled('type') && $request->type !== 'all') {
+        $transactionsQuery->where('type', $request->type);
+    }
+
+    // فلتر رحلة محددة (يؤثر أيضاً على تصدير CSV)
+    if ($request->filled('trip_id')) {
+        $transactionsQuery->whereHas('booking', fn($b) => $b->where('trip_id', $request->trip_id));
+    }
+
+    if ($request->filled('date_range')) {
+        if ($request->date_range === 'this_month') {
+            $transactionsQuery->whereMonth('created_at', now()->month)
+                ->whereYear('created_at', now()->year);
+        } elseif ($request->date_range === 'last_month') {
+            $transactionsQuery->whereMonth('created_at', now()->subMonth()->month)
+                ->whereYear('created_at', now()->subMonth()->year);
         }
+    }
 
-        // 0. تحويل المعاملات المالية للرحلات المكتملة من "معلق" إلى "متاح للسحب" تلقائياً
-        $agency->transactions()
-            ->where('status', 'pending')
-            ->whereHas('booking', function ($query) {
-                $query->whereIn('status', ['completed', 'تمت الرحلة'])
-                    ->orWhereHas('trip', function ($tripQuery) {
-                        $tripQuery->whereIn('status', ['completed', 'تمت الرحلة']);
-                    });
-            })
-            ->update(['status' => 'available']);
+    // 5. تصدير كشف الحساب CSV
+    if ($request->get('export') === 'csv') {
+        $exportTransactions = $transactionsQuery->get();
+        $fileName = 'statement_' . date('Y-m-d_H-i') . '.csv';
 
-        // 1. الأرصدة وإعدادات العمولة
-        $pendingBalance   = $agency->pending_balance;
-        $availableBalance = $agency->available_balance;
+        $handle = fopen('php://temp', 'r+');
+        fputs($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
-        $commissionPerPassenger = $agency->commission_per_passenger ?? 0.0;
-        $minBookingCommission   = $agency->min_booking_commission;
-        $maxBookingCommission   = $agency->max_booking_commission;
+        fputcsv($handle, ['رقم المرجع', 'التاريخ', 'الرحلة', 'النوع', 'الوصف', 'الإجمالي (ر.س)', 'تفاصيل العمولة', 'عمولة المنصة (ر.س)', 'الصافي للمحفظة (ر.س)', 'الحالة']);
 
-        // 2. إجمالي التحويلات البنكية المكتملة وإجمالي الأرباح
-        $totalApprovedPayouts = $agency->payoutRequests()
-            ->whereIn('status', ['approved', 'completed'])
-            ->sum('requested_amount');
+        foreach ($exportTransactions as $trx) {
+            $isBooking = $trx->type === 'booking_credit';
 
-        $totalEarnings = $availableBalance + $pendingBalance + $totalApprovedPayouts;
+            $commissionAmount = $isBooking
+                ? (float) ($trx->commission_amount ?? $trx->booking?->platform_commission ?? 0)
+                : 0.00;
 
-        // 3. استهلاك الواتساب للشهر الحالي
-        $whatsappUsage = $agency->calculateCurrentMonthWhatsappFee();
+            $gross = $isBooking
+                ? (float) ($trx->gross_amount ?? ($trx->amount + $commissionAmount))
+                : (float) $trx->amount;
 
-        // 4. استعلام الحركات المالية مع البحث والفلترة
-        $transactionsQuery = $agency->transactions()
-            ->with(['booking.bookingSeats', 'booking.trip'])
-            ->latest();
+            $passengersCount = $isBooking
+                ? ($trx->passengers_count ?? $trx->booking?->bookingSeats?->where('is_extra', 0)->count() ?? 0)
+                : 0;
 
-        if ($request->filled('search')) {
-            $transactionsQuery->where('description', 'like', '%' . $request->search . '%');
-        }
-
-        if ($request->filled('type') && $request->type !== 'all') {
-            $transactionsQuery->where('type', $request->type);
-        }
-
-        // فلتر رحلة محددة (يؤثر أيضاً على تصدير CSV)
-        if ($request->filled('trip_id')) {
-            $transactionsQuery->whereHas('booking', fn($b) => $b->where('trip_id', $request->trip_id));
-        }
-
-        if ($request->filled('date_range')) {
-            if ($request->date_range === 'this_month') {
-                $transactionsQuery->whereMonth('created_at', now()->month)
-                    ->whereYear('created_at', now()->year);
-            } elseif ($request->date_range === 'last_month') {
-                $transactionsQuery->whereMonth('created_at', now()->subMonth()->month)
-                    ->whereYear('created_at', now()->subMonth()->year);
-            }
-        }
-
-        // 5. تصدير كشف الحساب CSV
-        if ($request->get('export') === 'csv') {
-            $exportTransactions = $transactionsQuery->get();
-            $fileName = 'statement_' . date('Y-m-d_H-i') . '.csv';
-
-            $handle = fopen('php://temp', 'r+');
-            fputs($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
-
-            fputcsv($handle, ['رقم المرجع', 'التاريخ', 'الرحلة', 'النوع', 'الوصف', 'الإجمالي (ر.س)', 'تفاصيل العمولة', 'عمولة المنصة (ر.س)', 'الصافي للمحفظة (ر.س)', 'الحالة']);
-
-            foreach ($exportTransactions as $trx) {
-                $isBooking = $trx->type === 'booking_credit';
-
-                $commissionAmount = $isBooking
-                    ? (float) ($trx->commission_amount ?? $trx->booking?->platform_commission ?? 0)
-                    : 0.00;
-
-                $gross = $isBooking
-                    ? (float) ($trx->gross_amount ?? ($trx->amount + $commissionAmount))
-                    : (float) $trx->amount;
-
-                $passengersCount = $isBooking
-                    ? ($trx->passengers_count ?? $trx->booking?->bookingSeats?->where('is_extra', 0)->count() ?? 0)
-                    : 0;
-
-                fputcsv($handle, [
-                    '#TRX-' . $trx->id,
-                    $trx->created_at->format('Y-m-d H:i'),
-                    $trx->booking?->trip?->title ?? '—',
-                    $trx->type,
-                    $trx->description,
-                    number_format($gross, 2),
-                    $isBooking ? ($passengersCount . ' مسافر') : '—',
-                    number_format($commissionAmount, 2),
-                    number_format($trx->amount, 2),
-                    $trx->status,
-                ]);
-            }
-
-            rewind($handle);
-            $csvContent = stream_get_contents($handle);
-            fclose($handle);
-
-            return response($csvContent, 200, [
-                'Content-Type'        => 'text/csv; charset=UTF-8',
-                'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
-                'Pragma'              => 'no-cache',
-                'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
-                'Expires'             => '0',
+            fputcsv($handle, [
+                '#TRX-' . $trx->id,
+                $trx->created_at->format('Y-m-d H:i'),
+                $trx->booking?->trip?->title ?? '—',
+                $trx->type,
+                $trx->description,
+                number_format($gross, 2),
+                $isBooking ? ($passengersCount . ' مسافر') : '—',
+                number_format($commissionAmount, 2),
+                number_format($trx->amount, 2),
+                $trx->status,
             ]);
         }
 
-        // 6. سجل الحركات مع الترقيم
-        $transactions = $transactionsQuery->paginate(15, ['*'], 'transactions_page');
+        rewind($handle);
+        $csvContent = stream_get_contents($handle);
+        fclose($handle);
 
-        // 7. سجل طلبات السحب
-        $payoutRequests = $agency->payoutRequests()
-            ->latest()
-            ->paginate(10, ['*'], 'payouts_page');
+        Audit::record('wallet', 'export', 'تصدير كشف حساب المحفظة CSV (' . $exportTransactions->count() . ' حركة).', ['agency_id' => $agency->id]);
 
-        // 8. هل يوجد طلب سحب قيد المعالجة
-        $hasPendingPayout = $agency->payoutRequests()
-            ->where('status', 'pending')
-            ->exists();
 
-        // 9. بيانات عرض "كل رحلة لحالها" + قائمة فلتر الرحلات
-        $view = $request->query('view', 'all') === 'trips' ? 'trips' : 'all';
-
-        $tripOptions      = collect();
-        $tripsSummary     = collect();
-        $tripTransactions = collect();
-
-        if ($view === 'all') {
-            // خيارات فلتر الرحلة
-            $tripOptions = Trip::where('agency_id', $agency->id)
-                ->where('is_template', false)
-                ->whereHas('bookings')
-                ->orderByDesc('departure_at')
-                ->get(['id', 'title', 'departure_at']);
-        } else {
-            [$tripsSummary, $tripTransactions] = $this->buildTripsData($agency);
-        }
-
-        return view('agency.wallet.index', compact(
-            'agency',
-            'pendingBalance',
-            'availableBalance',
-            'totalEarnings',
-            'totalApprovedPayouts',
-            'whatsappUsage',
-            'transactions',
-            'payoutRequests',
-            'hasPendingPayout',
-            'commissionPerPassenger',
-            'minBookingCommission',
-            'maxBookingCommission',
-            'tripOptions',
-            'tripsSummary',
-            'tripTransactions'
-        ));
+        return response($csvContent, 200, [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+            'Pragma'              => 'no-cache',
+            'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires'             => '0',
+        ]);
     }
+
+    // 6. سجل الحركات مع الترقيم
+    $transactions = $transactionsQuery->paginate(15, ['*'], 'transactions_page');
+
+    // 7. سجل طلبات السحب
+    $payoutRequests = $agency->payoutRequests()
+        ->latest()
+        ->paginate(10, ['*'], 'payouts_page');
+
+    // 8. هل يوجد طلب سحب قيد المعالجة
+    $hasPendingPayout = $agency->payoutRequests()
+        ->where('status', 'pending')
+        ->exists();
+
+    // 9. بيانات عرض "كل رحلة لحالها" + قائمة فلتر الرحلات
+    $view = $request->query('view', 'all') === 'trips' ? 'trips' : 'all';
+
+    $tripOptions      = collect();
+    $tripsSummary     = collect();
+    $tripTransactions = collect();
+
+    if ($view === 'all') {
+        // خيارات فلتر الرحلة
+        $tripOptions = Trip::where('agency_id', $agency->id)
+            ->where('is_template', false)
+            ->whereHas('bookings')
+            ->orderByDesc('departure_at')
+            ->get(['id', 'title', 'departure_at']);
+    } else {
+        [$tripsSummary, $tripTransactions] = $this->buildTripsData($agency);
+    }
+
+    return view('agency.wallet.index', compact(
+        'agency',
+        'pendingBalance',
+        'availableBalance',
+        'totalEarnings',
+        'totalApprovedPayouts',
+        'whatsappUsage',
+        'transactions',
+        'payoutRequests',
+        'hasPendingPayout',
+        'commissionPerPassenger',
+        'minBookingCommission',
+        'maxBookingCommission',
+        'tripOptions',
+        'tripsSummary',
+        'tripTransactions'
+    ));
+}
 
     /**
      * ملخص مالي لكل رحلة + حركاتها (آخر 15 لكل رحلة)

@@ -10,6 +10,8 @@ use App\Models\Agency\SubscriptionPlan;
 use App\Services\SubscriptionPaymentService;
 use App\Services\SubscriptionService;
 use Illuminate\Http\Request;
+use App\Services\AuditLogger as Audit;
+
 
 class SubscriptionController extends Controller
 {
@@ -65,6 +67,10 @@ class SubscriptionController extends Controller
             'price_paid'     => $price,
             'payment_method' => 'moyasar',
         ]);
+        Audit::record('subscription', 'create',
+    "بدء اشتراك في باقة ({$plan->name}) - {$data['billing_cycle']} بمبلغ {$price} ر.س (بانتظار الدفع).",
+    ['agency_id' => $agency->id]);
+
 
         return redirect()->route('agency.subscription.pay', $subscription);
     }
@@ -100,8 +106,11 @@ class SubscriptionController extends Controller
         $result = $payments->confirm($subscription, $paymentId);
 
         if ($result['ok']) {
+    Audit::record('subscription', 'approve', $result['message'],
+        ['agency_id' => $subscription->agency_id, 'operator' => 'نظام الدفع (ميسر)']);
             return redirect()->route('agency.subscription.index')->with('success', $result['message']);
         }
+
 
         // فشل الدفع والعملية ما زالت بانتظار الدفع: نرجعه لنفس الصفحة ليحاول
         if ($subscription->fresh()->status === 'awaiting_payment') {
@@ -118,7 +127,7 @@ class SubscriptionController extends Controller
         if ($subscription->status === 'awaiting_payment') {
             $subscription->update(['status' => 'cancelled', 'cancelled_at' => now()]);
         }
-
+Audit::record('subscription', 'delete', 'إلغاء عملية اشتراك قبل الدفع.', ['agency_id' => $subscription->agency_id]);
         return redirect()->route('agency.subscription.index')->with('success', 'تم إلغاء عملية الاشتراك.');
     }
 }

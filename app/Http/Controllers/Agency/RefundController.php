@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Agency;
 
 use App\Http\Controllers\Controller;
 use App\Models\Agency\Agency;
-use App\Models\Agency\AuditLog;
 use App\Models\Booking\Booking;
 use App\Models\Booking\BookingRefund;
 use App\Models\Booking\BookingSeat;
@@ -13,11 +12,13 @@ use App\Models\Agency\Trip;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Services\AuditLogger as Audit;
+
 
 class RefundController extends Controller
 {
     /* ---------- نفس هيلبرز BookingController ---------- */
-      private function getAgencyId()
+    private function getAgencyId()
     {
         if (auth('agency')->check()) {
             return auth('agency')->id();
@@ -77,7 +78,7 @@ class RefundController extends Controller
         return $this->hasVatColumn($b) ? (float) $b->vat_amount : 0.0;
     }
 
-    
+
 
     /* ---------- حساب المدفوع الفعلي حالياً (بعد خصم المرتجعات) ---------- */
     private function paidNow(Booking $b): float
@@ -142,8 +143,10 @@ class RefundController extends Controller
                 $amount = round((float) $data['amount'], 2);
                 $type   = $data['type'];
 
-                if (!empty($data['booking_seat_id'])
-                    && !BookingSeat::where('id', $data['booking_seat_id'])->where('booking_id', $b->id)->exists()) {
+                if (
+                    !empty($data['booking_seat_id'])
+                    && !BookingSeat::where('id', $data['booking_seat_id'])->where('booking_id', $b->id)->exists()
+                ) {
                     throw new \DomainException('المقعد المختار لا يتبع هذا الحجز.');
                 }
 
@@ -250,19 +253,15 @@ class RefundController extends Controller
                     $this->debitAgencyWallet($b, $refund);
                 }
 
-                AuditLog::create([
-                    'agency_id'      => $agencyId,
-                    'trip_id'        => $b->trip_id,
-                    'action_type'    => 'refund',
-                    'category'       => 'booking',
-                    'amount_changed' => $amount,
-                    'seats_changed'  => 0,
-                    'description'    => "↩️ استرجاع مبلغ (" . number_format($amount, 2) . " ر.س) للحجز #{$b->id} بسند {$refund->refund_no} — "
+                Audit::record(
+                    'money',
+                    'refund',
+                    "استرجاع (" . number_format($amount, 2) . " ر.س) للحجز #{$b->id} بسند {$refund->refund_no} - "
                         . ($type === 'price_reduction' ? 'تخفيض سعر' : 'زيادة مدفوعة')
-                        . " | الإجمالي: " . number_format($totalBefore, 2) . " ← " . number_format($totalAfter, 2)
+                        . " | الإجمالي: " . number_format($totalBefore, 2) . " -> " . number_format($totalAfter, 2)
                         . " | السبب: {$refund->reason}",
-                    'operator_name'  => $this->getOperatorName(),
-                ]);
+                    ['agency_id' => $agencyId, 'trip_id' => $b->trip_id, 'booking_id' => $b->id, 'amount' => -$amount]
+                );
 
                 app(\App\Services\BookingChangeLogger::class)->log(
                     $b,

@@ -20,6 +20,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+use App\Services\AuditLogger as Audit;
+
+
 class BookingOperationsController extends Controller
 {
     public function __construct(
@@ -205,6 +208,8 @@ class BookingOperationsController extends Controller
         }
 
         $companion = $user->companions()->create(collect($data)->except(['user_id', 'national_id_owner'])->all());
+        Audit::record('booking', 'create', "إضافة تابع ({$companion->name}) لملف العميل ({$user->name}).");
+
 
         return response()->json(['companion' => $this->companionPayload($companion)]);
     }
@@ -244,6 +249,10 @@ class BookingOperationsController extends Controller
             'invoice_number' => $invoice->invoice_number,
             'print_url' => route('agency.bookings.invoice.print', $invoice),
         ]);
+
+        Audit::record('money', 'create', "إصدار فاتورة {$invoice->invoice_number} للحجز #{$booking->id}.",
+    ['trip_id' => $booking->trip_id, 'booking_id' => $booking->id]);
+
     }
 
     public function printInvoice(Request $request, $invoice)
@@ -292,6 +301,9 @@ class BookingOperationsController extends Controller
         }
 
         $this->logger->log($booking, 'sms_sent', [], ['phone' => $data['phone']], ['force' => true]);
+        Audit::record('messaging', 'send', "إرسال SMS للحجز #{$booking->id} إلى {$data['phone']}.",
+    ['trip_id' => $booking->trip_id, 'booking_id' => $booking->id]);
+
 
         return response()->json(['status' => $log->status, 'id' => $log->id]);
     }
@@ -335,6 +347,10 @@ class BookingOperationsController extends Controller
 
             return $tx;
         });
+        Audit::record('money', 'increase',
+    "إضافة رصيد يدوي ({$data['amount']} ر.س) للمحفظة عبر ({$data['method']}) - السبب: {$data['reason']} - حجز #{$booking->id}.",
+    ['agency_id' => $this->agencyId(), 'trip_id' => $booking->trip_id, 'booking_id' => $booking->id, 'amount' => $data['amount']]);
+
 
         $agency = \App\Models\Agency\Agency::find($this->agencyId());
 
@@ -437,6 +453,10 @@ class BookingOperationsController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
+        Audit::record('messaging', 'send', "مشاركة واتساب للحجز #{$booking->id} إلى {$phone} ({$data['mode']}).",
+    ['trip_id' => $booking->trip_id, 'booking_id' => $booking->id]);
+
+
         return response()->json(['mode' => 'api', 'status' => 'accepted', 'charged' => true]);
     }
 
@@ -470,6 +490,9 @@ class BookingOperationsController extends Controller
             'points' => $data['points'],
             'value' => $tx->monetary_value,
         ], ['force' => true]);
+        Audit::record('money', 'decrease', "صرف {$data['points']} نقطة (بقيمة {$tx->monetary_value} ر.س) على الحجز #{$booking->id}.",
+    ['trip_id' => $booking->trip_id, 'booking_id' => $booking->id, 'amount' => -(float) $tx->monetary_value]);
+
 
         return response()->json([
             'balance_after' => $tx->balance_after,
@@ -479,67 +502,65 @@ class BookingOperationsController extends Controller
     }
 
     public function mealsReport(Request $request)
-    {
-        $agencyId = $this->agencyId();
-        $query = \App\Models\Booking\BookingSeat::query()
-            ->with(['booking.trip'])
-            ->whereHas('booking.trip', fn($q) => $q->where('agency_id', $agencyId))
-            ->whereHas('booking', fn($q) => $q->whereNotIn('status', ['cancelled', 'requestC']))
-            ->where(function ($q) {
-                $q->where('is_extra', false)->orWhereNull('is_extra');
-            })
-            ->where(function ($q) {
-                $q->whereNull('room_type')->orWhere('room_type', '!=', 'additional');
-            })
-            ->where(function ($q) {
-                $q->where('with_breakfast', true)
-                    ->orWhere('with_lunch', true)
-                    ->orWhere('with_dinner', true);
-            });
+{
+    $agencyId = $this->agencyId();
+    $query = \App\Models\Booking\BookingSeat::query()
+        ->with(['booking.trip'])
+        ->whereHas('booking.trip', fn($q) => $q->where('agency_id', $agencyId))
+        ->whereHas('booking', fn($q) => $q->whereNotIn('status', ['cancelled', 'requestC']))
+        ->where(function ($q) {
+            $q->where('is_extra', false)->orWhereNull('is_extra');
+        })
+        ->where(function ($q) {
+            $q->whereNull('room_type')->orWhere('room_type', '!=', 'additional');
+        })
+        ->where(function ($q) {
+            $q->where('with_breakfast', true)
+                ->orWhere('with_lunch', true)
+                ->orWhere('with_dinner', true);
+        });
 
-        if ($request->filled('trip_id')) {
-            $query->where('trip_id', $request->trip_id);
-        }
-        if ($request->filled('booking_id')) {
-            $query->where('booking_id', $request->booking_id);
-        }
-        if ($request->filled('passenger')) {
-            $query->where('passenger_name', 'like', '%' . $request->passenger . '%');
-        }
-        if ($request->filled('hotel')) {
-            $query->whereHas('booking.trip', fn($q) => $q->where('hotel_name', 'like', '%' . $request->hotel . '%'));
-        }
-        if ($request->filled('meal')) {
-            $meal = $request->meal;
-            if (in_array($meal, ['breakfast', 'lunch', 'dinner'], true)) {
-                $query->where('with_' . $meal, true);
-            }
-        }
-
-        $rows = $query->orderByDesc('id')->get();
-        $summary = [
-            'people' => $rows->count(),
-            'breakfast' => $rows->where('with_breakfast', true)->count(),
-            'lunch' => $rows->where('with_lunch', true)->count(),
-            'dinner' => $rows->where('with_dinner', true)->count(),
-            'packages' => $rows->groupBy(fn($s) => $s->meal_options['package_name'] ?? 'بدون باقة')->map->count(),
-            'value' => $rows->sum(fn($s) => (float) ($s->meal_options['package_price'] ?? 0) + (float) $s->breakfast_price + (float) $s->lunch_price + (float) $s->dinner_price),
-        ];
-
-        $trips = \App\Models\Agency\Trip::where('agency_id', $agencyId)->latest()->get(['id', 'title']);
-
-        if (in_array($request->get('export'), ['csv', 'xls', 'excel'], true)) {
-            return $this->mealsExcelResponse($rows);
-        }
-
-        $showPrices = $request->query('prices', 'with') !== 'without';
-
-        if (in_array($request->get('export'), ['csv', 'xls', 'excel'], true)) {
-            return $this->mealsExcelResponse($rows, $showPrices);
-        }
-
-        return view('agency.reports.meals', compact('rows', 'summary', 'trips', 'showPrices'));
+    if ($request->filled('trip_id')) {
+        $query->where('trip_id', $request->trip_id);
     }
+    if ($request->filled('booking_id')) {
+        $query->where('booking_id', $request->booking_id);
+    }
+    if ($request->filled('passenger')) {
+        $query->where('passenger_name', 'like', '%' . $request->passenger . '%');
+    }
+    if ($request->filled('hotel')) {
+        $query->whereHas('booking.trip', fn($q) => $q->where('hotel_name', 'like', '%' . $request->hotel . '%'));
+    }
+    if ($request->filled('meal')) {
+        $meal = $request->meal;
+        if (in_array($meal, ['breakfast', 'lunch', 'dinner'], true)) {
+            $query->where('with_' . $meal, true);
+        }
+    }
+
+    $rows = $query->orderByDesc('id')->get();
+    $summary = [
+        'people' => $rows->count(),
+        'breakfast' => $rows->where('with_breakfast', true)->count(),
+        'lunch' => $rows->where('with_lunch', true)->count(),
+        'dinner' => $rows->where('with_dinner', true)->count(),
+        'packages' => $rows->groupBy(fn($s) => $s->meal_options['package_name'] ?? 'بدون باقة')->map->count(),
+        'value' => $rows->sum(fn($s) => (float) ($s->meal_options['package_price'] ?? 0) + (float) $s->breakfast_price + (float) $s->lunch_price + (float) $s->dinner_price),
+    ];
+
+    $trips = \App\Models\Agency\Trip::where('agency_id', $agencyId)->latest()->get(['id', 'title']);
+
+    $showPrices = $request->query('prices', 'with') !== 'without';
+
+    if (in_array($request->get('export'), ['csv', 'xls', 'excel'], true)) {
+        Audit::record('security', 'export', 'تصدير تقرير الوجبات (' . $rows->count() . ' سجل).');
+
+        return $this->mealsExcelResponse($rows, $showPrices);
+    }
+
+    return view('agency.reports.meals', compact('rows', 'summary', 'trips', 'showPrices'));
+}
 
     private function mealsExcelResponse($rows, bool $showPrices = true)
 {

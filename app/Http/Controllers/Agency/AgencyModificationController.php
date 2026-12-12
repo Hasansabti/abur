@@ -8,6 +8,9 @@ use App\Models\Booking\BookingModificationRequest;
 use App\Services\BookingModificationService;
 use Illuminate\Http\Request;
 
+use App\Services\AuditLogger as Audit;
+
+
 class AgencyModificationController extends Controller
 {
     public function __construct(private BookingModificationService $svc) {}
@@ -48,6 +51,13 @@ class AgencyModificationController extends Controller
         ]);
 
         $this->svc->quote($mod, (float) $data['new_total'], $data['agency_note'] ?? null, $data['valid_hours'] ?? 48);
+        Audit::record(
+            'booking',
+            'update',
+            "تسعير طلب تعديل الحجز #{$mod->booking_id} بإجمالي جديد {$data['new_total']} ر.س.",
+            ['trip_id' => $mod->booking?->trip_id, 'booking_id' => $mod->booking_id]
+        );
+
 
         return back()->with('success', 'تم إرسال التسعير للمسافر.');
     }
@@ -58,6 +68,12 @@ class AgencyModificationController extends Controller
 
         $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
         $this->svc->reject($mod, $data['reason']);
+        Audit::record(
+            'booking',
+            'reject',
+            "رفض طلب تعديل الحجز #{$mod->booking_id}: {$data['reason']}",
+            ['trip_id' => $mod->booking?->trip_id, 'booking_id' => $mod->booking_id]
+        );
 
         return back()->with('success', 'تم رفض طلب التعديل.');
     }
@@ -67,7 +83,12 @@ class AgencyModificationController extends Controller
         $mod = BookingModificationRequest::where('agency_id', $this->getAgencyId())->findOrFail($id);
 
         $this->svc->confirmPayment($mod, 'bank_transfer', 'receipt:' . $mod->id);
-
+        Audit::record(
+            'money',
+            'increase',
+            "تأكيد استلام دفع طلب تعديل #{$mod->id} للحجز #{$mod->booking_id}.",
+            ['trip_id' => $mod->booking?->trip_id, 'booking_id' => $mod->booking_id]
+        );
         return back()->with('success', 'تم تأكيد الدفع وإصدار التذكرة.');
     }
 }

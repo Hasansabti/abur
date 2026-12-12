@@ -15,6 +15,9 @@ use App\Models\Agency\AuditLog;
 use App\Models\Client\User;
 use App\Models\Client\PrivateTripRequest;
 
+use App\Services\AuditLogger as Audit;
+
+
 
 // Facades & Utilities
 use Illuminate\Http\Request;
@@ -307,6 +310,8 @@ class AgencyTripController extends Controller
             ->where('is_template', true)->firstOrFail();
 
         $tpl->update(['recurrence_ends_on' => today()]);
+        Audit::record('trips', 'update', "إيقاف توليد رحلات جديدة من الجدولة ({$tpl->title}).", ['trip_id' => $tpl->id]);
+
         return back()->with('success', 'تم إيقاف توليد رحلات جديدة. الرحلات الحالية ما تأثرت.');
     }
 
@@ -1398,6 +1403,8 @@ class AgencyTripController extends Controller
         $Rtrip->update([
             'status' => 'rejected',
         ]);
+        Audit::record('trips', 'reject', "رفض طلب رحلة خاصة #{$Rtrip->id} ({$Rtrip->from_city} إلى {$Rtrip->to_city}).");
+
         return redirect()->back()->with('success', 'تم رفض طلب الرحلة بنجاح.');
     }
 
@@ -1554,6 +1561,8 @@ class AgencyTripController extends Controller
                 'gender'      => $seat->gender ?? 'male',
             ];
         }
+        Audit::record('security', 'export', "عرض البيان الأمني للرحلة ({$trip->title}) ويشمل " . count($passengers) . ' مسافر.',
+    ['trip_id' => $trip->id]);
 
         return response()->json([
             'trip' => [
@@ -1636,6 +1645,11 @@ class AgencyTripController extends Controller
         ]);
 
         try {
+            $before = [
+                'driver' => $trip->driver_id,
+                'vehicle' => $trip->vehicle_id,
+                'staff'  => $trip->staff()->pluck('staffs.id')->map(fn($i) => (int) $i)->all()
+            ];
             DB::transaction(function () use ($validated, $trip, $agencyId) {
 
                 // أ. معالجة السائق الأول
@@ -1796,6 +1810,14 @@ class AgencyTripController extends Controller
                 $trip->staff()->sync(array_unique($staffIdsToSync));
             });
 
+            $trip->refresh();
+$after = ['driver' => $trip->driver_id, 'vehicle' => $trip->vehicle_id,
+          'staff'  => $trip->staff()->pluck('staffs.id')->map(fn($i) => (int) $i)->all()];
+Audit::record('resources', 'update',
+    "تحديث موارد الرحلة ({$trip->title}): " . (Audit::diff($before, $after, ['driver' => 'السائق', 'vehicle' => 'المركبة', 'staff' => 'الكادر']) ?: 'بدون تغيير'),
+    ['trip_id' => $trip->id]);
+
+
             return redirect()->back()->with('success', 'تم تخصيص وتحديث السائقين والموارد بنجاح.');
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'حدث خطأ أثناء الحفظ: ' . $e->getMessage());
@@ -1817,6 +1839,8 @@ class AgencyTripController extends Controller
         try {
             // فك ربط الكادر المساعد بالرحلة
             $trip->staff()->detach($staffId);
+            Audit::record('resources', 'remove', "إزالة كادر #{$staffId} من الرحلة ({$trip->title}).", ['trip_id' => $trip->id]);
+
 
             return redirect()->back()->with('success', 'تمت إزالة الكادر المساعد من الرحلة بنجاح.');
         } catch (\Exception $e) {

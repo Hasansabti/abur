@@ -8,6 +8,7 @@ use App\Models\Agency\Trip;
 use App\Models\Booking\Booking;
 
 
+use App\Services\AuditLogger as Audit;
 
 use App\Models\Client\User;
 
@@ -122,7 +123,7 @@ class BookingController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                     ->orWhere('id', 'like', "%{$search}%")
-                    ->orWhereHas('recurrenceParent', fn ($p) => $p->where('title', 'like', "%{$search}%"));
+                    ->orWhereHas('recurrenceParent', fn($p) => $p->where('title', 'like', "%{$search}%"));
             });
         }
 
@@ -135,11 +136,11 @@ class BookingController extends Controller
             return (object)[
                 'id'                  => $trip->id,
                 'title'                => $trip->title,
-'display_name'         => $trip->schedule_name,
-'is_scheduled'         => (bool) $trip->recurrence_parent_id,
-'parent_title'         => $trip->recurrenceParent?->title,
-'recurrence_parent_id' => $trip->recurrence_parent_id,
-'day_name'             => Carbon::parse($trip->departure_at)->locale('ar')->translatedFormat('l'),
+                'display_name'         => $trip->schedule_name,
+                'is_scheduled'         => (bool) $trip->recurrence_parent_id,
+                'parent_title'         => $trip->recurrenceParent?->title,
+                'recurrence_parent_id' => $trip->recurrence_parent_id,
+                'day_name'             => Carbon::parse($trip->departure_at)->locale('ar')->translatedFormat('l'),
                 'date'                => Carbon::parse($trip->departure_at)->format('Y-m-d'),
                 'departure_at'        => Carbon::parse($trip->departure_at)->format('h:i A'),
                 'days'                => $trip->duration_days ?? 1,
@@ -432,8 +433,15 @@ class BookingController extends Controller
         $oldSeat = $seat->seat_number;
         $seat->seat_number = (string) $new;
         $seat->save();
+        Audit::record(
+            'booking',
+            'update',
+            "تغيير مقعد ({$seat->passenger_name}) من " . (is_array($oldSeat) ? implode(',', $oldSeat) : $oldSeat) . " إلى {$new} - حجز #{$seat->booking_id}.",
+            ['trip_id' => $trip->id, 'booking_id' => $seat->booking_id]
+        );
 
-        \App\Models\TripSeatLog::create([
+
+        \App\Models\Agency\TripSeatLog::create([
             'trip_id' => $trip->id,
             'booking_seat_id' => $seat->id,
             'passenger_name' => $seat->passenger_name,
@@ -599,16 +607,18 @@ class BookingController extends Controller
             }
 
             // 6. توثيق العملية في سجل التدقيق
-            \App\Models\AuditLog::create([
-                'agency_id'      => $this->getAgencyId(),
-                'trip_id'        => $trip->id ?? null,
-                'action_type'    => 'delete',
-                'category'       => 'booking',
-                'amount_changed' => $totalDeduction,
-                'seats_changed'  => $deletedSeatsCount,
-                'description'    => "🗑️ حذف مقعد رقم ({$seat->seat_number}) من الحجز #{$booking->id} وخصم مبلغ (" . number_format($totalDeduction, 2) . " ر.س).",
-                'operator_name'  => $this->getOperatorName(),
-            ]);
+            Audit::record(
+                'booking',
+                'delete',
+                "حذف مقعد ({$seat->seat_number}) من الحجز #{$booking->id} وخصم (" . number_format($totalDeduction, 2) . ' ر.س).',
+                [
+                    'trip_id' => $trip->id ?? null,
+                    'booking_id' => $booking->id,
+                    'amount' => -$totalDeduction,
+                    'seats' => -$deletedSeatsCount
+                ]
+            );
+
 
             DB::commit();
 
@@ -1419,17 +1429,18 @@ class BookingController extends Controller
             }
         }
 
-        \App\Models\AuditLog::create([
-            'agency_id'      => $agentId,
-            'trip_id'        => $trip->id,
-            'action_type'    => $booking->is_locked ? 'lock' : 'create',
-            'category'       => 'booking',
-            'amount_changed' => $costs['totalAmount'],
-            'seats_changed'  => count($parsed['seatsArray']),
-            'description'    => $auditDesc,
-            'operator_name'  => $this->getOperatorName(),
-
-        ]);
+        Audit::record(
+            'booking',
+            $booking->is_locked ? 'lock' : 'create',
+            $auditDesc,
+            [
+                'agency_id' => $agentId,
+                'trip_id' => $trip->id,
+                'booking_id' => $booking->id,
+                'amount' => $costs['totalAmount'],
+                'seats' => count($parsed['seatsArray'])
+            ]
+        );
     }
 
     // ================== دوال مساعدة صغيرة للـ Parsing ==================
