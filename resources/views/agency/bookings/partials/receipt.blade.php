@@ -64,7 +64,8 @@
             $before = (float) $payments->sum('amount');
         } elseif (
             in_array($booking->payment_status, ['paid', 'paidof']) ||
-            ($booking->payment_status === 'refunded' && $refundsTotal > 0)
+            ($booking->payment_status === 'refunded' && $refundsTotal > 0 &&
+                $booking->cashReceipts->whereNull('extra_charge_id')->isEmpty())
         ) {
             $commission = (float) ($booking->platform_commission ?? 0);
             $agencyAmt = (float) ($booking->agency_amount ?? 0);
@@ -76,8 +77,9 @@
                     : (float) ($booking->net_amount ?? 0) + $commission + (float) ($booking->cash_paid ?? 0));
             $before = $gross + (float) ($booking->vat_amount ?? 0)
                 + (float) $refunds->where('type', 'price_reduction')->sum('amount');
-        } elseif ((float) ($booking->cash_paid ?? 0) + $refundsTotal > 0) {
-            $before = (float) ($booking->cash_paid ?? 0) + $refundsTotal;
+        } else {
+            $before = (float) ($booking->cash_paid ?? 0)
+                + (float) $refunds->sum(fn($r) => $r->cash_paid_part ?? $r->amount);
         }
         $before += (float) $booking->cashReceipts
             ->whereNull('extra_charge_id')

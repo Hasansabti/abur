@@ -901,7 +901,8 @@
                             }
                         } elseif (
                             in_array($booking->payment_status, ['paid', 'paidof']) ||
-                            ($booking->payment_status === 'refunded' && $refundsTotal > 0)
+                            ($booking->payment_status === 'refunded' && $refundsTotal > 0 &&
+                                $booking->cashReceipts->whereNull('extra_charge_id')->isEmpty())
                         ) {
                             $paymentRows[] = [
                                 'id' => $booking->id,
@@ -911,14 +912,17 @@
                                 'method' => $payLabel($booking->payment_method),
                                 'amount' => $totalWithVat - $extraPaidTotal + $reducedTotal,
                             ];
-                        } elseif ((float) ($booking->cash_paid ?? 0) + $refundsTotal > 0) {
+                        } elseif (
+                            (float) ($booking->cash_paid ?? 0) +
+                                ($fromCashPaid = (float) $refunds->sum(fn($r) => $r->cash_paid_part ?? $r->amount)) > 0
+                        ) {
                             $paymentRows[] = [
                                 'id' => $booking->id,
                                 'by' => 'المدير',
                                 'date' => $booking->updated_at ?? $booking->created_at,
                                 'notes' => '',
                                 'method' => 'نقد',
-                                'amount' => (float) $booking->cash_paid + $refundsTotal,
+                                'amount' => (float) $booking->cash_paid + $fromCashPaid,
                             ];
                         }
                         foreach ($paidExtras as $ex) {

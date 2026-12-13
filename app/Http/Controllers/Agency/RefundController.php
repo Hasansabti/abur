@@ -85,16 +85,20 @@ class RefundController extends Controller
         $reducedSum  = (float) (clone $completed)->where('type', 'price_reduction')->sum('amount');
 
         $paymentsSum = (float) $b->payments()->sum('amount');
+        // سندات الاستلام النقدي (بدون سندات الفواتير الإضافية) — مثل صفحة الحجوزات
+        $receiptsSum = (float) $b->cashReceipts()->whereNull('extra_charge_id')->sum('amount');
+        // الجزء الذي خُصم فعلاً من cash_paid (المرتجعات القديمة بدون قيمة تُعتبر كاملة منه)
+        $fromCashPaid = (float) (clone $completed)->sum(DB::raw('COALESCE(cash_paid_part, amount)'));
 
         if ($paymentsSum > 0) {
             $gross = $paymentsSum;                                         // سجل الدفعات لا يتغير
         } elseif (in_array($b->payment_status, ['paid', 'paidof'])) {
             $gross = (float) $b->total_amount + $this->vatOf($b) + $reducedSum;   // السعر الأصلي قبل التخفيض
         } else {
-            $gross = (float) $b->cash_paid + $refundedAll;                 // cash_paid ينقص مع كل استرجاع
+            $gross = (float) $b->cash_paid + $fromCashPaid;
         }
 
-        return max(0, round($gross - $refundedAll, 2));
+        return max(0, round($gross + $receiptsSum - $refundedAll, 2));
     }
 
     /* =========================================================
@@ -133,8 +137,8 @@ class RefundController extends Controller
                 /** @var Booking $b */
                 $b = Booking::lockForUpdate()->findOrFail($booking->id);
 
-                if ($b->is_locked || in_array($b->status, ['cancelled', 'locked']) || $b->payment_status === 'refunded') {
-                    throw new \DomainException('لا يمكن إجراء استرجاع على حجز ملغي أو مقفل أو مسترجع بالكامل.');
+                if ($b->is_locked || $b->status === 'locked' || $b->payment_status === 'refunded') {
+                    throw new \DomainException('لا يمكن إجراء استرجاع على حجز مقفل أو مسترجع بالكامل.');
                 }
 
                 $amount = round((float) $data['amount'], 2);
@@ -188,9 +192,11 @@ class RefundController extends Controller
                 }
 
                 // المبلغ الذي بيد الوكالة ينقص بما تم ردّه
-                if ($b->booked_by_agency || (float) ($b->cash_paid ?? 0) > 0) {
-                    $b->cash_paid = max(0, round((float) ($b->cash_paid ?? 0) - $amount, 2));
+                $cashPart = round(min($amount, max(0, (float) ($b->cash_paid ?? 0))), 2);
+                if ($cashPart > 0) {
+                    $b->cash_paid = round((float) $b->cash_paid - $cashPart, 2);
                 }
+                $paidAfter = round($paidBefore - $amount, 2);
 
                 if ($b->booked_by_agency) {
                     $b->net_amount = max(0, round((float) $b->total_amount - (float) $b->cash_paid, 2));   // نفس منطق destroy()
@@ -205,17 +211,15 @@ class RefundController extends Controller
                 if ($totalAfter <= 0.009) {
                     $b->payment_status = 'refunded';
                 } elseif ($b->booked_by_agency) {
-                    if ((float) $b->cash_paid >= $totalAfter - 0.009) {
+                    if ($paidAfter >= $totalAfter - 0.009) {
                         $b->payment_status = in_array($b->payment_status, ['paid', 'paidof']) ? $b->payment_status : 'paidof';
-                    } elseif ((float) $b->cash_paid > 0) {
+                    } elseif ($paidAfter > 0.009) {
                         $b->payment_status = 'partial';
                     } else {
                         $b->payment_status = 'unpaid';
                     }
                 }
                 $b->save();
-
-                $paidAfter = round($paidBefore - $amount, 2);
 
                 $path = $request->hasFile('receipt')
                     ? $request->file('receipt')->store('refund_receipts', 'public') : null;
@@ -243,7 +247,10 @@ class RefundController extends Controller
                     'created_by_name' => $this->getOperatorName(),
                     'idempotency_key' => $data['idempotency_key'],
                 ]);
-                $refund->update(['refund_no' => 'RV-' . str_pad((string) $refund->id, 6, '0', STR_PAD_LEFT)]);
+                $refund->forceFill([
+                    'refund_no' => 'RV-' . str_pad((string) $refund->id, 6, '0', STR_PAD_LEFT),
+                    'cash_paid_part' => $cashPart,
+                ])->save();
 
                 // حجوزات المنصة: خصم صافي المرتجع من محفظة الوكالة
                 if (!$b->booked_by_agency && $type === 'price_reduction' && config('bookings.refund_adjusts_wallet', true)) {
