@@ -1,4 +1,11 @@
 @php
+    $full = $full ?? false;
+    $mask = function ($name) use ($full) {
+        $name = trim((string) $name);
+        if ($full || $name === '') return $name;
+        return explode(' ', $name)[0] . ' ***';
+    };
+
     $date = $row['date'] ? \Carbon\Carbon::parse($row['date'])->setTimezone('Asia/Riyadh') : null;
 
     $method = match (strtolower((string) $row['method'])) {
@@ -34,10 +41,10 @@
     $aburLogo = file_exists(public_path('images/abur-logo.png')) ? asset('images/abur-logo.png') : null;
 
     $rcRows = [
-        ['👤', 'استلمنا من', $booking->customer_name, ''],
+        ['👤', 'استلمنا من', $mask($booking->customer_name), ''],
         ['💰', 'المبلغ وقدره', number_format($row['amount'], 2) . ' ريال', 'rv-amount'],
         ['📄', 'المبلغ كتابةً', $words ?: '-', ''],
-        ['🤝', 'وذلك مقابل', ($row['notes'] ?: 'دفعة حجز ' . ($trip->title ?? 'رحلة سياحية')) . ' (BK-' . $booking->id . ')', ''],
+        ['🤝', 'وذلك مقابل', (($full && $row['notes']) ? $row['notes'] : 'دفعة حجز ' . ($trip->title ?? 'رحلة سياحية')) . ' (BK-' . $booking->id . ')', ''],
         ['💵', 'طريقة الاستلام', $method, ''],
     ];
 @endphp

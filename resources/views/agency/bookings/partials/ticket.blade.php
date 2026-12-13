@@ -11,6 +11,18 @@
     </style>
 </head>
 <body class="bg-slate-100 min-h-screen py-6 px-3" style="font-family: Tahoma, Arial, sans-serif">
+    @php
+        $full = $full ?? false;
+        $mask = function ($name) use ($full) {
+            $name = trim((string) $name);
+            if ($full || $name === '') return $name;
+            return explode(' ', $name)[0] . ' ***';
+        };
+        $passengerNames = $passengers->isNotEmpty()
+            ? $passengers->map(fn ($p) => $mask($p))->implode('، ')
+            : $mask($booking->customer_name);
+    @endphp
+
     <div class="max-w-md mx-auto">
 
         <div class="flex justify-between items-center mb-3 no-print">
@@ -37,8 +49,8 @@
 
             @php
                 $rows = [
-                    ['اسم الراكب', $passengers->isNotEmpty() ? $passengers->implode('، ') : $booking->customer_name],
-                    ['صاحب التذكرة', $booking->customer_name],
+                    ['اسم الراكب', $passengerNames],
+                    ['صاحب التذكرة', $mask($booking->customer_name)],
                     ['جهة السفر', $route],
                     ['تاريخ السفر', $dep ? ($depHijri ? $depHijri . ' — ' : '') . $dep->format('Y/m/d') : '-'],
                     ['تاريخ العودة', $ret ? ($retHijri ? $retHijri . ' — ' : '') . $ret->format('Y/m/d') : '-'],

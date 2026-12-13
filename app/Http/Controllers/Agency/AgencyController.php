@@ -945,44 +945,45 @@ class AgencyController extends Controller
         ]);
     }
 
-    public function showT(Booking $booking)
-    {
-        $booking->load(['bookingSeats', 'trip']);
-        $trip = $booking->trip;
-        abort_if(!$trip, 404);
+    public function showT(Request $request, Booking $booking)
+{
+    $booking->load(['bookingSeats', 'trip.agency']);
+    $trip = $booking->trip;
+    abort_if(!$trip, 404);
 
-        // ⚠️ عدّل أسماء الحقول التالية إن اختلفت عندك
-        $agency = $trip->agency ?? ($booking->agency ?? null);
-        $dep    = $trip->departure_at ? Carbon::parse($trip->departure_at)->setTimezone('Asia/Riyadh') : null;
-        $ret    = !empty($trip->return_at) ? Carbon::parse($trip->return_at)->setTimezone('Asia/Riyadh') : null;
+    $agency = $trip->agency ?? ($booking->agency ?? null);
+    $dep    = $trip->departure_at ? Carbon::parse($trip->departure_at)->setTimezone('Asia/Riyadh') : null;
+    $ret    = !empty($trip->return_at) ? Carbon::parse($trip->return_at)->setTimezone('Asia/Riyadh') : null;
 
-        // الركاب الفعليون فقط (بدون المقاعد الإضافية) — نفس منطق التذكرة الطويلة
-        $mainSeats = $booking->bookingSeats->filter(
-            fn ($s) => !$s->is_extra && empty($s->parent_seat_id) && ($s->room_type ?? '') !== 'additional'
-        );
+    // الركاب الفعليون فقط (بدون المقاعد الإضافية)
+    $mainSeats = $booking->bookingSeats->filter(
+        fn ($s) => !$s->is_extra && empty($s->parent_seat_id) && ($s->room_type ?? '') !== 'additional'
+    );
 
-        $from = trim((string) ($trip->from_city ?? ''));
-        $to   = trim((string) ($trip->to_city ?? ''));
-        $route = ($from && $to) ? "من {$from} الى {$to} الى {$from}" : ($trip->title ?? '-');
+    $from  = trim((string) ($trip->from_city ?? ''));
+    $to    = trim((string) ($trip->to_city ?? ''));
+    $route = ($from && $to) ? "من {$from} الى {$to} الى {$from}" : ($trip->title ?? '-');
 
-        return view('public.ticket', [
-            'booking'    => $booking,
-            'trip'       => $trip,
-            'agencyName' => $agency->name ?? config('app.name'),
-            'agencyPhone'=> $agency->phone ?? null,
-            'licenseNo'  => $agency->license_number ?? ($agency->license_no ?? null),
-            'passengers' => $mainSeats->pluck('passenger_name')->filter()->unique()->values(),
-            'seatsCount' => $booking->bookingSeats->count(),
-            'route'      => $route,
-            'dep'        => $dep,
-            'ret'        => $ret,
-            'arriveAt'   => $dep?->copy()->subMinutes(30),
-            'issue'      => $booking->created_at,
-            'depHijri'   => $this->hijri($dep),
-            'retHijri'   => $this->hijri($ret),
-            'issueHijri' => $this->hijri($booking->created_at),
-        ]);
-    }
+    return view('public.ticket', [
+        'booking'     => $booking,
+        'trip'        => $trip,
+        'agencyName'  => $agency->name ?? config('app.name'),
+        'agencyPhone' => $agency->phone ?? null,
+        'licenseNo'   => $agency->license_number ?? ($agency->license_no ?? null),
+        'passengers'  => $mainSeats->pluck('passenger_name')->filter()->unique()->values(),
+        'seatsCount'  => $booking->bookingSeats->count(),
+        'route'       => $route,
+        'dep'         => $dep,
+        'ret'         => $ret,
+        'arriveAt'    => $dep?->copy()->subMinutes(30),
+        'issue'       => $booking->created_at,
+        'depHijri'    => $this->hijri($dep),
+        'retHijri'    => $this->hijri($ret),
+        'issueHijri'  => $this->hijri($booking->created_at),
+        // true فقط إذا فُتح الرابط من QR موقّع؛ غير ذلك تُقنَّع الأسماء في الـ Blade
+        'full'        => $request->hasValidSignature(),
+    ]);
+}
 
     private function hijri(?Carbon $d): ?string
     {
@@ -1023,6 +1024,7 @@ class AgencyController extends Controller
             'trip' => $booking->trip,
             'agency' => $booking->agency ?? $booking->trip?->agency,
             'no' => $request->query('no'),
+            'full' => $request->hasValidSignature(),
             'row' => $row,
         ]);
     }
