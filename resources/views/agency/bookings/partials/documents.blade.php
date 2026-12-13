@@ -565,6 +565,20 @@
                                             $qrSvg = ''; // لا نكسر صفحة الحجوزات بسبب الـ QR
                                         }
                                     }
+                                    $ticketQr = '';
+if (
+    \Illuminate\Support\Facades\Route::has('ticket.public') &&
+    class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class)
+) {
+    try {
+        $ticketQr = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
+            ->size(100)->margin(0)->errorCorrection('M')
+            ->generate(\Illuminate\Support\Facades\URL::signedRoute('ticket.public', ['booking' => $booking->id]));
+    } catch (\Throwable $e) {
+        $ticketQr = '';
+    }
+}
+$ticketQr = $ticketQr ?: $qrSvg; // إذا المسار غير موجود يرجع للـ QR القديم
                                 @endphp
 
                                 {{-- ============ التذكرة الطويلة ============ --}}
