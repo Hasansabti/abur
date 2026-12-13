@@ -21,6 +21,26 @@
             . ($halalas ? ' و' . $spell->format($halalas) . ' هللة' : '')
             . ' فقط لا غير';
     }
+
+    $agName = $agency->name ?? ($trip->agency_name ?? 'وكالة السفر');
+    $licenseNo = trim((string) ($agency->license_number ?? ''));
+    $crNo = trim((string) ($agency->commercial_id ?? ($agency->commercial_register ?? '')));
+    $agencyLogo = null;
+    if (!empty($agency?->iconA)) {
+        $agencyLogo = str_starts_with($agency->iconA, 'http')
+            ? $agency->iconA
+            : asset(str_starts_with($agency->iconA, 'storage/') ? $agency->iconA : 'storage/' . $agency->iconA);
+    }
+    $aburLogo = file_exists(public_path('images/abur-logo.png')) ? asset('images/abur-logo.png') : null;
+
+    $rcRows = [
+        ['👤', 'استلمنا من', $booking->customer_name, ''],
+        ['💰', 'المبلغ وقدره', number_format($row['amount'], 2) . ' ريال', 'rv-amount'],
+        ['📄', 'المبلغ كتابةً', $words ?: '-', ''],
+        ['🤝', 'وذلك مقابل', ($row['notes'] ?: 'دفعة حجز ' . ($trip->title ?? 'رحلة سياحية')) . ' (BK-' . $booking->id . ')', ''],
+        ['💵', 'طريقة الاستلام', $method, ''],
+        ['💳', 'رقم العملية', $row['ref'] ?: '-', ''],
+    ];
 @endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -30,34 +50,169 @@
     <meta name="robots" content="noindex, nofollow">
     <title>سند قبض {{ $no }}</title>
     <style>
-        body { margin: 0; padding: 12px; background: #eef2fb; color: #0d2b5c; font-family: Tahoma, Arial, sans-serif; font-size: 14px; }
-        .card { max-width: 520px; margin: 0 auto 12px; background: #fff; border-radius: 12px; padding: 16px; }
-        .center { text-align: center; }
-        h1 { margin: 8px 0; font-size: 20px; }
-        .title { background: #0d3672; color: #fff; border-radius: 10px; padding: 10px; font-size: 22px; font-weight: 800; }
-        .row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #e3eaf8; }
-        .row b { text-align: left; overflow-wrap: anywhere; }
-        .ok { background: #d9f2e1; color: #14663a; border-radius: 20px; padding: 8px; margin-top: 12px; font-weight: 800; }
+        body { margin: 0; padding: 8px; background: #eef2fb; direction: rtl; }
+        .rc { max-width: 720px; margin: 0 auto; background: #fff; font-family: Tahoma, Arial, sans-serif; line-height: 1.5; }
+        /* سند القبض */
+        .rc.rc-v {
+            padding: 0;
+            overflow: hidden;
+            color: #0d2b5c;
+            font-size: 13px;
+            border-radius: 10px;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .rc-v * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .rc-v .rv-wave { height: 14px; background: linear-gradient(90deg, #3cc3d6 0%, #0b4f9c 45%, #0d2b5c 100%); }
+        .rc-v .rv-wave-top { border-bottom-right-radius: 100% 100%; }
+        .rc-v .rv-wave-bottom { border-top-left-radius: 100% 100%; }
+        .rc-v .rv-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 28px 6px; }
+        .rc-v .rv-agency { display: flex; align-items: center; gap: 12px; }
+        .rc-v .rv-agency img { max-width: 80px; max-height: 70px; }
+        .rc-v .rv-agency-name { font-size: 18px; font-weight: 800; }
+        .rc-v .rv-muted { font-size: 11px; color: #5b6b86; }
+        .rc-v .rv-brand { text-align: center; border-right: 2px solid #9db0cf; padding-right: 24px; }
+        .rc-v .rv-brand img { max-height: 55px; max-width: 150px; }
+        .rc-v .rv-brand-name { font-size: 34px; font-weight: 900; line-height: 1.2; }
+        .rc-v .rv-title-wrap { display: flex; align-items: center; gap: 0; padding: 4px 28px 14px; }
+        .rc-v .rv-title-wrap::before,
+        .rc-v .rv-title-wrap::after { content: ""; flex: 1; border-top: 2px solid #9db0cf; }
+        .rc-v .rv-title { background: #0d3672; color: #fff; text-align: center; border-radius: 10px; padding: 8px 60px; }
+        .rc-v .rv-title b { display: block; font-size: 28px; }
+        .rc-v .rv-title span { font-size: 14px; }
+        .rc-v .rv-meta { display: flex; margin: 0 24px 14px; border: 1px solid #cdd8ea; border-radius: 10px; background: #f4f7fd; text-align: center; font-weight: 700; }
+        .rc-v .rv-meta > div { flex: 1; padding: 8px 16px; }
+        .rc-v .rv-meta > div + div { border-right: 1px solid #9db0cf; }
+        .rc-v .rv-pill { background: #e3eaf8; border-radius: 8px; padding: 4px; margin-top: 4px; font-size: 16px; font-weight: 800; white-space: pre-wrap; }
+        .rc-v .rv-box { margin: 0 24px; border: 1px solid #cdd8ea; border-radius: 10px; overflow: hidden; }
+        .rc-v .rv-row { display: flex; }
+        .rc-v .rv-row + .rv-row { border-top: 1px solid #cdd8ea; }
+        .rc-v .rv-label { width: 30%; background: #eef2fb; padding: 9px 14px; font-weight: 700; }
+        .rc-v .rv-label span { display: inline-block; width: 24px; }
+        .rc-v .rv-value { flex: 1; padding: 9px 14px; text-align: center; font-weight: 800; font-size: 15px; overflow-wrap: anywhere; }
+        .rc-v .rv-amount { font-size: 21px; }
+        .rc-v .rv-status { display: inline-block; background: #d9f2e1; color: #14663a; border-radius: 20px; padding: 2px 48px; }
+        .rc-v .rv-bottom { display: flex; align-items: center; margin: 14px 24px; padding-top: 14px; border-top: 2px solid #9db0cf; text-align: center; }
+        .rc-v .rv-bottom > div { flex: 1; }
+        .rc-v .rv-thanks { font-size: 13px; }
+        .rc-v .rv-thanks b { font-size: 16px; }
+        .rc-v .rv-stamp-wrap { display: flex; justify-content: center; border-right: 1px solid #9db0cf; border-left: 1px solid #9db0cf; }
+        .rc-v .rv-stamp { width: 135px; height: 135px; border: 4px double #1d5bb0; border-radius: 50%; color: #1d5bb0; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .rc-v .rv-stamp b { font-size: 24px; }
+        .rc-v .rv-stamp span, .rc-v .rv-stamp small { font-size: 10px; font-weight: 700; }
+        .rc-v .rv-qr svg { width: 100px; height: 100px; }
+        .rc-v .rv-qr div { font-size: 11px; font-weight: 700; }
+        .rc-v .rv-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin: 0 24px 12px; padding: 8px 14px; background: #eef2fb; border-radius: 8px; font-weight: 700; font-size: 12px; }
+
+        /* شاشة الجوال */
+        @@media (max-width: 560px) {
+            .rc-v .rv-head { padding: 12px 10px 6px; gap: 8px; }
+            .rc-v .rv-agency { gap: 6px; }
+            .rc-v .rv-agency img { max-width: 48px; }
+            .rc-v .rv-agency-name { font-size: 14px; }
+            .rc-v .rv-muted { font-size: 9px; }
+            .rc-v .rv-brand { padding-right: 10px; font-size: 11px; }
+            .rc-v .rv-brand img { max-width: 90px; }
+            .rc-v .rv-brand-name { font-size: 24px; }
+            .rc-v .rv-title-wrap { padding: 4px 10px 12px; }
+            .rc-v .rv-title { padding: 6px 28px; }
+            .rc-v .rv-title b { font-size: 22px; }
+            .rc-v .rv-meta, .rc-v .rv-box { margin-left: 8px; margin-right: 8px; }
+            .rc-v .rv-meta > div { padding: 6px 4px; font-size: 11px; }
+            .rc-v .rv-pill { font-size: 12px; }
+            .rc-v .rv-label { width: 38%; padding: 8px 6px; font-size: 11px; }
+            .rc-v .rv-label span { width: 18px; }
+            .rc-v .rv-value { padding: 8px 6px; font-size: 13px; }
+            .rc-v .rv-amount { font-size: 17px; }
+            .rc-v .rv-status { padding: 2px 14px; }
+            .rc-v .rv-bottom { margin: 12px 8px; gap: 8px; }
+            .rc-v .rv-thanks b { font-size: 13px; }
+            .rc-v .rv-stamp { width: 115px; height: 115px; }
+            .rc-v .rv-foot { margin: 0 8px 10px; justify-content: center; font-size: 10px; }
+        }
     </style>
 </head>
 <body>
-    <div class="card center">
-        <h1>{{ $agency->name ?? 'وكالة السفر' }}</h1>
-        <div class="title">سند قبض<br><small>Payment Receipt</small></div>
-    </div>
+    <div class="rc rc-v">
+        <div class="rv-wave rv-wave-top"></div>
 
-    <div class="card">
-        <div class="row"><span>رقم السند</span><b dir="ltr">{{ $no }}</b></div>
-        <div class="row"><span>تاريخ الإصدار</span><b dir="ltr">{{ $date?->format('d-m-Y h:i A') ?? '-' }}</b></div>
-        <div class="row"><span>استلمنا من</span><b>{{ $booking->customer_name }}</b></div>
-        <div class="row"><span>المبلغ</span><b>{{ number_format($row['amount'], 2) }} ريال</b></div>
-        <div class="row"><span>المبلغ كتابةً</span><b>{{ $words ?: '-' }}</b></div>
-        <div class="row"><span>وذلك مقابل</span><b>{{ $row['notes'] ?: 'دفعة حجز ' . ($trip->title ?? 'رحلة سياحية') }} (BK-{{ $booking->id }})</b></div>
-        <div class="row"><span>طريقة الاستلام</span><b>{{ $method }}</b></div>
-        <div class="row"><span>رقم العملية</span><b>{{ $row['ref'] ?: '-' }}</b></div>
-        <div class="ok center">✅ تم الاستلام بنجاح</div>
-    </div>
+        <div class="rv-head">
+            <div class="rv-agency">
+                @if ($agencyLogo)
+                    <img src="{{ $agencyLogo }}" alt="">
+                @endif
+                <div>
+                    <div class="rv-agency-name">{{ $agName }}</div>
+                    <div>للسياحة والسفر</div>
+                    @if ($crNo)
+                        <div class="rv-muted">سجل تجاري رقم: {{ $crNo }}</div>
+                    @endif
+                    @if ($licenseNo)
+                        <div class="rv-muted">رقم الترخيص: {{ $licenseNo }}</div>
+                    @endif
+                </div>
+            </div>
+            <div class="rv-brand">
+                @if ($aburLogo)
+                    <img src="{{ $aburLogo }}" alt="عبور">
+                @else
+                    <div class="rv-brand-name">عبور</div>
+                @endif
+                <div><b>منصة عبور التقنية</b></div>
+                <div class="rv-muted">لإدارة الحجوزات والنقل</div>
+            </div>
+        </div>
 
-    <div class="card center">صادر إلكترونيًا عبر منصة عبور</div>
+        <div class="rv-title-wrap">
+            <div class="rv-title">
+                <b>سند قبض</b>
+                <span>Payment Receipt</span>
+            </div>
+        </div>
+
+        <div class="rv-meta">
+            <div>
+                <div>رقم السند</div>
+                <div class="rv-pill" dir="ltr">{{ $no }}</div>
+            </div>
+            <div>
+                <div>تاريخ ووقت الإصدار</div>
+                <div class="rv-pill" dir="ltr">{{ $date?->format('d-m-Y  h:i A') ?? '-' }}</div>
+            </div>
+        </div>
+
+        <div class="rv-box">
+            @foreach ($rcRows as [$icon, $label, $value, $cls])
+                <div class="rv-row">
+                    <div class="rv-label"><span>{{ $icon }}</span> {{ $label }}</div>
+                    <div class="rv-value {{ $cls }}">{{ $value }}</div>
+                </div>
+            @endforeach
+            <div class="rv-row">
+                <div class="rv-label"><span>✅</span> حالة السداد</div>
+                <div class="rv-value"><span class="rv-status">تم الاستلام بنجاح</span></div>
+            </div>
+        </div>
+
+        <div class="rv-bottom">
+            <div class="rv-thanks">
+                <b>شكرًا لاختياركم منصة عبور</b>
+                <div>مع تمنياتنا لكم برحلة آمنة وممتعة</div>
+            </div>
+            <div class="rv-stamp-wrap">
+                <div class="rv-stamp">
+                    <b>عبور</b>
+                    <span>منصة عبور التقنية</span>
+                    <small>★ معتمد إلكترونيًا ★</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="rv-foot">
+            <span>🛡️ تم إصدار هذا السند إلكترونيًا عبر منصة عبور</span>
+            <span dir="ltr">🌐 www.abur.sa</span>
+        </div>
+        <div class="rv-wave rv-wave-bottom"></div>
+    </div>
 </body>
 </html>
