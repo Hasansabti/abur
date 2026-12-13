@@ -968,7 +968,7 @@ class AgencyController extends Controller
         $to    = trim((string) ($trip->to_city ?? ''));
         $route = ($from && $to) ? "من {$from} الى {$to} الى {$from}" : ($trip->title ?? '-');
 
-        return view('public.ticket', [
+        return view('agency.bookings.partials.ticket', [
             'booking'     => $booking,
             'trip'        => $trip,
             'agencyName'  => $agency->name ?? config('app.name'),
