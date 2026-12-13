@@ -278,6 +278,11 @@
                                                                             class="ab-btn ab-btn-primary"
                                                                             style="padding:.25rem .5rem;font-size:.65rem">سند
                                                                             قبض</button>
+                                                                        @if (($pr['status'] ?? 'valid') !== 'valid')
+                                                                            <div class="rc-small" style="color:#a11d1d;font-weight:700">
+                                                                                {{ ['partial' => 'مسترد جزئياً', 'refunded' => 'مسترد بالكامل', 'cancelled' => 'ملغي'][$pr['status']] ?? '' }}
+                                                                            </div>
+                                                                        @endif
                                                                     @elseif (!empty($pr['refund_id']))
                                                                         <a href="{{ route('agency.bookings.refunds.print', [$pr['refund_id'], 'voucher']) }}"
                                                                             target="_blank" class="ab-btn ab-btn-danger"
@@ -379,10 +384,12 @@
                                                 }
                                             }
 
-                                            // حالة السند: valid | cancelled | replaced (من صف الدفعة إن وُجدت، والافتراضي ساري)
+                                            // حالة السند (تُحسب في صفحة الحجوزات من المرتجعات وحالة الحجز)
                                             $rcStatusMap = [
                                                 'valid'     => ['ساري', ''],
                                                 'cancelled' => ['ملغي', 'rv-st-bad'],
+                                                'partial'   => ['مسترد جزئياً', 'rv-st-warn'],
+                                                'refunded'  => ['مسترد بالكامل', 'rv-st-bad'],
                                                 'replaced'  => ['مستبدل', 'rv-st-warn'],
                                             ];
                                             [$rcStatusLabel, $rcStatusCls] = $rcStatusMap[$pr['status'] ?? 'valid'] ?? $rcStatusMap['valid'];
@@ -398,6 +405,12 @@
                                                 ['💵', 'طريقة الاستلام', $pr['method'] === 'نقد' ? 'نقداً' : $pr['method'], ''],
                                                 ['💳', 'رقم العملية', ($pr['ref'] ?? null) ?: '-', ''],
                                             ];
+                                                $rcRefunded = (float) ($pr['refunded'] ?? 0);
+                                                if ($rcRefunded > 0) {
+                                                    $rcRows[] = ['↩️', 'المبلغ المسترد', number_format($rcRefunded, 2) . ' ريال', ''];
+                                                    $rcRows[] = ['🧾', 'الصافي بعد الاسترداد', number_format($pr['amount'] - $rcRefunded, 2) . ' ريال', ''];
+                                                }
+                                                $rcVoid = in_array($pr['status'] ?? 'valid', ['cancelled', 'refunded']);
                                         @endphp
                                         <template x-teleport="body">
                                             <div x-show="modal === 'cash' && cashRc === {{ $k }}" x-transition.opacity.duration.200ms
@@ -416,6 +429,9 @@
 
                                                         <div class="rc rc-v" id="cash-receipt-{{ $booking->id }}-{{ $k }}">
                                                             <div class="rv-wave rv-wave-top"></div>
+                                                            @if ($rcVoid)
+                                                                <div class="rv-watermark">{{ $rcStatusLabel }}</div>
+                                                            @endif
 
                                                             <div class="rv-head">
                                                                 <div class="rv-agency">
@@ -477,8 +493,8 @@
 
                                                             <div class="rv-bottom">
                                                                 <div class="rv-thanks">
-                                                                    <b>شكرًا لاختياركم منصة عبور</b>
-                                                                    <div>مع تمنياتنا لكم برحلة آمنة وممتعة</div>
+                                                                    <b>{{ $rcVoid ? 'تنبيه: ' . $rcStatusLabel : 'شكرًا لاختياركم منصة عبور' }}</b>
+                                                                    <div>{{ $rcVoid ? 'هذا السند للتوثيق فقط' : 'مع تمنياتنا لكم برحلة آمنة وممتعة' }}</div>
                                                                 </div>
                                                                 <div class="rv-stamp-wrap">
                                                                     <div class="rv-stamp">
@@ -1130,6 +1146,8 @@
             print-color-adjust: exact;
         }
         .rc-v * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .rc.rc-v { position: relative; }
+        .rc-v .rv-watermark { position: absolute; top: 48%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-size: 64px; font-weight: 900; color: rgba(161, 29, 29, .18); border: 7px solid rgba(161, 29, 29, .18); border-radius: 16px; padding: 0 34px; white-space: nowrap; pointer-events: none; z-index: 2; }
         .rc-v .rv-wave { height: 14px; background: linear-gradient(90deg, #3cc3d6 0%, #0b4f9c 45%, #0d2b5c 100%); }
         .rc-v .rv-wave-top { border-bottom-right-radius: 100% 100%; }
         .rc-v .rv-wave-bottom { border-top-left-radius: 100% 100%; }

@@ -899,7 +899,10 @@
                                     'amount' => (float) $p->amount,
                                 ];
                             }
-                        } elseif (in_array($booking->payment_status, ['paid', 'paidof'])) {
+                        } elseif (
+                            in_array($booking->payment_status, ['paid', 'paidof']) ||
+                            ($booking->payment_status === 'refunded' && $refundsTotal > 0)
+                        ) {
                             $paymentRows[] = [
                                 'id' => $booking->id,
                                 'by' => 'المدير',
@@ -959,6 +962,27 @@
 
                         // تمييز الدفعات النقدية (لها سند قبض بنفس شكل الفاتورة)
                         $paymentRows = array_map(fn($r) => $r + ['is_cash' => $r['method'] === 'نقد'], $paymentRows);
+
+                        // حالة كل سند قبض: ساري / مسترد جزئياً / مسترد بالكامل / ملغي
+                        // المرتجع يوزَّع على الدفعات بالترتيب (دفعات الفواتير الإضافية لا يشملها)
+                        $refundLeft = round($refundsTotal, 2);
+                        $isCancelled = $booking->status === 'cancelled';
+                        foreach ($paymentRows as $k => $row) {
+                            if ($row['amount'] <= 0 || !empty($row['refund_id'])) {
+                                continue;
+                            }
+                            $isExtra = str_starts_with((string) $row['id'], 'E');
+                            $back = $isExtra ? 0 : round(min($row['amount'], $refundLeft), 2);
+                            $refundLeft = round($refundLeft - $back, 2);
+
+                            $paymentRows[$k]['refunded'] = $back;
+                            $paymentRows[$k]['status'] = match (true) {
+                                $back >= $row['amount'] - 0.004 => 'refunded',
+                                $isCancelled => 'cancelled',
+                                $back > 0 => 'partial',
+                                default => 'valid',
+                            };
+                        }
 
                         $paidAmount = collect($paymentRows)->sum('amount');
                         $remainingAmount = max(0, $totalWithVat - $paidAmount);
@@ -1275,7 +1299,7 @@
                                             رصيد</button>
                                         <button type="button" class="ab-menu-item" @click="openAction('points')">صرف
                                             نقاط</button>
-                                        @if (!$closed)
+                                        @if ($paidAmount - $extraPaidTotal > 0.009)
                                             <button type="button" class="ab-menu-item" @click="openRefund()">استرجاع
                                                 مبلغ للعميل</button>
                                         @endif
@@ -1407,7 +1431,7 @@
                                 @include('agency.bookings.partials.documents')
 
                                 {{-- ===================== نافذة استرجاع مبلغ ===================== --}}
-                                @if (!$closed)
+                                @if ($paidAmount - $extraPaidTotal > 0.009)
                                     @php
                                         $refundableNow = max(0, $paidAmount - $extraPaidTotal);
                                         $maxReduction = min($refundableNow, max(0, $totalWithVat - $extraPaidTotal));

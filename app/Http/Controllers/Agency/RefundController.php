@@ -17,7 +17,6 @@ use App\Services\AuditLogger as Audit;
 
 class RefundController extends Controller
 {
-    /* ---------- نفس هيلبرز BookingController ---------- */
     private function getAgencyId()
     {
         if (auth('agency')->check()) {
@@ -57,7 +56,6 @@ class RefundController extends Controller
     }
 
 
-    /** هل الحجز يتبع الوكالة الحالية؟ (مباشرة أو عن طريق الرحلة) */
     private function ownsBooking(Booking $booking): bool
     {
         $agencyId = $this->getAgencyId();
@@ -67,7 +65,6 @@ class RefundController extends Controller
         return (int) $owner === (int) $agencyId;
     }
 
-    /** ضريبة الحجز: تُقرأ/تُحفظ فقط إذا كان vat_amount عمود فعلي في جدول bookings */
     private function hasVatColumn(Booking $b): bool
     {
         return array_key_exists('vat_amount', $b->getAttributes());
@@ -283,10 +280,7 @@ class RefundController extends Controller
         return $this->success($refund, 'تم تسجيل الاسترجاع وتحديث الحجز بنجاح.');
     }
 
-    /**
-     * ⚠️ عدّل أسماء الأعمدة حسب جدول agency transactions عندك.
-     * الفكرة: حركة سالبة بقيمة (الجزء المخصوم - عمولة المنصة المستردة) تنقص رصيد المحفظة.
-     */
+
     private function debitAgencyWallet(Booking $b, BookingRefund $refund): void
     {
         $agency = Agency::find($b->agency_id);
