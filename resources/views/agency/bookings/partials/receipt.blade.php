@@ -47,6 +47,30 @@
         ['🤝', 'وذلك مقابل', (($full && $row['notes']) ? $row['notes'] : 'دفعة حجز ' . ($trip->title ?? 'رحلة سياحية')) . ' (BK-' . $booking->id . ')', ''],
         ['💵', 'طريقة الاستلام', $method, ''],
     ];
+
+    // حالة السند: valid | cancelled | replaced (تُمرَّر من الكنترولر، والافتراضي ساري)
+    $statusMap = [
+        'valid'     => ['ساري', ''],
+        'cancelled' => ['ملغي', 'rv-st-bad'],
+        'replaced'  => ['مستبدل', 'rv-st-warn'],
+    ];
+    [$statusLabel, $statusCls] = $statusMap[$status ?? 'valid'] ?? $statusMap['valid'];
+
+    // رمز التحقق: يحمل رابطاً فقط (بدون أي بيانات مالية).
+    // الرابط الموقّع يُولَّد فقط لمن فتح الصفحة بتوقيع صحيح؛ وإلا يُستخدم الرابط العادي
+    // حتى لا تتحول هذه الصفحة إلى مصدر لروابط موقّعة تتجاوز التقنيع.
+    $verifyUrl = $full
+        ? \Illuminate\Support\Facades\URL::signedRoute('receipts.verify', ['booking' => $booking->id, 'no' => $no])
+        : route('receipts.verify', ['booking' => $booking->id, 'no' => $no]);
+    $verifyQr = '';
+    if (class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class)) {
+        try {
+            $verifyQr = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
+                ->encoding('UTF-8')->size(100)->margin(0)->errorCorrection('M')->generate($verifyUrl);
+        } catch (\Throwable $e) {
+            $verifyQr = '';
+        }
+    }
 @endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -106,6 +130,8 @@
         .rc-v .rv-stamp { width: 135px; height: 135px; border: 4px double #1d5bb0; border-radius: 50%; color: #1d5bb0; display: flex; flex-direction: column; justify-content: center; align-items: center; }
         .rc-v .rv-stamp b { font-size: 24px; }
         .rc-v .rv-stamp span, .rc-v .rv-stamp small { font-size: 10px; font-weight: 700; }
+        .rc-v .rv-st-bad { background: #fde2e2; color: #a11d1d; }
+        .rc-v .rv-st-warn { background: #fff1d6; color: #8a5a00; }
         .rc-v .rv-qr svg { width: 100px; height: 100px; }
         .rc-v .rv-qr div { font-size: 11px; font-weight: 700; }
         .rc-v .rv-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin: 0 24px 12px; padding: 8px 14px; background: #eef2fb; border-radius: 8px; font-weight: 700; font-size: 12px; }
@@ -195,8 +221,8 @@
                 </div>
             @endforeach
             <div class="rv-row">
-                <div class="rv-label"><span>✅</span> حالة السداد</div>
-                <div class="rv-value"><span class="rv-status">تم الاستلام بنجاح</span></div>
+                <div class="rv-label"><span>✅</span> حالة السند</div>
+                <div class="rv-value"><span class="rv-status {{ $statusCls }}">{{ $statusLabel }}</span></div>
             </div>
         </div>
 
@@ -212,6 +238,13 @@
                     <small>★ معتمد إلكترونيًا ★</small>
                 </div>
             </div>
+            @if ($verifyQr)
+                <div class="rv-qr">
+                    {!! $verifyQr !!}
+                    <div>للتحقق من صحة السند</div>
+                    <div dir="ltr">{{ $no }}</div>
+                </div>
+            @endif
         </div>
 
         <div class="rv-foot">
