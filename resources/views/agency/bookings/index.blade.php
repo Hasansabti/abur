@@ -1114,8 +1114,8 @@
                         @keydown.escape.window="modal && close()" x-data="{
                             open: false,
                             modal: null,
-                            mounted: { edit: false, invoice: false, cash: false, action: false, email: false, refund: false, ticket: false, sale: false },
-                            blank() { return { edit: false, invoice: false, cash: false, action: false, email: false, refund: false, ticket: false, sale: false }; },
+                            mounted: { edit: false, invoice: false, cash: false, action: false, email: false, refund: false, ticket: false, sale: false, extra: false, receive: false },
+                            blank() { return { edit: false, invoice: false, cash: false, action: false, email: false, refund: false, ticket: false, sale: false, extra: false, receive: false }; },
                             refund: { type: 'price_reduction', amount: '', method: 'cash', reference: '', reason: '', notes: '', seat: '', key: '', busy: false, msg: '', done: null },
                             openRefund() {
                                 this.refund = { type: 'price_reduction', amount: '', method: 'cash', reference: '', reason: '', notes: '', seat: '', key: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()), busy: false, msg: '', done: null };
@@ -1317,6 +1317,10 @@
                                             الزبون</button>
 
                                         <p class="ab-menu-title">المالية</p>
+                                        <button type="button" class="ab-menu-item"
+                                            @click="showActions = false; go('extra')">إنشاء فاتورة إضافية</button>
+                                        <button type="button" class="ab-menu-item"
+                                            @click="showActions = false; go('receive')">استلام مبلغ</button>
                                         <button type="button" class="ab-menu-item" @click="openAction('credit')">إضافة
                                             رصيد</button>
                                         <button type="button" class="ab-menu-item" @click="openAction('points')">صرف
@@ -1451,6 +1455,7 @@
                                 @endif
 
                                 @include('agency.bookings.partials.documents')
+                                @include('agency.bookings.partials.money_modals')
 
                                 {{-- ===================== نافذة استرجاع مبلغ ===================== --}}
                                 @if ($paidAmount - $extraPaidTotal > 0.009)
