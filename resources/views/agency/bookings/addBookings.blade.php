@@ -2226,6 +2226,56 @@
                                     </div>
                                 </div>
 
+                                @php
+                                    // إحصائيات المقاعد (نفس منطق ألوان المخطط أدناه)
+                                    $seatStats = ['total' => 0, 'booked' => 0, 'closed' => 0, 'available' => 0];
+                                    foreach ($seatGrid as $statRow) {
+                                        foreach ($statRow as $statCell) {
+                                            if ($statCell === null) {
+                                                continue;
+                                            }
+                                            $no = (int) $statCell;
+                                            $seatStats['total']++;
+
+                                            if (!isset($bookedSeatsMap[$no])) {
+                                                $seatStats['available']++;
+                                                continue;
+                                            }
+
+                                            $d = data_get($booked_seats_details ?? [], $no);
+                                            $type = data_get($d, 'room_type') ?? data_get($d, 'assignment');
+                                            $isClosed =
+                                                in_array($type, ['blocked', 'closed'], true) ||
+                                                \Illuminate\Support\Str::contains((string) data_get($d, 'name'), ['مغلق', 'حظر', 'إغلاق']);
+                                            $seatStats[$isClosed ? 'closed' : 'booked']++;
+                                        }
+                                    }
+                                @endphp
+
+                                <div class="w-full mb-3 grid grid-cols-5 gap-1.5 text-center" dir="rtl">
+                                    <div class="bg-white border border-slate-200 rounded-xl py-2">
+                                        <div class="text-lg font-black text-slate-800">{{ $seatStats['total'] }}</div>
+                                        <div class="text-[10px] font-bold text-slate-500">الإجمالي</div>
+                                    </div>
+                                    <div class="bg-blue-50 border border-blue-200 rounded-xl py-2">
+                                        <div class="text-lg font-black text-blue-700">{{ $seatStats['booked'] }}</div>
+                                        <div class="text-[10px] font-bold text-blue-700">محجوز</div>
+                                    </div>
+                                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl py-2">
+                                        <div class="text-lg font-black text-emerald-700"
+                                            x-text="{{ $seatStats['available'] }} - selectedSeats.length">{{ $seatStats['available'] }}</div>
+                                        <div class="text-[10px] font-bold text-emerald-700">متوفر</div>
+                                    </div>
+                                    <div class="bg-amber-50 border border-amber-200 rounded-xl py-2">
+                                        <div class="text-lg font-black text-amber-700" x-text="selectedSeats.length">0</div>
+                                        <div class="text-[10px] font-bold text-amber-700">محدد</div>
+                                    </div>
+                                    <div class="bg-slate-100 border border-slate-300 rounded-xl py-2">
+                                        <div class="text-lg font-black text-slate-700">{{ $seatStats['closed'] }}</div>
+                                        <div class="text-[10px] font-bold text-slate-600">مغلق</div>
+                                    </div>
+                                </div>
+
                                 <div class="w-full flex-1 overflow-y-auto pb-2 px-2" style="scrollbar-width: thin;">
     <x-bus-frame :is-flight="$isFlight" :cols="$seatCols">
         @foreach ($seatGrid as $row)
