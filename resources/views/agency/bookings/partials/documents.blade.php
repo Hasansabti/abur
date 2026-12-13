@@ -726,7 +726,7 @@
                         </tr>
                         <tr>
                             <th>الضريبة VAT</th>
-                            <td>{{ $toAr(number_format($vatAmount, 2, '.', '')) }}</td>
+                            <td>{{ $toAr(number_format($vatAmount, fmod($vatAmount, 1) == 0 ? 0 : 2, '.', '')) }}</td>
                         </tr>
                         <tr class="tk-total">
                             <th>الاجمالي شامل الضريبة</th>
@@ -863,7 +863,7 @@
                                     <div><b>المبلغ قبل الضريبة :</b>
                                         {{ number_format($invoiceTotal - $vatAmount, 2) }} ريال</div>
                                     <div><b>الضريبة VAT :</b>
-                                        {{ number_format($vatAmount, 2) }} ريال</div>
+                                        {{ number_format($vatAmount, fmod($vatAmount, 1) == 0 ? 0 : 2) }} ريال</div>
                                     <div><b>اجمالي المبلغ شامل الضريبة :</b>
                                         {{ number_format($invoiceTotal, 0) }} ريال</div>
                                     <div><b>المدفوع :</b>
@@ -1176,8 +1176,8 @@
 
         .rc-ticket table.tk-money tr.tk-due th,
         .rc-ticket table.tk-money tr.tk-due td {
-            background: #111;
-            color: #fff;
+            background: #d1d5db;
+            color: #111;
         }
 
         .rc-ticket .tk-notes {
