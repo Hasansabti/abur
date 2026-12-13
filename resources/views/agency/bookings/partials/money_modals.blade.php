@@ -67,17 +67,7 @@
                 </div>
                 <p class="text-xs text-slate-500 mb-3">{{ $booking->customer_name }}</p>
 
-                {{-- 💵 استلام كاش + سندات القبض --}}
-                @foreach ($booking->cashReceipts as $cr)
-                    <div class="mb-2 p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 text-xs flex justify-between items-center gap-2">
-                        <div>
-                            <strong>{{ number_format($cr->amount, 2) }} ر.س</strong> نقداً
-                            <span class="text-[10px] text-slate-500">— {{ $cr->receipt_no }} — {{ $cr->received_at?->format('Y-m-d') }}</span>
-                        </div>
-                        <a href="{{ route('agency.bookings.cash.print', $cr->id) }}" target="_blank"
-                            class="text-[10px] font-black text-emerald-700 underline">🖨️ سند القبض</a>
-                    </div>
-                @endforeach
+                
 
                 @if (!in_array($booking->status, ['cancelled', 'requestC']))
                     @php $pendingExtras = $booking->extraCharges->where('status', 'pending'); @endphp

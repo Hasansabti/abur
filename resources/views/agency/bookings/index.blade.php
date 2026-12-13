@@ -1759,31 +1759,7 @@
                                                     <button type="button" @click="close()" class="ab-x">✕</button>
                                                 </div>
 
-                                                {{-- سجل التعديلات (يُجلب عند فتح النافذة فقط) --}}
-                                                <div class="mb-4" x-data="{ logs: [], loaded: false }" x-init="fetch('{{ route('agency.bookings.changes', $booking) }}')
-                                                    .then(r => r.json())
-                                                    .then(d => {
-                                                        logs = d.data || d;
-                                                        loaded = true;
-                                                    })
-                                                    .catch(() => loaded = true);">
-                                                    <h4 class="text-xs font-bold text-slate-700 mb-2">سجل التعديلات</h4>
-                                                    <div
-                                                        class="max-h-36 overflow-y-auto text-[11px] border border-slate-200 rounded-xl">
-                                                        <template x-for="log in logs" :key="log.id">
-                                                            <div class="p-2 border-b border-slate-100">
-                                                                <span class="font-semibold"
-                                                                    x-text="log.performed_by"></span>
-                                                                — <span x-text="log.action"></span>
-                                                                <span class="text-slate-400"
-                                                                    x-text="log.created_at"></span>
-                                                            </div>
-                                                        </template>
-                                                        <p x-show="loaded && !logs.length" class="p-2 text-slate-400">لا
-                                                            توجد تعديلات بعد</p>
-                                                    </div>
-                                                </div>
-
+                                        
                                                 {{-- السعر الإجمالي (شامل المدفوعات الإضافية) --}}
                                                 <div class="mb-4 rounded-xl p-4 text-white"
                                                     style="background:var(--ab-ink)">
@@ -1822,29 +1798,7 @@
                                                     </div>
                                                 </div>
 
-                                                {{-- تحذير المرافقين غير الموثقين --}}
-                                                @if (count($unverified) > 0)
-                                                    <div class="mb-4 rounded-xl p-3 border"
-                                                        style="background:var(--ab-badbg);border-color:#fecdd3">
-                                                        <h4 class="text-xs font-bold mb-2" style="color:var(--ab-bad)">
-                                                            مرافقون غير موثقين في هذا الحجز ({{ count($unverified) }})
-                                                        </h4>
-                                                        <ul class="space-y-1.5">
-                                                            @foreach ($unverified as $u)
-                                                                <li
-                                                                    class="flex items-center justify-between gap-2 bg-white border border-rose-100 rounded-lg px-3 py-2">
-                                                                    <span
-                                                                        class="text-xs font-semibold text-slate-800">{{ $u['name'] }}</span>
-                                                                    <span class="text-[11px] font-mono text-slate-500"
-                                                                        dir="ltr">{{ $u['national_id'] }}</span>
-                                                                </li>
-                                                            @endforeach
-                                                        </ul>
-                                                        <p class="text-[11px] text-slate-500 mt-2">لم يرفع العميل صورة
-                                                            الهوية لهؤلاء المرافقين بعد.</p>
-                                                    </div>
-                                                @endif
-
+                                
                                                 {{-- إيصال الدفع --}}
                                                 <div
                                                     class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3 mb-4">
