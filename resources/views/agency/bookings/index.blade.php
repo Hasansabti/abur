@@ -27,6 +27,14 @@
             return $name . ' (#' . $t->id . ')';
         };
 
+        // سطر المسار تحت اسم الرحلة: من X إلى Y
+        $tripRoute = function ($t) {
+            $clean = fn($c) => trim(preg_replace('/^\s*من\s+/u', '', (string) $c));
+            $f = $clean($t->from_city ?? '');
+            $to = $clean($t->to_city ?? '');
+            return $f && $to ? 'من ' . $f . ' إلى ' . $to : '';
+        };
+
         // مساعدات صغيرة
         $decode = fn($v) => is_string($v) ? json_decode($v, true) ?? [] : $v ?? [];
         $cleanRoom = function ($v) {
@@ -1218,6 +1226,9 @@
                                 @if ($trip?->recurrence_parent_id)
                                     <p class="text-sm font-semibold text-slate-800">
                                         {{ $trip->recurrenceParent?->title ?? $trip->title }}</p>
+                                    @if ($tripRoute($trip))
+                                        <p class="text-xs font-semibold text-slate-600 mt-0.5">{{ $tripRoute($trip) }}</p>
+                                    @endif
                                     <p class="text-xs text-slate-500 mt-0.5">
                                         {{ \Carbon\Carbon::parse($trip->departure_at)->locale('ar')->translatedFormat('l d/m/Y — h:i A') }}
                                     </p>
@@ -1225,6 +1236,9 @@
                                 @else
                                     <p class="text-sm font-semibold text-slate-800">{{ $trip->title ?? 'رحلة غير محددة' }}
                                     </p>
+                                    @if ($trip && $tripRoute($trip))
+                                        <p class="text-xs font-semibold text-slate-600 mt-0.5">{{ $tripRoute($trip) }}</p>
+                                    @endif
                                     @if ($dep)
                                         <p class="text-xs text-slate-500 mt-0.5">{{ $dep->format('Y-m-d') }}</p>
                                     @endif

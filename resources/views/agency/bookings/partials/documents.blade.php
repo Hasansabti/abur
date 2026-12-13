@@ -551,12 +551,14 @@
 
 @php
     $issue = $booking->created_at;
-    $fromCity = trim((string) ($trip->from_city ?? ''));
-    $toCity = trim((string) ($trip->to_city ?? ''));
+    // تنظيف اسم المدينة من "من " في البداية حتى لا تتكرر الكلمات
+    $cleanCity = fn($c) => trim(preg_replace('/^\s*من\s+/u', '', (string) $c));
+    $fromCity = $cleanCity($trip->from_city ?? '');
+    $toCity = $cleanCity($trip->to_city ?? '');
     $roundTrip = true; // false = ذهاب فقط
     $routeText =
         $fromCity && $toCity
-            ? 'من ' . implode(' الى ', array_filter([$fromCity, $toCity, $roundTrip ? $fromCity : null]))
+            ? 'من ' . $fromCity . ' الى ' . $toCity . ($roundTrip ? ' (ذهاب وعودة)' : '')
             : $trip->title ?? '-';
     $arriveAt = $dep?->copy()->subMinutes(30); // الحضور قبل الإقلاع بـ 30 دقيقة
     // ركاب فعليون فقط (بدون المقاعد الإضافية)
