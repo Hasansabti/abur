@@ -1,28 +1,23 @@
 <?php
 
+use App\Models\Booking\BookingRefund;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::table('booking_refunds', function (Blueprint $table) {
-            //
+        Schema::table((new BookingRefund)->getTable(), function (Blueprint $table) {
+            $table->decimal('cash_paid_part', 12, 2)->nullable();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::table('booking_refunds', function (Blueprint $table) {
-            //
+        Schema::table((new BookingRefund)->getTable(), function (Blueprint $table) {
+            $table->dropColumn('cash_paid_part');
         });
     }
 };
