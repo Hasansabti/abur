@@ -175,13 +175,14 @@
                                                                     (string) ($seat->passenger_passport ??
                                                                         $seat->passenger_national_id),
                                                                 );
+                                                                // إظهار آخر 4 خانات فقط
                                                                 $nid =
                                                                     $nid === '' ||
                                                                     $nid === '0000000000' ||
                                                                     str_starts_with($nid, '99000000')
                                                                         ? '-'
-                                                                        : mb_substr($nid, 0, intdiv(mb_strlen($nid), 2))
-                                                                            . str_repeat('*', mb_strlen($nid) - intdiv(mb_strlen($nid), 2));
+                                                                        : str_repeat('*', max(0, mb_strlen($nid) - 4))
+                                                                            . mb_substr($nid, -4);
                                                                 $birthRaw =
                                                                     $seat->passenger_birthdate ??
                                                                     ($seat->passenger_birth_date ??
@@ -565,20 +566,22 @@
                                             $qrSvg = ''; // لا نكسر صفحة الحجوزات بسبب الـ QR
                                         }
                                     }
+
+                                    // رمز التذكرة: رابط موقّع يفتح التذكرة العامة (كاملة لمن يملك الرابط الموقّع)
                                     $ticketQr = '';
-if (
-    \Illuminate\Support\Facades\Route::has('ticket.public') &&
-    class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class)
-) {
-    try {
-        $ticketQr = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
-            ->size(100)->margin(0)->errorCorrection('M')
-            ->generate(\Illuminate\Support\Facades\URL::signedRoute('ticket.public', ['booking' => $booking->id]));
-    } catch (\Throwable $e) {
-        $ticketQr = '';
-    }
-}
-$ticketQr = $ticketQr ?: $qrSvg; // إذا المسار غير موجود يرجع للـ QR القديم
+                                    if (
+                                        \Illuminate\Support\Facades\Route::has('ticket.public') &&
+                                        class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class)
+                                    ) {
+                                        try {
+                                            $ticketQr = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
+                                                ->size(100)->margin(0)->errorCorrection('M')
+                                                ->generate(\Illuminate\Support\Facades\URL::signedRoute('ticket.public', ['booking' => $booking->id]));
+                                        } catch (\Throwable $e) {
+                                            $ticketQr = '';
+                                        }
+                                    }
+                                    $ticketQr = $ticketQr ?: $qrSvg; // إذا المسار غير موجود يرجع للـ QR القديم
                                 @endphp
 
                                 {{-- ============ التذكرة الطويلة ============ --}}
@@ -713,9 +716,9 @@ $ticketQr = $ticketQr ?: $qrSvg; // إذا المسار غير موجود يرج
                                                         </tr>
                                                     </table>
 
-                                                    @if ($qrSvg)
+                                                    @if ($ticketQr)
                                                         <div class="rc-qr" style="text-align:center">
-                                                            {!! $qrSvg !!}</div>
+                                                            {!! $ticketQr !!}</div>
                                                     @endif
                                                 </div>
                                             </div>
@@ -776,7 +779,7 @@ $ticketQr = $ticketQr ?: $qrSvg; // إذا المسار غير موجود يرج
                                                             <tr>
                                                                 <td><b>رقم الهاتف :</b>
                                                                     {{ $booking->customer_phone ?: '-' }}</td>
-                                                                <td><b>رقم الهوية :</b> <bdi dir="ltr">{{ $ownerNid === '-' ? '-' : mb_substr($ownerNid, 0, intdiv(mb_strlen($ownerNid), 2)) . str_repeat('*', mb_strlen($ownerNid) - intdiv(mb_strlen($ownerNid), 2)) }}</bdi></td>
+                                                                <td><b>رقم الهوية :</b> <bdi dir="ltr">{{ $ownerNid === '-' ? '-' : str_repeat('*', max(0, mb_strlen($ownerNid) - 4)) . mb_substr($ownerNid, -4) }}</bdi></td>
                                                             </tr>
                                                             <tr>
                                                                 <td><b>البرنامج :</b> {{ $routeText }}</td>

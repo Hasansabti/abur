@@ -996,6 +996,27 @@ class AgencyController extends Controller
         );
         return $f->format($d) ?: null;
     }
+    public function publicInvoice(Booking $booking)
+{
+    $booking->load(['bookingSeats', 'trip.agency', 'agency', 'extraCharges', 'refunds', 'payments', 'cashReceipts']);
+    $trip = $booking->trip;
+    abort_if(!$trip, 404);
+
+    $agency       = $booking->agency ?? $trip->agency;
+    $total        = $this->total($booking);
+    $extraTotal   = (float) $booking->extraCharges->where('status', 'paid')->sum('amount');
+    $refundsTotal = (float) $booking->refunds->where('status', 'completed')->sum('amount');
+    $paid         = $this->paymentRows($booking, $total, $extraTotal)->sum('amount') - $refundsTotal;
+
+    return view('agency.bookings.partials.invoice', [
+        'booking'   => $booking,
+        'trip'      => $trip,
+        'agency'    => $agency,
+        'total'     => $total,
+        'paid'      => $paid,
+        'remaining' => max(0, $total - $paid),
+    ]);
+}
 
 
     // صفحة سند القبض العامة (يفتحها رمز QR)

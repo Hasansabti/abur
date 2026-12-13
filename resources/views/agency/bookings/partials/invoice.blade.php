@@ -31,13 +31,12 @@
     <div class="card">
         @foreach ($booking->bookingSeats as $seat)
             @php
-                $nid = trim((string) ($seat->passenger_passport ?? $seat->passenger_national_id));
-                $half = intdiv(mb_strlen($nid), 2);
-                $hidden = $nid === '' || $nid === '0000000000' || str_starts_with($nid, '99000000')
-                    ? '-'
-                    : mb_substr($nid, 0, $half) . str_repeat('*', mb_strlen($nid) - $half);
-                $birth = $seat->passenger_birthdate ?? ($seat->passenger_birth_date ?? ($seat->date_of_birth ?? null));
-            @endphp
+    $nid = trim((string) ($seat->passenger_passport ?? $seat->passenger_national_id));
+    $hidden = $nid === '' || $nid === '0000000000' || str_starts_with($nid, '99000000')
+        ? '-'
+        : str_repeat('*', max(0, mb_strlen($nid) - 4)) . mb_substr($nid, -4);
+    $birth = $seat->passenger_birthdate ?? ($seat->passenger_birth_date ?? ($seat->date_of_birth ?? null));
+@endphp
             <div class="row">
                 <span>{{ $seat->passenger_name }}</span>
                 <span><bdi dir="ltr">{{ $hidden }}</bdi>

@@ -22,7 +22,7 @@ use App\Http\Controllers\Client\PaymentController;
 use App\Http\Controllers\Client\RatingAgencyController;
 use App\Http\Controllers\Client\TicketController;
 use App\Http\Controllers\SubscriptionWebhookController;
-use App\Models\Trip;
+use App\Models\Agency\Trip;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
@@ -73,16 +73,19 @@ Route::post('agency/forgot-password', [AgencyController::class, 'sendResetLinkEm
     ->middleware('throttle:3,1')
     ->name('agency.password.email');
 
-Route::get('/invoice/{booking}', [AgencyController::class, 'show'])
-    ->middleware('signed')
+// الفاتورة العامة: رابط موقّع فقط (الـ QR الخاص بها موقّع دائماً)
+Route::get('/invoice/{booking}', [AgencyController::class, 'publicInvoice'])
+    ->middleware(['signed', 'throttle:60,1'])
     ->name('invoice.public');
 
-    Route::get('/receipt/{booking}', [AgencyController::class, 'receipt'])
-    ->middleware('signed')
+// السند والتذكرة: بدون signed عمداً ليبقى الـ QR المطبوع القديم يعمل (يظهر الاسم مقنّعاً).
+// الرابط الموقّع الجديد يعرض البيانات كاملة (full = hasValidSignature داخل الكنترولر).
+Route::get('/receipt/{booking}', [AgencyController::class, 'receipt'])
+    ->middleware('throttle:60,1')
     ->name('receipts.verify');
 
 Route::get('/ticket/{booking}', [AgencyController::class, 'showT'])
-    ->middleware(['signed', 'throttle:60,1'])
+    ->middleware('throttle:60,1')
     ->name('ticket.public');
 
 // عودة الوكالة من دفع الاشتراك (ميسر)
@@ -96,7 +99,7 @@ Route::prefix('agency')->name('agency.')->group(function () {
         Route::get('/login', [AgencyController::class, 'showLoginForm'])->name('login');
         Route::post('/login', [AgencyController::class, 'authenticate'])->middleware('throttle:5,1')->name('authenticate');
         Route::get('/create', [AgencyController::class, 'create'])->name('auth.register');
-        Route::post('/register', [AgencyController::class, 'register'])->name('register');
+        Route::post('/register', [AgencyController::class, 'register'])->middleware('throttle:5,10')->name('register');
     });
 
     // ---------- 2.2 تتطلب تسجيل دخول (مالك أو موظف) ----------
@@ -184,8 +187,8 @@ Route::prefix('agency')->name('agency.')->group(function () {
 
                 // الركاب والمراسلة والتتبع
                 Route::get('trips/{trip}/passengers', [AgencyController::class, 'passengers'])->name('trips.passengers');
-                Route::post('trips/send-message', [AgencyController::class, 'send'])->name('trips.send_message');
-                Route::post('/trips/send-tracking-link', [AgencyController::class, 'sendTrackingLink'])->name('trips.send_tracking');
+                Route::post('trips/send-message', [AgencyController::class, 'send'])->middleware('throttle:5,1')->name('trips.send_message');
+                Route::post('/trips/send-tracking-link', [AgencyController::class, 'sendTrackingLink'])->middleware('throttle:5,1')->name('trips.send_tracking');
                 Route::get('/trips/{id}/security-manifest-data', [AgencyTripController::class, 'getSecurityManifestData'])->name('trips.security-manifest-data');
 
                 // الفواتير الإضافية وملاحظات العميل
@@ -193,9 +196,9 @@ Route::prefix('agency')->name('agency.')->group(function () {
                 Route::post('/bookings/{booking}/note-handled', [AgencyController::class, 'noteHandled'])->name('bookings.note_handled');
                 Route::post('/extra-charges/{charge}/cancel', [AgencyController::class, 'cancelExtraCharge'])->name('extra_charge.cancel');
                 Route::post('/bookings/{booking}/refunds', [RefundController::class, 'store'])->name('bookings.refunds.store');
-Route::get('/bookings/refunds/{refund}/print/{doc}', [RefundController::class, 'print'])
-    ->whereIn('doc', ['voucher', 'credit_note'])
-    ->name('bookings.refunds.print');
+                Route::get('/bookings/refunds/{refund}/print/{doc}', [RefundController::class, 'print'])
+                    ->whereIn('doc', ['voucher', 'credit_note'])
+                    ->name('bookings.refunds.print');
 
                 // عمليات الحجز (BookingOperationsController)
                 Route::get('/passengers/lookup', [BookingOperationsController::class, 'lookupPassenger'])->name('passengers.lookup');
@@ -226,7 +229,7 @@ Route::get('/bookings/refunds/{refund}/print/{doc}', [RefundController::class, '
                 Route::post('/rooms/{trip}/update-inventory', [AgencyTripController::class, 'updateRoomInventory'])->name('bookings.update_rooms');
                 Route::post('/rooms/assign', [AgencyController::class, 'assignPassenger'])->name('bookings.assign_passenger');
                 Route::post('/bookings/move-passenger', [AgencyController::class, 'movePassenger'])
-    ->name('bookings.move_passenger');
+                    ->name('bookings.move_passenger');
                 Route::post('/rooms/remove', [AgencyController::class, 'removePassenger'])->name('bookings.remove_passenger');
             });
 
@@ -243,8 +246,8 @@ Route::get('/bookings/refunds/{refund}/print/{doc}', [RefundController::class, '
                 Route::get('/reports', [AgencyController::class, 'reports'])->name('trips.reports');
                 Route::get('/reports/audit', [AgencyController::class, 'auditLogsIndex'])->name('reports.audit');
                 Route::get('/reports/meals', [BookingOperationsController::class, 'mealsReport'])->name('reports.meals');
-                Route::get ('trips/merge/preview', [AgencyController::class, 'mergePreview'])->name('trips.merge.preview');
-Route::post('trips/merge',         [AgencyController::class, 'mergeTrips'])->name('trips.merge');
+                Route::get('trips/merge/preview', [AgencyController::class, 'mergePreview'])->name('trips.merge.preview');
+                Route::post('trips/merge',         [AgencyController::class, 'mergeTrips'])->name('trips.merge');
             });
         });
     });
@@ -418,9 +421,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/agencies/{agency}/reject-cr', [AdminController::class, 'rejectCrUpdate'])->name('agencies.reject-cr');
 
             Route::post('agencies/{id}/approve-license', [AdminController::class, 'approveLicenseUpdate'])->name('agencies.approve-license');
-Route::post('agencies/{id}/reject-license',  [AdminController::class, 'rejectLicenseUpdate'])->name('agencies.reject-license');
-Route::post('agencies/{id}/approve-profile', [AdminController::class, 'approveProfileUpdate'])->name('agencies.approve-profile');
-Route::post('agencies/{id}/reject-profile',  [AdminController::class, 'rejectProfileUpdate'])->name('agencies.reject-profile');
+            Route::post('agencies/{id}/reject-license',  [AdminController::class, 'rejectLicenseUpdate'])->name('agencies.reject-license');
+            Route::post('agencies/{id}/approve-profile', [AdminController::class, 'approveProfileUpdate'])->name('agencies.approve-profile');
+            Route::post('agencies/{id}/reject-profile',  [AdminController::class, 'rejectProfileUpdate'])->name('agencies.reject-profile');
 
             // رفض الرحلة
             Route::post('/reject/{id}', [AdminController::class, 'rejectTrip'])->name('reject_trip');
