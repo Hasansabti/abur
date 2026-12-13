@@ -48,13 +48,68 @@
         ['💵', 'طريقة الاستلام', $method, ''],
     ];
 
-    // حالة السند: valid | cancelled | replaced (تُمرَّر من الكنترولر، والافتراضي ساري)
+    // حالة السند تُحسب هنا بنفس قاعدة صفحة الحجوزات: المرتجع يوزَّع على الدفعات بالترتيب
+    $refunds = $booking->refunds()->where('status', 'completed')->get();
+    $refundsTotal = round((float) $refunds->sum('amount'), 2);
+    $amount = (float) $row['amount'];
+    $isExtra = str_starts_with((string) $no, 'E');
+    $isCashReceipt = str_starts_with((string) $no, 'CR-');
+    $seq = (int) \Illuminate\Support\Str::afterLast((string) $no, '-');
+
+    // $before = مجموع الدفعات السابقة لهذا السند
+    $before = 0.0;
+    $payments = method_exists($booking, 'payments') ? $booking->payments : collect();
+    if ($isCashReceipt) {
+        if ($payments->count() > 0) {
+            $before = (float) $payments->sum('amount');
+        } elseif (
+            in_array($booking->payment_status, ['paid', 'paidof']) ||
+            ($booking->payment_status === 'refunded' && $refundsTotal > 0)
+        ) {
+            $commission = (float) ($booking->platform_commission ?? 0);
+            $agencyAmt = (float) ($booking->agency_amount ?? 0);
+            $totalAmt = (float) ($booking->total_amount ?? 0);
+            $gross = $agencyAmt > 0
+                ? $agencyAmt + $commission
+                : ($totalAmt > 0
+                    ? $totalAmt
+                    : (float) ($booking->net_amount ?? 0) + $commission + (float) ($booking->cash_paid ?? 0));
+            $before = $gross + (float) ($booking->vat_amount ?? 0)
+                + (float) $refunds->where('type', 'price_reduction')->sum('amount');
+        } elseif ((float) ($booking->cash_paid ?? 0) + $refundsTotal > 0) {
+            $before = (float) ($booking->cash_paid ?? 0) + $refundsTotal;
+        }
+        $before += (float) $booking->cashReceipts
+            ->whereNull('extra_charge_id')
+            ->where('receipt_no', '<', $no)
+            ->sum('amount');
+    } elseif (!$isExtra && $payments->count() > 0) {
+        $before = (float) $payments->where('id', '<', $seq)->sum('amount');
+    }
+
+    $refunded = $isExtra ? 0.0 : round(max(0, min($amount, $refundsTotal - $before)), 2);
+
+    $status = match (true) {
+        $refunded > 0 && $refunded >= $amount - 0.004 => 'refunded',
+        $booking->status === 'cancelled' => 'cancelled',
+        $refunded > 0 => 'partial',
+        default => $status ?? 'valid',
+    };
+
     $statusMap = [
         'valid'     => ['ساري', ''],
         'cancelled' => ['ملغي', 'rv-st-bad'],
         'replaced'  => ['مستبدل', 'rv-st-warn'],
+        'partial'   => ['مسترد جزئياً', 'rv-st-warn'],
+        'refunded'  => ['مسترد بالكامل', 'rv-st-bad'],
     ];
-    [$statusLabel, $statusCls] = $statusMap[$status ?? 'valid'] ?? $statusMap['valid'];
+    [$statusLabel, $statusCls] = $statusMap[$status] ?? $statusMap['valid'];
+    $isVoid = in_array($status, ['cancelled', 'refunded']);
+
+    if ($refunded > 0) {
+        $rcRows[] = ['↩️', 'المبلغ المسترد', number_format($refunded, 2) . ' ريال', ''];
+        $rcRows[] = ['🧾', 'الصافي بعد الاسترداد', number_format($amount - $refunded, 2) . ' ريال', ''];
+    }
 
     // رمز التحقق: يحمل رابطاً فقط (بدون أي بيانات مالية).
     // الرابط الموقّع يُولَّد فقط لمن فتح الصفحة بتوقيع صحيح؛ وإلا يُستخدم الرابط العادي
@@ -136,6 +191,9 @@
         .rc-v .rv-qr div { font-size: 11px; font-weight: 700; }
         .rc-v .rv-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin: 0 24px 12px; padding: 8px 14px; background: #eef2fb; border-radius: 8px; font-weight: 700; font-size: 12px; }
 
+        .rc.rc-v { position: relative; }
+        .rc-v .rv-watermark { position: absolute; top: 48%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-size: 56px; font-weight: 900; color: rgba(161, 29, 29, .18); border: 6px solid rgba(161, 29, 29, .18); border-radius: 16px; padding: 0 28px; white-space: nowrap; pointer-events: none; z-index: 2; }
+
         /* شاشة الجوال */
         @@media (max-width: 560px) {
             .rc-v .rv-head { padding: 12px 10px 6px; gap: 8px; }
@@ -161,12 +219,16 @@
             .rc-v .rv-thanks b { font-size: 13px; }
             .rc-v .rv-stamp { width: 115px; height: 115px; }
             .rc-v .rv-foot { margin: 0 8px 10px; justify-content: center; font-size: 10px; }
+            .rc-v .rv-watermark { font-size: 34px; border-width: 4px; padding: 0 16px; }
         }
     </style>
 </head>
 <body>
     <div class="rc rc-v">
         <div class="rv-wave rv-wave-top"></div>
+        @if ($isVoid)
+            <div class="rv-watermark">{{ $statusLabel }}</div>
+        @endif
 
         <div class="rv-head">
             <div class="rv-agency">
@@ -228,8 +290,8 @@
 
         <div class="rv-bottom">
             <div class="rv-thanks">
-                <b>شكرًا لاختياركم منصة عبور</b>
-                <div>مع تمنياتنا لكم برحلة آمنة وممتعة</div>
+                <b>{{ $isVoid ? 'تنبيه: ' . $statusLabel : 'شكرًا لاختياركم منصة عبور' }}</b>
+                <div>{{ $isVoid ? 'هذا السند للتوثيق فقط' : 'مع تمنياتنا لكم برحلة آمنة وممتعة' }}</div>
             </div>
             <div class="rv-stamp-wrap">
                 <div class="rv-stamp">
