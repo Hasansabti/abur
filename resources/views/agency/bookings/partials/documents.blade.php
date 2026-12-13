@@ -175,25 +175,33 @@
                                     $nid === '' || $nid === '0000000000' || str_starts_with($nid, '99000000')
                                         ? '-'
                                         : str_repeat('*', max(0, mb_strlen($nid) - 4)) . mb_substr($nid, -4);
-                                // سنة الميلاد: نجرب أكثر من اسم عمود، ونقبل تاريخًا كاملًا أو سنة فقط
+                                // سنة الميلاد: المرافق من جدول companions (dob_gregorian ثم birth_date)،
+                                // والمسافر الأساسي من جدول users (birth_date)
+                                $seatNid = trim((string) $seat->passenger_national_id);
+                                $owner = $booking->user ?? null;
                                 $birthRaw = null;
-                                foreach (['passenger_birthdate', 'passenger_birth_date', 'passenger_dob', 'passenger_birth', 'passenger_birth_year', 'birthdate', 'birth_date', 'birth_year', 'date_of_birth', 'dob'] as $bf) {
-                                    if (!empty($seat->{$bf})) {
-                                        $birthRaw = $seat->{$bf};
-                                        break;
+                                $comp = $seatNid !== '' && isset($companionDocs)
+                                    ? $companionDocs->get($booking->user_id . '_' . $seatNid)
+                                    : null;
+                                if ($comp) {
+                                    $birthRaw = $comp->dob_gregorian ?: $comp->birth_date;
+                                }
+                                if (!$birthRaw && $owner) {
+                                    $isOwnerSeat =
+                                        ($seatNid !== '' && trim((string) $owner->national_id) === $seatNid) ||
+                                        trim((string) $owner->name) === trim((string) $seat->passenger_name);
+                                    if ($isOwnerSeat) {
+                                        $birthRaw = $owner->birth_date;
                                     }
                                 }
                                 $birthYear = '';
                                 if ($birthRaw) {
-                                    $br = trim((string) $birthRaw);
-                                    if (preg_match('/^\d{4}$/', $br)) {
-                                        $birthYear = $br;
-                                    } else {
-                                        try {
-                                            $birthYear = \Carbon\Carbon::parse($birthRaw)->format('Y');
-                                        } catch (\Throwable $e) {
-                                            $birthYear = '';
-                                        }
+                                    try {
+                                        $by = (int) \Carbon\Carbon::parse($birthRaw)->format('Y');
+                                        // سنة أقل من 1700 = تاريخ هجري
+                                        $birthYear = $by < 1700 ? $by . ' هـ' : (string) $by;
+                                    } catch (\Throwable $e) {
+                                        $birthYear = '';
                                     }
                                 }
                                 $extrasTxt = $line['extras'];
