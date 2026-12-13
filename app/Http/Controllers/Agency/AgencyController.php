@@ -831,6 +831,59 @@ class AgencyController extends Controller
         return view("agency.bookings.index", compact('bookings', 'trips', 'confirmedCount', 'pendingCount'));
     }
 
+
+    public function show(Booking $booking)
+    {
+        $booking->load(['trip.agency', 'agency', 'bookingSeats']);
+
+        $agency = $booking->agency ?? $booking->trip?->agency;
+
+        $extras = ($booking->extraCharges ?? collect())->where('status', 'paid');
+        $extraTotal = (float) $extras->sum('amount');
+
+        // نفس منطق الإجمالي في صفحة الحجوزات
+        $commission = (float) ($booking->platform_commission ?? 0);
+        $agencyAmount = (float) ($booking->agency_amount ?? 0);
+        $totalAmount = (float) ($booking->total_amount ?? 0);
+        $gross = $agencyAmount > 0
+            ? $agencyAmount + $commission
+            : ($totalAmount > 0
+                ? $totalAmount
+                : (float) ($booking->net_amount ?? 0) + $commission + (float) ($booking->cash_paid ?? 0));
+
+        $total = $gross + $extraTotal + (float) ($booking->vat_amount ?? 0);
+
+        // نفس منطق المدفوعات في صفحة الحجوزات
+        $refunds = ($booking->refunds ?? collect())->where('status', 'completed');
+        $refundsTotal = (float) $refunds->sum('amount');
+        $reduced = (float) $refunds->where('type', 'price_reduction')->sum('amount');
+
+        $payments = method_exists($booking, 'payments') ? $booking->payments : collect();
+        if ($payments->count() > 0) {
+            $paid = (float) $payments->sum('amount');
+        } elseif (in_array($booking->payment_status, ['paid', 'paidof'])) {
+            $paid = $total - $extraTotal + $reduced;
+        } elseif ((float) ($booking->cash_paid ?? 0) + $refundsTotal > 0) {
+            $paid = (float) $booking->cash_paid + $refundsTotal;
+        } else {
+            $paid = 0;
+        }
+
+        $paid += $extraTotal
+            + (float) ($booking->cashReceipts ?? collect())->whereNull('extra_charge_id')->sum('amount')
+            - $refundsTotal;
+
+        return view('agency.bookings.partials.invoice', [
+            'booking' => $booking,
+            'trip' => $booking->trip,
+            'agency' => $agency,
+            'total' => $total,
+            'paid' => $paid,
+            'remaining' => max(0, $total - $paid),
+        ]);
+    }
+
+
     public function storeExtraCharge(Request $request, Booking $booking)
     {
         $agencyId = $this->getAgencyId();

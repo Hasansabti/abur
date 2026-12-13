@@ -73,6 +73,10 @@ Route::post('agency/forgot-password', [AgencyController::class, 'sendResetLinkEm
     ->middleware('throttle:3,1')
     ->name('agency.password.email');
 
+Route::get('/invoice/{booking}', [AgencyController::class, 'show'])
+    ->middleware('signed')
+    ->name('invoice.public');
+
 // عودة الوكالة من دفع الاشتراك (ميسر)
 Route::get('agency/subscription/{subscription}/callback', [AgencySubscriptionController::class, 'callback'])
     ->name('agency.subscription.callback');

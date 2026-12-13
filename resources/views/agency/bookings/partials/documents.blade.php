@@ -2,6 +2,22 @@
 {{-- تُستدعى داخل حلقة الحجوزات وتستخدم متغيرات الصف مباشرة --}}
 
                                 {{-- ===================== نافذة الفاتورة ===================== --}}
+                                @php
+                                    // رابط عام موقّع يفتح الفاتورة في الجوال بدون تسجيل دخول
+                                    $invoiceQr = '';
+                                    if (
+                                        \Illuminate\Support\Facades\Route::has('invoice.public') &&
+                                        class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class)
+                                    ) {
+                                        try {
+                                            $invoiceQr = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
+                                                ->size(110)->margin(0)->errorCorrection('M')
+                                                ->generate(\Illuminate\Support\Facades\URL::signedRoute('invoice.public', ['booking' => $booking->id]));
+                                        } catch (\Throwable $e) {
+                                            $invoiceQr = '';
+                                        }
+                                    }
+                                @endphp
                                 <template x-teleport="body">
                                     <div x-show="modal === 'invoice'" x-transition.opacity.duration.200ms
                                         style="display:none" @click.self="close()" class="ab-overlay top text-right"
@@ -21,41 +37,39 @@
                                                 </div>
 
                                                 <div class="rc" id="receipt-{{ $booking->id }}">
-                                                    {{-- رأس السند --}}
-                                                    <table class="rc-head">
-                                                        <tr>
-                                                            <td class="rc-head-contact">
-                                                                @if (!empty($agencyObj?->phone))
-                                                                    <div>أرقام التواصل: <span
-                                                                            dir="ltr">{{ $agencyObj->phone }}</span>
-                                                                    </div>
-                                                                @endif
-                                                                @if (!empty($agencyObj?->email))
-                                                                    <div dir="ltr">{{ $agencyObj->email }}</div>
-                                                                @endif
-                                                                @if (!empty($agencyObj?->address))
-                                                                    <div>{{ $agencyObj->address }}</div>
-                                                                @endif
-                                                            </td>
-                                                            <td class="rc-head-agency">
-                                                                @if ($agencyLogo)
-                                                                    <img src="{{ $agencyLogo }}" alt=""
-                                                                        class="rc-logo">
-                                                                @endif
-                                                                <div class="rc-agency-name">{{ $agName }}</div>
-                                                                @if ($licenseNo)
-                                                                    <div class="rc-small">رقم الترخيص: {{ $licenseNo }}
-                                                                    </div>
-                                                                @endif
-                                                                @if ($crNo)
-                                                                    <div class="rc-small">السجل التجاري:
-                                                                        {{ $crNo }}</div>
-                                                                @endif
-                                                            </td>
-                                                        </tr>
-                                                    </table>
-
-                                                    <div class="rc-title">فاتورة</div>
+                                                    {{-- رأس الفاتورة: الشعار والوكالة | العنوان | رمز QR --}}
+                                                    <div class="inv-head">
+                                                        <div class="inv-agency">
+                                                            @if ($agencyLogo)
+                                                                <img src="{{ $agencyLogo }}" alt="">
+                                                            @endif
+                                                            <div class="rc-agency-name">{{ $agName }}</div>
+                                                            @if ($licenseNo)
+                                                                <div class="rc-small">رقم الترخيص: {{ $licenseNo }}</div>
+                                                            @endif
+                                                            @if ($crNo)
+                                                                <div class="rc-small">السجل التجاري: {{ $crNo }}</div>
+                                                            @endif
+                                                        </div>
+                                                        <div class="rc-title">فاتورة</div>
+                                                        <div class="inv-qr">
+                                                            @if ($invoiceQr)
+                                                                <div class="rc-qr">{!! $invoiceQr !!}</div>
+                                                                <div class="rc-small">امسح الرمز لعرض الفاتورة</div>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+                                                    <div class="inv-contact">
+                                                        @if (!empty($agencyObj?->phone))
+                                                            <span>التواصل: <bdi dir="ltr">{{ $agencyObj->phone }}</bdi></span>
+                                                        @endif
+                                                        @if (!empty($agencyObj?->email))
+                                                            <span dir="ltr">{{ $agencyObj->email }}</span>
+                                                        @endif
+                                                        @if (!empty($agencyObj?->address))
+                                                            <span>{{ $agencyObj->address }}</span>
+                                                        @endif
+                                                    </div>
 
                                                     <table class="rc-meta">
                                                         <tr>
@@ -145,7 +159,7 @@
                                                             <th style="width:5%">#</th>
                                                             <th style="width:22%">الاسم</th>
                                                             <th style="width:16%">الهوية / Passport</th>
-                                                            <th style="width:12%">الميلاد</th>
+                                                            <th style="width:12%">سنة الميلاد</th>
                                                             <th style="width:7%">العمر</th>
                                                             <th>طلبات أخرى</th>
                                                             <th style="width:14%">السعر</th>
@@ -166,7 +180,8 @@
                                                                     $nid === '0000000000' ||
                                                                     str_starts_with($nid, '99000000')
                                                                         ? '-'
-                                                                        : $nid;
+                                                                        : mb_substr($nid, 0, intdiv(mb_strlen($nid), 2))
+                                                                            . str_repeat('*', mb_strlen($nid) - intdiv(mb_strlen($nid), 2));
                                                                 $birthRaw =
                                                                     $seat->passenger_birthdate ??
                                                                     ($seat->passenger_birth_date ??
@@ -188,7 +203,7 @@
                                                                 <td>{{ $loop->iteration }}</td>
                                                                 <td>{{ $seat->passenger_name }}</td>
                                                                 <td dir="ltr">{{ $nid }}</td>
-                                                                <td>{{ $birth?->format('Y-m-d') ?? '' }}</td>
+                                                                <td>{{ $birth?->format('Y') ?? '' }}</td>
                                                                 <td>{{ $birth?->age ?? '' }}</td>
                                                                 <td>{{ implode(' ، ', $extrasTxt) }}</td>
                                                                 <td>{{ number_format($line['base'] + $line['room'], 2) }}
@@ -747,7 +762,7 @@
                                                             <tr>
                                                                 <td><b>رقم الهاتف :</b>
                                                                     {{ $booking->customer_phone ?: '-' }}</td>
-                                                                <td><b>رقم الهوية :</b> {{ $ownerNid }}</td>
+                                                                <td><b>رقم الهوية :</b> <bdi dir="ltr">{{ $ownerNid === '-' ? '-' : mb_substr($ownerNid, 0, intdiv(mb_strlen($ownerNid), 2)) . str_repeat('*', mb_strlen($ownerNid) - intdiv(mb_strlen($ownerNid), 2)) }}</bdi></td>
                                                             </tr>
                                                             <tr>
                                                                 <td><b>البرنامج :</b> {{ $routeText }}</td>
@@ -961,6 +976,14 @@
         .rc .rc-notes li {
             margin-bottom: 2px;
         }
+
+        /* رأس الفاتورة */
+        .rc .inv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .rc .inv-agency, .rc .inv-qr { width: 35%; }
+        .rc .inv-agency { text-align: right; }
+        .rc .inv-agency img { max-height: 70px; max-width: 140px; }
+        .rc .inv-qr { text-align: left; }
+        .rc .inv-contact { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 10px; border-top: 2px solid #6b6b6b; border-bottom: 1px solid #ccc; padding: 4px 0; margin: 8px 0 10px; }
 
         /* التذكرة الطويلة */
         .rc-ticket {
