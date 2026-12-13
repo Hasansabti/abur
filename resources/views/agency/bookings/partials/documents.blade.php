@@ -582,7 +582,7 @@
             $transportAmt += ($seatLines[$i]['base'] ?? 0) + ($seatLines[$i]['room'] ?? 0);
         }
     }
-    $housingAmt = max(0, $totalWithVat - $transportAmt);
+    $housingAmt = max(0, $totalWithVat - $vatAmount - $transportAmt); // السكن بدون الضريبة
 
     $qrText = 'BK-' . $booking->id . '|' . $agName . '|' . number_format($totalWithVat, 2);
     $qrSvg = '';
@@ -724,8 +724,12 @@
                             <th>مبلغ السكن</th>
                             <td>{{ $toAr(number_format($housingAmt, 0, '.', '')) }}</td>
                         </tr>
+                        <tr>
+                            <th>الضريبة VAT</th>
+                            <td>{{ $toAr(number_format($vatAmount, 2, '.', '')) }}</td>
+                        </tr>
                         <tr class="tk-total">
-                            <th>الاجمالي</th>
+                            <th>الاجمالي شامل الضريبة</th>
                             <td>{{ $toAr(number_format($totalWithVat, 0, '.', '')) }}</td>
                         </tr>
                         <tr>
@@ -856,7 +860,11 @@
                                     @endif
                                 </td>
                                 <td>
-                                    <div><b>اجمالي المبلغ :</b>
+                                    <div><b>المبلغ قبل الضريبة :</b>
+                                        {{ number_format($invoiceTotal - $vatAmount, 2) }} ريال</div>
+                                    <div><b>الضريبة VAT :</b>
+                                        {{ number_format($vatAmount, 2) }} ريال</div>
+                                    <div><b>اجمالي المبلغ شامل الضريبة :</b>
                                         {{ number_format($invoiceTotal, 0) }} ريال</div>
                                     <div><b>المدفوع :</b>
                                         {{ number_format($paidAmount, 0) }} ريال</div>
@@ -1168,7 +1176,8 @@
 
         .rc-ticket table.tk-money tr.tk-due th,
         .rc-ticket table.tk-money tr.tk-due td {
-            background: #fff3cd;
+            background: #111;
+            color: #fff;
         }
 
         .rc-ticket .tk-notes {
