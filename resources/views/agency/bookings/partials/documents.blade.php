@@ -158,8 +158,7 @@
                             <th style="width:5%">#</th>
                             <th style="width:22%">الاسم</th>
                             <th style="width:16%">الهوية / Passport</th>
-                            <th style="width:12%">سنة الميلاد</th>
-                            <th style="width:7%">العمر</th>
+                            <th style="width:13%">سنة الميلاد</th>
                             <th>طلبات أخرى</th>
                             <th style="width:14%">السعر</th>
                         </tr>
@@ -176,10 +175,27 @@
                                     $nid === '' || $nid === '0000000000' || str_starts_with($nid, '99000000')
                                         ? '-'
                                         : str_repeat('*', max(0, mb_strlen($nid) - 4)) . mb_substr($nid, -4);
-                                $birthRaw =
-                                    $seat->passenger_birthdate ??
-                                    ($seat->passenger_birth_date ?? ($seat->date_of_birth ?? null));
-                                $birth = $birthRaw ? \Carbon\Carbon::parse($birthRaw) : null;
+                                // سنة الميلاد: نجرب أكثر من اسم عمود، ونقبل تاريخًا كاملًا أو سنة فقط
+                                $birthRaw = null;
+                                foreach (['passenger_birthdate', 'passenger_birth_date', 'passenger_dob', 'passenger_birth', 'passenger_birth_year', 'birthdate', 'birth_date', 'birth_year', 'date_of_birth', 'dob'] as $bf) {
+                                    if (!empty($seat->{$bf})) {
+                                        $birthRaw = $seat->{$bf};
+                                        break;
+                                    }
+                                }
+                                $birthYear = '';
+                                if ($birthRaw) {
+                                    $br = trim((string) $birthRaw);
+                                    if (preg_match('/^\d{4}$/', $br)) {
+                                        $birthYear = $br;
+                                    } else {
+                                        try {
+                                            $birthYear = \Carbon\Carbon::parse($birthRaw)->format('Y');
+                                        } catch (\Throwable $e) {
+                                            $birthYear = '';
+                                        }
+                                    }
+                                }
                                 $extrasTxt = $line['extras'];
                                 if (($seatsData[$i]['room_type'] ?? '') === 'additional') {
                                     array_unshift($extrasTxt, 'مقعد إضافي');
@@ -191,57 +207,56 @@
                                 <td>{{ $loop->iteration }}</td>
                                 <td>{{ $seat->passenger_name }}</td>
                                 <td dir="ltr">{{ $nid }}</td>
-                                <td>{{ $birth?->format('Y') ?? '' }}</td>
-                                <td>{{ $birth?->age ?? '' }}</td>
+                                <td>{{ $birthYear ?: '-' }}</td>
                                 <td>{{ implode(' ، ', $extrasTxt) }}</td>
                                 <td>{{ number_format($line['base'] + $line['room'], 2) }}
                                     ريال</td>
                             </tr>
                         @endforeach
                         <tr>
-                            <td colspan="5" class="rc-empty"></td>
+                            <td colspan="4" class="rc-empty"></td>
                             <th>المبلغ بدون ضريبة</th>
                             <td>{{ number_format($grossTotal, 2) }} ريال</td>
                         </tr>
                         @if ($extraPaidTotal > 0)
                             <tr>
-                                <td colspan="5" class="rc-empty"></td>
+                                <td colspan="4" class="rc-empty"></td>
                                 <th>مدفوعات إضافية</th>
                                 <td>{{ number_format($extraPaidTotal, 2) }} ريال</td>
                             </tr>
                         @endif
                         <tr>
-                            <td colspan="5" class="rc-empty"></td>
+                            <td colspan="4" class="rc-empty"></td>
                             <th>VAT (Z0)</th>
                             <td>{{ number_format($vatAmount, 2) }} ريال</td>
                         </tr>
                         @if ($invoiceExtra > 0.009)
                             <tr>
-                                <td colspan="5" class="rc-empty"></td>
+                                <td colspan="4" class="rc-empty"></td>
                                 <th>مبالغ إضافية مستلمة</th>
                                 <td>{{ number_format($invoiceExtra, 2) }} ريال</td>
                             </tr>
                         @endif
                         <tr>
-                            <td colspan="5" class="rc-empty"></td>
+                            <td colspan="4" class="rc-empty"></td>
                             <th>المبلغ شامل الضريبة</th>
                             <td><b>{{ number_format($invoiceTotal, 2) }} ريال</b></td>
                         </tr>
                         <tr>
-                            <td colspan="5" class="rc-empty"></td>
+                            <td colspan="4" class="rc-empty"></td>
                             <th>المبلغ المدفوع</th>
                             <td><b>{{ number_format($paidAmount, 2) }} ريال</b></td>
                         </tr>
                         @if ($remainingAmount > 0.009)
                             <tr>
-                                <td colspan="5" class="rc-empty"></td>
+                                <td colspan="4" class="rc-empty"></td>
                                 <th>المتبقي</th>
                                 <td>{{ number_format($remainingAmount, 2) }} ريال</td>
                             </tr>
                         @endif
                         @if ($refundsTotal > 0)
                             <tr>
-                                <td colspan="5" class="rc-empty"></td>
+                                <td colspan="4" class="rc-empty"></td>
                                 <th>إجمالي المسترد للعميل</th>
                                 <td>{{ number_format($refundsTotal, 2) }} ريال</td>
                             </tr>
@@ -866,6 +881,8 @@
                                         {{ number_format($vatAmount, fmod($vatAmount, 1) == 0 ? 0 : 2) }} ريال</div>
                                     <div><b>اجمالي المبلغ شامل الضريبة :</b>
                                         {{ number_format($invoiceTotal, 0) }} ريال</div>
+                                    <div><b>المدفوع :</b>
+                                        {{ number_format($paidAmount, 0) }} ريال</div>
                                     <div><b>المتبقي :</b>
                                         {{ number_format($remainingAmount, 0) }} ريال
                                     </div>
