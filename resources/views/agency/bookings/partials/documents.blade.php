@@ -366,20 +366,26 @@
                                                     . ' فقط لا غير';
                                             }
 
-                                            // رمز التحقق: رابط موقّع إن وُجد المسار receipts.verify، وإلا بيانات السند كنص
+                                            // رمز التحقق: رابط موقّع فقط (بدون أي بيانات مالية داخل الرمز)
                                             $canVerify = \Illuminate\Support\Facades\Route::has('receipts.verify');
-                                            $rcQrText = $canVerify
-                                                ? \Illuminate\Support\Facades\URL::signedRoute('receipts.verify', ['booking' => $booking->id, 'no' => $rcNo])
-                                                : $rcNo . '|BK-' . $booking->id . '|' . number_format($pr['amount'], 2) . ' SAR';
                                             $rcQr = '';
-                                            if (class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class)) {
+                                            if ($canVerify && class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class)) {
                                                 try {
                                                     $rcQr = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
-                                                        ->encoding('UTF-8')->size(100)->margin(0)->generate($rcQrText);
+                                                        ->encoding('UTF-8')->size(100)->margin(0)->errorCorrection('M')
+                                                        ->generate(\Illuminate\Support\Facades\URL::signedRoute('receipts.verify', ['booking' => $booking->id, 'no' => $rcNo]));
                                                 } catch (\Throwable $e) {
                                                     $rcQr = '';
                                                 }
                                             }
+
+                                            // حالة السند: valid | cancelled | replaced (من صف الدفعة إن وُجدت، والافتراضي ساري)
+                                            $rcStatusMap = [
+                                                'valid'     => ['ساري', ''],
+                                                'cancelled' => ['ملغي', 'rv-st-bad'],
+                                                'replaced'  => ['مستبدل', 'rv-st-warn'],
+                                            ];
+                                            [$rcStatusLabel, $rcStatusCls] = $rcStatusMap[$pr['status'] ?? 'valid'] ?? $rcStatusMap['valid'];
 
                                             // شعار المنصة (ضع الملف في public/images/abur-logo.png)
                                             $aburLogo = file_exists(public_path('images/abur-logo.png')) ? asset('images/abur-logo.png') : null;
@@ -464,8 +470,8 @@
                                                                     </div>
                                                                 @endforeach
                                                                 <div class="rv-row">
-                                                                    <div class="rv-label"><span>✅</span> حالة السداد</div>
-                                                                    <div class="rv-value"><span class="rv-status">تم الاستلام بنجاح</span></div>
+                                                                    <div class="rv-label"><span>✅</span> حالة السند</div>
+                                                                    <div class="rv-value"><span class="rv-status {{ $rcStatusCls }}">{{ $rcStatusLabel }}</span></div>
                                                                 </div>
                                                             </div>
 
@@ -481,10 +487,13 @@
                                                                         <small>★ معتمد إلكترونيًا ★</small>
                                                                     </div>
                                                                 </div>
-                                                                <div class="rv-qr">
-                                                                    {!! $rcQr !!}
-                                                                    <div>{{ $canVerify ? 'للتحقق من صحة السند' : 'بيانات السند' }}</div>
-                                                                </div>
+                                                                @if ($rcQr)
+                                                                    <div class="rv-qr">
+                                                                        {!! $rcQr !!}
+                                                                        <div>للتحقق من صحة السند</div>
+                                                                        <div dir="ltr">{{ $rcNo }}</div>
+                                                                    </div>
+                                                                @endif
                                                             </div>
 
                                                             <div class="rv-foot">
@@ -1158,6 +1167,8 @@
         .rc-v .rv-stamp { width: 135px; height: 135px; border: 4px double #1d5bb0; border-radius: 50%; color: #1d5bb0; display: flex; flex-direction: column; justify-content: center; align-items: center; }
         .rc-v .rv-stamp b { font-size: 24px; }
         .rc-v .rv-stamp span, .rc-v .rv-stamp small { font-size: 10px; font-weight: 700; }
+        .rc-v .rv-st-bad { background: #fde2e2; color: #a11d1d; }
+        .rc-v .rv-st-warn { background: #fff1d6; color: #8a5a00; }
         .rc-v .rv-qr svg { width: 100px; height: 100px; }
         .rc-v .rv-qr div { font-size: 11px; font-weight: 700; }
         .rc-v .rv-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin: 0 24px 12px; padding: 8px 14px; background: #eef2fb; border-radius: 8px; font-weight: 700; font-size: 12px; }

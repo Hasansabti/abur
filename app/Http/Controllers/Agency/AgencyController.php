@@ -446,8 +446,12 @@ class AgencyController extends Controller
             'status'                => 'pending',   // لا يُفعَّل إلا باعتماد الأدمن
         ]);
 
-        Audit::record('security', 'create', "تسجيل وكالة جديدة ({$agency->name}) بانتظار الاعتماد.",
-            ['agency_id' => $agency->id, 'operator' => $agency->name]);
+        Audit::record(
+            'security',
+            'create',
+            "تسجيل وكالة جديدة ({$agency->name}) بانتظار الاعتماد.",
+            ['agency_id' => $agency->id, 'operator' => $agency->name]
+        );
 
         // لا تسجيل دخول تلقائي: الحساب قيد المراجعة ولا يدخل لوحة التحكم قبل اعتماد الأدمن
         return redirect()->route('agency.login')->with(
@@ -946,44 +950,44 @@ class AgencyController extends Controller
     }
 
     public function showT(Request $request, Booking $booking)
-{
-    $booking->load(['bookingSeats', 'trip.agency']);
-    $trip = $booking->trip;
-    abort_if(!$trip, 404);
+    {
+        $booking->load(['bookingSeats', 'trip.agency']);
+        $trip = $booking->trip;
+        abort_if(!$trip, 404);
 
-    $agency = $trip->agency ?? ($booking->agency ?? null);
-    $dep    = $trip->departure_at ? Carbon::parse($trip->departure_at)->setTimezone('Asia/Riyadh') : null;
-    $ret    = !empty($trip->return_at) ? Carbon::parse($trip->return_at)->setTimezone('Asia/Riyadh') : null;
+        $agency = $trip->agency ?? ($booking->agency ?? null);
+        $dep    = $trip->departure_at ? Carbon::parse($trip->departure_at)->setTimezone('Asia/Riyadh') : null;
+        $ret    = !empty($trip->return_at) ? Carbon::parse($trip->return_at)->setTimezone('Asia/Riyadh') : null;
 
-    // الركاب الفعليون فقط (بدون المقاعد الإضافية)
-    $mainSeats = $booking->bookingSeats->filter(
-        fn ($s) => !$s->is_extra && empty($s->parent_seat_id) && ($s->room_type ?? '') !== 'additional'
-    );
+        // الركاب الفعليون فقط (بدون المقاعد الإضافية)
+        $mainSeats = $booking->bookingSeats->filter(
+            fn($s) => !$s->is_extra && empty($s->parent_seat_id) && ($s->room_type ?? '') !== 'additional'
+        );
 
-    $from  = trim((string) ($trip->from_city ?? ''));
-    $to    = trim((string) ($trip->to_city ?? ''));
-    $route = ($from && $to) ? "من {$from} الى {$to} الى {$from}" : ($trip->title ?? '-');
+        $from  = trim((string) ($trip->from_city ?? ''));
+        $to    = trim((string) ($trip->to_city ?? ''));
+        $route = ($from && $to) ? "من {$from} الى {$to} الى {$from}" : ($trip->title ?? '-');
 
-    return view('public.ticket', [
-        'booking'     => $booking,
-        'trip'        => $trip,
-        'agencyName'  => $agency->name ?? config('app.name'),
-        'agencyPhone' => $agency->phone ?? null,
-        'licenseNo'   => $agency->license_number ?? ($agency->license_no ?? null),
-        'passengers'  => $mainSeats->pluck('passenger_name')->filter()->unique()->values(),
-        'seatsCount'  => $booking->bookingSeats->count(),
-        'route'       => $route,
-        'dep'         => $dep,
-        'ret'         => $ret,
-        'arriveAt'    => $dep?->copy()->subMinutes(30),
-        'issue'       => $booking->created_at,
-        'depHijri'    => $this->hijri($dep),
-        'retHijri'    => $this->hijri($ret),
-        'issueHijri'  => $this->hijri($booking->created_at),
-        // true فقط إذا فُتح الرابط من QR موقّع؛ غير ذلك تُقنَّع الأسماء في الـ Blade
-        'full'        => $request->hasValidSignature(),
-    ]);
-}
+        return view('public.ticket', [
+            'booking'     => $booking,
+            'trip'        => $trip,
+            'agencyName'  => $agency->name ?? config('app.name'),
+            'agencyPhone' => $agency->phone ?? null,
+            'licenseNo'   => $agency->license_number ?? ($agency->license_no ?? null),
+            'passengers'  => $mainSeats->pluck('passenger_name')->filter()->unique()->values(),
+            'seatsCount'  => $booking->bookingSeats->count(),
+            'route'       => $route,
+            'dep'         => $dep,
+            'ret'         => $ret,
+            'arriveAt'    => $dep?->copy()->subMinutes(30),
+            'issue'       => $booking->created_at,
+            'depHijri'    => $this->hijri($dep),
+            'retHijri'    => $this->hijri($ret),
+            'issueHijri'  => $this->hijri($booking->created_at),
+            // true فقط إذا فُتح الرابط من QR موقّع؛ غير ذلك تُقنَّع الأسماء في الـ Blade
+            'full'        => $request->hasValidSignature(),
+        ]);
+    }
 
     private function hijri(?Carbon $d): ?string
     {
@@ -991,32 +995,36 @@ class AgencyController extends Controller
             return null;
         }
         $f = new IntlDateFormatter(
-            'ar_SA@calendar=islamic-umalqura', IntlDateFormatter::NONE, IntlDateFormatter::NONE,
-            'Asia/Riyadh', IntlDateFormatter::TRADITIONAL, 'EEEE d MMMM y'
+            'ar_SA@calendar=islamic-umalqura',
+            IntlDateFormatter::NONE,
+            IntlDateFormatter::NONE,
+            'Asia/Riyadh',
+            IntlDateFormatter::TRADITIONAL,
+            'EEEE d MMMM y'
         );
         return $f->format($d) ?: null;
     }
     public function publicInvoice(Booking $booking)
-{
-    $booking->load(['bookingSeats', 'trip.agency', 'agency', 'extraCharges', 'refunds', 'payments', 'cashReceipts']);
-    $trip = $booking->trip;
-    abort_if(!$trip, 404);
+    {
+        $booking->load(['bookingSeats', 'trip.agency', 'agency', 'extraCharges', 'refunds', 'payments', 'cashReceipts']);
+        $trip = $booking->trip;
+        abort_if(!$trip, 404);
 
-    $agency       = $booking->agency ?? $trip->agency;
-    $total        = $this->total($booking);
-    $extraTotal   = (float) $booking->extraCharges->where('status', 'paid')->sum('amount');
-    $refundsTotal = (float) $booking->refunds->where('status', 'completed')->sum('amount');
-    $paid         = $this->paymentRows($booking, $total, $extraTotal)->sum('amount') - $refundsTotal;
+        $agency       = $booking->agency ?? $trip->agency;
+        $total        = $this->total($booking);
+        $extraTotal   = (float) $booking->extraCharges->where('status', 'paid')->sum('amount');
+        $refundsTotal = (float) $booking->refunds->where('status', 'completed')->sum('amount');
+        $paid         = $this->paymentRows($booking, $total, $extraTotal)->sum('amount') - $refundsTotal;
 
-    return view('agency.bookings.partials.invoice', [
-        'booking'   => $booking,
-        'trip'      => $trip,
-        'agency'    => $agency,
-        'total'     => $total,
-        'paid'      => $paid,
-        'remaining' => max(0, $total - $paid),
-    ]);
-}
+        return view('agency.bookings.partials.invoice', [
+            'booking'   => $booking,
+            'trip'      => $trip,
+            'agency'    => $agency,
+            'total'     => $total,
+            'paid'      => $paid,
+            'remaining' => max(0, $total - $paid),
+        ]);
+    }
 
 
     // صفحة سند القبض العامة (يفتحها رمز QR)
@@ -1081,21 +1089,41 @@ class AgencyController extends Controller
 
         if ($payments->count() > 0) {
             foreach ($payments as $p) {
-                $add($p->id, $p->created_at, $p->method ?? ($p->payment_method ?? ''),
-                    (float) $p->amount, $p->notes ?? '', $p->reference ?? ($p->transaction_id ?? null));
+                $add(
+                    $p->id,
+                    $p->created_at,
+                    $p->method ?? ($p->payment_method ?? ''),
+                    (float) $p->amount,
+                    $p->notes ?? '',
+                    $p->reference ?? ($p->transaction_id ?? null)
+                );
             }
         } elseif (in_array($booking->payment_status, ['paid', 'paidof'])) {
-            $add($booking->id, $booking->updated_at ?? $booking->created_at, $booking->payment_method,
-                $total - $extraTotal + $reduced, $booking->payment_status === 'paidof' ? 'دفع وكالة' : '');
+            $add(
+                $booking->id,
+                $booking->updated_at ?? $booking->created_at,
+                $booking->payment_method,
+                $total - $extraTotal + $reduced,
+                $booking->payment_status === 'paidof' ? 'دفع وكالة' : ''
+            );
         } elseif ((float) ($booking->cash_paid ?? 0) + $refundsTotal > 0) {
-            $add($booking->id, $booking->updated_at ?? $booking->created_at, 'cash',
-                (float) $booking->cash_paid + $refundsTotal);
+            $add(
+                $booking->id,
+                $booking->updated_at ?? $booking->created_at,
+                'cash',
+                (float) $booking->cash_paid + $refundsTotal
+            );
         }
 
         foreach (($booking->extraCharges ?? collect())->where('status', 'paid') as $ex) {
-            $add('E' . $ex->id, $ex->paid_at ?? $ex->updated_at,
+            $add(
+                'E' . $ex->id,
+                $ex->paid_at ?? $ex->updated_at,
                 ($ex->paid_method ?? '') === 'cash' ? 'cash' : 'card',
-                (float) $ex->amount, 'دفعة إضافية: ' . $ex->description, $ex->transaction_id ?? null);
+                (float) $ex->amount,
+                'دفعة إضافية: ' . $ex->description,
+                $ex->transaction_id ?? null
+            );
         }
 
         foreach (($booking->cashReceipts ?? collect())->whereNull('extra_charge_id') as $cr) {
