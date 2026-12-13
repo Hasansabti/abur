@@ -77,6 +77,10 @@ Route::get('/invoice/{booking}', [AgencyController::class, 'show'])
     ->middleware('signed')
     ->name('invoice.public');
 
+    Route::get('/receipt/{booking}', [AgencyController::class, 'receipt'])
+    ->middleware('signed')
+    ->name('receipts.verify');
+
 // عودة الوكالة من دفع الاشتراك (ميسر)
 Route::get('agency/subscription/{subscription}/callback', [AgencySubscriptionController::class, 'callback'])
     ->name('agency.subscription.callback');

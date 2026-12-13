@@ -838,39 +838,11 @@ class AgencyController extends Controller
 
         $agency = $booking->agency ?? $booking->trip?->agency;
 
-        $extras = ($booking->extraCharges ?? collect())->where('status', 'paid');
-        $extraTotal = (float) $extras->sum('amount');
+        $total = $this->total($booking);
+        $extraTotal = (float) ($booking->extraCharges ?? collect())->where('status', 'paid')->sum('amount');
+        $refundsTotal = (float) ($booking->refunds ?? collect())->where('status', 'completed')->sum('amount');
 
-        // نفس منطق الإجمالي في صفحة الحجوزات
-        $commission = (float) ($booking->platform_commission ?? 0);
-        $agencyAmount = (float) ($booking->agency_amount ?? 0);
-        $totalAmount = (float) ($booking->total_amount ?? 0);
-        $gross = $agencyAmount > 0
-            ? $agencyAmount + $commission
-            : ($totalAmount > 0
-                ? $totalAmount
-                : (float) ($booking->net_amount ?? 0) + $commission + (float) ($booking->cash_paid ?? 0));
-
-        $total = $gross + $extraTotal + (float) ($booking->vat_amount ?? 0);
-
-        // نفس منطق المدفوعات في صفحة الحجوزات
-        $refunds = ($booking->refunds ?? collect())->where('status', 'completed');
-        $refundsTotal = (float) $refunds->sum('amount');
-        $reduced = (float) $refunds->where('type', 'price_reduction')->sum('amount');
-
-        $payments = method_exists($booking, 'payments') ? $booking->payments : collect();
-        if ($payments->count() > 0) {
-            $paid = (float) $payments->sum('amount');
-        } elseif (in_array($booking->payment_status, ['paid', 'paidof'])) {
-            $paid = $total - $extraTotal + $reduced;
-        } elseif ((float) ($booking->cash_paid ?? 0) + $refundsTotal > 0) {
-            $paid = (float) $booking->cash_paid + $refundsTotal;
-        } else {
-            $paid = 0;
-        }
-
-        $paid += $extraTotal
-            + (float) ($booking->cashReceipts ?? collect())->whereNull('extra_charge_id')->sum('amount')
+        $paid = $this->paymentRows($booking, $total, $extraTotal)->sum('amount')
             - $refundsTotal;
 
         return view('agency.bookings.partials.invoice', [
@@ -881,6 +853,89 @@ class AgencyController extends Controller
             'paid' => $paid,
             'remaining' => max(0, $total - $paid),
         ]);
+    }
+
+    // صفحة سند القبض العامة (يفتحها رمز QR)
+    public function receipt(Request $request, Booking $booking)
+    {
+        $booking->load(['trip.agency', 'agency']);
+
+        $total = $this->total($booking);
+        $extraTotal = (float) ($booking->extraCharges ?? collect())->where('status', 'paid')->sum('amount');
+
+        $row = $this->paymentRows($booking, $total, $extraTotal)->first(function ($r) use ($request) {
+            $year = $r['date']
+                ? Carbon::parse($r['date'])->setTimezone('Asia/Riyadh')->format('Y')
+                : now()->format('Y');
+            $no = is_numeric($r['id']) ? sprintf('RCPT-%s-%07d', $year, $r['id']) : $r['id'];
+
+            return (string) $no === (string) $request->query('no');
+        });
+
+        abort_if(! $row || $row['amount'] <= 0, 404);
+
+        return view('agency.bookings.partials.receipt', [
+            'booking' => $booking,
+            'trip' => $booking->trip,
+            'agency' => $booking->agency ?? $booking->trip?->agency,
+            'no' => $request->query('no'),
+            'row' => $row,
+        ]);
+    }
+
+    private function total(Booking $booking): float
+    {
+        $commission = (float) ($booking->platform_commission ?? 0);
+        $agencyAmount = (float) ($booking->agency_amount ?? 0);
+        $totalAmount = (float) ($booking->total_amount ?? 0);
+        $gross = $agencyAmount > 0
+            ? $agencyAmount + $commission
+            : ($totalAmount > 0
+                ? $totalAmount
+                : (float) ($booking->net_amount ?? 0) + $commission + (float) ($booking->cash_paid ?? 0));
+
+        return $gross
+            + (float) ($booking->extraCharges ?? collect())->where('status', 'paid')->sum('amount')
+            + (float) ($booking->vat_amount ?? 0);
+    }
+
+    // نفس صفوف المدفوعات في صفحة الحجوزات (بدون المرتجعات)
+    private function paymentRows(Booking $booking, float $total, float $extraTotal)
+    {
+        $rows = collect();
+        $refunds = ($booking->refunds ?? collect())->where('status', 'completed');
+        $refundsTotal = (float) $refunds->sum('amount');
+        $reduced = (float) $refunds->where('type', 'price_reduction')->sum('amount');
+        $payments = method_exists($booking, 'payments') ? $booking->payments : collect();
+
+        $add = fn($id, $date, $method, $amount, $notes = '', $ref = null) => $rows->push(
+            compact('id', 'date', 'method', 'amount', 'notes', 'ref')
+        );
+
+        if ($payments->count() > 0) {
+            foreach ($payments as $p) {
+                $add($p->id, $p->created_at, $p->method ?? ($p->payment_method ?? ''),
+                    (float) $p->amount, $p->notes ?? '', $p->reference ?? ($p->transaction_id ?? null));
+            }
+        } elseif (in_array($booking->payment_status, ['paid', 'paidof'])) {
+            $add($booking->id, $booking->updated_at ?? $booking->created_at, $booking->payment_method,
+                $total - $extraTotal + $reduced, $booking->payment_status === 'paidof' ? 'دفع وكالة' : '');
+        } elseif ((float) ($booking->cash_paid ?? 0) + $refundsTotal > 0) {
+            $add($booking->id, $booking->updated_at ?? $booking->created_at, 'cash',
+                (float) $booking->cash_paid + $refundsTotal);
+        }
+
+        foreach (($booking->extraCharges ?? collect())->where('status', 'paid') as $ex) {
+            $add('E' . $ex->id, $ex->paid_at ?? $ex->updated_at,
+                ($ex->paid_method ?? '') === 'cash' ? 'cash' : 'card',
+                (float) $ex->amount, 'دفعة إضافية: ' . $ex->description, $ex->transaction_id ?? null);
+        }
+
+        foreach (($booking->cashReceipts ?? collect())->whereNull('extra_charge_id') as $cr) {
+            $add($cr->receipt_no, $cr->received_at, 'cash', (float) $cr->amount, $cr->note ?? '');
+        }
+
+        return $rows;
     }
 
 
