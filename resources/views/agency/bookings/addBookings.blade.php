@@ -1876,64 +1876,6 @@
                                                 class="w-full bg-white border-2 border-slate-200 focus:border-blue-500 rounded-xl px-3 py-2 text-xs font-medium outline-none">
                                         </div>
                                     </div>
-
-                                    <div class="pt-2 border-t border-slate-200/60 space-y-3">
-                                        <div class="flex items-center justify-between mb-2">
-                                            <span class="text-[11px] text-slate-500 font-bold block">💳 طرق الدفع (يمكنك
-                                                الدفع بأكثر من طريقة) *</span>
-                                            <button type="button" @click="addPayment()"
-                                                class="text-[10px] font-black text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-1.5 rounded-lg transition-colors flex items-center gap-1 active:scale-95">
-                                                <span>➕</span> إضافة دفعة أخرى
-                                            </button>
-                                        </div>
-
-                                        <div class="space-y-2 max-h-56 overflow-y-auto pr-1"
-                                            style="scrollbar-width: thin;">
-                                            <template x-for="(payment, index) in payments" :key="index">
-                                                <div
-                                                    class="grid grid-cols-2 lg:grid-cols-7 items-end gap-2 bg-white p-2.5 rounded-xl border border-blue-100 shadow-sm relative">
-
-                                                    <div class="lg:col-span-2">
-                                                        <label class="text-[10px] text-slate-500 font-bold mb-1 block"
-                                                            x-text="'طريقة الدفع (دفعة ' + (index + 1) + ')'"></label>
-                                                        <select x-model="payment.method"
-                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs font-bold outline-none">
-                                                            <option value="moyasar">إلكتروني (Moyasar)</option>
-                                                            <option value="balance">محفظة الوكالة</option>
-                                                            <option value="bank_transfer">تحويل بنكي</option>
-                                                            <option value="cash">نقدي (كاش)</option>
-                                                        </select>
-                                                    </div>
-
-                                                    <div class="lg:col-span-2">
-                                                        <label
-                                                            class="text-[10px] text-slate-500 font-bold mb-1 block">المبلغ
-                                                            المدفوع (ر.س)</label>
-                                                        <input type="number" step="0.01" min="0"
-                                                            x-model.number="payment.amount"
-                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs font-bold outline-none text-blue-900"
-                                                            placeholder="0.00">
-                                                    </div>
-
-                                                    {{-- رقم المرجع: يظهر دائماً لكل طرق الدفع (كان يختفي عند اختيار نقدي) --}}
-                                                    <div class="lg:col-span-2">
-                                                        <label class="text-[10px] text-slate-500 font-bold mb-1 block">رقم
-                                                            المرجع / الحوالة (اختياري)</label>
-                                                        <input type="text" x-model="payment.reference"
-                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs outline-none"
-                                                            placeholder="رقم الحوالة / العملية / الإيصال">
-                                                    </div>
-
-                                                    <div class="flex items-end justify-end">
-                                                        <button type="button" @click="removePayment(index)"
-                                                            x-show="payments.length > 1"
-                                                            class="w-8 h-8 flex items-center justify-center bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg shrink-0 transition-colors text-xs font-bold"
-                                                            title="حذف هذه الدفعة">✕</button>
-                                                    </div>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </div>
                                 </div>
 
                                 {{-- باقات السكن --}}
@@ -2142,6 +2084,65 @@
                                         :class="discountAmount > 0 ? 'text-emerald-600' : 'text-rose-600'"
                                         x-text="discountMessage"></p>
                                 </div>
+
+                                {{-- طرق الدفع (قريبة من الإجمالي) --}}
+                                    <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-100 space-y-3">
+                                        <div class="flex items-center justify-between mb-2">
+                                            <span class="text-[11px] text-slate-500 font-bold block">💳 طرق الدفع (يمكنك
+                                                الدفع بأكثر من طريقة) *</span>
+                                            <button type="button" @click="addPayment()"
+                                                class="text-[10px] font-black text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-1.5 rounded-lg transition-colors flex items-center gap-1 active:scale-95">
+                                                <span>➕</span> إضافة دفعة أخرى
+                                            </button>
+                                        </div>
+
+                                        <div class="space-y-2 max-h-56 overflow-y-auto pr-1"
+                                            style="scrollbar-width: thin;">
+                                            <template x-for="(payment, index) in payments" :key="index">
+                                                <div
+                                                    class="grid grid-cols-2 lg:grid-cols-7 items-end gap-2 bg-white p-2.5 rounded-xl border border-blue-100 shadow-sm relative">
+
+                                                    <div class="lg:col-span-2">
+                                                        <label class="text-[10px] text-slate-500 font-bold mb-1 block"
+                                                            x-text="'طريقة الدفع (دفعة ' + (index + 1) + ')'"></label>
+                                                        <select x-model="payment.method"
+                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs font-bold outline-none">
+                                                            <option value="moyasar">إلكتروني (Moyasar)</option>
+                                                            <option value="balance">محفظة الوكالة</option>
+                                                            <option value="bank_transfer">تحويل بنكي</option>
+                                                            <option value="cash">نقدي (كاش)</option>
+                                                        </select>
+                                                    </div>
+
+                                                    <div class="lg:col-span-2">
+                                                        <label
+                                                            class="text-[10px] text-slate-500 font-bold mb-1 block">المبلغ
+                                                            المدفوع (ر.س)</label>
+                                                        <input type="number" step="0.01" min="0"
+                                                            x-model.number="payment.amount"
+                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs font-bold outline-none text-blue-900"
+                                                            placeholder="0.00">
+                                                    </div>
+
+                                                    {{-- رقم المرجع: يظهر دائماً لكل طرق الدفع (كان يختفي عند اختيار نقدي) --}}
+                                                    <div class="lg:col-span-2">
+                                                        <label class="text-[10px] text-slate-500 font-bold mb-1 block">رقم
+                                                            المرجع / الحوالة (اختياري)</label>
+                                                        <input type="text" x-model="payment.reference"
+                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs outline-none"
+                                                            placeholder="رقم الحوالة / العملية / الإيصال">
+                                                    </div>
+
+                                                    <div class="flex items-end justify-end">
+                                                        <button type="button" @click="removePayment(index)"
+                                                            x-show="payments.length > 1"
+                                                            class="w-8 h-8 flex items-center justify-center bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg shrink-0 transition-colors text-xs font-bold"
+                                                            title="حذف هذه الدفعة">✕</button>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
 
                                 {{-- التكلفة الإجمالية --}}
                                 <div class="bg-blue-900 text-white rounded-2xl p-4 space-y-3 shadow-lg shadow-blue-900/20">
