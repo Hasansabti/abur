@@ -4,6 +4,10 @@
                                 {{-- ===================== نافذة الفاتورة ===================== --}}
                                 @php
                                     // رابط عام موقّع يفتح الفاتورة في الجوال بدون تسجيل دخول
+                                    // إجمالي الفاتورة يشمل أي مبلغ إضافي مستلم ولم يُسترد (سعر الحجز المحفوظ لا يتغير)
+                                    $invoiceExtra = max(0, round($paidAmount - $totalWithVat, 2));
+                                    $invoiceTotal = $totalWithVat + $invoiceExtra;
+
                                     $invoiceQr = '';
                                     if (
                                         \Illuminate\Support\Facades\Route::has('invoice.public') &&
@@ -228,23 +232,23 @@
                                                             <th>VAT (Z0)</th>
                                                             <td>{{ number_format($vatAmount, 2) }} ريال</td>
                                                         </tr>
+                                                        @if ($invoiceExtra > 0.009)
+                                                            <tr>
+                                                                <td colspan="5" class="rc-empty"></td>
+                                                                <th>مبالغ إضافية مستلمة</th>
+                                                                <td>{{ number_format($invoiceExtra, 2) }} ريال</td>
+                                                            </tr>
+                                                        @endif
                                                         <tr>
                                                             <td colspan="5" class="rc-empty"></td>
                                                             <th>المبلغ شامل الضريبة</th>
-                                                            <td><b>{{ number_format($totalWithVat, 2) }} ريال</b></td>
+                                                            <td><b>{{ number_format($invoiceTotal, 2) }} ريال</b></td>
                                                         </tr>
                                                         <tr>
                                                             <td colspan="5" class="rc-empty"></td>
                                                             <th>المبلغ المدفوع</th>
                                                             <td><b>{{ number_format($paidAmount, 2) }} ريال</b></td>
                                                         </tr>
-                                                        @if ($paidAmount - $totalWithVat > 0.009)
-                                                            <tr>
-                                                                <td colspan="5" class="rc-empty"></td>
-                                                                <th>مبلغ زائد للعميل (لم يُسترد)</th>
-                                                                <td><b>{{ number_format($paidAmount - $totalWithVat, 2) }} ريال</b></td>
-                                                            </tr>
-                                                        @endif
                                                         @if ($remainingAmount > 0.009)
                                                             <tr>
                                                                 <td colspan="5" class="rc-empty"></td>
@@ -333,7 +337,7 @@
                                                         <tr>
                                                             <td colspan="4" class="rc-empty"></td>
                                                             <th>المبلغ شامل الضريبة</th>
-                                                            <td>{{ number_format($totalWithVat, 2) }} ريال</td>
+                                                            <td>{{ number_format($invoiceTotal, 2) }} ريال</td>
                                                             <td class="rc-empty no-print"></td>
                                                         </tr>
                                                         <tr>
@@ -342,14 +346,6 @@
                                                             <td><b>{{ number_format($remainingAmount, 2) }} ريال</b></td>
                                                             <td class="rc-empty no-print"></td>
                                                         </tr>
-                                                        @if ($paidAmount - $totalWithVat > 0.009)
-                                                            <tr>
-                                                                <td colspan="4" class="rc-empty"></td>
-                                                                <th>زائد للعميل</th>
-                                                                <td><b>{{ number_format($paidAmount - $totalWithVat, 2) }} ريال</b></td>
-                                                                <td class="rc-empty no-print"></td>
-                                                            </tr>
-                                                        @endif
                                                     </table>
 
                                                     <div class="rc-notes" x-data="{ editing: false }">
@@ -875,7 +871,7 @@
                                                                 </td>
                                                                 <td>
                                                                     <div><b>اجمالي المبلغ :</b>
-                                                                        {{ number_format($totalWithVat, 0) }} ريال</div>
+                                                                        {{ number_format($invoiceTotal, 0) }} ريال</div>
                                                                     <div><b>المدفوع :</b>
                                                                         {{ number_format($paidAmount, 0) }} ريال</div>
                                                                     <div><b>المتبقي :</b>
