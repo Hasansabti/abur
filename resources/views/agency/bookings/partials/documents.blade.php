@@ -866,8 +866,6 @@
                                         {{ number_format($vatAmount, fmod($vatAmount, 1) == 0 ? 0 : 2) }} ريال</div>
                                     <div><b>اجمالي المبلغ شامل الضريبة :</b>
                                         {{ number_format($invoiceTotal, 0) }} ريال</div>
-                                    <div><b>المدفوع :</b>
-                                        {{ number_format($paidAmount, 0) }} ريال</div>
                                     <div><b>المتبقي :</b>
                                         {{ number_format($remainingAmount, 0) }} ريال
                                     </div>
