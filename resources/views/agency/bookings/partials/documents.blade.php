@@ -555,7 +555,7 @@
     $cleanCity = fn($c) => trim(preg_replace('/^\s*من\s+/u', '', (string) $c));
     $fromCity = $cleanCity($trip->from_city ?? '');
     $toCity = $cleanCity($trip->to_city ?? '');
-    $roundTrip = true; // false = ذهاب فقط
+    $roundTrip = (bool) $ret; // يوجد تاريخ رجوع = ذهاب وعودة، وإلا ذهاب فقط
     $routeText =
         $fromCity && $toCity
             ? 'من ' . $fromCity . ' الى ' . $toCity . ($roundTrip ? ' (ذهاب وعودة)' : '')
