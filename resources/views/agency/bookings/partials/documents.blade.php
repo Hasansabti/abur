@@ -238,6 +238,13 @@
                                                             <th>المبلغ المدفوع</th>
                                                             <td><b>{{ number_format($paidAmount, 2) }} ريال</b></td>
                                                         </tr>
+                                                        @if ($paidAmount - $totalWithVat > 0.009)
+                                                            <tr>
+                                                                <td colspan="5" class="rc-empty"></td>
+                                                                <th>مبلغ زائد للعميل (لم يُسترد)</th>
+                                                                <td><b>{{ number_format($paidAmount - $totalWithVat, 2) }} ريال</b></td>
+                                                            </tr>
+                                                        @endif
                                                         @if ($remainingAmount > 0.009)
                                                             <tr>
                                                                 <td colspan="5" class="rc-empty"></td>
@@ -335,6 +342,14 @@
                                                             <td><b>{{ number_format($remainingAmount, 2) }} ريال</b></td>
                                                             <td class="rc-empty no-print"></td>
                                                         </tr>
+                                                        @if ($paidAmount - $totalWithVat > 0.009)
+                                                            <tr>
+                                                                <td colspan="4" class="rc-empty"></td>
+                                                                <th>زائد للعميل</th>
+                                                                <td><b>{{ number_format($paidAmount - $totalWithVat, 2) }} ريال</b></td>
+                                                                <td class="rc-empty no-print"></td>
+                                                            </tr>
+                                                        @endif
                                                     </table>
 
                                                     <div class="rc-notes" x-data="{ editing: false }">
