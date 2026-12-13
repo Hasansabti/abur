@@ -56,40 +56,46 @@
     $isCashReceipt = str_starts_with((string) $no, 'CR-');
     $seq = (int) \Illuminate\Support\Str::afterLast((string) $no, '-');
 
-    // $before = مجموع الدفعات السابقة لهذا السند
-    $before = 0.0;
     $payments = method_exists($booking, 'payments') ? $booking->payments : collect();
+    $receiptRows = $booking->cashReceipts->whereNull('extra_charge_id');
+
+    // $base = المدفوع من غير سندات الاستلام النقدي
+    $base = 0.0;
+    if ($payments->count() > 0) {
+        $base = (float) $payments->sum('amount');
+    } elseif (
+        in_array($booking->payment_status, ['paid', 'paidof']) ||
+        ($booking->payment_status === 'refunded' && $refundsTotal > 0 && $receiptRows->isEmpty())
+    ) {
+        $commission = (float) ($booking->platform_commission ?? 0);
+        $agencyAmt = (float) ($booking->agency_amount ?? 0);
+        $totalAmt = (float) ($booking->total_amount ?? 0);
+        $gross = $agencyAmt > 0
+            ? $agencyAmt + $commission
+            : ($totalAmt > 0
+                ? $totalAmt
+                : (float) ($booking->net_amount ?? 0) + $commission + (float) ($booking->cash_paid ?? 0));
+        $base = $gross + (float) ($booking->vat_amount ?? 0)
+            + (float) $refunds->where('type', 'price_reduction')->sum('amount');
+    } else {
+        $base = (float) ($booking->cash_paid ?? 0)
+            + (float) $refunds->sum(fn($r) => $r->cash_paid_part ?? $r->amount);
+    }
+
+    // $before = مجموع الدفعات السابقة لهذا السند، $after = اللاحقة له
+    $before = 0.0;
     if ($isCashReceipt) {
-        if ($payments->count() > 0) {
-            $before = (float) $payments->sum('amount');
-        } elseif (
-            in_array($booking->payment_status, ['paid', 'paidof']) ||
-            ($booking->payment_status === 'refunded' && $refundsTotal > 0 &&
-                $booking->cashReceipts->whereNull('extra_charge_id')->isEmpty())
-        ) {
-            $commission = (float) ($booking->platform_commission ?? 0);
-            $agencyAmt = (float) ($booking->agency_amount ?? 0);
-            $totalAmt = (float) ($booking->total_amount ?? 0);
-            $gross = $agencyAmt > 0
-                ? $agencyAmt + $commission
-                : ($totalAmt > 0
-                    ? $totalAmt
-                    : (float) ($booking->net_amount ?? 0) + $commission + (float) ($booking->cash_paid ?? 0));
-            $before = $gross + (float) ($booking->vat_amount ?? 0)
-                + (float) $refunds->where('type', 'price_reduction')->sum('amount');
-        } else {
-            $before = (float) ($booking->cash_paid ?? 0)
-                + (float) $refunds->sum(fn($r) => $r->cash_paid_part ?? $r->amount);
-        }
-        $before += (float) $booking->cashReceipts
-            ->whereNull('extra_charge_id')
-            ->where('receipt_no', '<', $no)
-            ->sum('amount');
+        $before = $base + (float) $receiptRows->where('receipt_no', '<', $no)->sum('amount');
     } elseif (!$isExtra && $payments->count() > 0) {
         $before = (float) $payments->where('id', '<', $seq)->sum('amount');
     }
+    $after = max(0, $base + (float) $receiptRows->sum('amount') - $before - $amount);
 
-    $refunded = $isExtra ? 0.0 : round(max(0, min($amount, $refundsTotal - $before)), 2);
+    // «رد مبلغ زائد» من أحدث دفعة، و«تخفيض السعر» من الأقدم
+    $over = (float) $refunds->where('type', 'overpayment')->sum('amount');
+    $overBack = max(0, min($amount, $over - $after));
+    $priceBack = max(0, min($amount - $overBack, ($refundsTotal - $over) - $before));
+    $refunded = $isExtra ? 0.0 : round($overBack + $priceBack, 2);
 
     $status = match (true) {
         $refunded > 0 && $refunded >= $amount - 0.004 => 'refunded',

@@ -228,6 +228,23 @@
                                                             <th>VAT (Z0)</th>
                                                             <td>{{ number_format($vatAmount, 2) }} ريال</td>
                                                         </tr>
+                                                        <tr>
+                                                            <td colspan="5" class="rc-empty"></td>
+                                                            <th>المبلغ شامل الضريبة</th>
+                                                            <td><b>{{ number_format($totalWithVat, 2) }} ريال</b></td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td colspan="5" class="rc-empty"></td>
+                                                            <th>المبلغ المدفوع</th>
+                                                            <td><b>{{ number_format($paidAmount, 2) }} ريال</b></td>
+                                                        </tr>
+                                                        @if ($remainingAmount > 0.009)
+                                                            <tr>
+                                                                <td colspan="5" class="rc-empty"></td>
+                                                                <th>المتبقي</th>
+                                                                <td>{{ number_format($remainingAmount, 2) }} ريال</td>
+                                                            </tr>
+                                                        @endif
                                                         @if ($refundsTotal > 0)
                                                             <tr>
                                                                 <td colspan="5" class="rc-empty"></td>
@@ -235,11 +252,6 @@
                                                                 <td>{{ number_format($refundsTotal, 2) }} ريال</td>
                                                             </tr>
                                                         @endif
-                                                        <tr>
-                                                            <td colspan="5" class="rc-empty"></td>
-                                                            <th>المبلغ شامل الضريبة</th>
-                                                            <td><b>{{ number_format($totalWithVat, 2) }} ريال</b></td>
-                                                        </tr>
                                                     </table>
 
                                                     {{-- الأرصدة --}}
@@ -732,14 +744,26 @@
                                                         </tr>
                                                     </table>
 
-                                                    <table>
-                                                        <tr>
-                                                            <th>ملاحظة</th>
-                                                        </tr>
-                                                        <tr>
-                                                            <td style="height:46px">الحضور قبل الوقت بـ ٣٠ دقيقة</td>
-                                                        </tr>
-                                                    </table>
+                                                    <div class="rc-notes tk-notes" x-data="{ editing: false }">
+                                                        <div class="rc-notes-title"
+                                                            style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                                                            <span>ملاحظة :</span>
+                                                            <span class="no-print" style="display:inline-flex;gap:6px">
+                                                                <button type="button" x-show="editing" style="display:none"
+                                                                    @click="$refs.ticketNotes.insertAdjacentHTML('beforeend', '<li>بند جديد</li>')"
+                                                                    class="ab-btn" style="padding:.2rem .5rem;font-size:.65rem">+ بند</button>
+                                                                <button type="button"
+                                                                    @click="editing = !editing; if (editing) $nextTick(() => $refs.ticketNotes.focus())"
+                                                                    class="ab-btn" :class="editing ? 'ab-btn-primary' : ''"
+                                                                    style="padding:.2rem .5rem;font-size:.65rem"
+                                                                    x-text="editing ? 'تم' : 'تعديل'"></button>
+                                                            </span>
+                                                        </div>
+                                                        <ul x-ref="ticketNotes" :contenteditable="editing ? 'true' : 'false'"
+                                                            :class="editing ? 'rc-notes-edit' : ''">
+                                                            <li>الحضور قبل الوقت بـ ٣٠ دقيقة</li>
+                                                        </ul>
+                                                    </div>
 
                                                     @if ($ticketQr)
                                                         <div class="rc-qr" style="text-align:center">
@@ -1028,6 +1052,7 @@
         .rc .inv-contact { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 10px; border-top: 2px solid #6b6b6b; border-bottom: 1px solid #ccc; padding: 4px 0; margin: 8px 0 10px; }
 
         /* التذكرة الطويلة */
+        .rc-ticket .tk-notes { border: 1px solid #6b6b6b; padding: 6px 8px; margin: 0 0 14px; }
         .rc-ticket {
             max-width: 340px;
             margin: 0 auto;

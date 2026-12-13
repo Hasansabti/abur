@@ -968,17 +968,35 @@
                         $paymentRows = array_map(fn($r) => $r + ['is_cash' => $r['method'] === 'نقد'], $paymentRows);
 
                         // حالة كل سند قبض: ساري / مسترد جزئياً / مسترد بالكامل / ملغي
-                        // المرتجع يوزَّع على الدفعات بالترتيب (دفعات الفواتير الإضافية لا يشملها)
-                        $refundLeft = round($refundsTotal, 2);
+                        // «رد مبلغ زائد» يُخصم من أحدث دفعة (الزيادة)، و«تخفيض السعر» من الأقدم
+                        // دفعات الفواتير الإضافية لا يشملها المرتجع
                         $isCancelled = $booking->status === 'cancelled';
+                        $overLeft = round((float) $refunds->where('type', 'overpayment')->sum('amount'), 2);
+                        $priceLeft = round($refundsTotal - $overLeft, 2);
+
+                        $eligible = [];
+                        foreach ($paymentRows as $k => $row) {
+                            if ($row['amount'] > 0 && empty($row['refund_id']) && !str_starts_with((string) $row['id'], 'E')) {
+                                $eligible[] = $k;
+                            }
+                        }
+
+                        $backs = [];
+                        foreach (array_reverse($eligible) as $k) {
+                            $backs[$k] = round(min($paymentRows[$k]['amount'], $overLeft), 2);
+                            $overLeft = round($overLeft - $backs[$k], 2);
+                        }
+                        foreach ($eligible as $k) {
+                            $take = round(min($paymentRows[$k]['amount'] - $backs[$k], $priceLeft), 2);
+                            $backs[$k] += $take;
+                            $priceLeft = round($priceLeft - $take, 2);
+                        }
+
                         foreach ($paymentRows as $k => $row) {
                             if ($row['amount'] <= 0 || !empty($row['refund_id'])) {
                                 continue;
                             }
-                            $isExtra = str_starts_with((string) $row['id'], 'E');
-                            $back = $isExtra ? 0 : round(min($row['amount'], $refundLeft), 2);
-                            $refundLeft = round($refundLeft - $back, 2);
-
+                            $back = $backs[$k] ?? 0;
                             $paymentRows[$k]['refunded'] = $back;
                             $paymentRows[$k]['status'] = match (true) {
                                 $back >= $row['amount'] - 0.004 => 'refunded',
