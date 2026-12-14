@@ -296,11 +296,14 @@ Route::prefix('client')->name('client.')->group(function () {
         ->middleware('throttle:20,1')
         ->name('extra_charge.reject');
 
-    // ---------- 3.2 صفحات الحجز (بدون prevent-back ليشتغل زر الرجوع) ----------
+    // ---------- 3.2 صفحات الحجز ----------
     Route::middleware('auth:web,sanctum')->group(function () {
         Route::get('/select-seat/{id}', [ClientController::class, 'selectSeat'])->name('select_seat');
         Route::match(['get', 'post'], '/checkout', [ClientController::class, 'checkout'])->name('checkout');
         Route::post('/booking/store', [ClientController::class, 'storeBooking'])->name('booking.store');
+
+        Route::get('/my/id-image', [ClientController::class, 'myIdImage'])->name('id_image');
+        Route::get('/my/companions/{id}/document', [ClientController::class, 'companionDocument'])->name('companion_doc');
     });
 
     // ---------- 3.3 باقي الصفحات المحمية (مع prevent-back) ----------
@@ -368,6 +371,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::post('/logout', [AdminController::class, 'logout'])->name('auth.logout');
         Route::get('/moyasar/payments', [MoyasarReconciliationController::class, 'index'])->name('moyasar.payments');
+        Route::get('/users/{user}/id-image', [AdminController::class, 'userIdImage'])->name('user_id_image');
 
         // === مشتركة: المدير العام + الشريك + الدعم الفني ===
         Route::middleware('admin.role:super_admin,partner,support')->group(function () {

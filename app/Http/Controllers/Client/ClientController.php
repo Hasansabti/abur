@@ -629,7 +629,7 @@ class ClientController extends Controller
             'phone'        => $currentUser->phone ?? 'لا يوجد رقم هاتف',
             'national_id'  => $currentUser->national_id ?? 'لم يتم ربط الهوية',
             'is_verified'  => (int) ($currentUser->is_verified ?? 0),
-            'id_image'     => $currentUser->id_image ? asset($currentUser->id_image) : null,
+            'id_image'     => $currentUser->id_image ? route('client.id_image') : null,
             'avatar'       => $currentUser->avatar ? asset($currentUser->avatar) : null,
             'birth_date'   => $currentUser->birth_date ? \Carbon\Carbon::parse($currentUser->birth_date)->format('Y-m-d') : null,
             'member_since' => $currentUser->created_at ? $currentUser->created_at->translatedFormat('F Y') : 'أكتوبر 2025',
@@ -1045,7 +1045,7 @@ class ClientController extends Controller
         unset($validated['id_document']); // ملف الرفع لا يُحفظ كعمود
 
         if ($request->hasFile('id_document')) {
-            $validated['id_document_path'] = $request->file('id_document')->store('companions/documents', 'public');
+            $validated['id_document_path'] = $request->file('id_document')->store('companions/documents', 'local');
         }
 
         auth()->user()->companions()->create($validated);
@@ -1085,9 +1085,9 @@ class ClientController extends Controller
 
         if ($request->hasFile('id_document')) {
             if ($companion->id_document_path) {
-                Storage::disk('public')->delete($companion->id_document_path);
+                $this->deletePrivateFile($companion->id_document_path);
             }
-            $validated['id_document_path'] = $request->file('id_document')->store('companions/documents', 'public');
+            $validated['id_document_path'] = $request->file('id_document')->store('companions/documents', 'local');
         }
 
         $companion->update($validated);
@@ -1103,7 +1103,7 @@ class ClientController extends Controller
         $companion = auth()->user()->companions()->findOrFail($id);
 
         if ($companion->id_document_path) {
-            Storage::disk('public')->delete($companion->id_document_path);
+            $this->deletePrivateFile($companion->id_document_path);
         }
         $companion->delete();
 
@@ -1155,18 +1155,15 @@ class ClientController extends Controller
 
         if ($request->hasFile('id_image')) {
             if ($user->id_image) {
-                $oldPath = str_replace('storage/', '', $user->id_image);
-                if (Storage::disk('public')->exists($oldPath)) {
-                    Storage::disk('public')->delete($oldPath);
-                }
+                $this->deletePrivateFile($user->id_image);
             }
 
+            // قرص خاص + اسم عشوائي: الصورة لا تُفتح إلا عبر راوت يتحقق من الصلاحية
             $file = $request->file('id_image');
-            $filename = 'id_' . $user->id . '_' . time() . '.' . $file->extension();
-            $path = $file->storeAs('ids', $filename, 'public');
+            $path = $file->storeAs('ids', Str::uuid() . '.' . $file->extension(), 'local');
 
             $user->update([
-                'id_image'    => 'storage/' . $path,
+                'id_image'    => $path,
                 'is_verified' => 3,
             ]);
 
@@ -1174,7 +1171,7 @@ class ClientController extends Controller
                 return response()->json([
                     'success'     => true,
                     'message'     => 'تم رفع صورة الهوية بنجاح! جاري معالجة البيانات وتوثيق الحساب ⏳',
-                    'id_image'    => asset('storage/' . $path),
+                    'id_image'    => route('client.id_image'),
                     'is_verified' => 3
                 ], 200, [], JSON_UNESCAPED_UNICODE);
             }
@@ -1190,6 +1187,50 @@ class ClientController extends Controller
         }
 
         return redirect()->back()->with('error', 'فشل في رفع الملف، يرجى المحاولة مرة أخرى.');
+    }
+
+    /** حذف ملف من القرص الخاص (يدعم المسارات القديمة التي كانت على public وتبدأ بـ storage/) */
+    private function deletePrivateFile(?string $path): void
+    {
+        if (!$path) return;
+
+        if (Storage::disk('local')->exists($path)) {
+            Storage::disk('local')->delete($path);
+            return;
+        }
+
+        // ملف قديم لم يُنقل بعد
+        $legacy = str_replace('storage/', '', $path);
+        if (Storage::disk('public')->exists($legacy)) {
+            Storage::disk('public')->delete($legacy);
+        }
+    }
+
+    /** يرجّع الملف من القرص الخاص، مع دعم المسار القديم قبل تشغيل أمر النقل */
+    private function privateFileResponse(?string $path)
+    {
+        abort_unless($path, 404);
+
+        if (Storage::disk('local')->exists($path)) {
+            return Storage::disk('local')->response($path);
+        }
+
+        $legacy = str_replace('storage/', '', $path);
+        abort_unless(Storage::disk('public')->exists($legacy), 404);
+        return Storage::disk('public')->response($legacy);
+    }
+
+    // عرض صورة هوية المستخدم الحالي فقط
+    public function myIdImage()
+    {
+        return $this->privateFileResponse(auth()->user()->id_image);
+    }
+
+    // عرض مستند مرافق يخص المستخدم الحالي فقط
+    public function companionDocument($id)
+    {
+        $companion = auth()->user()->companions()->findOrFail($id);
+        return $this->privateFileResponse($companion->id_document_path);
     }
 
     private function parseIncomingData($source)
@@ -3382,21 +3423,17 @@ class ClientController extends Controller
     private function storeIdImage(User $user, \Illuminate\Http\UploadedFile $file): string
     {
         if ($user->id_image) {
-            $oldPath = str_replace('storage/', '', $user->id_image);
-            if (Storage::disk('public')->exists($oldPath)) {
-                Storage::disk('public')->delete($oldPath);
-            }
+            $this->deletePrivateFile($user->id_image);
         }
 
-        $filename = 'id_' . $user->id . '_' . time() . '.' . $file->extension();
-        $path     = $file->storeAs('ids', $filename, 'public');
+        $path = $file->storeAs('ids', Str::uuid() . '.' . $file->extension(), 'local');
 
         $user->update([
-            'id_image'    => 'storage/' . $path,
+            'id_image'    => $path,
             'is_verified' => 3, // قيد المراجعة
         ]);
 
-        return 'storage/' . $path;
+        return $path;
     }
 
     /** تحويل الأرقام العربية/الفارسية إلى لاتينية فقط (بدون حذف أي حرف آخر) */

@@ -793,6 +793,12 @@ $crPendingCount = Agency::where(fn($q) => $q
                     ->with('error', 'لا يمكن حذف الحساب الحالي الذي تسجل الدخول به.');
             }
 
+            // حذف صورة الهوية ومستندات المرافقين من التخزين قبل حذف السجل
+            $this->deletePrivateFile($user->id_image);
+            foreach ($user->companions as $companion) {
+                $this->deletePrivateFile($companion->id_document_path);
+            }
+
             $user->delete();
             return redirect()
                 ->route('admin.users.showEdit')
@@ -829,6 +835,49 @@ $crPendingCount = Agency::where(fn($q) => $q
         return back()
             ->withInput($request->only('email'))
             ->with('error', 'عذراً، البيانات المدخلة غير متطابقة مع سجلات الإدارة.');
+    }
+
+    // عرض صورة هوية مستخدم (للأدمن فقط، الراوت داخل مجموعة الأدمن)
+    public function userIdImage($id)
+    {
+        $user = User::findOrFail($id);
+        return $this->privateFileResponse($user->id_image);
+    }
+
+    // عرض مستند هوية مرافق (للأدمن فقط)
+    public function companionDocument($id)
+    {
+        $companion = \App\Models\Client\Companion::findOrFail($id);
+        return $this->privateFileResponse($companion->id_document_path);
+    }
+
+    /** يرجّع الملف من القرص الخاص، مع دعم المسار القديم قبل تشغيل أمر النقل */
+    private function privateFileResponse(?string $path)
+    {
+        abort_unless($path, 404);
+
+        if (Storage::disk('local')->exists($path)) {
+            return Storage::disk('local')->response($path);
+        }
+
+        $legacy = str_replace('storage/', '', $path);
+        abort_unless(Storage::disk('public')->exists($legacy), 404);
+        return Storage::disk('public')->response($legacy);
+    }
+
+    private function deletePrivateFile(?string $path): void
+    {
+        if (!$path) return;
+
+        if (Storage::disk('local')->exists($path)) {
+            Storage::disk('local')->delete($path);
+            return;
+        }
+
+        $legacy = str_replace('storage/', '', $path);
+        if (Storage::disk('public')->exists($legacy)) {
+            Storage::disk('public')->delete($legacy);
+        }
     }
 
     public function logout(Request $request)

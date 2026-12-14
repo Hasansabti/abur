@@ -108,10 +108,10 @@
                     {{-- زر مراجعة البيانات --}}
                     <button
                         @click="
-                            selectedName = '{{ $user->name ?? $user->user_name }}';
-                            selectedImage = '{{ $user->id_image ? asset($user->id_image) : '' }}';
-                            selectedPhone = '{{ $user->phone }}';
-                            selectedEmail = '{{ $user->email }}';
+                            selectedName = @js($user->name ?? $user->user_name);
+                            selectedImage = @js($user->id_image ? route('admin.user_id_image', $user->id) : '');
+                            selectedPhone = @js($user->phone);
+                            selectedEmail = @js($user->email);
                             selectedDate = '{{ $user->created_at ? $user->created_at->format('Y/m/d - h:i A') : 'غير محدد' }}';
                             selectedId = {{ $user->id }};
                             openModal = true;
