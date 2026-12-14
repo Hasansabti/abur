@@ -57,6 +57,7 @@ function bookingManager(config) {
         passengerServices: {},
 
         showAlertModal: false,
+        showValidation: false,
         alertMessage: '',
         step: 1,
         showBookedError: false,

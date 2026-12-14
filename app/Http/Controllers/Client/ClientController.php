@@ -44,6 +44,30 @@ use Illuminate\Support\Collection;
 
 class ClientController extends Controller
 {
+    /** حالات الرحلة التي لا تُعرض ولا تُحجز من العميل */
+    private const NON_BOOKABLE_STATUSES = ['pending', 'rejected', 'draft'];
+
+    /**
+     * هل يحق للمستخدم الحالي فتح/حجز هذه الرحلة؟
+     * - الرحلة الناتجة عن طلب رحلة خاصة: لصاحب الطلب فقط.
+     * - بقية الرحلات الخاصة (is_private بدون طلب) تبقى متاحة بالرابط كما هي.
+     */
+    private function canAccessTrip(Trip $trip): bool
+    {
+        if (in_array($trip->status, self::NON_BOOKABLE_STATUSES, true)) {
+            return false;
+        }
+
+        if (!empty($trip->private_trip_request_id)) {
+            return auth()->check()
+                && PrivateTripRequest::where('id', $trip->private_trip_request_id)
+                    ->where('user_id', auth()->id())
+                    ->exists();
+        }
+
+        return true;
+    }
+
     //عرض الصفحة الرئيسية
     public function index()
     {
@@ -189,7 +213,14 @@ class ClientController extends Controller
 
     $query = Trip::query()->with('agency.ratings', 'recurrenceTemplate');
     $this->applyClientVisibility($query);
-    $query->where('is_template', false);   // القالب ما يظهر للعميل أبداً
+    // القالب ما يظهر للعميل أبداً (مع احتساب القيم الفارغة كغير قالب)
+    $query->where(function ($q) {
+        $q->where('is_template', false)->orWhereNull('is_template');
+    });
+    // الرحلات غير المعتمدة لا تظهر للعميل (كانت تُفلتر في المجدولة فقط)
+    $query->where(function ($q) {
+        $q->whereNull('status')->orWhereNotIn('status', self::NON_BOOKABLE_STATUSES);
+    });
 
     // استبعاد الرحلات الخاصة وطلبات الرحلات الخاصة
     $query->where(function ($q) {
@@ -325,10 +356,8 @@ class ClientController extends Controller
         return response()->json($availableTrips->values(), 200, [], JSON_UNESCAPED_UNICODE);
     }
 
-    $hiddenStatuses = ['pending', 'rejected', 'draft', 'published'];
-
     $scheduledTrips = $availableTrips
-        ->filter(fn($t) => $t->recurrence_parent_id && !in_array($t->status, $hiddenStatuses))
+        ->filter(fn($t) => $t->recurrence_parent_id)
         ->groupBy('recurrence_parent_id')
         ->map(function ($group) {
             $group = $group->sortBy('departure_at')->values();
@@ -1226,6 +1255,11 @@ class ClientController extends Controller
         $trip = Trip::with('agency')->findOrFail($id);
         abort_if($trip->is_overflow_standby, 404);
         abort_if($trip->is_template, 404); // القالب لا يُحجز أبداً
+        abort_unless($this->canAccessTrip($trip), 404);
+
+        if (!$request->filled('booking_id') && $trip->departure_at && Carbon::parse($trip->departure_at)->isPast()) {
+            return redirect()->route('client.trips')->with('error', 'عذراً، هذه الرحلة انطلقت بالفعل ولا يمكن الحجز عليها.');
+        }
 
         $existingBooking = null;
         $prefilledSeats = [];
@@ -1561,7 +1595,7 @@ class ClientController extends Controller
                 $trip = Trip::lockForUpdate()->findOrFail($request->trip_id);
 
                 // الباص الثاني غير المفعّل من الوكالة لا يُحجز
-                if ($trip->is_overflow_standby || $trip->is_template) {
+                if ($trip->is_overflow_standby || $trip->is_template || !$this->canAccessTrip($trip)) {
                     throw new \DomainException('عذراً، هذه الرحلة غير متاحة للحجز حالياً.');
                 }
 
@@ -1942,7 +1976,10 @@ class ClientController extends Controller
         // [3] ربط الغرف المخصصة بجدول TripRoom
         $seatsGroupedByRoom = collect($createdSeatsModels)->groupBy('room_type');
         foreach ($seatsGroupedByRoom as $roomLabel => $seatsInThisRoom) {
-            if (!$roomLabel || $roomLabel === 'shared' || $roomLabel === 'additional') continue;
+            if (!$roomLabel || $roomLabel === 'additional') continue;
+            // الغرف المشتركة (بالإنجليزي أو بالعربي "غرفة مشتركة (...)") لا تُنشأ لها غرفة خاصة
+            $lowerLabel = mb_strtolower((string) $roomLabel);
+            if (str_contains($lowerLabel, 'shared') || str_contains($lowerLabel, 'مشترك')) continue;
 
             $cleanRoomType = explode('_', $roomLabel)[0];
             $newTripRoom = TripRoom::create([
@@ -1977,7 +2014,6 @@ class ClientController extends Controller
     private function releaseBookingInventory(Booking $existingBooking, Trip $trip): void
     {
         $oldSeats = BookingSeat::where('booking_id', $existingBooking->id)->get();
-        if ($oldSeats->isEmpty()) return;
 
         // إرجاع عدّاد المقاعد المتاحة (مقاعد الحافلة فقط، بدون توكنات السكن H)
         $busSeatsCount = $oldSeats->reject(fn($s) => $this->isAccommodationOnlySeat($s->seat_number))->count();
@@ -2183,11 +2219,14 @@ class ClientController extends Controller
             if (is_array($label)) {
                 $label = $label['unique_label'] ?? $label['room_label'] ?? $label['label'] ?? $label['room_type'] ?? $label['type'] ?? '';
             }
-            $label = strtolower(trim((string) $label));
+            $label = mb_strtolower(trim((string) $label));
 
-            if ($label === '' || !str_contains($label, 'shared')) {
+            // الواجهة ترسل "غرفة مشتركة (ثنائية)" بالعربي، فنحوّلها لصيغة موحدة قبل الفحص
+            $isShared = str_contains($label, 'shared') || str_contains($label, 'مشترك');
+            if ($label === '' || !$isShared) {
                 continue;
             }
+            $label = strtr($label, ['فردية' => 'single', 'ثنائية' => 'double', 'ثلاثية' => 'triple', 'رباعية' => 'quad']);
 
             if (!$trip->allows_shared_rooms) {
                 throw new \DomainException('عذراً، هذه الرحلة لا تدعم الغرف المشتركة.');
@@ -2626,7 +2665,7 @@ class ClientController extends Controller
         }
 
         $trip = Trip::with('agency')->find($trip_id);
-        if (!$trip || $trip->is_overflow_standby || $trip->is_template) {
+        if (!$trip || $trip->is_overflow_standby || $trip->is_template || !$this->canAccessTrip($trip)) {
             return $this->errorResponse($request, 'الرحلة المطلوبة غير موجودة حالياً.', 404);
         }
 
@@ -2653,7 +2692,13 @@ class ClientController extends Controller
                 ->whereIn('passenger_national_id', $ids)
                 ->whereHas('booking', function ($q) use ($booking_id) {
                     $q->whereNotIn('status', ['cancelled'])
-                        ->when($booking_id, fn($qq) => $qq->where('id', '!=', $booking_id));
+                        ->when($booking_id, fn($qq) => $qq->where('id', '!=', $booking_id))
+                        // محاولات المستخدم السابقة غير المدفوعة يلغيها storeBooking نفسه، فلا تمنعه هنا
+                        ->whereNot(function ($own) {
+                            $own->where('user_id', auth()->id())
+                                ->whereIn('payment_status', ['unpaid', 'failed'])
+                                ->whereNotIn('status', ['cancelled', 'completed', 'requestC', 'approved', 'confirmed']);
+                        });
                 })
                 ->exists();
 

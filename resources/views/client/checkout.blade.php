@@ -467,7 +467,7 @@ if (count($sharedAllowedKeys) === 1) {
                 value="{{ is_array($passenger_genders) ? json_encode($passenger_genders) : $passenger_genders }}">
 
             <input type="hidden" name="room_quantities"
-                value="{{ is_array($roomQuantitiesArray) ? json_encode($roomQuantitiesArray) : $room_assignments_json }}">
+                value="{{ is_array($roomQuantitiesArray) ? json_encode($roomQuantitiesArray) : ($room_quantities_json ?? '{}') }}">
             <input type="hidden" name="room_assignments"
                 value="{{ is_array($room_assignments_json) ? json_encode($room_assignments_json) : $room_assignments_json }}">
             <input type="hidden" name="passenger_meals" :value="JSON.stringify(passengerMeals)"
