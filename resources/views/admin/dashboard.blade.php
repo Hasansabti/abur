@@ -1105,11 +1105,11 @@
         {{-- ==================== نوافذ مراجعة هويات المستخدمين ==================== --}}
         @foreach ($pendingUsers as $user)
             @php
-                $idImg = $resolveStorage($user->id_image);
+                $idImg = filled($user->id_image) ? route('admin.user_id_image', $user->id) : null;
                 $avatarImg = $resolveStorage($user->avatar);
 
                 $userChecks = [
-                    'صورة الهوية' => (bool) $idImg,
+                    'صورة الهوية' => filled($user->id_image),
                     'رقم الهوية (10 أرقام)' => (bool) preg_match('/^\d{10}$/', (string) $user->national_id),
                     'رقم الجوال' => filled($user->phone),
                     'تاريخ الميلاد' => filled($user->birth_date),
