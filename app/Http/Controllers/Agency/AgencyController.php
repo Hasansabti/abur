@@ -708,7 +708,7 @@ class AgencyController extends Controller
             'email'               => 'required|email|max:255|unique:agencies,email,' . $agency->id,
             'phone'               => ['nullable', 'string', 'max:20', 'regex:/^(05|01|9200|800)\d{7,8}$|^(?:\+966|00966)5\d{8}$/'],
 
-            'commercial_id'       => 'required|string|max:50',
+            'commercial_id'       => 'required|string|max:50|unique:agencies,commercial_id,' . $agency->id,
             'cr_expiry_date'      => 'required|date',
             'cr_document'         => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
 
@@ -1246,7 +1246,7 @@ class AgencyController extends Controller
             'customer_name'                         => 'required|string|max:255',
             'customer_phone'                        => 'nullable|string|max:20',
             'status'                                => 'required|in:pending,confirmed,cancelled,completed,requestC',
-            'payment_status'                        => 'required|in:pending,unpaid,paid,paidof,failed,refunded',
+            'payment_status'                        => 'required|in:pending,unpaid,partial,paid,paidof,failed,refunded',
             'cash_paid'                             => 'nullable|numeric|min:0|max:10000000',
             'seats'                                 => 'nullable|array',
             'seats.*.room_type'                     => ['required', 'string', 'max:30', 'regex:/^(single|double|triple|quad|shared|additional|blocked|closed)(_\d+)?$/i'],
@@ -1339,7 +1339,11 @@ class AgencyController extends Controller
                             }
                             if ($this->seatIsExtra($seat)) {
                                 // المقعد الإضافي لا يظهر دائماً في النموذج: يُسعَّر بسعر المقعد الأساسي
-                                $totalPackageAndMealCost += $baseTripPrice;
+                                // مع وجباته وخدماته وأسرّته المحفوظة
+                                $totalPackageAndMealCost += $baseTripPrice
+                                    + (float) $seat->breakfast_price + (float) $seat->lunch_price + (float) $seat->dinner_price
+                                    + array_sum(array_map(fn($x) => (float) ($x['price'] ?? 0), $this->asArray($seat->extra_services)))
+                                    + (int) $seat->extra_bed_quantity * (float) $seat->extra_bed_unit_price;
                                 continue;
                             }
                             throw new \RuntimeException('بيانات أحد مقاعد الحجز غير مكتملة، أعد فتح نافذة التعديل وحاول مرة أخرى.');
@@ -1387,7 +1391,14 @@ class AgencyController extends Controller
                         $seat->room_type    = $isNewShared ? 'shared' : $newRoomType;
                         $updatedRoomTypes[] = $seat->room_type;
 
-                        if ($isNewShared || $newBase === 'additional') {
+                        // المقعد المشترك يُسعَّر بسعر نوع الغرفة المشتركة المختار عند الحجز
+                        $sharedType  = strtolower(trim((string) $seat->shared_room_type));
+                        $sharedPrice = (float) ($roomDetails[$sharedType]['price'] ?? $roomDetails[$sharedType]['room_price'] ?? 0);
+                        $totalPackageAndMealCost += (int) $seat->extra_bed_quantity * (float) $seat->extra_bed_unit_price;
+
+                        if ($isNewShared) {
+                            $totalPackageAndMealCost += $sharedPrice > 0 ? $sharedPrice : $baseTripPrice;
+                        } elseif ($newBase === 'additional') {
                             $totalPackageAndMealCost += $baseTripPrice;
                         } elseif (isset($capacities[$newBase])) {
                             $roomGroups[$newBase][$newRoomType] = ($roomGroups[$newBase][$newRoomType] ?? 0) + 1;
@@ -1504,11 +1515,14 @@ class AgencyController extends Controller
                         foreach ($groups as $passengers) {
                             $rooms += (int) ceil($passengers / $cap);
                         }
-                        $totalRoomsCost += $rooms * (float) ($roomDetails[$base]['price'] ?? 0);
+                        $totalRoomsCost += $rooms * (float) ($roomDetails[$base]['price']
+                            ?? $roomDetails[$base]['room_price'] ?? $trip->{'price_' . $base} ?? 0);
                     }
 
-                    $discount        = $this->money($request->input('cash_paid', 0));
-                    $calculatedTotal = $this->money($totalRoomsCost + $totalPackageAndMealCost);
+                    // المبلغ المدفوع ليس خصماً؛ الخصم هو المسجل على الحجز
+                    $discount        = $this->money($booking->discount_amount ?? 0);
+                    $calculatedTotal = $this->money($totalRoomsCost + $totalPackageAndMealCost
+                        + (float) $booking->customServices->sum('total_price'));
                     $newTotalAmount  = max(0, $this->money($calculatedTotal - $discount));
 
                     if (!empty($updatedRoomTypes)) {
@@ -1518,8 +1532,15 @@ class AgencyController extends Controller
                     }
 
                     $booking->total_amount = $newTotalAmount;
+                    if (isset($booking->subtotal_amount)) {
+                        $booking->subtotal_amount = $calculatedTotal;
+                    }
                 } else {
                     $newTotalAmount = $oldTotalAmount;
+                }
+
+                if ($booking->booked_by_agency) {
+                    $booking->net_amount = max(0, $this->money((float) $booking->total_amount - (float) $booking->cash_paid));
                 }
 
                 $booking->save();
@@ -1590,7 +1611,7 @@ class AgencyController extends Controller
     {
         $request->validate([
             'status'         => 'required|in:pending,confirmed,cancelled,completed',
-            'payment_status' => 'required|in:unpaid,paid,failed,refunded',
+            'payment_status' => 'required|in:unpaid,partial,paid,paidof,failed,refunded',
         ]);
 
         $agencyId = $this->requireAgencyId();
@@ -1644,12 +1665,12 @@ class AgencyController extends Controller
         $category = 'booking';
         $amountChanged = 0;
 
-        if ($newPaymentStatus === 'refunded') {
+        if ($newPaymentStatus === 'refunded' && $oldPaymentStatus !== 'refunded') {
             $actionType = 'decrease';
             $category = 'money';
             $amountChanged = -$booking->total_amount;
             $desc = "تم رد وإرجاع المبلغ المالي بالكامل بقيمة ({$booking->total_amount}) للحجز رقم (#{$booking->id}) نظير إلغاء أو تسوية الطلب.";
-        } elseif ($newPaymentStatus === 'paid') {
+        } elseif ($newPaymentStatus === 'paid' && $oldPaymentStatus !== 'paid') {
             $actionType = 'increase';
             $category = 'money';
             $amountChanged = $booking->total_amount;
@@ -1977,7 +1998,9 @@ class AgencyController extends Controller
 
         $seatsArray          = array_map(fn($s) => trim((string) $s), $scalarList($parseIncomingData($request->input('selected_seats'))));
         $passengerNamesArray = array_map(fn($n) => $clean($n, 255), $scalarList($parseIncomingData($request->input('passenger_names'))));
-        $passengerIdsArray   = array_filter(array_map(fn($i) => $clean($i, 30), $scalarList($parseIncomingData($request->input('passenger_ids')))));
+        // نُبقي الفراغات حتى تبقى كل هوية مطابقة لراكبها
+        $passengerIdsArray   = array_map(fn($i) => $clean($i, 30), $scalarList($parseIncomingData($request->input('passenger_ids'))));
+        $filledIds           = array_values(array_filter($passengerIdsArray, fn($v) => $v !== ''));
         $passengerGendersArray = array_map(function ($g) {
             $g = strtolower(trim((string) $g));
             return in_array($g, ['male', 'female'], true) ? $g : 'male';
@@ -1995,7 +2018,7 @@ class AgencyController extends Controller
         if (count($seatsArray) !== count(array_unique($seatsArray))) {
             return redirect()->back()->withInput()->with('error', 'يوجد مقعد مكرر في الطلب.');
         }
-        if (count($passengerIdsArray) !== count(array_unique($passengerIdsArray))) {
+        if (count($filledIds) !== count(array_unique($filledIds))) {
             return redirect()->back()->withInput()->with('error', 'يوجد رقم هوية مكرر بين المسافرين.');
         }
 
@@ -2043,9 +2066,10 @@ class AgencyController extends Controller
                     throw new \RuntimeException('لا يمكن إنشاء حجز على هذه الرحلة في حالتها الحالية.');
                 }
 
-                if (!empty($passengerIdsArray)) {
+                $filledIds = array_values(array_filter($passengerIdsArray, fn($v) => $v !== ''));
+                if (!empty($filledIds)) {
                     $isAnyPassengerAlreadyRegistered = BookingSeat::where('trip_id', $trip->id)
-                        ->whereIn('passenger_national_id', $passengerIdsArray)
+                        ->whereIn('passenger_national_id', $filledIds)
                         ->exists();
 
                     if ($isAnyPassengerAlreadyRegistered) {
@@ -2181,6 +2205,15 @@ class AgencyController extends Controller
                 $totalAmount = $this->money($totalRoomCost + $totalSeatsCost + $totalMealsCost + $totalPackagesCost);
                 $isLocked = $request->boolean('is_locked', false);
 
+                // المقاعد المقفلة ليست بيعاً: بلا مبلغ ولا خصم غرف
+                if ($isLocked) {
+                    $totalAmount     = 0;
+                    $roomCount       = 0;
+                    $roomQuantities  = [];
+                    $roomAssignments = [];
+                    $roomOptions     = $this->asArray($trip->room_options);
+                }
+
                 if ($isLocked) {
                     $bookingStatus = 'locked';
                     $paymentStatus = 'unpaid';
@@ -2191,7 +2224,7 @@ class AgencyController extends Controller
                 }
 
                 $leadPassengerName = $passengerNamesArray[0] ?? 'عميل محجوز بواسطة الوكالة';
-                $leadPassengerId   = $passengerIdsArray[0] ?? null;
+                $leadPassengerId   = ($passengerIdsArray[0] ?? '') ?: null;
 
                 $booking = Booking::create([
                     'agency_id'            => $agentId,
@@ -2208,11 +2241,14 @@ class AgencyController extends Controller
                     'status'               => $bookingStatus,
                     'payment_status'       => $paymentStatus,
                     'total_amount'         => $totalAmount,
+                    'cash_paid'            => $paymentStatus === 'paid' ? $totalAmount : 0,
+                    'net_amount'           => $paymentStatus === 'paid' ? 0 : $totalAmount,
                     'booked_by_agency'     => true,
                     'is_locked'            => $isLocked,
-                    'room_quantities'      => is_array($roomQuantities) ? json_encode($roomQuantities, JSON_UNESCAPED_UNICODE) : $roomQuantities,
-                    'room_assignments'     => is_array($roomAssignments) ? json_encode($roomAssignments, JSON_UNESCAPED_UNICODE) : $roomAssignments,
-                    'passenger_meals'      => is_array($passengerMeals) ? json_encode($passengerMeals, JSON_UNESCAPED_UNICODE) : $passengerMeals,
+                    // الموديل يحوّلها إلى JSON؛ json_encode هنا كان يرمّزها مرتين
+                    'room_quantities'      => $roomQuantities,
+                    'room_assignments'     => $roomAssignments,
+                    'passenger_meals'      => $passengerMeals,
                 ]);
 
                 $agency = Agency::lockForUpdate()->find($agentId);
@@ -2250,7 +2286,7 @@ class AgencyController extends Controller
 
                 foreach ($seatsArray as $index => $seatNum) {
                     $pName   = $passengerNamesArray[$index] ?? $leadPassengerName;
-                    $pId     = $passengerIdsArray[$index] ?? $leadPassengerId;
+                    $pId     = $passengerIdsArray[$index] ?? ''; // لا ننسخ هوية القائد لغيره
                     $pGender = $passengerGendersArray[$index] ?? 'male';
                     $rType   = $roomAssignments[$seatNum] ?? 'shared';
                     $md      = $seatMealsDetails[$seatNum];
@@ -2444,63 +2480,23 @@ class AgencyController extends Controller
             return redirect()->back()->with('error', 'هذا الحجز مدفوع من العميل؛ استخدم إلغاء الحجز أو طلب التعديل حتى يُسوّى المبلغ والعمولة بشكل صحيح.');
         }
 
-        $deleted = DB::transaction(function () use ($bookingSeat, $agencyId) {
-            $booking = Booking::lockForUpdate()->findOrFail($bookingSeat->booking_id);
-            $trip    = Trip::lockForUpdate()->findOrFail($booking->trip_id);
-            $seat    = BookingSeat::lockForUpdate()->find($bookingSeat->id);
+        // نفس حساب الخصم وإرجاع الغرف المستخدم في BookingController (بدل متوسط سعر المقعد)
+        $bookingId = $bookingSeat->booking_id;
+        $result    = app(BookingController::class)->destroy($bookingSeat->id)->getData(true);
 
-            if (!$seat) {
-                return false;   // حُذف بالفعل (طلب متزامن)
-            }
-
-            $totalSeatsInBooking = max(1, $booking->bookingSeats()->count());
-            $estimatedSeatPrice  = $this->money($booking->total_amount / $totalSeatsInBooking);
-            $newTotalAmount      = max(0, $this->money($booking->total_amount - $estimatedSeatPrice));
-
-            $restored = (int) $trip->available_seats + 1;
-            $trip->available_seats = $trip->total_seats ? min((int) $trip->total_seats, $restored) : $restored;
-
-            AuditLog::create([
-                'agency_id'      => $agencyId,
-                'trip_id'        => $trip->id,
-                'action_type'    => 'delete',
-                'category'       => 'booking',
-                'amount_changed' => -$estimatedSeatPrice,
-                'seats_changed'  => -1,
-                'description'    => "إلغاء حجز المقعد رقم ({$seat->seat_number}) للمسافر ({$seat->passenger_name}) في الرحلة: ({$trip->title}).",
-                'operator_name'  => $this->getOperatorName(),
-            ]);
-
-            if ($seat->qr_code_path && Storage::disk('public')->exists($seat->qr_code_path)) {
-                Storage::disk('public')->delete($seat->qr_code_path);
-            }
-            $seat->delete();
-
-            if ($totalSeatsInBooking <= 1) {
-                // آخر مقعد: يُحذف الحجز وتعود الغرف المحجوزة للمخزون
-                $roomOptions = $this->asArray($trip->room_options);
-                foreach ($this->asArray($booking->room_quantities) as $type => $qty) {
-                    $qty = (int) $qty;
-                    if ($qty > 0 && isset($roomOptions[$type])) {
-                        $roomOptions[$type]['count'] = (int) ($roomOptions[$type]['count'] ?? 0) + $qty;
-                    }
-                }
-                $trip->room_options = $roomOptions;
-                $booking->delete();
-            } else {
-                $booking->update(['total_amount' => $newTotalAmount]);
-            }
-
-            $trip->save();
-
-            return true;
-        });
-
-        if (!$deleted) {
-            return redirect()->back()->with('error', 'تم حذف هذا المقعد مسبقاً.');
+        if (empty($result['success'])) {
+            return redirect()->back()->with('error', $result['message'] ?? 'تعذر حذف المقعد.');
         }
 
-        return redirect()->back()->with('success', 'تم إلغاء حجز المقعد بنجاح، وتحديث المبلغ الإجمالي للحجز. 🗑️');
+        // آخر مقعد: يُحذف الحجز
+        DB::transaction(function () use ($bookingId) {
+            $booking = Booking::lockForUpdate()->find($bookingId);
+            if ($booking && !$booking->bookingSeats()->exists()) {
+                $booking->delete();
+            }
+        });
+
+        return redirect()->back()->with('success', $result['message']);
     }
 
     public function updateSeat(Request $request, $id)
@@ -2520,6 +2516,10 @@ class AgencyController extends Controller
         $seatTrip = $bookingSeat->booking->trip;
         if (!$seatTrip || (int) $seatTrip->agency_id !== $agencyId) {
             return redirect()->back()->with('error', 'غير مصرح لك بتعديل هذا الحجز! ❌');
+        }
+
+        if ($request->integer('new_seat_number') > (int) $seatTrip->total_seats) {
+            return redirect()->back()->with('error', 'رقم المقعد خارج سعة الرحلة.');
         }
 
         $newSeatNumber = (string) $request->integer('new_seat_number');
@@ -3146,7 +3146,7 @@ class AgencyController extends Controller
 
             // إحصائيات السائقين والمركبات
             'total_drivers'       => $drivers->count(),
-            'active_drivers'      => $drivers->where('status', 'active')->count(),
+            'active_drivers'      => $drivers->whereIn('status', ['active', 'available'])->count(),
             'total_vehicles'      => $vehicles->count(),
             'active_vehicles'     => $vehicles->where('status', 'active')->count(),
             'total_vehicle_seats' => $vehicles->sum('total_seats'),
@@ -3271,7 +3271,7 @@ class AgencyController extends Controller
         $chartTotalData = [];
 
         foreach ($chartTrips as $trip) {
-            $sold = Booking::where('trip_id', $trip->id)->where('status', 'confirmed')
+            $sold = Booking::where('trip_id', $trip->id)->whereIn('status', $revenueStatuses)
                 ->withCount('bookingSeats')->get()->sum('booking_seats_count');
             $chartSoldData[] = $sold ?: 0;
             $chartTotalData[] = $trip->bus_seats ?? $trip->total_seats ?? 50;
@@ -3299,11 +3299,11 @@ class AgencyController extends Controller
     private function asArray($v): array
     {
         if (is_array($v)) return $v;
-        if (is_string($v) && $v !== '') {
-            $d = json_decode($v, true);
-            return is_array($d) ? $d : [];
+        // يفك حتى القيم المرمّزة JSON مرتين (سجلات قديمة)
+        for ($i = 0; $i < 2 && is_string($v); $i++) {
+            $v = json_decode($v, true);
         }
-        return [];
+        return is_array($v) ? $v : [];
     }
     private function seatKey($raw): string
     {
@@ -3486,7 +3486,7 @@ class AgencyController extends Controller
                 $target->save();
 
                 $source->room_options     = $srcRooms;
-                $source->available_seats += $count;
+                $source->available_seats = min((int) $source->total_seats, (int) $source->available_seats + $count);
                 $source->status           = 'merged';
                 $source->save();
 

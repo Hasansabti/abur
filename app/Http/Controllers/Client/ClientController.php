@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Hash;
 use App\Services\BookingCalculator;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 
 use App\Mail\ContactFormMail;
 use App\Mail\BookingTicketMail;
@@ -98,8 +99,8 @@ class ClientController extends Controller
     public function sendContact(Request $request)
     {
         $request->validate([
-            'subject' => 'required|string',
-            'message' => 'required|string|min:5',
+            'subject' => 'required|string|max:100',
+            'message' => 'required|string|min:5|max:5000',
         ]);
 
         $subjects = [
@@ -119,14 +120,23 @@ class ClientController extends Controller
         ];
 
         // 1. إرسال نص الرسالة لإدارة الموقع
-        Mail::to('support@aburtravel.com')->send(new ContactFormMail($data));
+        try {
+            Mail::to('support@aburtravel.com')->send(new ContactFormMail($data));
+        } catch (\Throwable $e) {
+            Log::error('فشل إرسال رسالة التواصل: ' . $e->getMessage());
+            return redirect()->back()->withInput()->with('error', 'تعذر إرسال رسالتك الآن، يرجى المحاولة لاحقاً.');
+        }
 
-        // 2. إرسال تأكيد استلام فوري للعميل
+        // 2. إرسال تأكيد استلام فوري للعميل (فشله لا يُفشل العملية)
         if ($user && $user->email) {
-            Mail::raw("أهلاً {$user->name}،\n\nتم استلام رسالتك بنجاح بخصوص ({$data['subject_label']}). وسيقوم فريق الدعم الفني بمراجعتها والرد عليك في أقرب وقت.\n\nشكراً لتواجدك معنا 🚀\nمنصة عبور", function ($message) use ($user) {
-                $message->to($user->email)
-                    ->subject('تم استلام رسالتك بنجاح - منصة عبور');
-            });
+            try {
+                Mail::raw("أهلاً {$user->name}،\n\nتم استلام رسالتك بنجاح بخصوص ({$data['subject_label']}). وسيقوم فريق الدعم الفني بمراجعتها والرد عليك في أقرب وقت.\n\nشكراً لتواجدك معنا 🚀\nمنصة عبور", function ($message) use ($user) {
+                    $message->to($user->email)
+                        ->subject('تم استلام رسالتك بنجاح - منصة عبور');
+                });
+            } catch (\Throwable $e) {
+                Log::warning('فشل إرسال إيميل تأكيد الاستلام: ' . $e->getMessage());
+            }
         }
 
         return redirect()->back()->with('success', 'تم إرسال رسالتك بنجاح! وصلك إيميل تأكيد واستلام.');
@@ -204,9 +214,9 @@ class ClientController extends Controller
 
     if ($date) {
         $query->whereDate('departure_at', $date);
-    } else {
-        $query->where('departure_at', '>=', today());
     }
+    // الرحلات التي انطلقت فعلاً (حتى لو اليوم) لا تظهر للحجز
+    $query->where('departure_at', '>=', now());
 
     // الأقرب موعداً أولاً
     $rawTrips = $query->orderBy('departure_at')->get();
@@ -389,7 +399,7 @@ class ClientController extends Controller
                     $rating->transport_rating + $rating->services_rating) / 7;
             });
 
-            $agency->average_rating = round($avg, 1) ?: '0.0';
+            $agency->average_rating = round((float) $avg, 1) ?: '0.0';
             $agency->ratings_count = $agency->ratings->count();
 
             return $agency;
@@ -416,8 +426,8 @@ class ClientController extends Controller
     /** تنسيق مبلغ: بدون كسور إن كان رقماً صحيحاً، وبخانتين إن كان فيه كسر */
     private function formatMoney($value): string
     {
-        $value = (float) $value;
-        return fmod($value, 1.0) == 0.0 ? number_format($value, 0) : number_format($value, 2);
+        $value = round((float) $value, 2);
+        return abs(fmod($value, 1.0)) < 0.005 ? number_format($value, 0) : number_format($value, 2);
     }
 
     // بروفايل المسافر وحجوزاته (أحدث تذكرة فعالة فقط)
@@ -431,7 +441,10 @@ class ClientController extends Controller
             ->get();
 
         $companions = $currentUser->companions;
-        $tripsCount = $rawBookings->where('status', '!=', 'cancelled')->count();
+        // الرحلات المؤكدة فقط (مدفوعة وغير ملغاة) — تُبنى عليها النقاط
+        $tripsCount = $rawBookings->filter(
+            fn($b) => $b->payment_status === 'paid' && !in_array($b->status, ['cancelled', 'requestC'], true)
+        )->count();
 
         // أحدث حجز غير ملغي وغير مسترد (الحجوزات مرتبة بالأحدث أولاً)
         $latestBookingRaw = $rawBookings->first(function ($booking) {
@@ -625,6 +638,8 @@ class ClientController extends Controller
     {
         $n = collect();
         $add = function (array $item) use ($n) {
+            $at = $item['at'] ?? null;
+            $item['at'] = $at instanceof Carbon ? $at : ($at ? Carbon::parse($at) : now());
             $n->push($item + [
                 'level'    => 'info',     // danger | warning | info | success
                 'icon'     => '🔔',
@@ -933,38 +948,52 @@ class ClientController extends Controller
             'edit_notes.max'      => 'يجب ألا تتجاوز تفاصيل التعديل 40 حرفاً.',
         ]);
 
-        $booking = Booking::where('id', $request->booking_id)
-            ->where('user_id', auth()->id())
-            ->first();
+        $result = DB::transaction(function () use ($request) {
+            // قفل الصف لمنع تجاوز حد الطلبات بطلبين متزامنين
+            $booking = Booking::where('id', $request->booking_id)
+                ->where('user_id', auth()->id())
+                ->lockForUpdate()
+                ->first();
 
-        if (!$booking) {
+            if (!$booking) {
+                return ['code' => 403, 'message' => 'الحجز غير موجود أو لا تملك صلاحية تعديله.'];
+            }
+
+            if (in_array($booking->status, ['cancelled', 'requestC', 'completed'], true)) {
+                return ['code' => 422, 'message' => 'لا يمكن طلب تعديل على حجز ملغى أو مكتمل.'];
+            }
+
+            if ((int) $booking->edit_count >= 2) {
+                return ['code' => 422, 'message' => 'عذراً، لقد استنفدت الحد الأقصى لطلبات التعديل لهذا الحجز (مرتان فقط).'];
+            }
+
+            $booking->update([
+                'edit_notes' => trim(strip_tags((string) $request->edit_notes)),
+                'edit_count' => (int) $booking->edit_count + 1,
+            ]);
+
+            return ['code' => 200];
+        });
+
+        if ($result['code'] !== 200) {
             return response()->json([
                 'success' => false,
-                'message' => 'الحجز غير موجود أو لا تملك صلاحية تعديله.'
-            ], 403);
+                'message' => $result['message'],
+            ], $result['code'], [], JSON_UNESCAPED_UNICODE);
         }
-
-        if ($booking->edit_count >= 2) {
-            return response()->json([
-                'success' => false,
-                'message' => 'عذراً، لقد استنفدت الحد الأقصى لطلبات التعديل لهذا الحجز (مرتان فقط).'
-            ], 422);
-        }
-
-        $booking->update([
-            'edit_notes' => $request->edit_notes,
-            'edit_count' => $booking->edit_count + 1,
-        ]);
 
         return response()->json([
             'success' => true,
             'message' => 'تم حفظ طلب التعديل بنجاح وسيتم مراجعته من الإدارة.'
-        ], 200);
+        ], 200, [], JSON_UNESCAPED_UNICODE);
     }
 
     // حفظ المرافق
+    // حفظ المرافق
     public function storeCompanion(Request $request)
     {
+        $request->merge(['national_id' => $this->convertDigits($request->input('national_id'))]);
+
         $validated = $request->validate([
             'name'             => 'required|string|max:255',
             // التفرد لكل مستخدم وليس على مستوى النظام كله
@@ -983,6 +1012,9 @@ class ClientController extends Controller
             'gender.required'       => 'يرجى تحديد الجنس',
         ]);
 
+        $validated['gender'] = $this->normalizeGender($validated['gender']);
+        unset($validated['id_document']); // ملف الرفع لا يُحفظ كعمود
+
         if ($request->hasFile('id_document')) {
             $validated['id_document_path'] = $request->file('id_document')->store('companions/documents', 'public');
         }
@@ -995,9 +1027,11 @@ class ClientController extends Controller
     // تعديل بيانات المرافق
     public function update(Request $request, Companion $companion)
     {
-        if ($companion->user_id !== auth()->id()) {
+        if ((int) $companion->user_id !== (int) auth()->id()) {
             abort(403);
         }
+
+        $request->merge(['national_id' => $this->convertDigits($request->input('national_id'))]);
 
         $validated = $request->validate([
             'name'             => 'required|string|max:255',
@@ -1017,6 +1051,9 @@ class ClientController extends Controller
             'phone'            => 'nullable|string|max:20',
         ]);
 
+        $validated['gender'] = $this->normalizeGender($validated['gender']);
+        unset($validated['id_document']);
+
         if ($request->hasFile('id_document')) {
             if ($companion->id_document_path) {
                 Storage::disk('public')->delete($companion->id_document_path);
@@ -1035,6 +1072,10 @@ class ClientController extends Controller
     public function destroyCompanion($id)
     {
         $companion = auth()->user()->companions()->findOrFail($id);
+
+        if ($companion->id_document_path) {
+            Storage::disk('public')->delete($companion->id_document_path);
+        }
         $companion->delete();
 
         return redirect()->back()->with('success', 'تم حذف المرافق بنجاح 🗑️');
@@ -1051,6 +1092,8 @@ class ClientController extends Controller
             'gender'     => 'required|in:male,female,ذكر,أنثى',
             'city'       => 'nullable|string|max:100',
         ]);
+
+        $validated['gender'] = $this->normalizeGender($validated['gender']);
 
         $user->update($validated);
 
@@ -1090,7 +1133,7 @@ class ClientController extends Controller
             }
 
             $file = $request->file('id_image');
-            $filename = 'id_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
+            $filename = 'id_' . $user->id . '_' . time() . '.' . $file->extension();
             $path = $file->storeAs('ids', $filename, 'public');
 
             $user->update([
@@ -1182,6 +1225,7 @@ class ClientController extends Controller
     {
         $trip = Trip::with('agency')->findOrFail($id);
         abort_if($trip->is_overflow_standby, 404);
+        abort_if($trip->is_template, 404); // القالب لا يُحجز أبداً
 
         $existingBooking = null;
         $prefilledSeats = [];
@@ -1202,7 +1246,7 @@ class ClientController extends Controller
                 ->first();
 
             if ($existingBooking) {
-                $prefilledRoomBedTypes = $existingBooking->room_bed_types ?? [];
+                $prefilledRoomBedTypes = $this->safeJsonParse($existingBooking->room_bed_types);
                 $prefilledAgencyNote   = $existingBooking->agency_note ?? '';
                 $prefilledRoomQuantities = is_string($existingBooking->room_quantities)
                     ? (json_decode($existingBooking->room_quantities, true) ?: [])
@@ -1269,70 +1313,62 @@ class ClientController extends Controller
         $nationalIds = $bookedSeatsData->pluck('passenger_national_id')->filter()->unique()->toArray();
         $usersMap = User::whereIn('national_id', $nationalIds)->get()->keyBy('national_id');
 
+        // 🔒 خصوصية: لا تُكشف أسماء/هويات بقية الركاب، فقط هوية المستخدم ومرافقيه
+        $ownIds = collect([$authUserNationalId])
+            ->merge($companions->pluck('national_id'))
+            ->filter()
+            ->map(fn($v) => (string) $v)
+            ->all();
+
         $booked_seats = [];
         $booked_seats_details = [];
         $femaleCount = 0;
         $maleCount = 0;
-        $totalBusSeats = intval($trip->total_seats ?? 0);
 
         foreach ($bookedSeatsData as $seat) {
             $associatedUser = $seat->passenger_national_id ? $usersMap->get($seat->passenger_national_id) : null;
-            $gender = ($associatedUser && $associatedUser->gender) ? $associatedUser->gender : ($seat->gender ?: 'male');
+            $gender = $this->normalizeGender(
+                ($associatedUser && $associatedUser->gender) ? $associatedUser->gender : $seat->gender
+            ) ?? 'male';
 
-            $rawSeat = $seat->seat_number;
-            if (is_array($rawSeat)) {
-                $seatNumbers = $rawSeat;
-            } elseif (is_string($rawSeat)) {
-                $decoded = json_decode($rawSeat, true);
-                $seatNumbers = is_array($decoded) ? $decoded : [$rawSeat];
-            } else {
-                $seatNumbers = [$rawSeat];
-            }
+            $isOwn = $seat->passenger_national_id && in_array((string) $seat->passenger_national_id, $ownIds, true);
 
-            foreach ($seatNumbers as $seatNum) {
-                if ($seatNum === null || $seatNum === '') continue;
-                $seatNumStr = (string)$seatNum;
+            foreach ($this->seatTokensFrom($seat->seat_number) as $seatNumStr) {
                 $booked_seats[] = $seatNumStr;
 
-                if ($gender === 'female') {
-                    $femaleCount++;
-                } else {
-                    $maleCount++;
+                // توكنات السكن (H1, H2...) ليست مقاعد حافلة فلا تدخل في عدّ الرجال/النساء
+                if (!str_starts_with(strtoupper($seatNumStr), 'H')) {
+                    if ($gender === 'female') {
+                        $femaleCount++;
+                    } else {
+                        $maleCount++;
+                    }
                 }
 
                 $booked_seats_details[$seatNumStr] = [
                     'gender'         => $gender,
                     'room_type'      => $seat->room_type,
                     'parent_seat_id' => $seat->parent_seat_id ?? null,
-                    'passenger_name' => $seat->passenger_name,
-                    'national_id'    => $seat->passenger_national_id,
+                    'passenger_name' => $isOwn ? $seat->passenger_name : null,
+                    'national_id'    => $isOwn ? $seat->passenger_national_id : null,
                 ];
             }
         }
 
         $booked_seats = array_values(array_unique($booked_seats));
 
-        // حساب تقسيم المقاعد (للعرض فقط — بدون حفظ في قاعدة البيانات عند فتح الصفحة)
+        // حساب تقسيم المقاعد (للعرض فقط — بدون حفظ). نفس معادلة الحجز الفعلي حتى لا يختلف العرض عن التنفيذ
         if (isset($trip->auto_split) && $trip->auto_split == 1 && !$trip->is_security_approved) {
-            $defaultBoundary = intval($trip->split_boundary ?: 28);
-            $availableFemaleSeats = $totalBusSeats - $defaultBoundary;
+            $newBoundary = $this->targetSplitBoundary($trip, $maleCount, $femaleCount);
 
-            if ($femaleCount >= ($availableFemaleSeats * 0.80)) {
-                $newBoundary = max(5, $defaultBoundary - 5);
-            } elseif ($maleCount >= ($defaultBoundary * 0.80)) {
-                $newBoundary = min($totalBusSeats - 5, $defaultBoundary + 5);
-            } else {
-                $newBoundary = $defaultBoundary;
-            }
-
-            if ($newBoundary != $defaultBoundary) {
+            if ($newBoundary != intval($trip->split_boundary ?: 28)) {
                 $trip->split_boundary = $newBoundary; // في الذاكرة فقط
             }
         }
 
-        $mealOptions = is_array($trip->meal_options) ? $trip->meal_options : (json_decode($trip->meal_options, true) ?: []);
-        $roomOptions = is_array($trip->room_options) ? $trip->room_options : (json_decode($trip->room_options, true) ?: []);
-        $extraServices = is_array($trip->extra_services) ? $trip->extra_services : (json_decode($trip->extra_services, true) ?: []);
+        $mealOptions   = $this->safeJsonParse($trip->meal_options);
+        $roomOptions   = $this->safeJsonParse($trip->room_options);
+        $extraServices = $this->safeJsonParse($trip->extra_services);
 
         $trip->room_prices = [
             'single' => floatval(($roomOptions['single']['price'] ?? null) ?: ($trip->price_single ?? $trip->price)),
@@ -1341,8 +1377,8 @@ class ClientController extends Controller
             'quad'   => floatval(($roomOptions['quad']['price']   ?? null) ?: ($trip->price_quad   ?? ($trip->price * 4))),
         ];
 
-        $rawFeatures = is_array($trip->features) ? $trip->features : json_decode($trip->features, true);
-        $features = !empty($rawFeatures) ? array_unique($rawFeatures) : [];
+        $rawFeatures = $this->safeJsonParse($trip->features);
+        $features = !empty($rawFeatures) ? array_values(array_unique($rawFeatures)) : [];
 
         // الباص الثاني: إذا هذه الرحلة ممتلئة وباصها الثاني مفعّل من الوكالة وفيه مقاعد، نعرض للمسافر رابطه
         $overflowTrip = null;
@@ -1467,9 +1503,27 @@ class ClientController extends Controller
             return $this->errorResponse($request, 'عذراً، حدث تضارب في بيانات المقاعد والمسافرين.', 422);
         }
 
+        // نفس المقعد لا يُحجز مرتين في الطلب الواحد (كان يُنقص العدّاد مرتين لمقعد واحد)
+        if (count($seatsArray) !== count(array_unique($seatsArray))) {
+            return $this->errorResponse($request, 'عذراً، لا يمكن اختيار المقعد نفسه أكثر من مرة.', 422);
+        }
+
         $passengerNamesArray   = $this->parseIncomingData($request->input('passenger_names'));
-        $passengerIdsArray     = array_pad($this->parseIncomingData($request->input('passenger_ids')), count($passengerNamesArray), '');
-        $passengerGendersArray = array_pad($this->parseIncomingData($request->input('passenger_genders')), count($passengerNamesArray), '');
+        // توحيد الأرقام العربية في الهويات حتى لا تتجاوز فحص "مسافر مسجل مسبقاً"
+        $passengerIdsArray     = array_map(
+            fn($v) => is_scalar($v) ? $this->convertDigits($v) : '',
+            array_pad($this->parseIncomingData($request->input('passenger_ids')), count($passengerNamesArray), '')
+        );
+        // توحيد الجنس إلى male/female (قد يصل بالعربي)
+        $passengerGendersArray = array_map(
+            fn($g) => is_scalar($g) ? ($this->normalizeGender($g) ?? '') : '',
+            array_pad($this->parseIncomingData($request->input('passenger_genders')), count($passengerNamesArray), '')
+        );
+
+        // لكل مقعد (أو توكن سكن) مسافر بنفس الترتيب، وإلا يُنقص عدّاد المقاعد دون سجل مقعد
+        if (count($passengerNamesArray) < count($rawSeatTokens)) {
+            return $this->errorResponse($request, 'بيانات المسافرين لا تطابق عدد المقاعد المختارة.', 422);
+        }
 
         // أجناس ركاب الحافلة فقط (بنفس ترتيب المقاعد)
         $busGenders = array_map(fn($i) => $passengerGendersArray[$i] ?? null, $busPassengerIdx);
@@ -1507,12 +1561,27 @@ class ClientController extends Controller
                 $trip = Trip::lockForUpdate()->findOrFail($request->trip_id);
 
                 // الباص الثاني غير المفعّل من الوكالة لا يُحجز
-                if ($trip->is_overflow_standby) {
+                if ($trip->is_overflow_standby || $trip->is_template) {
                     throw new \DomainException('عذراً، هذه الرحلة غير متاحة للحجز حالياً.');
                 }
 
-                // لو فيه حجز قديم: نفرّغ مقاعده وغرفه القديمة ونرجّع العداد قبل أي تحقق جديد
+                if ($trip->departure_at && Carbon::parse($trip->departure_at)->isPast()) {
+                    throw new \DomainException('عذراً، هذه الرحلة انطلقت بالفعل ولا يمكن الحجز عليها.');
+                }
+
+                // لو فيه حجز قديم: نقفله ونعيد فحص حالته (قد يكون دُفع في تبويب آخر أثناء ذلك)
+                // ثم نفرّغ مقاعده وغرفه القديمة ونرجّع العداد قبل أي تحقق جديد
                 if ($existingBooking) {
+                    $existingBooking = Booking::lockForUpdate()->find($existingBooking->id);
+
+                    if (
+                        !$existingBooking
+                        || !in_array($existingBooking->payment_status, ['unpaid', 'pending', 'failed'], true)
+                        || in_array($existingBooking->status, ['cancelled', 'completed'], true)
+                    ) {
+                        throw new \DomainException('عذراً، لا يمكن تعديل هذا الحجز في حالته الحالية.');
+                    }
+
                     $this->releaseBookingInventory($existingBooking, $trip);
                 }
 
@@ -1564,7 +1633,7 @@ class ClientController extends Controller
 
                 $subtotal    = floatval($calculation['total_price'] ?? 0);
                 $discount    = $this->resolveDiscount($request, $subtotal);
-                $totalAmount = max(0, $subtotal - $discount);
+                $totalAmount = round(max(0, $subtotal - $discount), 2);
 
                 if ($existingBooking) {
                     $booking = $this->updateBookingRecord($existingBooking, $request, $trip, $totalAmount, $discount, $receiptPath, $seatsArray);
@@ -1916,18 +1985,34 @@ class ClientController extends Controller
             $trip->increment('available_seats', $busSeatsCount);
         }
 
-        // إرجاع عدّاد الغرف الخاصة لكل TripRoom مرتبط، ثم حذفه
-        $roomIds = $oldSeats->pluck('trip_room_id')->filter()->unique();
-        if ($roomIds->isNotEmpty()) {
-            $rooms = TripRoom::whereIn('id', $roomIds)->get();
-            $roomOptions = $this->safeJsonParse($trip->room_options);
+        // إرجاع الغرف الخاصة: المرجع هو الكميات التي خُصمت وقت الحجز (room_quantities)
+        // وليس عدد سجلات TripRoom (قد تقل عنها إذا غرفة لم يُسكَّن فيها أحد فتتسرب الغرف)
+        $roomIds         = $oldSeats->pluck('trip_room_id')->filter()->unique();
+        $roomOptions     = $this->safeJsonParse($trip->room_options);
+        $bookedQuantities = $this->safeJsonParse($existingBooking->room_quantities);
+        $roomsRestored   = false;
 
-            foreach ($rooms as $room) {
-                if (isset($roomOptions[$room->room_type])) {
-                    $roomOptions[$room->room_type]['count'] = intval($roomOptions[$room->room_type]['count'] ?? 0) + 1;
+        if (!empty(array_filter($bookedQuantities))) {
+            foreach ($bookedQuantities as $type => $qty) {
+                $qty = (int) $qty;
+                if ($qty > 0 && isset($roomOptions[$type])) {
+                    $roomOptions[$type]['count'] = intval($roomOptions[$type]['count'] ?? 0) + $qty;
+                    $roomsRestored = true;
                 }
             }
+        } elseif ($roomIds->isNotEmpty()) {
+            foreach (TripRoom::whereIn('id', $roomIds)->get() as $room) {
+                if (isset($roomOptions[$room->room_type])) {
+                    $roomOptions[$room->room_type]['count'] = intval($roomOptions[$room->room_type]['count'] ?? 0) + 1;
+                    $roomsRestored = true;
+                }
+            }
+        }
+
+        if ($roomsRestored) {
             $trip->update(['room_options' => $roomOptions]);
+        }
+        if ($roomIds->isNotEmpty()) {
             TripRoom::whereIn('id', $roomIds)->delete();
         }
 
@@ -2212,8 +2297,11 @@ class ClientController extends Controller
         }
 
         $currentBookedSeats = BookingSeat::where('trip_id', $trip->id)->get();
-        $femaleCount = $currentBookedSeats->where('gender', 'female')->count();
-        $maleCount   = $currentBookedSeats->where('gender', '!=', 'female')->count();
+
+        // مقاعد الحافلة فقط: توكنات السكن (H) ليست مقاعد ولا تدخل في توازن الرجال/النساء
+        $busSeatRows = $currentBookedSeats->reject(fn($s) => $this->isAccommodationOnlySeat($s->seat_number));
+        $femaleCount = $busSeatRows->where('gender', 'female')->count();
+        $maleCount   = $busSeatRows->where('gender', '!=', 'female')->count();
 
         foreach ($busGenders as $newGender) {
             if ($newGender === 'female') $femaleCount++;
@@ -2224,13 +2312,7 @@ class ClientController extends Controller
         $currentBoundary = intval($trip->split_boundary ?: 28);
         $oldBoundary     = $currentBoundary;
         $minSeats        = 5;
-        $targetBoundary  = $currentBoundary;
-
-        if ($maleCount > $currentBoundary) {
-            $targetBoundary = min($totalBusSeats - $minSeats, $maleCount);
-        } elseif (($totalBusSeats - $femaleCount) < $currentBoundary) {
-            $targetBoundary = max($minSeats, $totalBusSeats - $femaleCount);
-        }
+        $targetBoundary  = $this->targetSplitBoundary($trip, $maleCount, $femaleCount);
 
         if ($targetBoundary != $oldBoundary) {
             $bookedSeatNumbers  = [];
@@ -2371,6 +2453,12 @@ class ClientController extends Controller
                     ->cancelAndReleaseSeats($stale, 'استبدال بمحاولة حجز جديدة');
             }
 
+            // الإلغاء أعاد المقاعد/الغرف في قاعدة البيانات: نحدّث نسخة الرحلة في الذاكرة
+            // وإلا ستُكتب room_options القديمة فوق الغرف المُرجَعة ويُرفض الحجز بسبب عدّاد قديم
+            if ($ownStale->isNotEmpty()) {
+                $trip->refresh();
+            }
+
             // أي تعارض متبقٍ هو حجز حقيقي (مدفوع / قيد التحويل / لمستخدم آخر)
             $blocking = $conflicts->reject(fn($b) => $ownStale->contains('id', $b->id));
 
@@ -2394,12 +2482,20 @@ class ClientController extends Controller
         }
 
         // 4) المقاعد المحجوزة مسبقاً (باستثناء مقاعد هذا الحجز نفسه عند إعادة المحاولة)
-        $seatsArray = array_map('strval', $seatsArray);
+        // المقارنة في PHP لأن seat_number قد يُخزَّن كرقم أو "5" أو [5,6] (whereIn لا يلتقط كل الصيغ)
+        $requestedNums = array_map('intval', $seatsArray);
+        $alreadyBooked = false;
 
-        $alreadyBooked = BookingSeat::where('trip_id', $trip->id)
+        $bookedRaw = BookingSeat::where('trip_id', $trip->id)
             ->when($bookingId, fn($q) => $q->where('booking_id', '!=', $bookingId))
-            ->whereIn('seat_number', $seatsArray)
-            ->exists();
+            ->pluck('seat_number');
+
+        foreach ($bookedRaw as $raw) {
+            if (array_intersect($requestedNums, $this->busSeatNumbersFrom($raw))) {
+                $alreadyBooked = true;
+                break;
+            }
+        }
 
         if ($alreadyBooked) {
             throw new \DomainException('عذراً، أحد المقاعد المختارة تم حجزه للتو من قبل مستخدم آخر.');
@@ -2418,7 +2514,7 @@ class ClientController extends Controller
     {
         if ($request->hasFile('bank_receipt') && $request->payment_method === 'bank') {
             $file = $request->file('bank_receipt');
-            $filename = 'receipt_' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $filename = 'receipt_' . time() . '_' . uniqid() . '.' . $file->extension();
             return 'storage/' . $file->storeAs('receipts', $filename, 'public');
         }
         return null;
@@ -2530,7 +2626,7 @@ class ClientController extends Controller
         }
 
         $trip = Trip::with('agency')->find($trip_id);
-        if (!$trip || $trip->is_overflow_standby) {
+        if (!$trip || $trip->is_overflow_standby || $trip->is_template) {
             return $this->errorResponse($request, 'الرحلة المطلوبة غير موجودة حالياً.', 404);
         }
 
@@ -2549,7 +2645,7 @@ class ClientController extends Controller
             $passenger_ids,
             fn($id) => !empty($id)
                 && $id !== '0000000000'
-                && !str_starts_with((string) $id, '99000000')
+                && !str_starts_with((string) $id, '99')
         ));
 
         if (!empty($ids)) {
@@ -2601,7 +2697,13 @@ class ClientController extends Controller
         }
 
         try {
-            $calculation = BookingCalculator::calculate($trip, $room_quantities, $selected_seats, $cleanRoomAssignments, $passenger_meals, $passenger_services);
+            // نفس ما يُحتسب عند الحفظ: مقاعد الحافلة فقط (بدون توكنات السكن H) وإلا يختلف السعر المعروض عن المخصوم
+            $calcSeats = $this->extractCleanSeats(array_values(array_filter(
+                $selected_seats,
+                fn($t) => !str_starts_with(strtoupper(trim((string) $t)), 'H')
+            )));
+
+            $calculation = BookingCalculator::calculate($trip, $room_quantities, $calcSeats, $cleanRoomAssignments, $passenger_meals, $passenger_services);
 
             if (!isset($calculation['total_price']) || !is_numeric($calculation['total_price'])) {
                 throw new \Exception('فشل في احتساب إجمالي الفاتورة بشكل صحيح.');
@@ -2732,14 +2834,8 @@ class ClientController extends Controller
             $primarySeats = $allSeats;
         }
 
-        $extractSeatNumbers = function ($seat) {
-            $rawSeats = $seat->seat_number;
-            $seatsArr = is_string($rawSeats) ? json_decode($rawSeats, true) : $rawSeats;
-            if (!is_array($seatsArr)) {
-                $seatsArr = $rawSeats ? [$rawSeats] : [];
-            }
-            return $seatsArr;
-        };
+        // يعالج الرقم / "5" / ["5"] / [5,6] ويزيل علامات الاقتباس الزائدة من العرض
+        $extractSeatNumbers = fn($seat) => $this->seatTokensFrom($seat->seat_number);
 
         foreach ($primarySeats as $seatRelation) {
             $seatRelation->decrypted_national_id = $seatRelation->passenger_national_id ?? '---';
@@ -2944,8 +3040,22 @@ class ClientController extends Controller
             'email'    => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
+        $credentials['email'] = strtolower(trim($credentials['email']));
+
+        // حماية من تخمين كلمات المرور (كلمة المرور 8 أرقام فقط فهي قابلة للتخمين بسرعة)
+        $throttleKey = 'client-login|' . $credentials['email'] . '|' . $request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $msg = "محاولات دخول كثيرة، يرجى المحاولة بعد {$seconds} ثانية.";
+
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 429, [], JSON_UNESCAPED_UNICODE);
+            }
+            return back()->withErrors(['email' => $msg])->onlyInput('email');
+        }
 
         if (Auth::attempt($credentials)) {
+            RateLimiter::clear($throttleKey);
             $user = Auth::user();
 
             if ($request->expectsJson()) {
@@ -2961,6 +3071,8 @@ class ClientController extends Controller
             $request->session()->regenerate();
             return redirect()->route('client.index');
         }
+
+        RateLimiter::hit($throttleKey, 300);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -3130,14 +3242,40 @@ class ClientController extends Controller
 
             $birthDateHijri = sprintf('%04d-%02d-%02d', $year, $month, $day);
 
+            $hijriError = null;
+
             try {
                 $cal = \IntlCalendar::createInstance('Asia/Riyadh', 'en_US@calendar=islamic-umalqura');
                 $cal->clear();
                 $cal->set($year, $month - 1, $day, 12, 0, 0);
 
-                $birthDate = Carbon::createFromTimestamp((int) ($cal->getTime() / 1000), 'Asia/Riyadh')->format('Y-m-d');
+                // التقويم متسامح: اليوم 30 في شهر من 29 يوماً يُزاح تلقائياً للشهر التالي — نرفضه بدل قبوله بصمت
+                if (
+                    $cal->get(\IntlCalendar::FIELD_YEAR) !== $year
+                    || $cal->get(\IntlCalendar::FIELD_MONTH) !== $month - 1
+                    || $cal->get(\IntlCalendar::FIELD_DAY_OF_MONTH) !== $day
+                ) {
+                    $hijriError = 'تاريخ الميلاد الهجري غير صحيح.';
+                } else {
+                    $birthDate = Carbon::createFromTimestamp((int) ($cal->getTime() / 1000), 'Asia/Riyadh')->format('Y-m-d');
+                }
             } catch (\Throwable $e) {
                 Log::error('خطأ تحويل من هجري لميلادي: ' . $e->getMessage());
+                $hijriError = 'تعذر تحويل تاريخ الميلاد الهجري، يرجى المحاولة مرة أخرى.';
+            }
+
+            // نفس قيود التاريخ الميلادي: في الماضي وبعد 1900 (لم تكن تُطبّق على الهجري)
+            if (!$hijriError && (!$birthDate || Carbon::parse($birthDate)->gte(today()) || Carbon::parse($birthDate)->lt('1900-01-01'))) {
+                $hijriError = 'تاريخ الميلاد غير منطقي.';
+            }
+
+            if ($hijriError) {
+                if ($request->expectsJson() || $request->wantsJson()) {
+                    return response()->json(['success' => false, 'message' => $hijriError, 'errors' => ['hijri_day' => [$hijriError]]], 422, [], JSON_UNESCAPED_UNICODE);
+                }
+                return redirect()->to($request->url())
+                    ->withErrors(['hijri_day' => $hijriError])
+                    ->withInput($request->except(['password', 'password_confirmation', 'avatar', 'id_image']));
             }
         }
 
@@ -3145,7 +3283,7 @@ class ClientController extends Controller
         $avatarPath = null;
         if ($request->hasFile('avatar')) {
             $file       = $request->file('avatar');
-            $filename   = time() . '_avatar.' . $file->getClientOriginalExtension();
+            $filename   = Str::uuid() . '_avatar.' . $file->extension();
             $path       = $file->storeAs('avatars', $filename, 'public');
             $avatarPath = 'storage/' . $path;
         }
@@ -3205,7 +3343,7 @@ class ClientController extends Controller
             }
         }
 
-        $filename = 'id_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
+        $filename = 'id_' . $user->id . '_' . time() . '.' . $file->extension();
         $path     = $file->storeAs('ids', $filename, 'public');
 
         $user->update([
@@ -3216,35 +3354,53 @@ class ClientController extends Controller
         return 'storage/' . $path;
     }
 
+    /** تحويل الأرقام العربية/الفارسية إلى لاتينية فقط (بدون حذف أي حرف آخر) */
+    private function convertDigits($value): string
+    {
+        return trim(strtr((string) $value, [
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        ]));
+    }
+
+    /** النظام كله يقارن بـ male/female؛ هذه تحوّل ذكر/أنثى إلى القيم الموحدة (null إن لم تُفهم) */
+    private function normalizeGender($value): ?string
+    {
+        $g = mb_strtolower(trim((string) $value));
+
+        return match (true) {
+            in_array($g, ['male', 'm', 'ذكر'], true)                 => 'male',
+            in_array($g, ['female', 'f', 'أنثى', 'انثى'], true)       => 'female',
+            default                                                  => null,
+        };
+    }
+
+    /**
+     * حدّ التقسيم الديناميكي (رجال ≤ الحد < نساء) — مصدر واحد للعرض (selectSeat) والتنفيذ (storeBooking)
+     */
+    private function targetSplitBoundary(Trip $trip, int $maleCount, int $femaleCount): int
+    {
+        $totalBusSeats   = intval($trip->total_seats ?: 49);
+        $currentBoundary = intval($trip->split_boundary ?: 28);
+        $minSeats        = 5;
+
+        if ($maleCount > $currentBoundary) {
+            return min($totalBusSeats - $minSeats, $maleCount);
+        }
+        if (($totalBusSeats - $femaleCount) < $currentBoundary) {
+            return max($minSeats, $totalBusSeats - $femaleCount);
+        }
+        return $currentBoundary;
+    }
+
     /**
      * تحويل الأرقام العربية/الفارسية إلى لاتينية وإبقاء الأرقام فقط.
      */
     private function normalizeDigits($value): string
     {
-        $value = strtr((string) $value, [
-            '٠' => '0',
-            '١' => '1',
-            '٢' => '2',
-            '٣' => '3',
-            '٤' => '4',
-            '٥' => '5',
-            '٦' => '6',
-            '٧' => '7',
-            '٨' => '8',
-            '٩' => '9',
-            '۰' => '0',
-            '۱' => '1',
-            '۲' => '2',
-            '۳' => '3',
-            '۴' => '4',
-            '۵' => '5',
-            '۶' => '6',
-            '۷' => '7',
-            '۸' => '8',
-            '۹' => '9',
-        ]);
-
-        return preg_replace('/\D/', '', $value);
+        return preg_replace('/\D/', '', $this->convertDigits($value));
     }
 
     /**
@@ -3295,7 +3451,11 @@ class ClientController extends Controller
     {
         if ($request->expectsJson()) {
             if ($request->user() && method_exists($request->user(), 'currentAccessToken')) {
-                $request->user()->currentAccessToken()->delete();
+                $token = $request->user()->currentAccessToken();
+                // توكن الجلسة (TransientToken) لا يملك delete() — كان يسبب خطأ قاتلاً
+                if ($token && method_exists($token, 'delete')) {
+                    $token->delete();
+                }
             }
             return response()->json(['success' => true, 'message' => 'تم تسجيل الخروج بنجاح.'], 200, [], JSON_UNESCAPED_UNICODE);
         }
@@ -3310,6 +3470,11 @@ class ClientController extends Controller
     // نسيت كلمة المرور - إرسال رابط الاستعادة بعد التحقق من رقم الهوية
     public function sendResetLinkEmail(Request $request)
     {
+        $request->merge([
+            'email'       => strtolower(trim((string) $request->input('email'))),
+            'national_id' => $this->convertDigits($request->input('national_id')),
+        ]);
+
         $request->validate([
             'email'       => 'required|email',
             'national_id' => 'required|numeric',
@@ -3339,6 +3504,8 @@ class ClientController extends Controller
     // معالجة اعادة كلمة المرور
     public function resetPassword(Request $request)
     {
+        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+
         $request->validate([
             'token'    => 'required',
             'email'    => 'required|email',
@@ -3398,8 +3565,19 @@ class ClientController extends Controller
 
         $booking = Booking::with('trip.agency')->findOrFail($request->booking_id);
 
-        if ($booking->user_id !== auth()->id()) {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
             return redirect()->back()->with('error', '⚠️ عذراً، لا تملك الصلاحية لتقييم هذا الحجز.');
+        }
+
+        // التقييم بعد انتهاء الرحلة وللحجوزات المدفوعة غير الملغاة فقط (نفس شرط ظهور زر التقييم)
+        $tripEnd = $booking->trip?->return_at ?: $booking->trip?->departure_at;
+        if (
+            $booking->payment_status !== 'paid'
+            || in_array($booking->status, ['cancelled', 'requestC'], true)
+            || !$tripEnd
+            || Carbon::parse($tripEnd)->isFuture()
+        ) {
+            return redirect()->back()->with('error', '⚠️ يمكنك تقييم الرحلة بعد انتهائها وإتمام دفع الحجز فقط.');
         }
 
         $alreadyRated = AgencyRating::where('user_id', auth()->id())
@@ -3409,19 +3587,25 @@ class ClientController extends Controller
             return redirect()->back()->with('error', '⚠️ لقد قمت بتقييم هذه الرحلة مسبقاً، شكراً لك!');
         }
 
-        AgencyRating::create([
-            'agency_id'            => $booking->trip->agency_id,
-            'user_id'              => auth()->id(),
-            'trip_id'              => $booking->trip_id,
-            'accommodation_rating' => $request->accommodation_rating,
-            'meals_rating'         => $request->meals_rating,
-            'staff_rating'         => $request->staff_rating,
-            'organization_rating'  => $request->organization_rating,
-            'price_value_rating'   => $request->price_value_rating,
-            'transport_rating'     => $request->transport_rating,
-            'services_rating'      => $request->services_rating,
-            'comment'              => $request->comment,
-        ]);
+        // firstOrCreate يمنع تكرار التقييم عند ضغطتين متزامنتين
+        $rating = AgencyRating::firstOrCreate(
+            ['user_id' => auth()->id(), 'trip_id' => $booking->trip_id],
+            [
+                'agency_id'            => $booking->trip->agency_id,
+                'accommodation_rating' => $request->accommodation_rating,
+                'meals_rating'         => $request->meals_rating,
+                'staff_rating'         => $request->staff_rating,
+                'organization_rating'  => $request->organization_rating,
+                'price_value_rating'   => $request->price_value_rating,
+                'transport_rating'     => $request->transport_rating,
+                'services_rating'      => $request->services_rating,
+                'comment'              => $request->comment,
+            ]
+        );
+
+        if (!$rating->wasRecentlyCreated) {
+            return redirect()->back()->with('error', '⚠️ لقد قمت بتقييم هذه الرحلة مسبقاً، شكراً لك!');
+        }
 
         return redirect()->back()->with('success', '✨ شكراً لك! تم تسجيل تقييمك الشامل للوكالة بنجاح وبانتظار مساهمتك في تحسين خدماتنا.');
     }

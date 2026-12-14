@@ -339,14 +339,14 @@ class BookingController extends Controller
                 }
 
                 if (isset($trip->auto_split) && $trip->auto_split == 1 && !$trip->is_security_approved) {
-                    $defaultBoundary = intval($trip->split_boundary ?: 28);
+                    $defaultBoundary = max(0, min($totalSeats, intval($trip->split_boundary ?: 28)));
                     $availableMaleSeats = $defaultBoundary;
                     $availableFemaleSeats = $totalSeats - $defaultBoundary;
 
                     if ($femaleCount >= ($availableFemaleSeats * 0.80)) {
                         $trip->split_boundary = max(5, $defaultBoundary - 5);
                     } elseif ($maleCount >= ($availableMaleSeats * 0.80)) {
-                        $trip->split_boundary = min($totalSeats - 5, $defaultBoundary + 5);
+                        $trip->split_boundary = max(0, min($totalSeats - 5, $defaultBoundary + 5));
                     }
                 }
 
@@ -416,23 +416,35 @@ class BookingController extends Controller
             ], 422);
         }
 
-        // 2. التحقق من عدم حجز المقعد الجديد (يفكّك JSON والنصوص المفصولة بفواصل)
-        $taken = BookingSeat::where('trip_id', $trip->id)
-            ->where('id', '!=', $seat->id)
-            ->pluck('seat_number')
-            ->flatMap(fn($raw) => $this->extractSeatNumbers($raw))
-            ->contains($new);
+        // 2. التحقق والحفظ داخل Transaction مع قفل الرحلة (يمنع حجز نفس المقعد بطلبين متزامنين)
+        $oldSeat = $seat->seat_number;
 
-        if ($taken) {
+        $saved = DB::transaction(function () use ($trip, $seat, $new) {
+            Trip::lockForUpdate()->findOrFail($trip->id);
+
+            $taken = BookingSeat::where('trip_id', $trip->id)
+                ->where('id', '!=', $seat->id)
+                ->pluck('seat_number')
+                ->flatMap(fn($raw) => $this->extractSeatNumbers($raw))
+                ->contains($new);
+
+            if ($taken) {
+                return false;
+            }
+
+            $seat->seat_number = (string) $new;
+            $seat->save();
+
+            return true;
+        });
+
+        if (!$saved) {
             return response()->json([
                 'success' => false,
                 'message' => 'المقعد المختار محجوز بالفعل، يرجى اختيار مقعد آخر.'
             ], 422);
         }
 
-        $oldSeat = $seat->seat_number;
-        $seat->seat_number = (string) $new;
-        $seat->save();
         Audit::record(
             'booking',
             'update',
@@ -473,17 +485,29 @@ class BookingController extends Controller
 
     public function destroy($id)
     {
-        $seat = BookingSeat::with(['booking.trip', 'booking.roomOption'])->findOrFail($id);
+        $agencyId = $this->getAgencyId();
+        abort_if(!$agencyId, 403, 'غير مصرح لك بتنفيذ هذه العملية.');
+
+        // فحص الملكية: لا تحذف وكالة مقعداً من رحلة وكالة أخرى
+        $seat = BookingSeat::with('booking.trip')
+            ->whereHas('booking.trip', fn($q) => $q->where('agency_id', $agencyId))
+            ->findOrFail($id);
+
+        if (!$seat->booking->booked_by_agency && $seat->booking->payment_status === 'paid') {
+            return response()->json([
+                'success' => false,
+                'message' => 'هذا الحجز مدفوع من العميل؛ استخدم إلغاء الحجز حتى يُسوّى المبلغ والعمولة.'
+            ], 422);
+        }
 
         DB::beginTransaction();
         try {
-            $booking = $seat->booking;
-            $trip = Trip::lockForUpdate()->find($booking->trip_id);
+            $trip    = Trip::lockForUpdate()->findOrFail($seat->booking->trip_id);
+            $booking = Booking::lockForUpdate()->findOrFail($seat->booking_id);
+            $seat    = BookingSeat::lockForUpdate()->findOrFail($seat->id);
 
             // 1. تحديد ما إذا كان المقعد المراد حذفه مقعداً إضافياً أو مقعداً رئيسياً
-            $isAdditionalSeat = !empty($seat->parent_seat_id) || $seat->room_type === 'additional';
-
-            if ($isAdditionalSeat) {
+            if ($this->isAdditionalSeat($seat)) {
                 $seatsToDelete = collect([$seat]);
             } else {
                 // جلب المقعد الرئيسي والمقاعد الإضافية التابعة له
@@ -492,92 +516,79 @@ class BookingController extends Controller
             }
 
             $deletedSeatsCount = $seatsToDelete->count();
-            $totalBookingSeatsCount = BookingSeat::where('booking_id', $booking->id)->count();
+            $allSeats = BookingSeat::where('booking_id', $booking->id)->get();
+            $deleteAll = $allSeats->count() <= $deletedSeatsCount;
 
-            // 2. حساب المبالغ المراد خصمها
-            // إذا كان الحذف يشمل كل مقاعد الحجز، ينخصم إجمالي مبلغ الحجز الفعلي لتجنب التكرار
-            if ($totalBookingSeatsCount <= $deletedSeatsCount) {
+            // 2. حساب المبالغ المراد خصمها والغرف التي ستتفرغ
+            $roomOptions    = $this->toArray($trip->room_options);
+            $roomQuantities = $this->toArray($booking->room_quantities);
+            $remainingSeats = $allSeats->whereNotIn('id', $seatsToDelete->pluck('id')->all());
+
+            $freedRooms = $this->freedRooms($allSeats, $remainingSeats);
+            if ($deleteAll) {
+                $freedRooms = array_map('intval', $roomQuantities);
+            }
+
+            $roomsDeduction = 0;
+            foreach ($freedRooms as $type => $qty) {
+                if (isset($roomQuantities[$type])) {
+                    $qty = min($qty, (int) $roomQuantities[$type]);
+                    $roomQuantities[$type] = (int) $roomQuantities[$type] - $qty;
+                }
+                if ($qty <= 0) continue;
+
+                $roomsDeduction += $qty * $this->roomUnitPrice($trip, $roomOptions, $type);
+
+                if (isset($roomOptions[$type])) {
+                    $roomOptions[$type]['count'] = (int) ($roomOptions[$type]['count'] ?? 0) + $qty;
+                }
+            }
+
+            if ($deleteAll) {
                 $totalDeduction = (float) $booking->total_amount;
             } else {
-                $totalDeduction = 0;
-
+                $totalDeduction = $roomsDeduction;
                 foreach ($seatsToDelete as $s) {
-                    $seatDeduction = 0;
-                    $sIsAdditional = !empty($s->parent_seat_id) || $s->room_type === 'additional';
+                    $totalDeduction += $this->seatCharge($s, $trip, $roomOptions);
+                }
 
-                    if ($sIsAdditional) {
-                        // المقعد الإضافي: خصم سعر المقعد الأساسي للرحلة فقط
-                        $seatDeduction += (float) ($trip->price ?? 0);
-
-                        // الوجبات الفردية للمقعد الإضافي
-                        $seatDeduction += (float) ($s->breakfast_price ?? 0);
-                        $seatDeduction += (float) ($s->lunch_price ?? 0);
-                        $seatDeduction += (float) ($s->dinner_price ?? 0);
-                    } else {
-                        // المقعد الرئيسي: احتساب سعر الغرفة
-                        $roomType = strtolower(trim($s->room_type ?? ''));
-                        $sharedType = strtolower(trim($s->shared_room_type ?? ''));
-
-                        // استخراج نوع الغرفة المشتركة من النص العربي إن وجد
-                        if (!$sharedType && (str_contains($roomType, 'مشاركة') || str_contains($roomType, 'مشترك') || $roomType === 'shared')) {
-                            if (str_contains($roomType, 'فردية') || str_contains($roomType, 'single')) $sharedType = 'single';
-                            elseif (str_contains($roomType, 'ثنائية') || str_contains($roomType, 'double')) $sharedType = 'double';
-                            elseif (str_contains($roomType, 'ثلاثية') || str_contains($roomType, 'triple')) $sharedType = 'triple';
-                            elseif (str_contains($roomType, 'رباعية') || str_contains($roomType, 'quad')) $sharedType = 'quad';
-                        }
-
-                        $isShared = ($roomType === 'shared' || str_contains($roomType, 'مشترك') || str_contains($roomType, 'مشاركة'));
-                        $isPrivateRoom = in_array($roomType, ['single', 'double', 'triple', 'quad']);
-
-                        if ($isPrivateRoom) {
-                            $roomOpts = is_string($s->room_options)
-                                ? json_decode($s->room_options, true)
-                                : ($s->room_options ?? []);
-
-                            $roomPrice = (float) (
-                                $roomOpts['price']
-                                ?? $roomOpts['package_price']
-                                ?? $roomOpts['package']['price']
-                                ?? 0
-                            );
-
-                            $seatDeduction += ($roomPrice > 0) ? $roomPrice : (float) ($trip->price ?? 0);
-                        } elseif ($isShared && $sharedType) {
-                            $roomOpts = is_string($s->room_options)
-                                ? json_decode($s->room_options, true)
-                                : ($s->room_options ?? []);
-
-                            $sharedPrice = (float) (
-                                $trip->room_prices[$sharedType]
-                                ?? $roomOpts[$sharedType]['price']
-                                ?? $trip->price
-                                ?? 0
-                            );
-
-                            $seatDeduction += ($sharedPrice > 0) ? $sharedPrice : (float) ($trip->price ?? 0);
-                        } else {
-                            $seatDeduction += (float) ($trip->price ?? 0);
-                        }
-
-                        // الوجبات الفردية للمقعد الرئيسي
-                        $seatDeduction += (float) ($s->breakfast_price ?? 0);
-                        $seatDeduction += (float) ($s->lunch_price ?? 0);
-                        $seatDeduction += (float) ($s->dinner_price ?? 0);
-                    }
-
-                    $totalDeduction += $seatDeduction;
+                // إن كان على الحجز خصم: نخصم بنفس النسبة
+                $subtotal = (float) ($booking->subtotal_amount ?? 0);
+                $discount = (float) ($booking->discount_amount ?? 0);
+                if ($subtotal > 0 && $discount > 0) {
+                    $totalDeduction *= max(0, $subtotal - $discount) / $subtotal;
                 }
 
                 // سقف أعلى لضمان عدم تجاوز الخصم لإجمالي مبلغ الحجز
-                $totalDeduction = min((float) $booking->total_amount, $totalDeduction);
+                $totalDeduction = round(min((float) $booking->total_amount, $totalDeduction), 2);
             }
 
             // 3. تنفيذ الحذف
             $seatIdsToDelete = $seatsToDelete->pluck('id');
             BookingSeat::whereIn('id', $seatIdsToDelete)->delete();
 
+            foreach ($seatsToDelete as $s) {
+                if ($s->qr_code_path) {
+                    Storage::disk('public')->delete($s->qr_code_path);
+                }
+            }
+
+            if (!empty($freedRooms)) {
+                $trip->room_options = $roomOptions;
+                $booking->room_quantities = $roomQuantities;
+                $booking->room_count = array_sum($roomQuantities);
+            }
+
             // 4. تحديث مبالغ الحجز وحالة الدفع
             if ($booking) {
+                $ratio = (float) $booking->total_amount > 0 ? $totalDeduction / (float) $booking->total_amount : 0;
+                if (isset($booking->subtotal_amount)) {
+                    $booking->subtotal_amount = round((float) $booking->subtotal_amount * (1 - $ratio), 2);
+                }
+                if (isset($booking->discount_amount)) {
+                    $booking->discount_amount = round((float) $booking->discount_amount * (1 - $ratio), 2);
+                }
+
                 $booking->total_amount = max(0, (float) $booking->total_amount - $totalDeduction);
 
                 if ($booking->booked_by_agency) {
@@ -626,18 +637,114 @@ class BookingController extends Controller
                 'success' => true,
                 'message' => 'تم حذف المقعد وخصم مبلغ (' . number_format($totalDeduction, 2) . ' ر.س) من الحجز بنجاح.'
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
+            report($e);
             return response()->json([
                 'success' => false,
-                'message' => 'حدث خطأ أثناء حذف المقعد: ' . $e->getMessage()
+                'message' => 'حدث خطأ أثناء حذف المقعد، حاول مرة أخرى.'
             ], 500);
         }
+    }
+
+    private function toArray($value): array
+    {
+        // يفك حتى القيم المرمّزة JSON مرتين
+        for ($i = 0; $i < 2 && is_string($value); $i++) {
+            $value = json_decode($value, true);
+        }
+        return is_array($value) ? $value : [];
+    }
+
+    private function isAdditionalSeat($seat): bool
+    {
+        return (bool) $seat->is_extra || !empty($seat->parent_seat_id) || $seat->room_type === 'additional';
+    }
+
+    private function roomUnitPrice(Trip $trip, array $roomOptions, string $type): float
+    {
+        foreach (['price', 'room_price'] as $key) {
+            if (isset($roomOptions[$type][$key]) && $roomOptions[$type][$key] !== '') {
+                return (float) $roomOptions[$type][$key];
+            }
+        }
+        return (float) ($trip->{'price_' . $type} ?? 0);
+    }
+
+    /** عدد الغرف الخاصة التي تتفرغ (الغرفة تُحاسب مرة واحدة وليس لكل راكب) */
+    private function freedRooms($before, $after): array
+    {
+        $capacity = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
+
+        $count = function ($seats) use ($capacity) {
+            $groups = [];
+            foreach ($seats as $s) {
+                if ($this->isAdditionalSeat($s)) continue;
+                $key  = strtolower(trim((string) $s->room_type));
+                $base = explode('_', $key)[0];
+                if (!isset($capacity[$base])) continue;
+                $groups[$base][$key] = ($groups[$base][$key] ?? 0) + 1;
+            }
+            $rooms = [];
+            foreach ($groups as $base => $list) {
+                foreach ($list as $passengers) {
+                    $rooms[$base] = ($rooms[$base] ?? 0) + (int) ceil($passengers / $capacity[$base]);
+                }
+            }
+            return $rooms;
+        };
+
+        $old = $count($before);
+        $new = $count($after);
+        $freed = [];
+        foreach ($old as $type => $qty) {
+            $diff = $qty - ($new[$type] ?? 0);
+            if ($diff > 0) $freed[$type] = $diff;
+        }
+        return $freed;
+    }
+
+    /** ما دُفع مقابل هذا المقعد تحديداً (بدون سعر الغرفة الخاصة) */
+    private function seatCharge($s, Trip $trip, array $roomOptions): float
+    {
+        $amount = 0;
+
+        if ($this->isAdditionalSeat($s)) {
+            $amount += (float) ($trip->price ?? 0);
+        } else {
+            $roomType = strtolower(trim((string) $s->room_type));
+            $base = explode('_', $roomType)[0];
+
+            if (!in_array($base, ['single', 'double', 'triple', 'quad', 'blocked', 'closed', 'none'], true)) {
+                $sharedType = strtolower(trim((string) $s->shared_room_type));
+                $shared = $sharedType ? $this->roomUnitPrice($trip, $roomOptions, $sharedType) : 0;
+                $amount += $shared > 0 ? $shared : (float) ($trip->price ?? 0);
+            }
+        }
+
+        $amount += (float) $s->breakfast_price + (float) $s->lunch_price + (float) $s->dinner_price;
+
+        $meal = $this->toArray($s->meal_options);
+        $room = $this->toArray($s->room_options);
+        $amount += (float) ($meal['package_price'] ?? 0);
+        if (array_key_exists('package_name', $room)) {
+            $amount += (float) ($room['price'] ?? 0);
+        }
+
+        foreach ($this->toArray($s->extra_services) as $service) {
+            $amount += (float) ($service['price'] ?? 0);
+        }
+
+        $amount += (int) $s->extra_bed_quantity * (float) $s->extra_bed_unit_price;
+
+        return $amount;
     }
 
 
     public function storeAgencyBooking(Request $request)
     {
+        abort_if(!$this->getAgencyId(), 403, 'غير مصرح لك بتنفيذ هذه العملية.');
+
         // 1. دمج وتأكيد صحة البيانات
         $this->mergeAndValidateBookingRequest($request);
 
@@ -649,7 +756,7 @@ class BookingController extends Controller
             // 3. بدء عملية الحفظ داخل Database Transaction
             $booking = DB::transaction(function () use ($request, $parsed, $agentId) {
 
-                $trip = Trip::lockForUpdate()->findOrFail($request->trip_id);
+                $trip = Trip::where('agency_id', $agentId)->lockForUpdate()->findOrFail($request->trip_id);
 
                 // 4. التحقق من توافر المقاعد وقواعد العمل
                 $this->validateBookingBusinessRules($trip, $parsed, $agentId);
@@ -689,6 +796,11 @@ class BookingController extends Controller
 
             return redirect()->route('agency.addbookings')->with('success', $message);
         } catch (\Exception $e) {
+            // لا نعرض تفاصيل قاعدة البيانات للمستخدم
+            if ($e instanceof \Illuminate\Database\QueryException) {
+                report($e);
+                $e = new \Exception('حدث خطأ أثناء حفظ الحجز، حاول مرة أخرى.');
+            }
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'status'  => 'error',
@@ -745,9 +857,11 @@ class BookingController extends Controller
         $parsed = [];
         $parsed['isLocked'] = $request->boolean('is_locked', false);
 
-        $parsed['seatsArray']            = $this->parseIncomingData($request->input('selected_seats'));
+        // cleanSeatNum يحذف المسافات، لذلك يُستخدم للمقاعد فقط وليس للأسماء
+        $parsed['seatsArray']            = array_map([$this, 'cleanSeatNum'], $this->parseIncomingData($request->input('selected_seats')));
         $parsed['passengerNamesArray']   = $this->parseIncomingData($request->input('passenger_names'));
-        $parsed['passengerIdsArray']     = array_values(array_filter($this->parseIncomingData($request->input('passenger_ids')), fn($v) => $v !== null && $v !== ''));
+        // لا نحذف الهويات الفارغة حتى لا تنزاح الهويات بين الركاب
+        $parsed['passengerIdsArray']     = $this->parseIncomingData($request->input('passenger_ids'), true);
         $parsed['passengerGendersArray'] = $this->parseIncomingData($request->input('passenger_genders'));
 
         $parsed['extraSeatNum'] = $request->filled('seat_number') ? $this->cleanSeatNum($request->input('seat_number')) : null;
@@ -780,6 +894,11 @@ class BookingController extends Controller
         $parsed['bedTypes'] = $this->parseJsonOrArray($request->input('passenger_bed_types'));
         $parsed['extraBeds'] = $this->parseJsonOrArray($request->input('passenger_extra_beds'));
         $parsed['allowPartialConfirm'] = $request->boolean('confirm_partial_payment');
+
+        // كميات موجبة فقط (القيمة السالبة كانت تخفّض الإجمالي)
+        $parsed['roomQuantities'] = is_array($parsed['roomQuantities'])
+            ? array_filter(array_map('intval', $parsed['roomQuantities']), fn($q) => $q > 0)
+            : [];
 
         $parsed['roomCount'] = $parsed['isLocked'] ? 0 : array_sum(is_array($parsed['roomQuantities']) ? $parsed['roomQuantities'] : []);
         $chosenRoomTypes = is_array($parsed['roomQuantities']) ? array_keys(array_filter($parsed['roomQuantities'], fn($qty) => $qty > 0)) : [];
@@ -823,10 +942,24 @@ class BookingController extends Controller
             }
         }
 
-        if (!empty($parsed['passengerIdsArray']) && !$parsed['isLocked']) {
+        $seats = array_map('strval', $parsed['seatsArray']);
+        if (empty($seats) || count($seats) !== count(array_unique($seats))) {
+            throw new \Exception('قائمة المقاعد فارغة أو تحتوي مقعداً مكرراً.');
+        }
+        foreach ($seats as $s) {
+            if (is_numeric($s) && ((int) $s < 1 || (int) $s > (int) $trip->total_seats)) {
+                throw new \Exception("رقم المقعد {$s} خارج سعة الرحلة.");
+            }
+        }
+
+        $ids = array_filter($parsed['passengerIdsArray'], fn($v) => $v !== '' && $v !== '0000000000');
+        if (!$parsed['isLocked'] && count($ids) !== count(array_unique($ids))) {
+            throw new \Exception('يوجد رقم هوية مكرر بين المسافرين.');
+        }
+
+        if (!empty($ids) && !$parsed['isLocked']) {
             $isAlreadyRegistered = BookingSeat::where('trip_id', $trip->id)
-                ->whereIn('passenger_national_id', $parsed['passengerIdsArray'])
-                ->where('passenger_national_id', '!=', '0000000000')
+                ->whereIn('passenger_national_id', $ids)
                 ->exists();
             if ($isAlreadyRegistered) throw new \Exception('🛑 تنبيه: أحد المسافرين مسجل بالفعل في كشوفات هذه الرحلة مسبقاً.');
         }
@@ -840,7 +973,12 @@ class BookingController extends Controller
             throw new \Exception('عذراً، عدد المقاعد المطلوبة أكبر من المقاعد المتاحة بالحافلة حالياً.');
         }
 
-        $alreadyBooked = BookingSeat::where('trip_id', $trip->id)->whereIn('seat_number', $parsed['seatsArray'])->where('is_extra', 0)->exists();
+        // يشمل المقاعد الإضافية والقيم المخزنة كـ JSON
+        $booked = BookingSeat::where('trip_id', $trip->id)->pluck('seat_number')
+            ->flatMap(fn($raw) => is_array($raw) ? $raw : explode(',', (string) $raw))
+            ->map(fn($v) => (string) $this->cleanSeatNum($v))
+            ->all();
+        $alreadyBooked = !empty(array_intersect($seats, $booked));
         if ($alreadyBooked) throw new \Exception('المقاعد المحددة تم حجزها للتو من نافذة أخرى. يرجى تحديث المخطط.');
 
         $companionIds = [];
@@ -923,13 +1061,29 @@ class BookingController extends Controller
 
             $requestPrices = $this->parseJsonOrArray($request->input('prices'));
             $getRoomPrice = function ($type) use ($roomOptions, $trip, $requestPrices) {
-                if (!empty($requestPrices[$type])) return floatval($requestPrices[$type]);
+                if (isset($requestPrices[$type]) && floatval($requestPrices[$type]) > 0) return floatval($requestPrices[$type]);
                 if (isset($roomOptions[$type]['price']) && $roomOptions[$type]['price'] !== '') return floatval($roomOptions[$type]['price']);
                 if (isset($roomOptions[$type]['room_price']) && $roomOptions[$type]['room_price'] !== '') return floatval($roomOptions[$type]['room_price']);
                 $tripField = 'price_' . $type;
                 if (isset($trip->$tripField) && $trip->$tripField > 0) return floatval($trip->$tripField);
                 return 0;
             };
+
+            // لا يُسكَّن في الغرف الخاصة أكثر من سعة الغرف المحجوزة (كان المقعد يُحتسب مجاناً)
+            $capacity = ['single' => 1, 'double' => 2, 'triple' => 3, 'quad' => 4];
+            $used = [];
+            foreach ($parsed['seatsArray'] as $seatNum) {
+                if (in_array((string) $seatNum, $parsed['allExtraSeatNumbers'])) continue;
+                $type = explode('_', (string) ($parsed['roomAssignments'][$seatNum] ?? 'shared'))[0];
+                if (in_array($type, ['shared', 'additional'], true)) continue;
+                if (!isset($parsed['roomQuantities'][$type])) {
+                    throw new \Exception("المقعد {$seatNum} مسكّن في غرفة لم يتم حجزها.");
+                }
+                $used[$type] = ($used[$type] ?? 0) + 1;
+                if (isset($capacity[$type]) && $used[$type] > $parsed['roomQuantities'][$type] * $capacity[$type]) {
+                    throw new \Exception('عدد الركاب أكبر من سعة الغرف المحجوزة.');
+                }
+            }
 
             $totalRoomCost = 0;
             if (is_array($parsed['roomQuantities'])) {
@@ -980,25 +1134,29 @@ class BookingController extends Controller
 
                 $roomPackage = (in_array($rType, ['single', 'double', 'triple', 'quad']) && isset($roomOptions[$rType]['packages'])) ? ($roomOptions[$rType]['packages'][0] ?? null) : null;
 
-                if (in_array($rType, ['single', 'double', 'triple', 'quad']) && $isPackageSelected && $roomPackage) {
+                // الباقة تُطبَّق فقط إن كانت موجودة فعلاً؛ وأي وجبة خارجها تُحاسب منفردة
+                $packageApplies = $isPackageSelected && $roomPackage;
+                if ($packageApplies) {
                     $totalPackagesCost += floatval($roomPackage['price'] ?? ($roomPackage['package_price'] ?? 0));
-                } elseif (!$isPackageSelected && isset($parsed['passengerMeals'][$seatNum])) {
-                    if (!empty($parsed['passengerMeals'][$seatNum]['breakfast'])) $totalMealsCost += $defaultMealPrices['breakfast'];
-                    if (!empty($parsed['passengerMeals'][$seatNum]['lunch'])) $totalMealsCost += $defaultMealPrices['lunch'];
-                    if (!empty($parsed['passengerMeals'][$seatNum]['dinner'])) $totalMealsCost += $defaultMealPrices['dinner'];
                 }
 
-                $hasBf = !empty($parsed['passengerMeals'][$seatNum]['breakfast']) || ($roomPackage && $isPackageSelected && !empty($roomPackage['meals']['breakfast']));
-                $hasLn = !empty($parsed['passengerMeals'][$seatNum]['lunch']) || ($roomPackage && $isPackageSelected && !empty($roomPackage['meals']['lunch']));
-                $hasDn = !empty($parsed['passengerMeals'][$seatNum]['dinner']) || ($roomPackage && $isPackageSelected && !empty($roomPackage['meals']['dinner']));
+                $has = [];
+                $mealCharge = [];
+                foreach (['breakfast', 'lunch', 'dinner'] as $meal) {
+                    $chosen   = !empty($parsed['passengerMeals'][$seatNum][$meal]);
+                    $included = $packageApplies && !empty($roomPackage['meals'][$meal]);
+                    $has[$meal] = $chosen || $included;
+                    $mealCharge[$meal] = ($chosen && !$included) ? $defaultMealPrices[$meal] : 0;
+                    $totalMealsCost += $mealCharge[$meal];
+                }
 
                 $seatMealsDetails[$seatNum] = [
-                    'bf' => ($hasBf && !$isPackageSelected) ? $defaultMealPrices['breakfast'] : 0,
-                    'ln' => ($hasLn && !$isPackageSelected) ? $defaultMealPrices['lunch'] : 0,
-                    'dn' => ($hasDn && !$isPackageSelected) ? $defaultMealPrices['dinner'] : 0,
-                    'hasBf' => $hasBf ? 1 : 0,
-                    'hasLn' => $hasLn ? 1 : 0,
-                    'hasDn' => $hasDn ? 1 : 0,
+                    'bf' => $mealCharge['breakfast'],
+                    'ln' => $mealCharge['lunch'],
+                    'dn' => $mealCharge['dinner'],
+                    'hasBf' => $has['breakfast'] ? 1 : 0,
+                    'hasLn' => $has['lunch'] ? 1 : 0,
+                    'hasDn' => $has['dinner'] ? 1 : 0,
                     'package_name' => $parsed['passengerMeals'][$seatNum]['package_name'] ?? ($isPackageSelected && $roomPackage ? ($roomPackage['name'] ?? $rType) : 'الباقة الأساسية'),
                     'package_price' => ($isPackageSelected && $roomPackage) ? floatval($roomPackage['price'] ?? ($roomPackage['package_price'] ?? 0)) : 0
                 ];
@@ -1033,10 +1191,18 @@ class BookingController extends Controller
             $totalExtraBeds = 0;
             $maxExtraBeds = (int) ($trip->max_extra_beds ?? 1);
             $extraBedPrice = floatval($trip->extra_bed_price ?? config('bookings.extra_bed_default_price', 0));
+            $mainIdx = 0;
+            $profiles = $parsed['passengerProfiles'];
             foreach ($parsed['seatsArray'] as $seatNum) {
                 $seatNum = $this->cleanSeatNum($seatNum);
-                $qty = (int) ($parsed['extraBeds'][$seatNum] ?? $parsed['extraBeds'][(string) $seatNum] ?? 0);
-                if ($qty > $maxExtraBeds) {
+                $isExtra = in_array((string) $seatNum, $parsed['allExtraSeatNumbers'])
+                    || ($parsed['roomAssignments'][$seatNum] ?? '') === 'additional';
+                $profile = $isExtra ? [] : ($profiles[$seatNum] ?? (array_is_list($profiles) ? ($profiles[$mainIdx] ?? []) : []));
+                if (!$isExtra) $mainIdx++;
+
+                // نفس مصدر الكمية المستخدم عند حفظ المقعد، حتى لا يُحفظ سرير بلا رسوم
+                $qty = (int) ($parsed['extraBeds'][$seatNum] ?? $profile['extra_bed_quantity'] ?? 0);
+                if ($qty < 0 || $qty > $maxExtraBeds) {
                     throw new \Exception("تجاوز عدد الأسرة الإضافية المسموح للمقعد {$seatNum}.");
                 }
                 $totalExtraBeds += $qty * $extraBedPrice;
@@ -1069,7 +1235,8 @@ class BookingController extends Controller
                 }
                 $discountAmount = floatval($preview['amount'] ?? 0);
             }
-            $totalAmount = max(0, $subtotal - $discountAmount);
+            $subtotal = round($subtotal, 2);
+            $totalAmount = round(max(0, $subtotal - $discountAmount), 2);
         }
 
         return [
@@ -1127,16 +1294,11 @@ class BookingController extends Controller
         $cashPaid      = min($actualTotalPaid, $totalAmount);
         $netAgencyAmount = max(0, $totalAmount - $cashPaid);
 
-        if ($cashPaid > $totalAmount && $totalAmount > 0) {
-            $paymentStatus = 'overpaid';
-        }
-
         if ($isLocked) {
             $bookingStatus = 'locked';
             $paymentStatus = 'unpaid';
         } else {
-            if ($cashPaid >= $totalAmount && $totalAmount > 0) $paymentStatus = 'paidof';
-            elseif ($cashPaid > $totalAmount) $paymentStatus = 'overpaid';
+            if ($cashPaid >= $totalAmount - 0.009) $paymentStatus = 'paidof';
             elseif ($cashPaid > 0) $paymentStatus = 'partial';
             else $paymentStatus = 'unpaid';
             $bookingStatus = 'confirmed';
@@ -1162,7 +1324,7 @@ class BookingController extends Controller
     private function createBookingAndPayments(Trip $trip, Request $request, array $parsed, array $costs, array $pay, $agentId)
     {
         $leadPassengerName = $parsed['passengerNamesArray'][0] ?? 'عميل محجوز بواسطة الوكالة';
-        $leadPassengerId   = $parsed['passengerIdsArray'][0] ?? null;
+        $leadPassengerId   = ($parsed['passengerIdsArray'][0] ?? '') ?: null;
 
         $booking = Booking::create([
             'agency_id'            => $agentId,
@@ -1257,8 +1419,7 @@ class BookingController extends Controller
 
             $profile = $parsed['passengerProfiles'][$cleanSeat]
                 ?? $parsed['passengerProfiles'][(string) $cleanSeat]
-                ?? $parsed['passengerProfiles'][$mainIdx]
-                ?? [];
+                ?? (array_is_list($parsed['passengerProfiles']) ? ($parsed['passengerProfiles'][$mainIdx] ?? []) : []);
 
             // تنظيف كل القيم الفارغة في الملف الشخصي
             $profile = array_map($nullable, $profile);
@@ -1378,11 +1539,14 @@ class BookingController extends Controller
             'trip'       => $trip->title ?? $trip->id,
             'seat'       => $cleanSeat,
             'passenger'  => $bookedSeat->passenger_name,
-            'id_number'  => $bookedSeat->passenger_national_id,
+            // الـ QR على قرص عام: نُظهر آخر 4 أرقام فقط من الهوية
+            'id_number'  => $bookedSeat->passenger_national_id
+                ? '******' . substr((string) $bookedSeat->passenger_national_id, -4)
+                : null,
             'date'       => $trip->departure_at ? \Carbon\Carbon::parse($trip->departure_at)->format('Y-m-d') : now()->format('Y-m-d'),
         ];
         $image = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->encoding('UTF-8')->size(300)->generate(json_encode($qrPayload, JSON_UNESCAPED_UNICODE));
-        $fullPath = 'qrcodes/bookings/' . $booking->id . '/ticket_' . $bookedSeat->id . '.svg';
+        $fullPath = 'qrcodes/bookings/' . $booking->id . '/ticket_' . $bookedSeat->id . '_' . \Illuminate\Support\Str::random(16) . '.svg';
         \Illuminate\Support\Facades\Storage::disk('public')->put($fullPath, $image);
         $bookedSeat->update(['qr_code_path' => $fullPath]);
     }
@@ -1450,21 +1614,20 @@ class BookingController extends Controller
         return trim(str_replace(['"', "'", '\\', ' ', '[', ']'], '', (string)$val));
     }
 
-    private function parseIncomingData($source): array
+    private function parseIncomingData($source, bool $keepEmpty = false): array
     {
-        if (empty($source)) return [];
-        $result = [];
+        if ($source === null || $source === '' || $source === []) return [];
+
         if (is_array($source)) {
             $result = array_values($source);
         } else {
             $decoded = json_decode($source, true);
-            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
-                $result = array_values($decoded);
-            } else {
-                $result = collect(explode(',', $source))->map(fn($item) => trim($item))->filter(fn($val) => $val !== '')->values()->all();
-            }
+            $result = is_array($decoded) ? array_values($decoded) : explode(',', (string) $source);
         }
-        return array_map([$this, 'cleanSeatNum'], $result);
+
+        $result = array_map(fn($v) => is_scalar($v) ? trim((string) $v) : '', $result);
+
+        return $keepEmpty ? $result : array_values(array_filter($result, fn($v) => $v !== ''));
     }
 
     private function parseJsonOrArray($input)

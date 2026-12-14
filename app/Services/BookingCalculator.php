@@ -100,9 +100,31 @@ class BookingCalculator
         // فك ترميز خيارات الغرف والوجبات والخدمات المتاحة
         $roomOptions  = is_array($trip->room_options) ? $trip->room_options : (json_decode($trip->room_options ?? '[]', true) ?: []);
         $mealOptions  = is_array($trip->meal_options) ? $trip->meal_options : (json_decode($trip->meal_options ?? '[]', true) ?: []);
-        $tripServices = is_array($trip->additional_services ?? null)
-            ? $trip->additional_services
-            : (json_decode($trip->additional_services ?? '[]', true) ?: []);
+        // الواجهة والكنترولر يستخدمان extra_services، والقديم additional_services (احتياط)
+        $rawTripServices = $trip->extra_services ?? $trip->additional_services ?? [];
+        $tripServices = is_array($rawTripServices)
+            ? $rawTripServices
+            : (json_decode((string) $rawTripServices, true) ?: []);
+
+        // قيمة رقمية من سعر قد يكون رقماً أو مصفوفة ['price' => ..]
+        $toPrice = fn($v) => is_array($v) ? floatval($v['price'] ?? 0) : floatval($v);
+
+        // 🔒 خريطة أسعار الخدمات من إعدادات الرحلة (الأسعار لا تُؤخذ من العميل أبداً)
+        $servicePriceMap = [];
+        foreach ($tripServices as $k => $tripSrv) {
+            if (is_array($tripSrv) || is_object($tripSrv)) {
+                $a = (array) $tripSrv;
+                $p = $a['price'] ?? $a['cost'] ?? null;
+                if ($p === null || !is_numeric($p)) continue;
+                foreach (['id', 'service_id', 'name', 'title'] as $f) {
+                    if (isset($a[$f]) && $a[$f] !== '') {
+                        $servicePriceMap[mb_strtolower(trim((string) $a[$f]))] = floatval($p);
+                    }
+                }
+            } elseif (is_numeric($tripSrv) && is_string($k)) {
+                $servicePriceMap[mb_strtolower(trim($k))] = floatval($tripSrv);
+            }
+        }
 
         // 🏨 2. استخراج أسعار الغرف
         $getRoomPrice = function ($type) use ($roomOptions, $trip) {
@@ -159,7 +181,7 @@ class BookingCalculator
 
             if ($seatVal !== null && $seatVal !== '') {
                 $strSeat = trim((string) $seatVal);
-                if (!str_starts_with($strSeat, 'H')) {
+                if (!str_starts_with(strtoupper($strSeat), 'H')) {
                     $numericSeatsOnly[] = $strSeat;
                 }
             }
@@ -191,7 +213,7 @@ class BookingCalculator
         $accommodationOnlyDiscount = floatval($trip->accommodation_only_discount ?? 0);
         $accommodationOnlySeatsCount = 0;
         foreach ($seatTypeMap as $seatKey => $type) {
-            if (str_starts_with((string) $seatKey, 'H')) {
+            if (str_starts_with(strtoupper((string) $seatKey), 'H')) {
                 $accommodationOnlySeatsCount++;
             }
         }
@@ -208,17 +230,8 @@ class BookingCalculator
         $total_seats_cost = $extraSeatsCount * $seat_base_price;
         $allowedFreeSeats = count($seatTypeMap); // إبقاء المتغير لأغراض التوافق مع القيمة المرجعة فقط
 
-        // 🚌 4. حسبة المقاعد الإضافية (المقاعد داخل سعة الغرف تكون مجانية 0 ر.س)
-        $seat_base_price = floatval($trip->extra_seat_price ?? $trip->seat_price ?? $trip->price ?? 0);
-        $totalSeatsSelected = count($numericSeatsOnly);
-
-        if ($allowedFreeSeats > 0) {
-            $extraSeatsCount = max(0, $totalSeatsSelected - $allowedFreeSeats);
-        } else {
-            $extraSeatsCount = $totalSeatsSelected;
-        }
-
-        $total_seats_cost = $extraSeatsCount * $seat_base_price;
+        // 🚌 4. المقاعد الإضافية محسوبة أعلاه: مقعد النقل الذي له تسكين مشمول بسعر الغرفة، وغيره يُحتسب بسعر المقعد.
+        // (كان هنا حساب ثانٍ يطرح عدد التسكينات بما فيها تسكين "سكن فقط" H من مقاعد الحافلة فيُمنح مقعد مجاني بلا وجه حق)
 
         // 🍽️ 5. أسعار الوجبات والخدمات
         $bfPrice = $mealOptions['individual']['breakfast']['price'] ?? $mealOptions['breakfast']['price'] ?? $mealOptions['breakfast_price'] ?? $mealOptions['breakfast'] ?? $trip->breakfast_price ?? 0;
@@ -231,10 +244,21 @@ class BookingCalculator
             'dinner'    => floatval(is_array($dnPrice) ? ($dnPrice['price'] ?? 0) : $dnPrice),
         ];
 
-        $price_all_meals = floatval($mealOptions['packages']['all'] ?? $mealOptions['all_meals'] ?? $trip->price_all_meals ?? 0);
-        $price_bf_ln     = floatval($mealOptions['packages']['bf_ln'] ?? $mealOptions['bf_ln'] ?? $trip->price_bf_ln ?? 0);
-        $price_ln_dn     = floatval($mealOptions['packages']['ln_dn'] ?? $mealOptions['ln_dn'] ?? $trip->price_ln_dn ?? 0);
-        $price_bf_dn     = floatval($mealOptions['packages']['bf_dn'] ?? $mealOptions['bf_dn'] ?? $trip->price_bf_dn ?? 0);
+        $price_all_meals = $toPrice($mealOptions['packages']['all'] ?? $mealOptions['all_meals'] ?? $trip->price_all_meals ?? 0);
+        $price_bf_ln     = $toPrice($mealOptions['packages']['bf_ln'] ?? $mealOptions['bf_ln'] ?? $trip->price_bf_ln ?? 0);
+        $price_ln_dn     = $toPrice($mealOptions['packages']['ln_dn'] ?? $mealOptions['ln_dn'] ?? $trip->price_ln_dn ?? 0);
+        $price_bf_dn     = $toPrice($mealOptions['packages']['bf_dn'] ?? $mealOptions['bf_dn'] ?? $trip->price_bf_dn ?? 0);
+
+        // قائمة الباقات المسمّاة من إعدادات الرحلة (باقات الغرف + باقات الوجبات إن كانت قائمة بأسماء)
+        $namedPackages = [];
+        foreach ((array) $roomOptions as $roomData) {
+            foreach ((array) (is_array($roomData) ? ($roomData['packages'] ?? []) : []) as $pkg) {
+                if (is_array($pkg) && isset($pkg['name'])) $namedPackages[] = $pkg;
+            }
+        }
+        foreach ((array) ($mealOptions['packages'] ?? []) as $pkg) {
+            if (is_array($pkg) && isset($pkg['name'])) $namedPackages[] = $pkg;
+        }
 
         // 🍳 6. احتساب الوجبات
         $total_meals_cost = 0;
@@ -263,21 +287,17 @@ class BookingCalculator
                     $packageFound = false;
                     $pkgPrice = 0;
 
-                    if (isset($meal['package_price']) && $meal['package_price'] !== '' && floatval($meal['package_price']) > 0) {
-                        $pkgPrice = floatval($meal['package_price']);
-                        $packageFound = true;
-                    } else {
-                        foreach ($roomOptions as $roomKey => $roomData) {
-                            if (isset($roomData['packages']) && is_array($roomData['packages'])) {
-                                foreach ($roomData['packages'] as $pkg) {
-                                    if (trim($pkg['name'] ?? '') == trim($meal['package_name'])) {
-                                        $pkgPrice = floatval($pkg['price'] ?? 0);
-                                        $packageFound = true;
-                                        break 2;
-                                    }
-                                }
-                            }
+                    // 🔒 السعر من إعدادات الرحلة فقط (كان يُقبل package_price القادم من العميل فيمكن إرسال 0.01)
+                    foreach ($namedPackages as $pkg) {
+                        if (trim((string) ($pkg['name'] ?? '')) === trim((string) $meal['package_name'])) {
+                            $pkgPrice = floatval($pkg['price'] ?? 0);
+                            $packageFound = true;
+                            break;
                         }
+                    }
+
+                    if (!$packageFound) {
+                        \Illuminate\Support\Facades\Log::warning('BookingCalculator: باقة وجبات غير معروفة', ['trip_id' => $trip->id ?? null, 'package' => $meal['package_name']]);
                     }
 
                     if ($packageFound) {
@@ -325,22 +345,29 @@ class BookingCalculator
                     $srvIdentifier = $srv;
                 }
 
-                if ($srvPrice !== null && is_numeric($srvPrice)) {
-                    $total_services_cost += floatval($srvPrice);
-                    continue;
+                // 🔒 السعر من إعدادات الرحلة فقط (كان يُقبل price القادم من العميل فتصبح الخدمات مجانية)
+                $candidates = [];
+                if (is_array($srv) || is_object($srv)) {
+                    $srvArr = (array) $srv;
+                    foreach (['id', 'service_id', 'name', 'title'] as $f) {
+                        if (isset($srvArr[$f]) && $srvArr[$f] !== '') $candidates[] = $srvArr[$f];
+                    }
+                } elseif ($srvIdentifier !== null && $srvIdentifier !== '') {
+                    $candidates[] = $srvIdentifier;
                 }
 
-                if ($srvIdentifier !== null && !empty($tripServices)) {
-                    foreach ($tripServices as $tripSrv) {
-                        $tripSrvArr = (array) $tripSrv;
-                        $matchId    = $tripSrvArr['id'] ?? $tripSrvArr['service_id'] ?? $tripSrvArr['name'] ?? null;
-                        $matchPrice = $tripSrvArr['price'] ?? $tripSrvArr['cost'] ?? null;
-
-                        if (trim((string)$matchId) === trim((string)$srvIdentifier) && $matchPrice !== null) {
-                            $total_services_cost += floatval($matchPrice);
-                            break;
-                        }
+                $resolved = false;
+                foreach ($candidates as $cand) {
+                    $key = mb_strtolower(trim((string) $cand));
+                    if (isset($servicePriceMap[$key])) {
+                        $total_services_cost += $servicePriceMap[$key];
+                        $resolved = true;
+                        break;
                     }
+                }
+
+                if (!$resolved && !empty($candidates)) {
+                    \Illuminate\Support\Facades\Log::warning('BookingCalculator: خدمة غير معرّفة في الرحلة', ['trip_id' => $trip->id ?? null, 'service' => $candidates[0]]);
                 }
             }
         }
@@ -363,17 +390,17 @@ class BookingCalculator
 
         // 💳 8. الإجمالي النهائي
         $subtotal_before_discount = $total_room_cost + $total_seats_cost + $total_meals_cost + $total_services_cost + $total_extra_beds_cost + $total_custom_services_cost;
-        $total_price = max(0, $subtotal_before_discount - $total_accommodation_discount - $codeDiscount);
+        $total_price = round(max(0, $subtotal_before_discount - $total_accommodation_discount - $codeDiscount), 2);
         return [
     'room_prices'                    => $room_prices,
     'price_all_meals'                => $price_all_meals,
     'price_bf_ln'                    => $price_bf_ln,
     'price_ln_dn'                    => $price_ln_dn,
     'price_bf_dn'                    => $price_bf_dn,
-    'total_room_cost'                => $total_room_cost,
-    'total_seats_cost'               => $total_seats_cost,
-    'total_meals_cost'               => $total_meals_cost,
-    'total_services_cost'            => $total_services_cost,
+    'total_room_cost'                => round($total_room_cost, 2),
+    'total_seats_cost'               => round($total_seats_cost, 2),
+    'total_meals_cost'               => round($total_meals_cost, 2),
+    'total_services_cost'            => round($total_services_cost, 2),
     'total_accommodation_discount'   => $total_accommodation_discount,   // ✅ جديد
     'total_extra_beds_cost'          => $total_extra_beds_cost,
     'total_custom_services_cost'     => $total_custom_services_cost,
