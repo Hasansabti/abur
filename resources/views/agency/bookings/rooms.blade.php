@@ -4,8 +4,30 @@
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
 
-        .font-cairo {
+        /* خط موحّد لكل عناصر الصفحة (ما عدا أيقونات الخطوط) */
+        .font-cairo,
+        .font-cairo *:not(i):not([class*="fa-"]) {
             font-family: 'Cairo', sans-serif !important;
+        }
+
+        /* الأرقام بنفس الخط وبعرض متساوٍ */
+        .font-cairo .font-mono {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* أوزان أهدأ ومتدرجة */
+        .font-cairo .font-black {
+            font-weight: 700;
+        }
+
+        .font-cairo .font-bold {
+            font-weight: 600;
+        }
+
+        /* أصغر حجم مقروء */
+        .font-cairo .text-\[9px\],
+        .font-cairo .text-\[10px\] {
+            font-size: 11px;
         }
 
         [x-cloak] {
@@ -100,7 +122,7 @@
                         } catch (e) {}
                     });
                     const lock = () => document.body.classList.toggle('overflow-hidden', this.assign.open || this.move
-                    .open);
+                        .open);
                     this.$watch('assign.open', lock);
                     this.$watch('move.open', lock);
                 },
@@ -604,7 +626,7 @@
                     $bySuffix->count() === $need &&
                     $bySuffix->every(fn($g) => $g->count() <= $cap);
 
-$chunks = $useSuffix ? $bySuffix->sortKeys(SORT_NATURAL)->values() : $seats->chunk($cap);
+                $chunks = $useSuffix ? $bySuffix->sortKeys(SORT_NATURAL)->values() : $seats->chunk($cap);
                 return $chunks->mapWithKeys(fn($c, $i) => [$k . '-' . $i => $c->values()])->all();
             })
             ->map(function ($seats) use (
@@ -947,7 +969,6 @@ $chunks = $useSuffix ? $bySuffix->sortKeys(SORT_NATURAL)->values() : $seats->chu
 
         @if (!$activeTrip)
             <div class="bg-white border border-slate-200/70 rounded-3xl p-8 text-center my-12">
-                <span class="text-3xl block mb-2">💡</span>
                 <h3 class="text-sm font-black text-slate-800">يرجى اختيار رحلة من القائمة أعلاه</h3>
                 <p class="text-xs text-slate-500 mt-1 font-medium">اختر الرحلة ليتم توليد الغرف الافتراضية وعرض قوائم الركاب
                     المتاحين للتسكين.</p>
@@ -2090,7 +2111,7 @@ $chunks = $useSuffix ? $bySuffix->sortKeys(SORT_NATURAL)->values() : $seats->chu
                     const duplicated = Array.from(document.querySelectorAll('.ajax-room-number-input'))
                         .some(o => o !== input && o.value.trim() === value);
                     if (duplicated && !confirm(
-                        `رقم الغرفة ${value} مُدخل مسبقاً لغرفة أخرى. هل تريد المتابعة؟`)) {
+                            `رقم الغرفة ${value} مُدخل مسبقاً لغرفة أخرى. هل تريد المتابعة؟`)) {
                         input.value = input.dataset.original || '';
                         return;
                     }
@@ -2123,7 +2144,7 @@ $chunks = $useSuffix ? $bySuffix->sortKeys(SORT_NATURAL)->values() : $seats->chu
                     });
 
                     if (res.status === 419) throw new Error(
-                    'انتهت صلاحية الجلسة، حدّث الصفحة ثم أعد المحاولة.');
+                        'انتهت صلاحية الجلسة، حدّث الصفحة ثم أعد المحاولة.');
                     if (res.status === 401) throw new Error('يجب تسجيل الدخول من جديد.');
                     if (res.status === 403) throw new Error('ليست لديك صلاحية لتنفيذ هذا الإجراء.');
                     if (res.status === 429) throw new Error('محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة.');
@@ -2218,7 +2239,7 @@ $chunks = $useSuffix ? $bySuffix->sortKeys(SORT_NATURAL)->values() : $seats->chu
             `;
             doc.head.appendChild(printStyle);
 
-            doc.body.innerHTML = '<div class="w-full">' + printElement.innerHTML + '</div>';
+            doc.body.innerHTML = '<div class="w-full font-cairo">' + printElement.innerHTML + '</div>';
 
             Array.from(doc.images).forEach(img => {
                 if (!img.complete) {
