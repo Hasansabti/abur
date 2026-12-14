@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 
+use Illuminate\Support\Facades\Log;
+
+
 use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
@@ -840,7 +843,11 @@ class AdminController extends Controller
     // عرض صورة هوية مستخدم (للأدمن فقط، الراوت داخل مجموعة الأدمن)
     public function userIdImage($id)
     {
-        \Log::info('userIdImage hit', ['id' => $id, 'admin' => auth('admin')->id()]);
+        Log::info('userIdImage hit', [
+            'id' => $id,
+            'admin_id' => auth('admin')->id(),
+            'path_in_db' => User::find($id)?->id_image,
+        ]);
         $user = User::findOrFail($id);
         return $this->privateFileResponse($user->id_image);
     }
