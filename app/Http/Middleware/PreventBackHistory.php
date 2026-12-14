@@ -15,8 +15,9 @@ class PreventBackHistory
     {
         $response = $next($request);
 
-        return $response
-            ->header('Cache-Control', 'private, no-cache, must-revalidate')
-            ->header('Pragma', 'no-cache');
+        $response->headers->set('Cache-Control', 'private, no-cache, must-revalidate');
+        $response->headers->set('Pragma', 'no-cache');
+
+        return $response;
     }
 }
