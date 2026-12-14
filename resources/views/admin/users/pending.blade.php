@@ -9,6 +9,7 @@
         selectedEmail: '',
         selectedDate: '',
         selectedId: null,
+        zoomImage: false,
         searchQuery: '',
         filterPhoto: 'all'
     }">
@@ -160,11 +161,11 @@
                             alt="National ID">
 
                         {{-- زر فتح الصورة بحجم كامل في تبويب جديد --}}
-                        <a :href="selectedImage" target="_blank"
+                        <button type="button" @click="zoomImage = true"
                             class="absolute bottom-3 left-3 bg-slate-900/80 hover:bg-slate-900 text-white px-3 py-1.5 rounded-xl text-[11px] font-bold backdrop-blur-md transition-all flex items-center gap-1.5 shadow-lg">
                             <span>🔍</span>
-                            <span>عرض بحجم كامل</span>
-                        </a>
+                            <span>تكبير الصورة</span>
+                        </button>
                     </div>
 
                     {{-- 2. في حالة عدم وجود صورة --}}
@@ -212,6 +213,16 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        {{-- عرض الصورة مكبّرة داخل نفس الصفحة --}}
+        <div x-show="zoomImage" x-transition.opacity x-cloak @keydown.escape.window="zoomImage = false"
+            @click.stop="zoomImage = false"
+            class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/95 p-4 cursor-zoom-out">
+            <button type="button" @click.stop="zoomImage = false"
+                class="absolute top-5 left-5 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white font-black">✕</button>
+            <img :src="selectedImage" alt="National ID" @click.stop
+                class="max-w-full max-h-full object-contain rounded-xl shadow-2xl cursor-default">
         </div>
     </div>
 
