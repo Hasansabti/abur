@@ -448,12 +448,68 @@ function bookingManager(config) {
             this.syncRoomAssignments();
         },
 
+        // ✅ مسافر (نقل وسكن): مسافر عادي يبدأ بدون سكن ويُجبَر على اختيار غرفة.
+        // (سابقاً كان يستدعي addExtraSeatPassenger فيُنشأ مسافر بحالة 'additional' = مقعد فقط)
         addTransportPassenger() {
+            if (!this.isLoggedIn) {
+                this.showLoginModal = true;
+                return;
+            }
             if (this.maxSeats !== null && this.selectedSeats.length >= this.maxSeats) {
                 this.triggerAlert(`عذراً، لا يمكنك إضافة أكثر من ${this.maxSeats} مسافرين.`);
                 return;
             }
-            this.addExtraSeatPassenger();
+
+            let tempId = -1;
+            while (this.selectedSeats.some(s => String(s) === String(tempId))) tempId--;
+            const id = String(tempId);
+
+            this.selectedSeats.push(id);
+            this.passengerMeals[id] = { breakfast: false, lunch: false, dinner: false, wants_meal: false, package_name: null, package_price: 0 };
+            this.passengerServices[id] = [];
+            this.passengerNames[id] = '';
+            this.passengerIds[id] = '';
+            this.passengerGenders[id] = '';
+            this.seatRoomAssignments[id] = '';   // إجباري يختار سكن
+            this.isAdditionalSeatModal = false;
+
+            this.activeModalSeat = id;
+            this.activeModalSeatZone = 'free';
+            this.openPassengerModal = true;
+            this.syncRoomAssignments();
+        },
+
+        // ✅ هل للمسافر سكن صالح؟ (غرفة خاصة محجوزة فعلاً، أو غرفة مشتركة بنوع مسموح)
+        // 'additional' و '' و null كلها غير صالحة: لا يوجد مسافر "مقعد فقط".
+        passengerHasValidRoom(uid) {
+            uid = String(uid);
+            const room = this.seatRoomAssignments?.[uid];
+            if (!room || room === 'additional') return false;
+
+            if (room === 'shared') {
+                if (uid.startsWith('H')) return false; // السكن فقط ما يدخل غرفة مشتركة
+                const t = this.sharedRoomTypes?.[uid];
+                return !!t && this.isSharedTypeAllowed(t);
+            }
+            return this.bookedRoomsList.some(r => r.uid === room);
+        },
+
+        getPassengersWithoutRoom() {
+            return this.getPassengerUids().filter(uid => !this.passengerHasValidRoom(uid));
+        },
+
+        // بوابة موحّدة: تُستدعى عند الانتقال بين الخطوات وعند تأكيد الحجز
+        requireRoomsForAllPassengers() {
+            const missing = this.getPassengersWithoutRoom();
+            if (missing.length === 0) return true;
+
+            const name = String(this.passengerNames?.[missing[0]] || '').trim();
+            this.triggerAlert(
+                name
+                    ? `⚠️ لا يمكن حجز مقعد بدون سكن. يرجى اختيار غرفة للمسافر (${name}).`
+                    : '⚠️ لا يمكن حجز مقعد بدون سكن. يرجى اختيار غرفة لكل مسافر مضاف.'
+            );
+            return false;
         },
 
         addAccommodationOnlyPassenger() {
@@ -593,7 +649,7 @@ function bookingManager(config) {
             const nameValid = name.length > 0;
             const idValid = isAdditional ? true : /^\d{10}$/.test(id);
             const genderValid = gender.length > 0;
-            const roomValid = room !== null && room !== '';
+            const roomValid = room !== null && room !== '' && room !== 'additional';
 
             // التحقق من صحة الغرفة المشتركة (يجب أن تحتوي على نوع مسموح مشاركته إذا كان السكن 'shared')
             const sharedTypeValid = room === 'shared'
@@ -1266,10 +1322,8 @@ function bookingManager(config) {
                     const sharedType = getPassengerAttr(uid, this.sharedRoomTypes) || 'double';
                     roomsTotal += this.getRoomPrice(sharedType);
 
-                } else if (!isAccommodationOnly) {
-                    // مسافر نقل بدون سكن محدد (مقعد إضافي فعلي)
-                    extraSeatCount++;
                 }
+                // مسافر بدون سكن غير مسموح (تمنعه requireRoomsForAllPassengers) فلا يُحتسب كمقعد.
                 // ملاحظة: مسافر "سكن فقط" (H) بدون تسكين غير محتسب هنا لأن savePassengerModal يفرض اختيار سكن إجبارياً
 
                 // بغض النظر عن كون المسافر مُسكَّناً في غرفة أم لا، أي مقعد فعلي زائد عن مقعده الأساسي يُحتسب كمقعد إضافي مستقل.
@@ -1654,6 +1708,12 @@ function bookingManager(config) {
 
             if (this.isConditional && this.isExpired) {
                 this.triggerAlert('⚠️ عذراً، انتهت المهلة المحددة لتأكيد هذه الرحلة المشروطة ولا يمكن إكمال الحجز.');
+                return;
+            }
+
+            // ✅ كل مسافر لازم يكون له سكن: (نقل وسكن) أو (سكن فقط). ممنوع مقعد فقط.
+            if (!this.requireRoomsForAllPassengers()) {
+                this.step = 2;
                 return;
             }
 

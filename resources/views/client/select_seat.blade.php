@@ -1086,6 +1086,8 @@
                 alert('الرجاء تقليل عدد المسافرين إلى 100 كحد أقصى للمتابعة.');
             } else if(getPassengerUids().length === 0) {
                 alert('يرجى إضافة مسافر واحد على الأقل للمتابعة.');
+            } else if (!requireRoomsForAllPassengers()) {
+                /* التنبيه يظهر من داخل الدالة */
             } else {
                 step = 3;
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1521,7 +1523,7 @@
                         class="bg-slate-100 text-slate-700 px-6 py-3.5 rounded-2xl font-black hover:bg-slate-200 transition-all active:scale-95 flex items-center gap-2">
                         ➡️ السابق
                     </button>
-                    <button @click="step = 4; window.scrollTo({ top: 0, behavior: 'smooth' });"
+                    <button @click="if (requireRoomsForAllPassengers()) { step = 4; window.scrollTo({ top: 0, behavior: 'smooth' }); }"
                         class="bg-slate-900 text-white px-8 py-3.5 rounded-2xl font-black hover:bg-slate-800 transition-all shadow-lg active:scale-95 flex items-center gap-2">
                         التالي: الحساب والدفع ⬅️
                     </button>
@@ -1778,11 +1780,21 @@
                     </div>
                 </div>
 
+                <!-- تنبيه المسافرين بدون سكن -->
+                <div x-show="getPassengersWithoutRoom().length > 0"
+                    class="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 flex items-start gap-3">
+                    <span class="text-xl">⚠️</span>
+                    <div>
+                        <h4 class="font-bold text-sm">تنبيه: يوجد مسافرين بدون سكن!</h4>
+                        <p class="text-xs mt-1">لا يمكن حجز مقعد فقط. ارجع للخطوة 2 واختر غرفة لكل مسافر.</p>
+                    </div>
+                </div>
+
                 <!-- زر تأكيد الحجز -->
                 @if (Auth::check() && Auth::user()->is_verified === 1)
                     <button type="button" @click="proceed()"
-                        :disabled="getPassengerUids().length === 0 || getUnassignedPassengers().length > 0"
-                        :class="(getPassengerUids().length === 0 || getUnassignedPassengers().length > 0) ?
+                        :disabled="getPassengerUids().length === 0 || getUnassignedPassengers().length > 0 || getPassengersWithoutRoom().length > 0"
+                        :class="(getPassengerUids().length === 0 || getUnassignedPassengers().length > 0 || getPassengersWithoutRoom().length > 0) ?
                         'opacity-50 cursor-not-allowed bg-slate-400' :
                         'bg-blue-600 hover:bg-blue-700 shadow-blue-600/10 active:scale-95'"
                         class="w-full py-4 text-white rounded-2xl font-black text-base transition-all shadow-lg">
