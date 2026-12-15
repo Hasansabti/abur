@@ -63,6 +63,10 @@ function bookingManager(config) {
         showBookedError: false,
 
         selectedUnassigned: null,
+
+        // 🛏️ نافذة تحديد السكن السريعة (تظهر عند الضغط على مسافر بدون سكن في خطوة المقاعد)
+        roomPickerUid: null,
+        roomPickerNext: 'select',
         isAdditionalSeatModal: false,
 
         passengerSeats: {},
@@ -505,13 +509,57 @@ function bookingManager(config) {
             return this.bookedRoomsList.some(r => r.uid === room);
         },
 
-        notifyRoomRequiredForSeat(uid) {
-            const name = String(this.passengerNames?.[uid] || '').trim();
-            this.triggerAlert(
-                name
-                    ? `⚠️ يجب اختيار سكن للمسافر (${name}) قبل تخصيص مقعد له. ارجع للخطوة 2 وحدد الغرفة.`
-                    : '⚠️ يجب اختيار سكن للمسافر قبل تخصيص مقعد له. ارجع للخطوة 2 وحدد الغرفة.'
-            );
+        // بدل منع المستخدم: نفتح نافذة صغيرة لاختيار غرفة هذا المسافر فقط
+        notifyRoomRequiredForSeat(uid, next = 'select') {
+            this.roomPickerUid = String(uid);
+            this.roomPickerNext = next;
+        },
+        openRoomPicker(uid, next = 'select') {
+            this.notifyRoomRequiredForSeat(uid, next);
+        },
+        closeRoomPicker() {
+            this.roomPickerUid = null;
+        },
+        getRoomCapacity(roomUid) {
+            const caps = { single: 1, double: 2, triple: 3, quad: 4 };
+            return caps[String(roomUid).split('_')[0]] || 2;
+        },
+        getRoomUsage(roomUid) {
+            return Object.values(this.seatRoomAssignments || {}).filter(v => v === roomUid).length;
+        },
+        pickRoomForPicker(value) {
+            const uid = this.roomPickerUid;
+            if (!uid) return;
+            const current = this.seatRoomAssignments?.[uid];
+            const next = current === value ? '' : value;
+            this.seatRoomAssignments = { ...this.seatRoomAssignments, [uid]: next };
+
+            if (next === 'shared') {
+                const allowed = this.getAvailableSharedRoomTypes();
+                if (allowed.length === 1) {
+                    this.sharedRoomTypes = { ...this.sharedRoomTypes, [uid]: allowed[0].id };
+                } else if (!this.isSharedTypeAllowed(this.sharedRoomTypes?.[uid])) {
+                    this.sharedRoomTypes = { ...this.sharedRoomTypes, [uid]: '' };
+                }
+            }
+        },
+        confirmRoomPicker() {
+            const uid = this.roomPickerUid;
+            if (!uid) return;
+            if (!this.passengerHasValidRoom(uid)) {
+                const room = this.seatRoomAssignments?.[uid];
+                this.triggerAlert(room === 'shared'
+                    ? '⚠️ يرجى تحديد نوع الغرفة المشتركة.'
+                    : '⚠️ يرجى اختيار غرفة للمسافر أولاً.');
+                return;
+            }
+            this.syncBedTypes();
+            if (this.roomPickerNext === 'extra') {
+                this.showAddSeatSelect = { ...this.showAddSeatSelect, [uid]: true };
+            } else {
+                this.selectedUnassigned = uid;
+            }
+            this.roomPickerUid = null;
         },
 
         getPassengersWithoutRoom() {

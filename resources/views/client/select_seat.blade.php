@@ -1181,7 +1181,7 @@
                                                     <template
                                                         x-if="!(passengerSeats[uid] && passengerSeats[uid].length >= 2)">
                                                         <button type="button"
-                                                            @click="if (!passengerHasValidRoom(uid)) { notifyRoomRequiredForSeat(uid); } else { showAddSeatSelect[uid] = !showAddSeatSelect[uid]; }"
+                                                            @click="if (!passengerHasValidRoom(uid)) { notifyRoomRequiredForSeat(uid, 'extra'); } else { showAddSeatSelect[uid] = !showAddSeatSelect[uid]; }"
                                                             title="إضافة رقم مقعد إضافي للمسافر"
                                                             class="px-3 h-9 rounded-xl font-black text-xs bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-600 hover:text-white transition-all flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
                                                             <span class="text-base leading-none">+</span>
@@ -2436,6 +2436,93 @@
                     class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-md active:scale-95">
                     حسناً، فهمت
                 </button>
+            </div>
+        </div>
+
+        {{-- 🛏️ نافذة تحديد سكن مسافر (من خطوة المقاعد) --}}
+        <div x-show="roomPickerUid !== null" style="display: none;" x-cloak
+            class="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-950/60 backdrop-blur-sm"
+            @click="closeRoomPicker()" @keydown.escape.window="closeRoomPicker()">
+            <div class="bg-white border border-slate-100 shadow-2xl rounded-t-[2rem] sm:rounded-[2rem] w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-4 text-right"
+                @click.stop dir="rtl">
+
+                <div>
+                    <h4 class="text-base font-black text-slate-800">اختر سكن المسافر</h4>
+                    <p class="text-xs font-semibold text-slate-500 mt-1">
+                        <span class="font-black text-slate-700" x-text="passengerNames?.[roomPickerUid] || 'المسافر'"></span>
+                        يحتاج سكناً قبل تخصيص مقعد له.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2.5">
+                    @if ($trip->allows_shared_rooms)
+                        <button type="button" @click="pickRoomForPicker('shared')"
+                            :class="seatRoomAssignments?.[roomPickerUid] === 'shared' ?
+                                'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-sm' :
+                                'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
+                            class="flex items-center justify-between border-2 rounded-xl px-4 py-3.5 text-sm font-bold transition-all">
+                            <span>مشترك مع العموم 🎲</span>
+                            <span x-show="seatRoomAssignments?.[roomPickerUid] === 'shared'"
+                                class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center">✓</span>
+                        </button>
+
+                        <div x-show="seatRoomAssignments?.[roomPickerUid] === 'shared'" x-transition
+                            class="p-3.5 bg-indigo-50/60 border border-indigo-100 rounded-xl space-y-2.5">
+                            <label class="text-xs text-slate-600 font-bold block">
+                                حدد نوع الغرفة المشتركة <span class="text-red-500">*</span>
+                            </label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <template x-for="type in getAvailableSharedRoomTypes()" :key="type.id">
+                                    <button type="button"
+                                        @click="sharedRoomTypes = { ...sharedRoomTypes, [roomPickerUid]: type.id }"
+                                        :class="sharedRoomTypes?.[roomPickerUid] === type.id ?
+                                            'bg-indigo-600 text-white border-indigo-600 shadow-sm' :
+                                            'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                                        class="py-2.5 border-2 rounded-xl text-xs font-bold transition-all"
+                                        x-text="type.name"></button>
+                                </template>
+                            </div>
+                        </div>
+                    @endif
+
+                    <template x-for="rm in bookedRoomsList" :key="rm.uid">
+                        <button type="button" @click="pickRoomForPicker(rm.uid)"
+                            :disabled="getRoomUsage(rm.uid) >= getRoomCapacity(rm.uid) && seatRoomAssignments?.[roomPickerUid] !== rm.uid"
+                            :class="seatRoomAssignments?.[roomPickerUid] === rm.uid ?
+                                'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-sm' :
+                                (getRoomUsage(rm.uid) >= getRoomCapacity(rm.uid) ?
+                                    'border-slate-100 bg-slate-100 text-slate-400 opacity-60 cursor-not-allowed' :
+                                    'border-slate-200 bg-white hover:bg-slate-50 text-slate-700')"
+                            class="flex items-center justify-between gap-2 border-2 rounded-xl px-4 py-3.5 text-sm font-bold transition-all">
+                            <span class="flex items-center gap-2 min-w-0">
+                                <span x-show="seatRoomAssignments?.[roomPickerUid] === rm.uid"
+                                    class="w-5 h-5 shrink-0 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center">✓</span>
+                                <span class="truncate" x-text="rm.name"></span>
+                            </span>
+                            <span class="text-[11px] px-2 py-0.5 rounded-lg font-mono shrink-0 bg-slate-100 text-slate-500"
+                                x-text="getRoomUsage(rm.uid) + '/' + getRoomCapacity(rm.uid)"></span>
+                        </button>
+                    </template>
+
+                    <template x-if="bookedRoomsList.length === 0">
+                        <button type="button" @click="$dispatch('open-quick-room-modal')"
+                            class="flex items-center justify-between border-2 rounded-xl px-4 py-3.5 text-sm font-black transition-all w-full border-red-300 bg-red-50 text-red-700 hover:bg-red-100">
+                            <span>⚠️ لم تحدد غرفاً بعد (اضغط لاختيار الغرف)</span>
+                            <span>🛏️</span>
+                        </button>
+                    </template>
+                </div>
+
+                <div class="flex gap-2 pt-1">
+                    <button type="button" @click="confirmRoomPicker()"
+                        class="flex-1 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-black transition-all active:scale-95">
+                        تأكيد السكن
+                    </button>
+                    <button type="button" @click="closeRoomPicker()"
+                        class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-black transition-all">
+                        إلغاء
+                    </button>
+                </div>
             </div>
         </div>
 
