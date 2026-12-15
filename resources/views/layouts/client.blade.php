@@ -362,6 +362,7 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/dark-fix.css') }}">
     <script>
         document.addEventListener("DOMContentLoaded", () => {
             const htmlElement = document.documentElement;
