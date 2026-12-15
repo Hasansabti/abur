@@ -148,6 +148,12 @@ function bookingManager(config) {
 
             let uid = String(this.selectedUnassigned);
 
+            // ✅ ممنوع تعيين مقعد قبل اختيار السكن
+            if (!this.passengerHasValidRoom(uid)) {
+                this.notifyRoomRequiredForSeat(uid);
+                return;
+            }
+
             if (!this.passengerSeats[uid]) {
                 this.passengerSeats[uid] = [];
             }
@@ -325,7 +331,12 @@ function bookingManager(config) {
             if (!seatNumber) return;
             seatNumber = parseInt(seatNumber);
             if (!seatNumber) return;
-            seatNumber = parseInt(seatNumber);
+
+            // ✅ المقعد الإضافي أيضاً يتطلب أن يكون للمسافر سكن
+            if (!this.passengerHasValidRoom(uid)) {
+                this.notifyRoomRequiredForSeat(uid);
+                return;
+            }
 
             if (!this.passengerSeats[uid]) {
                 this.passengerSeats[uid] = [];
@@ -492,6 +503,15 @@ function bookingManager(config) {
                 return !!t && this.isSharedTypeAllowed(t);
             }
             return this.bookedRoomsList.some(r => r.uid === room);
+        },
+
+        notifyRoomRequiredForSeat(uid) {
+            const name = String(this.passengerNames?.[uid] || '').trim();
+            this.triggerAlert(
+                name
+                    ? `⚠️ يجب اختيار سكن للمسافر (${name}) قبل تخصيص مقعد له. ارجع للخطوة 2 وحدد الغرفة.`
+                    : '⚠️ يجب اختيار سكن للمسافر قبل تخصيص مقعد له. ارجع للخطوة 2 وحدد الغرفة.'
+            );
         },
 
         getPassengersWithoutRoom() {

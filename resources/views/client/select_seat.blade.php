@@ -1166,7 +1166,7 @@
                                             <!-- رأس المسافر و كارت الاختيار الرئيسي -->
                                             <div class="flex items-center gap-2 w-full">
                                                 <button type="button"
-                                                    @click="selectedUnassigned = selectedUnassigned === uid ? null : uid"
+                                                    @click="if (selectedUnassigned === uid) { selectedUnassigned = null; } else if (!passengerHasValidRoom(uid)) { notifyRoomRequiredForSeat(uid); } else { selectedUnassigned = uid; }"
                                                     :class="selectedUnassigned === uid ?
                                                         'bg-blue-600 text-white ring-2 ring-blue-300 border-blue-600' :
                                                         'bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200'"
@@ -1181,7 +1181,7 @@
                                                     <template
                                                         x-if="!(passengerSeats[uid] && passengerSeats[uid].length >= 2)">
                                                         <button type="button"
-                                                            @click="showAddSeatSelect[uid] = !showAddSeatSelect[uid]"
+                                                            @click="if (!passengerHasValidRoom(uid)) { notifyRoomRequiredForSeat(uid); } else { showAddSeatSelect[uid] = !showAddSeatSelect[uid]; }"
                                                             title="إضافة رقم مقعد إضافي للمسافر"
                                                             class="px-3 h-9 rounded-xl font-black text-xs bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-600 hover:text-white transition-all flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
                                                             <span class="text-base leading-none">+</span>
