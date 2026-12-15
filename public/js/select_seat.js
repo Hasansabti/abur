@@ -566,17 +566,13 @@ function bookingManager(config) {
             return this.getPassengerUids().filter(uid => !this.passengerHasValidRoom(uid));
         },
 
-        // بوابة موحّدة: تُستدعى عند الانتقال بين الخطوات وعند تأكيد الحجز
+        // بوابة موحّدة: عند وجود مسافر بدون سكن نفتح له نافذة اختيار الغرفة في خطوة المقاعد
         requireRoomsForAllPassengers() {
             const missing = this.getPassengersWithoutRoom();
             if (missing.length === 0) return true;
 
-            const name = String(this.passengerNames?.[missing[0]] || '').trim();
-            this.triggerAlert(
-                name
-                    ? `⚠️ لا يمكن حجز مقعد بدون سكن. يرجى اختيار غرفة للمسافر (${name}).`
-                    : '⚠️ لا يمكن حجز مقعد بدون سكن. يرجى اختيار غرفة لكل مسافر مضاف.'
-            );
+            this.step = 3;
+            this.openRoomPicker(missing[0], 'select');
             return false;
         },
 
@@ -1781,7 +1777,6 @@ function bookingManager(config) {
 
             // ✅ كل مسافر لازم يكون له سكن: (نقل وسكن) أو (سكن فقط). ممنوع مقعد فقط.
             if (!this.requireRoomsForAllPassengers()) {
-                this.step = 2;
                 return;
             }
 

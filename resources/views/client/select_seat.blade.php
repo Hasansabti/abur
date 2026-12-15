@@ -1086,8 +1086,6 @@
                 alert('الرجاء تقليل عدد المسافرين إلى 100 كحد أقصى للمتابعة.');
             } else if(getPassengerUids().length === 0) {
                 alert('يرجى إضافة مسافر واحد على الأقل للمتابعة.');
-            } else if (!requireRoomsForAllPassengers()) {
-                /* التنبيه يظهر من داخل الدالة */
             } else {
                 step = 3;
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1786,7 +1784,11 @@
                     <span class="text-xl">⚠️</span>
                     <div>
                         <h4 class="font-bold text-sm">تنبيه: يوجد مسافرين بدون سكن!</h4>
-                        <p class="text-xs mt-1">لا يمكن حجز مقعد فقط. ارجع للخطوة 2 واختر غرفة لكل مسافر.</p>
+                        <p class="text-xs mt-1">لا يمكن حجز مقعد بدون سكن.</p>
+                        <button type="button" @click="requireRoomsForAllPassengers()"
+                            class="mt-2 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-black">
+                            تحديد السكن الآن
+                        </button>
                     </div>
                 </div>
 
@@ -2450,7 +2452,7 @@
                     <h4 class="text-base font-black text-slate-800">اختر سكن المسافر</h4>
                     <p class="text-xs font-semibold text-slate-500 mt-1">
                         <span class="font-black text-slate-700" x-text="passengerNames?.[roomPickerUid] || 'المسافر'"></span>
-                        يحتاج سكناً قبل تخصيص مقعد له.
+                        اختر له غرفة ثم حدد مقعده.
                     </p>
                 </div>
 
