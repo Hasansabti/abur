@@ -1198,7 +1198,7 @@
                                                 </div>
                                                 <a href="{{ $detailsUrl }}" @click.stop
                                                     class="bg-slate-800 hover:bg-blue-600 text-white font-bold text-xs md:text-sm px-3.5 py-2 md:px-5 md:py-2.5 rounded-xl transition-all active:scale-[0.95]">
-                                                    عرض التفاصيل
+                                                    إحجز الأن 
                                                 </a>
                                             </div>
                                         </div>
