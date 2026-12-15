@@ -1024,7 +1024,7 @@ function bookingManager(config) {
             if (a && a !== 'additional') {
                 return `غرفة خاصة: ${this.getRoomPrice(a.split('_')[0])} ر.س للفرد`;
             }
-            return `لم يتم تحديد سكن (سيُحتسب سعر المقعد ${this.seatPrice} ر.س)`;
+            return `لم يتم تحديد سكن`;
         },
 
         // --- 6. خيارات الغرف والوجبات والخدمات الإضافية ---
