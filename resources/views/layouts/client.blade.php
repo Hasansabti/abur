@@ -926,7 +926,7 @@
                         <div class="flex items-center gap-2">
                             <a href="{{ route('client.auth.register') }}"
                                 class="hidden sm:flex items-center justify-center px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black rounded-xl transition-all active:scale-95 text-center">
-                                حساب جديد ✨
+                                حساب جديد
                             </a>
                             <a href="{{ route('client.auth.login') }}"
                                 class="flex items-center justify-center px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl transition-all shadow-md shadow-blue-600/10 active:scale-95 text-center">
