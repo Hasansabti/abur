@@ -6,6 +6,8 @@
         $unverifiedCompanions = $companionsList->filter(fn($c) => empty($c->id_document_path) && empty($c->id_image));
         $unverifiedCount = $unverifiedCompanions->count();
 
+        $notificationsCount = collect($notifications ?? [])->count();
+
         $paymentsHistory = collect($paymentsHistory ?? []);
         $totalPaid = $totalPaid ?? 0;
         $extraPaidTotal = $extraPaidTotal ?? 0;
@@ -14,6 +16,7 @@
     <div class="container mx-auto px-4 py-8 max-w-6xl animate-fade-in" x-data="{
         tab: 'bookings',
         showPayments: false,
+        showNotifications: false,
         openRating: false,
         openEditModal: false,
         openCompanionModal: false,
@@ -141,6 +144,14 @@
                                 'bg-white/5 text-sky-100 hover:bg-white/10'"
                             class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2">
                             <span>⚙️</span> إعدادات الحساب
+                        </button>
+                        <button type="button" @click="showNotifications = true"
+                            class="px-5 py-2.5 rounded-xl text-xs font-bold bg-white/5 text-sky-100 hover:bg-white/10 transition-all active:scale-95 flex items-center gap-2">
+                            <span>🔔</span> الإشعارات
+                            @if ($notificationsCount > 0)
+                                <span
+                                    class="min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-amber-950 text-[10px] font-black flex items-center justify-center">{{ $notificationsCount }}</span>
+                            @endif
                         </button>
                     </div>
                 </div>
@@ -565,7 +576,6 @@
 
             {{-- 3. القسم الجانبي (بطاقة التوثيق والخروج) --}}
             <div class="lg:col-span-4 space-y-6">
-                @include('client.partials.notifications', ['notifications' => $notifications])
 
                 <div id="id-upload"
                     class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm text-center relative overflow-hidden">
@@ -702,6 +712,28 @@
                             </div>
                         </template>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- 🔔 نافذة الإشعارات --}}
+        <div x-show="showNotifications" x-cloak x-transition.opacity
+            @keydown.escape.window="showNotifications = false" role="dialog" aria-modal="true" aria-label="الإشعارات"
+            class="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            dir="rtl">
+            <div @click.outside="showNotifications = false" class="w-full max-w-lg max-h-[85vh] flex flex-col">
+                <div class="flex justify-end mb-2 shrink-0">
+                    <button type="button" @click="showNotifications = false" aria-label="إغلاق"
+                        class="w-9 h-9 rounded-full bg-white text-slate-600 hover:bg-slate-100 font-bold shadow-md">✕</button>
+                </div>
+                <div class="overflow-y-auto rounded-3xl">
+                    @if ($notificationsCount > 0)
+                        @include('client.partials.notifications', ['notifications' => $notifications])
+                    @else
+                        <div class="bg-white rounded-3xl p-8 text-center text-xs font-bold text-slate-500">
+                            لا توجد إشعارات حالياً
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
