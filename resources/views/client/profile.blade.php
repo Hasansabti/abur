@@ -46,15 +46,7 @@
 
         {{-- 1. الهيدر وصندوق معلومات المستخدم الأساسية --}}
         <div
-            class="bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 rounded-3xl p-6 sm:p-10 mb-8 text-white relative overflow-hidden shadow-2xl border border-slate-800/80">
-            <!-- مؤثرات الضوء الخلفية -->
-            <div
-                class="absolute -right-20 -top-20 w-80 h-80 bg-sky-500 rounded-full blur-[130px] opacity-10 pointer-events-none">
-            </div>
-            <div
-                class="absolute -left-20 -bottom-20 w-80 h-80 bg-indigo-500 rounded-full blur-[130px] opacity-15 pointer-events-none">
-            </div>
-
+            class="bg-sky-950 rounded-3xl p-6 sm:p-10 mb-8 text-white relative overflow-hidden shadow-lg border border-sky-900">
             <!-- العلامة المائية -->
             <div class="absolute left-6 bottom-2 opacity-5 select-none pointer-events-none hidden md:block">
                 <h1 class="text-9xl font-black italic tracking-tighter text-white">OBOUR</h1>
@@ -63,17 +55,12 @@
             <div class="relative z-10 flex flex-col lg:flex-row items-center gap-8">
                 <!-- الصورة الشخصية -->
                 <div class="relative group shrink-0">
-                    <div
-                        class="absolute inset-0 bg-gradient-to-tr from-sky-500 to-indigo-500 rounded-2xl blur opacity-30 group-hover:opacity-60 transition duration-500">
-                    </div>
-                    <img src="{{ $user->avatar ? asset($user->avatar) : 'https://ui-avatars.com/api/?name=' . urlencode($user->name) . '&background=0ea5e9&color=fff' }}"
-                        class="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl border-4 border-slate-900 shadow-2xl object-cover transform group-hover:scale-105 transition-all duration-500 relative z-10"
+                    <img src="{{ $user->avatar ? asset($user->avatar) : 'https://ui-avatars.com/api/?name=' . urlencode($user->name) . '&background=0369a1&color=fff' }}"
+                        class="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl border-4 border-white/10 object-cover relative z-10"
                         alt="Profile">
                     <span class="absolute top-2 right-2 flex h-4 w-4 z-20">
                         <span
-                            class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span
-                            class="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-slate-950"></span>
+                            class="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-sky-950"></span>
                     </span>
                 </div>
 
@@ -101,27 +88,27 @@
 
                     <!-- تفاصيل التواصل والبيانات -->
                     <div
-                        class="flex flex-wrap justify-center md:justify-start gap-x-6 gap-y-2 items-center text-slate-300 text-xs font-semibold">
+                        class="flex flex-wrap justify-center md:justify-start gap-x-6 gap-y-2 items-center text-sky-100/80 text-xs font-semibold">
                         <div class="flex items-center gap-2 hover:text-white transition-colors">
-                            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z">
                                 </path>
                             </svg>
                             <span dir="ltr">{{ $user->phone }}</span>
                         </div>
-                        <span class="hidden md:block text-slate-700">•</span>
+                        <span class="hidden md:block text-sky-700">•</span>
                         <div class="flex items-center gap-2 hover:text-white transition-colors">
-                            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2">
                                 </path>
                             </svg>
                             <span>{{ $user->national_id }}</span>
                         </div>
-                        <span class="hidden md:block text-slate-700">•</span>
+                        <span class="hidden md:block text-sky-700">•</span>
                         <div class="flex items-center gap-2 hover:text-white transition-colors">
-                            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z">
                                 </path>
@@ -133,14 +120,14 @@
                     <!-- أزرار التبويبات -->
                     <div class="mt-6 flex flex-wrap justify-center md:justify-start gap-2.5">
                         <button @click="tab = 'bookings'"
-                            :class="tab === 'bookings' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' :
-                                'bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800'"
+                            :class="tab === 'bookings' ? 'bg-white text-sky-950 shadow-sm' :
+                                'bg-white/5 text-sky-100 hover:bg-white/10'"
                             class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2">
                             <span>🎫</span> التذكرة الفعالة
                         </button>
                         <button @click="tab = 'companions'"
-                            :class="tab === 'companions' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' :
-                                'bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800'"
+                            :class="tab === 'companions' ? 'bg-white text-sky-950 shadow-sm' :
+                                'bg-white/5 text-sky-100 hover:bg-white/10'"
                             class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2">
                             <span>👨‍👩‍👧‍👦</span> المرافقون المسجلون
                             @if ($unverifiedCount > 0)
@@ -150,8 +137,8 @@
                             @endif
                         </button>
                         <button @click="tab = 'settings'"
-                            :class="tab === 'settings' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' :
-                                'bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800'"
+                            :class="tab === 'settings' ? 'bg-white text-sky-950 shadow-sm' :
+                                'bg-white/5 text-sky-100 hover:bg-white/10'"
                             class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2">
                             <span>⚙️</span> إعدادات الحساب
                         </button>
@@ -163,7 +150,7 @@
                     <div
                         class="bg-white/5 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-white/10 text-center min-w-[120px] hover:bg-white/10 transition duration-300">
                         <p class="text-3xl font-black text-white mb-1">{{ $user->trips_count }}</p>
-                        <p class="text-[11px] text-slate-400 font-bold">إجمالي الرحلات</p>
+                        <p class="text-[11px] text-sky-200 font-bold">إجمالي الرحلات</p>
                     </div>
 
                     <div
@@ -174,9 +161,6 @@
                 </div>
             </div>
         </div>
-
-
-
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
@@ -240,7 +224,7 @@
                                 <div class="flex items-center gap-3 min-w-0">
                                     <div
                                         class="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center text-xl border
-                {{ $isFlight ? 'bg-indigo-50 border-indigo-100' : 'bg-amber-50 border-amber-100' }}">
+                {{ $isFlight ? 'bg-sky-50 border-sky-100' : 'bg-amber-50 border-amber-100' }}">
                                         {{ $isFlight ? '✈️' : '🚌' }}
                                     </div>
                                     <div class="min-w-0">
@@ -348,14 +332,14 @@
                                         in_array($booking->payment_status, ['unpaid', 'pending', 'failed']) &&
                                         !in_array($booking->status, ['cancelled', 'completed']))
                                     <a href="{{ route('client.select_seat', ['id' => $booking->trip_id, 'booking_id' => $booking->id]) }}"
-                                        class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black active:scale-95 transition">
+                                        class="px-4 py-2 bg-amber-400 hover:bg-amber-500 text-amber-950 rounded-xl text-xs font-black active:scale-95 transition">
                                         إكمال الحجز 🔄
                                     </a>
                                 @endif
 
                                 @if (in_array($booking->status, ['confirmed', 'completed']) || $booking->payment_status === 'paid')
                                     <a href="{{ route('client.success', ['id' => $booking->id]) }}"
-                                        class="px-5 py-2 bg-slate-900 hover:bg-sky-600 text-white rounded-xl text-xs font-black active:scale-95 transition">
+                                        class="px-5 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-black active:scale-95 transition">
                                         عرض التذكرة 📄
                                     </a>
                                 @endif
@@ -368,7 +352,7 @@
                             <p class="text-slate-500 font-medium text-xs max-w-sm mx-auto mb-6">استكشف جميع الرحلات
                                 والوجهات المتاحة عبر منصة عبور وابدأ رحلتك الآن.</p>
                             <a href="{{ route('client.trips') }}"
-                                class="inline-block px-6 py-3 bg-sky-600 text-white rounded-xl text-xs font-black shadow-md shadow-sky-600/20 hover:bg-sky-700 transition-all active:scale-95">
+                                class="inline-block px-6 py-3 bg-sky-700 text-white rounded-xl text-xs font-black shadow-md shadow-sky-700/20 hover:bg-sky-800 transition-all active:scale-95">
                                 احجز رحلتك الجديدة 🚀
                             </a>
                         </div>
@@ -377,7 +361,7 @@
 
                 {{-- التبويب الثاني: المرافقون المسجلون --}}
                 <div x-show="tab === 'companions'" class="animate-fade-in space-y-4" x-transition>
-                    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100">
+                    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
                         <div
                             class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
                             <div>
@@ -386,7 +370,7 @@
                                     في الرحلات القادمة</p>
                             </div>
                             <button @click="openCompanion(null)"
-                                class="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-600/20 active:scale-95 flex items-center justify-center gap-1.5">
+                                class="px-5 py-2.5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-700/20 active:scale-95 flex items-center justify-center gap-1.5">
                                 <span>+ إضافة مرافق جديد</span>
                             </button>
                         </div>
@@ -395,7 +379,7 @@
                         @if ($companionsList->count() > 0)
                             @if ($unverifiedCount > 0)
                                 <div
-                                    class="mb-5 p-4 bg-rose-50 border-2 border-rose-200 rounded-2xl flex items-start gap-3">
+                                    class="mb-5 p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3">
                                     <span class="text-2xl shrink-0">⚠️</span>
                                     <div class="flex-1">
                                         <h4 class="text-sm font-black text-rose-900">
@@ -422,7 +406,7 @@
                                     $isUnverified = empty($companion->id_image) && empty($companion->id_document_path);
                                 @endphp
                                 <div
-                                    class="rounded-2xl p-4 border transition-all group relative {{ $isUnverified ? 'bg-rose-50/40 border-rose-300 hover:border-rose-400' : 'bg-slate-50 border-slate-200/80 hover:border-sky-300 hover:shadow-sm' }}">
+                                    class="rounded-2xl p-4 border transition-all group relative {{ $isUnverified ? 'bg-white border-rose-200 hover:border-rose-300' : 'bg-slate-50 border-slate-200/80 hover:border-sky-300 hover:shadow-sm' }}">
                                     <div class="flex items-start justify-between gap-3">
                                         <div class="flex items-center gap-3">
                                             <div
@@ -522,7 +506,7 @@
 
                 {{-- التبويب الثالث: إعدادات الحساب --}}
                 <div x-show="tab === 'settings'" class="animate-fade-in space-y-4" x-transition>
-                    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100">
+                    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
                         <h2 class="text-lg font-black text-slate-900 mb-6 pb-3 border-b border-slate-100">بيانات المسافر
                             الشخصية 👤</h2>
 
@@ -569,7 +553,7 @@
 
                             <div class="flex items-center justify-end pt-4 border-t border-slate-100">
                                 <button type="submit"
-                                    class="px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-600/20 active:scale-95">
+                                    class="px-6 py-3 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-700/20 active:scale-95">
                                     حفظ التغييرات
                                 </button>
                             </div>
@@ -584,7 +568,7 @@
                 @include('client.partials.notifications', ['notifications' => $notifications])
 
                 <div id="id-upload"
-                    class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm text-center relative overflow-hidden">
+                    class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm text-center relative overflow-hidden">
                     <div class="relative z-10">
 
                         @if ($user->is_verified === 1)
@@ -611,7 +595,7 @@
                                 @csrf
                                 <label class="cursor-pointer block">
                                     <span
-                                        class="block py-3 px-4 bg-sky-600 text-white rounded-xl text-xs font-black shadow-md shadow-sky-600/20 hover:bg-sky-700 transition-all">
+                                        class="block py-3 px-4 bg-sky-700 text-white rounded-xl text-xs font-black shadow-md shadow-sky-700/20 hover:bg-sky-800 transition-all">
                                         رفع صورة الهوية/الإقامة الآن 📤
                                     </span>
                                     <input type="file" name="id_image" accept="image/*" class="hidden"
@@ -634,7 +618,7 @@
                                 @csrf
                                 <label class="cursor-pointer block">
                                     <span
-                                        class="block py-3 px-4 bg-sky-600 text-white rounded-xl text-xs font-black shadow-md shadow-sky-600/20 hover:bg-sky-700 transition-all">
+                                        class="block py-3 px-4 bg-sky-700 text-white rounded-xl text-xs font-black shadow-md shadow-sky-700/20 hover:bg-sky-800 transition-all">
                                         إعادة رفع الهوية 📤
                                     </span>
                                     <input type="file" name="id_image" accept="image/*" class="hidden"
@@ -783,7 +767,7 @@
                                         </span>
                                         @if ($payment['status'] === 'refunded')
                                             <span
-                                                class="text-[9px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded-md border border-indigo-200 font-bold">تم
+                                                class="text-[9px] bg-sky-50 text-sky-700 px-1.5 py-0.5 rounded-md border border-sky-200 font-bold">تم
                                                 الاسترداد</span>
                                         @else
                                             <span
@@ -806,7 +790,7 @@
                             </div>
 
                             <p
-                                class="text-base font-black shrink-0 {{ $payment['status'] === 'refunded' ? 'text-indigo-700 line-through' : 'text-slate-900' }}">
+                                class="text-base font-black shrink-0 {{ $payment['status'] === 'refunded' ? 'text-sky-700 line-through' : 'text-slate-900' }}">
                                 {{ number_format($payment['amount'], 2) }}
                                 <span class="text-[10px] font-bold text-emerald-600 no-underline">ر.س</span>
                             </p>
@@ -840,7 +824,7 @@
                 scanError: '',
                 scanWarning: '',
                 fileChosen: false,
-            
+
                 // الملف إجباري إلا إذا كان المرافق موثقاً مسبقاً وهو في وضع التعديل
                 get docRequired() {
                     return !(editCompanion && companionForm.has_document);
@@ -851,7 +835,7 @@
                     if (this.fileChosen) return !this.scanError;
                     return !this.docRequired;
                 },
-            
+
                 async processIDCard(event) {
                     const file = event.target.files[0];
                     if (!file) {
@@ -862,18 +846,18 @@
                         this.scanWarning = '';
                         return;
                     }
-            
+
                     this.fileChosen = true;
                     this.isScanning = true;
                     this.scanSuccess = false;
                     this.scanError = '';
                     this.scanWarning = '';
-            
+
                     // 1. معاينة الصورة
                     const reader = new FileReader();
                     reader.onload = (e) => { this.idImagePreview = e.target.result; };
                     reader.readAsDataURL(file);
-            
+
                     try {
                         // 2. معالجة الصورة وتحسين التباين
                         const img = await new Promise((resolve, reject) => {
@@ -882,13 +866,13 @@
                             i.onerror = reject;
                             i.src = URL.createObjectURL(file);
                         });
-            
+
                         const canvas = document.createElement('canvas');
                         const ctx = canvas.getContext('2d');
                         const maxDim = 1200;
                         let width = img.width,
                             height = img.height;
-            
+
                         if (width > maxDim || height > maxDim) {
                             if (width > height) {
                                 height = Math.round((height * maxDim) / width);
@@ -898,11 +882,11 @@
                                 height = maxDim;
                             }
                         }
-            
+
                         canvas.width = width;
                         canvas.height = height;
                         ctx.drawImage(img, 0, 0, width, height);
-            
+
                         const imgData = ctx.getImageData(0, 0, width, height);
                         const d = imgData.data;
                         for (let i = 0; i < d.length; i += 4) {
@@ -911,7 +895,7 @@
                             d[i] = d[i + 1] = d[i + 2] = avg;
                         }
                         ctx.putImageData(imgData, 0, 0);
-            
+
                         // 3. قراءة النص عبر Tesseract
                         if (typeof Tesseract === 'undefined') {
                             this.scanWarning = '⚠️ تعذر تشغيل الفحص التلقائي. يمكنك المتابعة وسيتم تدقيق المستند من الإدارة.';
@@ -921,7 +905,7 @@
                         let normText = (result.data.text || '')
                             .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
                             .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
-            
+
                         // 4.1 استخراج رقم الهوية
                         let lines = normText.split('\n');
                         let foundID = '';
@@ -932,19 +916,19 @@
                                 .replace(/[Zz]/g, '2')
                                 .replace(/[Ss]/g, '5')
                                 .replace(/B/g, '8');
-            
+
                             let match = sanitizedLine.match(/\b[12]\d{9}\b/);
                             if (match) { foundID = match[0]; break; }
-            
+
                             let digitsOnly = sanitizedLine.replace(/[^\d]/g, '');
                             let matchSub = digitsOnly.match(/[12]\d{9}/);
                             if (matchSub) { foundID = matchSub[0]; break; }
                         }
-            
+
                         // 4.2 استخراج تاريخ الميلاد الميلادي (أقدم تاريخ في الهوية)
                         const dateMatches = [...normText.matchAll(/(\d{1,4})[\/\-\.\\\|](\d{1,2})[\/\-\.\\\|](\d{1,4})/g)];
                         let gregorianDates = [];
-            
+
                         for (let m of dateMatches) {
                             let p1 = parseInt(m[1]),
                                 p2 = parseInt(m[2]),
@@ -959,25 +943,25 @@
                                 month = p2;
                                 dd = p1;
                             }
-            
+
                             if (y && month >= 1 && month <= 12 && dd >= 1 && dd <= 31) {
                                 gregorianDates.push({ y, month, d: dd });
                             }
                         }
-            
+
                         let extractedBirthDate = '';
                         if (gregorianDates.length > 0) {
                             gregorianDates.sort((a, b) => (a.y * 10000 + a.month * 100 + a.d) - (b.y * 10000 + b.month * 100 + b.d));
                             let gDob = gregorianDates[0];
                             extractedBirthDate = `${gDob.y}-${String(gDob.month).padStart(2, '0')}-${String(gDob.d).padStart(2, '0')}`;
                         }
-            
+
                         // 5. المطابقة والتعبئة التلقائية
                         let hasError = false;
                         let currentNationalId = companionForm.national_id;
                         let currentName = companionForm.name;
                         let currentBirthDate = companionForm.birth_date;
-            
+
                         // أ. رقم الهوية
                         if (foundID) {
                             if (currentNationalId && currentNationalId !== foundID) {
@@ -987,7 +971,7 @@
                                 companionForm.national_id = foundID;
                             }
                         }
-            
+
                         // ب. تاريخ الميلاد
                         if (!hasError && extractedBirthDate) {
                             if (currentBirthDate && currentBirthDate !== extractedBirthDate) {
@@ -997,19 +981,19 @@
                                 companionForm.birth_date = extractedBirthDate;
                             }
                         }
-            
+
                         // ج. الاسم
                         if (!hasError && currentName) {
                             let firstName = currentName.trim().split(' ')[0];
                             let cleanNormText = normText.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
                             let cleanFirstName = firstName.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
-            
+
                             if (cleanFirstName.length > 2 && !cleanNormText.includes(cleanFirstName)) {
                                 this.scanError = `❌ الاسم المدخل (${firstName}) غير موجود داخل مستند الهوية المرفق.`;
                                 hasError = true;
                             }
                         }
-            
+
                         if (!hasError) {
                             if (!foundID && !extractedBirthDate) {
                                 // تعذرت القراءة: تحذير فقط، لا يمنع الحفظ (الملف مرفق وسيُراجع من الإدارة)
@@ -1018,7 +1002,7 @@
                                 this.scanSuccess = true;
                             }
                         }
-            
+
                     } catch (err) {
                         console.error('OCR Error:', err);
                         this.scanError = 'حدث خطأ أثناء قراءة المستند، يرجى اختيار صورة واضحة.';
@@ -1097,7 +1081,7 @@
                     <div class="border-2 rounded-2xl p-4 text-right transition-all my-2"
                         :class="scanError ? 'bg-rose-50/50 border-rose-300' :
                             (docRequired && !fileChosen ? 'bg-amber-50/50 border-amber-300' :
-                                'bg-indigo-50/50 border-indigo-100')">
+                                'bg-sky-50/50 border-sky-100')">
                         <div class="flex items-center justify-between mb-2">
                             <div class="flex items-center gap-1.5">
                                 <span class="text-base">🪪</span>
@@ -1106,7 +1090,7 @@
                                     <span class="text-rose-500" x-show="docRequired">* إجباري</span>
                                 </h3>
                             </div>
-                            <span class="text-[10px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-lg font-bold">فحص
+                            <span class="text-[10px] bg-sky-100 text-sky-700 px-2 py-0.5 rounded-lg font-bold">فحص
                                 الـ OCR ⚡</span>
                         </div>
 
@@ -1119,8 +1103,8 @@
                         <div class="flex flex-col sm:flex-row items-center gap-3">
                             <label class="w-full flex-1 cursor-pointer">
                                 <div
-                                    class="flex items-center justify-center gap-2 px-3 py-2.5 bg-white border-2 border-dashed border-indigo-200 hover:border-indigo-500 rounded-xl transition-all shadow-sm group">
-                                    <svg class="w-4 h-4 text-indigo-500 group-hover:scale-110 transition-transform"
+                                    class="flex items-center justify-center gap-2 px-3 py-2.5 bg-white border-2 border-dashed border-sky-200 hover:border-sky-500 rounded-xl transition-all shadow-sm group">
+                                    <svg class="w-4 h-4 text-sky-500 group-hover:scale-110 transition-transform"
                                         fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M3 9a2 2 0 012-2h0.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -1143,8 +1127,8 @@
                         </div>
 
                         <div x-show="isScanning"
-                            class="mt-2.5 flex items-center gap-2 text-[11px] text-indigo-600 font-bold">
-                            <svg class="animate-spin w-3.5 h-3.5 text-indigo-600" fill="none" viewBox="0 0 24 24">
+                            class="mt-2.5 flex items-center gap-2 text-[11px] text-sky-600 font-bold">
+                            <svg class="animate-spin w-3.5 h-3.5 text-sky-600" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
                                     stroke-width="4"></circle>
                                 <path class="opacity-75" fill="currentColor"
@@ -1193,7 +1177,7 @@
 
                     <div class="flex items-center gap-3 pt-3">
                         <button type="submit" :disabled="!canSubmit"
-                            class="flex-1 py-3 bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-xl font-black text-xs shadow-md shadow-sky-600/20 transition-all active:scale-95"
+                            class="flex-1 py-3 bg-sky-700 hover:bg-sky-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-xl font-black text-xs shadow-md shadow-sky-700/20 transition-all active:scale-95"
                             x-text="isScanning ? 'جاري فحص المستند...' : (editCompanion ? 'حفظ التعديلات ✅' : 'حفظ المرافق ✅')">
                         </button>
                         <button type="button" @click="openCompanionModal = false"
@@ -1231,7 +1215,7 @@
                         ⭐
                     </div>
                     <h2 class="text-lg font-black text-slate-900">تقييم تجربة الرحلة مع الوكالة</h2>
-                    <p class="text-indigo-600 text-xs font-bold mt-1 bg-indigo-50 inline-block px-3 py-1 rounded-full"
+                    <p class="text-sky-600 text-xs font-bold mt-1 bg-sky-50 inline-block px-3 py-1 rounded-full"
                         x-text="selectedTrip.route"></p>
                 </div>
 
@@ -1341,11 +1325,11 @@
                     <div>
                         <label class="block text-xs font-bold text-slate-600 mb-1.5">ملاحظات إضافية (اختياري)</label>
                         <textarea rows="3" name="comment" placeholder="اكتب ملاحظاتك لمساعدتنا في تحسين خدمات الرحلات..."
-                            class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium focus:bg-white focus:border-indigo-500 outline-none transition-all resize-none text-right"></textarea>
+                            class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium focus:bg-white focus:border-sky-500 outline-none transition-all resize-none text-right"></textarea>
                     </div>
 
                     <button type="submit"
-                        class="w-full py-3.5 bg-slate-900 hover:bg-sky-600 text-white rounded-xl font-black text-xs shadow-md transition-all active:scale-95">
+                        class="w-full py-3.5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl font-black text-xs shadow-md transition-all active:scale-95">
                         إرسال التقييم ✨
                     </button>
                 </form>
