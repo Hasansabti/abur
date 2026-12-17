@@ -284,10 +284,10 @@ Route::prefix('client')->name('client.')->group(function () {
     Route::post('/register', [ClientController::class, 'register'])->name('auth.register_store');
 
     Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])
-    ->name('auth.google');
+        ->name('auth.google');
 
-Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])
-    ->name('auth.google.callback');
+    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])
+        ->name('auth.google.callback');
 
     // تقييم الوكالة
     Route::get('/rate/{agency}', [RatingAgencyController::class, 'create'])->name('rate.public');
