@@ -142,6 +142,7 @@
     <div class="w-full min-h-screen py-6 md:py-10 main-page-bg" @scroll.window="toTop = window.scrollY > 700"
         x-data="{
             viewType: 'grid',
+            searchOpen: false,
             tab: 'all',
             q: '',
             toTop: false,
@@ -233,9 +234,31 @@
                 @endif
             </div>
 
+            {{-- ═════════ زر إظهار / إخفاء البحث ═════════ --}}
+            <div class="flex justify-center mb-5 relative z-30">
+                <button type="button" @click="searchOpen = !searchOpen" :aria-expanded="searchOpen"
+                    class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/80 shadow-lg text-slate-800 text-sm font-black hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95">
+                    {{ $icon('search', 'w-4 h-4', 2.5) }}
+                    <span x-text="searchOpen ? 'إخفاء البحث' : 'ابحث عن رحلة'"></span>
+                    @if ($hasFilters)
+                        <span class="w-2 h-2 rounded-full bg-blue-600" title="فلاتر مفعّلة"></span>
+                    @endif
+                    <svg class="w-4 h-4 transition-transform duration-300" :class="searchOpen ? 'rotate-180' : ''"
+                        fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                    </svg>
+                </button>
+            </div>
+
             {{-- ═════════ نموذج البحث ═════════ --}}
-            <form action="{{ url()->current() }}" method="GET"
-                class="bg-white/95 backdrop-blur-md rounded-[2rem] md:rounded-[2.5rem] p-5 md:p-8 mb-8 text-slate-800 border border-slate-200/80 shadow-xl relative z-30 animate-fade-in">
+            <form action="{{ url()->current() }}" method="GET" x-show="searchOpen" x-cloak
+                x-transition:enter="transition ease-out duration-300"
+                x-transition:enter-start="opacity-0 -translate-y-3"
+                x-transition:enter-end="opacity-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-200"
+                x-transition:leave-start="opacity-100 translate-y-0"
+                x-transition:leave-end="opacity-0 -translate-y-3"
+                class="bg-white/95 backdrop-blur-md rounded-[2rem] md:rounded-[2.5rem] p-5 md:p-8 mb-8 text-slate-800 border border-slate-200/80 shadow-xl relative z-30">
 
                 <input type="hidden" name="type" :value="transportType">
 
