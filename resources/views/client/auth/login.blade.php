@@ -247,7 +247,7 @@
                     ليس لديك حساب؟
                     <a href="{{ route('client.auth.register') }}"
                         class="text-indigo-600 hover:text-indigo-700 font-bold transition-all mr-1">
-                        سجل الآن كمسافر
+                        سجل الآن
                     </a>
                 </p>
             </div>
