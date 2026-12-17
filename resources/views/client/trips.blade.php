@@ -1296,6 +1296,29 @@
             }
         }
 
+        /* ═════════ الوضع الليلي: إصلاحات خاصة بهذه الصفحة ═════════ */
+
+        /* 1) خلفية الصفحة: طبقة داكنة بدل الفاتحة (كانت تُخفي كل نص يقع مباشرة عليها) */
+        .dark .main-page-bg {
+            background-image: linear-gradient(to bottom, rgba(2, 6, 23, 0.88), rgba(2, 6, 23, 0.95)), url("{{ asset('images/main.jpeg') }}") !important;
+        }
+
+        @media (min-width: 768px) {
+            .dark .main-page-bg {
+                background-image: linear-gradient(to bottom, rgba(2, 6, 23, 0.85), rgba(2, 6, 23, 0.93)), url("{{ asset('images/main.jpeg') }}") !important;
+            }
+        }
+
+        /* 2) تدرّج قسم "اختر موعدك": بداية بنفسجية فاتحة لم تكن تتحوّل فيضيع النص عليها */
+        .dark .from-violet-50\/70 {
+            --tw-gradient-from: rgba(139, 92, 246, 0.14) var(--tw-gradient-from-position);
+        }
+
+        /* 3) نص العنبر الشفاف (text-amber-700/80) كان يبقى داكناً فوق خلفية داكنة */
+        .dark .text-amber-700\/80 {
+            color: #fcd34d;
+        }
+
         .dir-ltr {
             direction: ltr;
             unicode-bidi: embed;
