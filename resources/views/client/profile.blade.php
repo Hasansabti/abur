@@ -532,14 +532,7 @@
             @click.self="showCompanions = false"
             class="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
             role="dialog" aria-modal="true" aria-label="المرافقون المسجلون">
-            <div x-show="showCompanions"
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 scale-95 translate-y-2"
-                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 scale-100"
-                x-transition:leave-end="opacity-0 scale-95"
-                class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-100 text-right max-h-[88vh] flex flex-col overflow-hidden"
+            <div class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-100 text-right max-h-[88vh] flex flex-col overflow-hidden"
                 dir="rtl">
                     {{-- رأس ثابت --}}
                 <div class="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-8 py-4 border-b border-slate-100">
@@ -694,14 +687,7 @@
             @click.self="showSettings = false"
             class="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
             role="dialog" aria-modal="true" aria-label="إعدادات الحساب">
-            <div x-show="showSettings"
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 scale-95 translate-y-2"
-                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 scale-100"
-                x-transition:leave-end="opacity-0 scale-95"
-                class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-100 text-right max-h-[88vh] flex flex-col overflow-hidden"
+            <div class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-100 text-right max-h-[88vh] flex flex-col overflow-hidden"
                 dir="rtl">
                     {{-- رأس ثابت --}}
                 <div class="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-8 py-4 border-b border-slate-100">
