@@ -154,7 +154,7 @@
 
                     <button type="submit"
                         class="w-full py-4 bg-slate-950 text-white rounded-2xl font-bold text-base hover:bg-indigo-600 shadow-xl shadow-slate-950/10 hover:shadow-indigo-600/20 transition-all duration-200 active:scale-[0.99] focus:ring-4 focus:ring-indigo-100 flex items-center justify-center gap-2">
-                        دخول كمسافر
+                        تسجيل الدخول
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M13 5l7 7-7 7M5 5l7 7-7 7"></path>
