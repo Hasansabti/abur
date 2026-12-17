@@ -143,6 +143,12 @@
         x-data="{
             viewType: 'grid',
             searchOpen: false,
+            searchClip: true,
+            toggleSearch() {
+                this.searchOpen = !this.searchOpen;
+                this.searchClip = true;
+                if (this.searchOpen) setTimeout(() => { if (this.searchOpen) this.searchClip = false; }, 520);
+            },
             tab: 'all',
             q: '',
             toTop: false,
@@ -234,31 +240,55 @@
                 @endif
             </div>
 
-            {{-- ═════════ زر إظهار / إخفاء البحث ═════════ --}}
-            <div class="flex justify-center mb-5 relative z-30">
-                <button type="button" @click="searchOpen = !searchOpen" :aria-expanded="searchOpen"
-                    class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/80 shadow-lg text-slate-800 text-sm font-black hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95">
-                    {{ $icon('search', 'w-4 h-4', 2.5) }}
-                    <span x-text="searchOpen ? 'إخفاء البحث' : 'ابحث عن رحلة'"></span>
+            {{-- ═════════ البحث: شريط مطوي ينفتح بسلاسة ═════════ --}}
+            <div class="mb-8 relative z-30">
+
+                <button type="button" @click="toggleSearch()" :aria-expanded="searchOpen" aria-controls="search-panel"
+                    class="group w-full max-w-2xl mx-auto flex items-center gap-3 p-2 pe-4 rounded-full bg-white/95 backdrop-blur-md border border-slate-200/80 shadow-xl text-slate-800 hover:border-blue-300 transition-all duration-300 active:scale-[0.985]"
+                    :class="searchOpen ? 'border-blue-300' : ''">
+
+                    <span
+                        class="relative w-11 h-11 shrink-0 rounded-full bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30 transition-transform duration-300 group-hover:scale-105">
+                        <span class="absolute inset-0 flex items-center justify-center transition-all duration-300"
+                            :class="searchOpen ? 'opacity-0 rotate-90 scale-50' : 'opacity-100 rotate-0 scale-100'">
+                            {{ $icon('search', 'w-5 h-5', 2.5) }}
+                        </span>
+                        <span class="absolute inset-0 flex items-center justify-center transition-all duration-300"
+                            :class="searchOpen ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-50'">
+                            {{ $icon('x', 'w-5 h-5', 2.5) }}
+                        </span>
+                    </span>
+
+                    <span class="flex-1 min-w-0 text-start">
+                        <span class="block text-[10px] font-bold text-slate-400 leading-none mb-1"
+                            x-text="searchOpen ? 'عدّل تفاصيل رحلتك' : 'البحث عن رحلة'"></span>
+                        <span class="block text-sm md:text-base font-black truncate"
+                            x-text="(from || to) ? `من ${from || 'أي مدينة'} إلى ${to || 'أي وجهة'}` : 'وين وجهتك الجاية؟'"></span>
+                    </span>
+
                     @if ($hasFilters)
-                        <span class="w-2 h-2 rounded-full bg-blue-600" title="فلاتر مفعّلة"></span>
+                        <span
+                            class="hidden sm:inline-flex items-center gap-1 bg-blue-50 text-blue-600 text-[10px] font-black px-2.5 py-1 rounded-full">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> فلاتر مفعّلة
+                        </span>
                     @endif
-                    <svg class="w-4 h-4 transition-transform duration-300" :class="searchOpen ? 'rotate-180' : ''"
-                        fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+
+                    <svg class="w-5 h-5 shrink-0 text-slate-400 transition-all duration-500"
+                        :class="searchOpen ? 'rotate-180 text-blue-600' : ''" fill="none" stroke="currentColor"
+                        stroke-width="2.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
                     </svg>
                 </button>
-            </div>
 
-            {{-- ═════════ نموذج البحث ═════════ --}}
-            <form action="{{ url()->current() }}" method="GET" x-show="searchOpen" x-cloak
-                x-transition:enter="transition ease-out duration-300"
-                x-transition:enter-start="opacity-0 -translate-y-3"
-                x-transition:enter-end="opacity-100 translate-y-0"
-                x-transition:leave="transition ease-in duration-200"
-                x-transition:leave-start="opacity-100 translate-y-0"
-                x-transition:leave-end="opacity-0 -translate-y-3"
-                class="bg-white/95 backdrop-blur-md rounded-[2rem] md:rounded-[2.5rem] p-5 md:p-8 mb-8 text-slate-800 border border-slate-200/80 shadow-xl relative z-30">
+                {{-- غلاف الطي: يتمدد بالارتفاع الفعلي للنموذج (بدون قفز) --}}
+                <div id="search-panel" x-cloak
+                    class="grid transition-[grid-template-rows,opacity,visibility,margin] duration-500 ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none"
+                    :class="searchOpen ? 'grid-rows-[1fr] opacity-100 visible mt-4' : 'grid-rows-[0fr] opacity-0 invisible mt-0'">
+                    <div class="min-h-0" :class="searchClip ? 'overflow-hidden' : ''">
+
+            <form action="{{ url()->current() }}" method="GET"
+                class="bg-white/95 backdrop-blur-md rounded-[2rem] md:rounded-[2.5rem] p-5 md:p-8 text-slate-800 border border-slate-200/80 shadow-xl relative origin-top transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)]"
+                :class="searchOpen ? 'translate-y-0 scale-100' : '-translate-y-4 scale-[0.98]'">
 
                 <input type="hidden" name="type" :value="transportType">
 
@@ -433,6 +463,10 @@
                     </div>
                 @endif
             </form>
+
+                    </div>
+                </div>
+            </div>
 
             {{-- ═════════ السلايدر (Ken Burns + شريط تقدّم) ═════════ --}}
             <div x-data="{
