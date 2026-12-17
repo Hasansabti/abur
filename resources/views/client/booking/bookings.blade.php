@@ -61,6 +61,7 @@
                 ];
             @endphp
 
+            <template x-teleport="body">
             <div x-show="openRating"
                 class="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md"
                 x-transition x-cloak x-data="{
@@ -128,9 +129,14 @@
                     </form>
                 </div>
             </div>
+            </template>
 
             {{-- 6. نافذة طلب التعديل المنبثقة --}}
-            @include('client.partials.modification-modal')
+            <template x-teleport="body">
+                <div dir="rtl">
+                    @include('client.partials.modification-modal')
+                </div>
+            </template>
 
             <!-- ترويسة الصفحة وشريط التصفية -->
             <div
