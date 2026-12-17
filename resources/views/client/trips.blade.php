@@ -178,66 +178,6 @@
                 </span>
                 <h1 class="text-2xl md:text-5xl font-black text-slate-800 tracking-tight">وين وجهتك الجاية؟</h1>
                 <p class="text-slate-500 font-bold text-xs md:text-base mt-2">اختر رحلتك، وشوف المقاعد تنحجز لحظة بلحظة</p>
-
-                @if ($totalCount > 0)
-                    @php
-                        // نفس ألوان أيقونات عناوين الأقسام أسفل الصفحة لتناسق الشكل
-                        $heroStats = [
-                            [
-                                'tab' => 'conditional',
-                                'id' => 'conditional-trips',
-                                'count' => $conditionalTrips->count(),
-                                'icon' => 'hourglass',
-                                'label' => 'مشروطة',
-                                'grad' => 'from-amber-400 to-orange-500',
-                                'shadow' => 'shadow-orange-500/30',
-                                'hover' => 'hover:bg-amber-50 dark:hover:bg-slate-800',
-                                'active' => 'bg-amber-50 ring-2 ring-amber-300 dark:bg-slate-800',
-                            ],
-                            [
-                                'tab' => 'scheduled',
-                                'id' => 'scheduled-trips',
-                                'count' => $scheduledTrips->count(),
-                                'icon' => 'repeat',
-                                'label' => 'مجدولة',
-                                'grad' => 'from-violet-500 to-purple-600',
-                                'shadow' => 'shadow-violet-500/30',
-                                'hover' => 'hover:bg-violet-50 dark:hover:bg-slate-800',
-                                'active' => 'bg-violet-50 ring-2 ring-violet-300 dark:bg-slate-800',
-                            ],
-                            [
-                                'tab' => 'standard',
-                                'id' => 'standard-trips',
-                                'count' => $standardTrips->count(),
-                                'icon' => 'bus',
-                                'label' => 'متاحة',
-                                'grad' => 'from-blue-500 to-indigo-600',
-                                'shadow' => 'shadow-blue-500/30',
-                                'hover' => 'hover:bg-blue-50 dark:hover:bg-slate-800',
-                                'active' => 'bg-blue-50 ring-2 ring-blue-300 dark:bg-slate-800',
-                            ],
-                        ];
-                    @endphp
-
-                    <div
-                        class="grid grid-cols-3 gap-1.5 max-w-sm md:max-w-lg mx-auto mt-6 p-1.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md rounded-[1.75rem] border border-slate-200/80 dark:border-slate-700 shadow-lg">
-                        @foreach ($heroStats as $s)
-                            <button type="button" {{ $s['count'] > 0 ? '' : 'disabled' }}
-                                @click="tab = '{{ $s['tab'] }}'; $nextTick(() => document.getElementById('{{ $s['id'] }}')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))"
-                                :class="tab === '{{ $s['tab'] }}' ? '{{ $s['active'] }}' : ''"
-                                class="h-[6.25rem] md:h-28 flex flex-col items-center justify-center gap-1.5 rounded-[1.4rem] transition-all duration-300 {{ $s['hover'] }} disabled:opacity-45 disabled:cursor-default disabled:hover:bg-transparent active:scale-[0.97]">
-                                <span
-                                    class="w-9 h-9 md:w-11 md:h-11 rounded-xl bg-gradient-to-br {{ $s['grad'] }} text-white flex items-center justify-center shadow-md {{ $s['shadow'] }}">
-                                    {{ $icon($s['icon'], 'w-5 h-5 md:w-6 md:h-6') }}
-                                </span>
-                                <span class="text-xl md:text-2xl font-black text-slate-800 dark:text-slate-100 leading-none"
-                                    data-count="{{ $s['count'] }}">{{ $s['count'] }}</span>
-                                <span
-                                    class="text-[11px] md:text-xs font-bold text-slate-500 dark:text-slate-400 leading-none">{{ $s['label'] }}</span>
-                            </button>
-                        @endforeach
-                    </div>
-                @endif
             </div>
 
             {{-- ═════════ البحث: شريط مطوي ينفتح بسلاسة ═════════ --}}
