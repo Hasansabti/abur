@@ -522,6 +522,10 @@
             </div>
         </div>
 
+        <style>
+            .modal-scroll { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        </style>
+
         {{-- 👨‍👩‍👧‍👦 نافذة المرافقين المسجلين (مستقلة) --}}
         <div x-show="showCompanions" x-cloak x-transition.opacity
             @keydown.escape.window="if (!openCompanionModal) showCompanions = false"
@@ -535,25 +539,24 @@
                 x-transition:leave="transition ease-in duration-150"
                 x-transition:leave-start="opacity-100 scale-100"
                 x-transition:leave-end="opacity-0 scale-95"
-                class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-100 text-right max-h-[88vh] overflow-y-auto"
+                class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-100 text-right max-h-[88vh] flex flex-col overflow-hidden"
                 dir="rtl">
-                    <div class="p-6 sm:p-8">
-                        <div
-                            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
-                            <div>
-                                <h2 class="text-lg font-black text-slate-900">المرافقون الدائمون 👨‍👩‍👧‍👦</h2>
-                                <p class="text-xs text-slate-500 font-medium mt-1">إدارة قائمة المرافقين لتسريع عملية الحجز
-                                    في الرحلات القادمة</p>
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                            <button @click="openCompanion(null)"
-                                class="px-5 py-2.5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-700/20 active:scale-95 flex items-center justify-center gap-1.5">
-                                <span>+ إضافة مرافق جديد</span>
-                            </button>
-                                <button type="button" @click="showCompanions = false" aria-label="إغلاق"
-                                    class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black transition-colors">✕</button>
-                            </div>
-                        </div>
+                    {{-- رأس ثابت --}}
+                <div class="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-8 py-4 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-lg font-black text-slate-900">المرافقون الدائمون 👨‍👩‍👧‍👦</h2>
+                        <p class="text-xs text-slate-500 font-medium mt-1">إدارة قائمة المرافقين لتسريع عملية الحجز في الرحلات القادمة</p>
+                    </div>
+                    <button type="button" @click="showCompanions = false" aria-label="إغلاق"
+                            class="w-10 h-10 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black transition-colors">✕</button>
+                </div>
+
+                {{-- المحتوى (سكرول داخلي) --}}
+                <div class="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain ml-2 mb-3 pt-5 pb-3 pr-5 pl-3 sm:pr-8 sm:pl-6">
+                        <button type="button" @click="openCompanion(null)"
+                            class="mb-5 w-full sm:w-auto px-5 py-2.5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-700/20 active:scale-95">
+                            + إضافة مرافق جديد
+                        </button>
 
                         {{-- ملخص التوثيق --}}
                         @if ($companionsList->count() > 0)
@@ -698,15 +701,17 @@
                 x-transition:leave="transition ease-in duration-150"
                 x-transition:leave-start="opacity-100 scale-100"
                 x-transition:leave-end="opacity-0 scale-95"
-                class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-100 text-right max-h-[88vh] overflow-y-auto"
+                class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-100 text-right max-h-[88vh] flex flex-col overflow-hidden"
                 dir="rtl">
-                    <div class="p-6 sm:p-8">
-                        <div class="flex items-center justify-between gap-3 mb-6 pb-3 border-b border-slate-100">
-                            <h2 class="text-lg font-black text-slate-900">بيانات المسافر الشخصية 👤</h2>
-                            <button type="button" @click="showSettings = false" aria-label="إغلاق"
-                                class="w-10 h-10 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black transition-colors">✕</button>
-                        </div>
+                    {{-- رأس ثابت --}}
+                <div class="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-8 py-4 border-b border-slate-100">
+                    <h2 class="text-lg font-black text-slate-900">بيانات المسافر الشخصية 👤</h2>
+                    <button type="button" @click="showSettings = false" aria-label="إغلاق"
+                            class="w-10 h-10 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black transition-colors">✕</button>
+                </div>
 
+                {{-- المحتوى (سكرول داخلي) --}}
+                <div class="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain ml-2 mb-3 pt-5 pb-3 pr-5 pl-3 sm:pr-8 sm:pl-6">
                         <form action="{{ route('client.profile.update') }}" method="POST" class="space-y-5">
                             @csrf @method('PUT')
 
