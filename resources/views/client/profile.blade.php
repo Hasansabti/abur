@@ -14,7 +14,8 @@
     @endphp
 
     <div class="container mx-auto px-4 py-8 max-w-6xl animate-fade-in" x-data="{
-        tab: 'bookings',
+        showCompanions: false,
+        showSettings: false,
         showPayments: false,
         showNotifications: false,
         openRating: false,
@@ -143,18 +144,10 @@
                         </div>
                     </div>
 
-                    <!-- أزرار التبويبات -->
+                    <!-- أزرار النوافذ (التذكرة الفعالة ظاهرة دائماً في مكانها) -->
                     <div class="mt-6 flex flex-wrap justify-center md:justify-start gap-2.5">
-                        <button @click="tab = 'bookings'"
-                            :class="tab === 'bookings' ? 'bg-white text-sky-950 shadow-sm' :
-                                'bg-white/5 text-sky-100 hover:bg-white/10'"
-                            class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2">
-                            <span>🎫</span> التذكرة الفعالة
-                        </button>
-                        <button @click="tab = 'companions'"
-                            :class="tab === 'companions' ? 'bg-white text-sky-950 shadow-sm' :
-                                'bg-white/5 text-sky-100 hover:bg-white/10'"
-                            class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2">
+                        <button type="button" @click="showCompanions = true"
+                            class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2 bg-white/5 text-sky-100 hover:bg-white/10">
                             <span>👨‍👩‍👧‍👦</span> المرافقون المسجلون
                             @if ($unverifiedCount > 0)
                                 <span
@@ -162,10 +155,8 @@
                                     title="مرافقون غير موثقين">{{ $unverifiedCount }}</span>
                             @endif
                         </button>
-                        <button @click="tab = 'settings'"
-                            :class="tab === 'settings' ? 'bg-white text-sky-950 shadow-sm' :
-                                'bg-white/5 text-sky-100 hover:bg-white/10'"
-                            class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2">
+                        <button type="button" @click="showSettings = true"
+                            class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 flex items-center gap-2 bg-white/5 text-sky-100 hover:bg-white/10">
                             <span>⚙️</span> إعدادات الحساب
                         </button>
                     </div>
@@ -193,8 +184,8 @@
             {{-- المحتوى الرئيسي (التبويبات) --}}
             <div class="lg:col-span-8 space-y-6">
 
-                {{-- التبويب الأول: أحدث تذكرة فعالة --}}
-                <div x-show="tab === 'bookings'" class="animate-fade-in space-y-4" x-transition>
+                {{-- أحدث تذكرة فعالة (ظاهرة دائماً في مكانها) --}}
+                <div id="active-ticket" class="animate-fade-in space-y-4">
                     <div class="flex justify-between items-center mb-2">
                         <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
                             <span>🎫</span> أحدث تذكرة فعالة
@@ -385,207 +376,7 @@
                     @endif
                 </div>
 
-                {{-- التبويب الثاني: المرافقون المسجلون --}}
-                <div x-show="tab === 'companions'" class="animate-fade-in space-y-4" x-transition>
-                    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
-                        <div
-                            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
-                            <div>
-                                <h2 class="text-lg font-black text-slate-900">المرافقون الدائمون 👨‍👩‍👧‍👦</h2>
-                                <p class="text-xs text-slate-500 font-medium mt-1">إدارة قائمة المرافقين لتسريع عملية الحجز
-                                    في الرحلات القادمة</p>
-                            </div>
-                            <button @click="openCompanion(null)"
-                                class="px-5 py-2.5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-700/20 active:scale-95 flex items-center justify-center gap-1.5">
-                                <span>+ إضافة مرافق جديد</span>
-                            </button>
-                        </div>
 
-                        {{-- ملخص التوثيق --}}
-                        @if ($companionsList->count() > 0)
-                            @if ($unverifiedCount > 0)
-                                <div
-                                    class="mb-5 p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3">
-                                    <span class="text-2xl shrink-0">⚠️</span>
-                                    <div class="flex-1">
-                                        <h4 class="text-sm font-black text-rose-900">
-                                            التوثيق إجباري: {{ $unverifiedCount }} من أصل {{ $companionsList->count() }}
-                                            {{ $unverifiedCount === 1 ? 'مرافق غير موثق' : 'مرافقين غير موثقين' }}
-                                        </h4>
-                                        <p class="text-xs font-bold text-rose-700/80 mt-1 leading-relaxed">
-                                            يجب رفع صورة الهوية أو الإقامة لكل مرافق غير موثق (اضغط "وثّق الآن" في كرت
-                                            المرافق).
-                                        </p>
-                                    </div>
-                                </div>
-                            @else
-                                <div
-                                    class="mb-5 p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2.5 text-xs font-black text-emerald-800">
-                                    <span class="text-lg">✅</span> جميع المرافقين ({{ $companionsList->count() }}) موثقون
-                                </div>
-                            @endif
-                        @endif
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            @forelse($companionsList as $companion)
-                                @php
-                                    $isUnverified = empty($companion->id_image) && empty($companion->id_document_path);
-                                @endphp
-                                <div
-                                    class="rounded-2xl p-4 border transition-all group relative {{ $isUnverified ? 'bg-white border-rose-200 hover:border-rose-300' : 'bg-slate-50 border-slate-200/80 hover:border-sky-300 hover:shadow-sm' }}">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="flex items-center gap-3">
-                                            <div
-                                                class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-lg shrink-0">
-                                                {{ in_array($companion->gender ?? '', ['female', 'أنثى']) ? '👩' : '👨' }}
-                                            </div>
-                                            <div>
-                                                <h3
-                                                    class="font-black text-slate-800 text-sm group-hover:text-sky-600 transition-colors flex items-center gap-2 flex-wrap">
-                                                    {{ $companion->name }}
-                                                    @if ($isUnverified)
-                                                        <span
-                                                            class="text-[9px] bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded-md border border-rose-200 font-bold"
-                                                            title="يرجى إرفاق صورة الهوية">غير موثق ⚠️</span>
-                                                    @else
-                                                        <span
-                                                            class="text-[9px] bg-emerald-50 text-emerald-600 px-1.5 py-0.5 rounded-md border border-emerald-200 font-bold">موثق
-                                                            ✓</span>
-                                                    @endif
-                                                </h3>
-                                                <span
-                                                    class="inline-block text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md mt-0.5 border border-sky-100">
-                                                    {{ $companion->relationship ?? ($companion->relation ?? 'مرافق') }}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <div class="flex items-center gap-1">
-                                            <button @click="openCompanion({{ json_encode($companion) }})"
-                                                class="text-slate-400 hover:text-sky-600 transition-colors p-1"
-                                                title="تعديل البيانات">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor"
-                                                    viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                                </svg>
-                                            </button>
-
-                                            @if (Route::has('client.companions.destroy'))
-                                                <form action="{{ route('client.companions.destroy', $companion->id) }}"
-                                                    method="POST"
-                                                    onsubmit="return confirm('هل أنت متأكد من حذف هذا المرافق؟');">
-                                                    @csrf @method('DELETE')
-                                                    <button type="submit"
-                                                        class="text-slate-400 hover:text-rose-600 transition-colors p-1"
-                                                        title="حذف المرافق">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor"
-                                                            viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                                stroke-width="2"
-                                                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                        </svg>
-                                                    </button>
-                                                </form>
-                                            @endif
-                                        </div>
-                                    </div>
-
-                                    <div
-                                        class="mt-3 pt-3 border-t border-slate-200/60 grid grid-cols-2 gap-2 text-xs font-semibold text-slate-500">
-                                        <div>
-                                            <span class="block text-[10px] font-normal text-slate-400">رقم الهوية /
-                                                الإقامة</span>
-                                            <span class="text-slate-800 font-mono">{{ $companion->national_id }}</span>
-                                        </div>
-                                        @if (!empty($companion->birth_date))
-                                            <div>
-                                                <span class="block text-[10px] font-normal text-slate-400">تاريخ
-                                                    الميلاد</span>
-                                                <span
-                                                    class="text-slate-800 font-mono">{{ \Carbon\Carbon::parse($companion->birth_date)->format('Y-m-d') }}</span>
-                                            </div>
-                                        @endif
-                                    </div>
-
-                                    @if ($isUnverified)
-                                        <button type="button" @click="openCompanion({{ json_encode($companion) }})"
-                                            class="mt-3 w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black transition-all active:scale-95 flex items-center justify-center gap-1.5">
-                                            🪪 وثّق الآن (إجباري)
-                                        </button>
-                                    @endif
-                                </div>
-                            @empty
-                                <div
-                                    class="col-span-full text-center py-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-                                    <div class="text-3xl mb-2">👨‍👩‍👧‍👦</div>
-                                    <p class="text-slate-500 font-bold text-xs">لا يوجد مرافقون مسجلون حالياً</p>
-                                    <button @click="openCompanion(null)"
-                                        class="mt-2 text-xs font-bold text-sky-600 hover:underline">
-                                        + إضافة مرافقك الأول الآن
-                                    </button>
-                                </div>
-                            @endforelse
-                        </div>
-                    </div>
-                </div>
-
-                {{-- التبويب الثالث: إعدادات الحساب --}}
-                <div x-show="tab === 'settings'" class="animate-fade-in space-y-4" x-transition>
-                    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
-                        <h2 class="text-lg font-black text-slate-900 mb-6 pb-3 border-b border-slate-100">بيانات المسافر
-                            الشخصية 👤</h2>
-
-                        <form action="{{ route('client.profile.update') }}" method="POST" class="space-y-5">
-                            @csrf @method('PUT')
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">الاسم الكامل <span
-                                            class="text-rose-500">*</span></label>
-                                    <input type="text" name="name" value="{{ old('name', $user->name) }}" required
-                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
-                                </div>
-
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">تاريخ الميلاد</label>
-                                    <input type="date" name="birth_date"
-                                        value="{{ old('birth_date', $user->birth_date) }}"
-                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
-                                </div>
-
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">الجنس <span
-                                            class="text-rose-500">*</span></label>
-                                    <select name="gender" required
-                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
-                                        <option value="">اختر الجنس</option>
-                                        <option value="male"
-                                            {{ old('gender', $user->gender) == 'male' || old('gender', $user->gender) == 'ذكر' ? 'selected' : '' }}>
-                                            ذكر 👨</option>
-                                        <option value="female"
-                                            {{ old('gender', $user->gender) == 'female' || old('gender', $user->gender) == 'أنثى' ? 'selected' : '' }}>
-                                            أنثى 👩</option>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">المدينة</label>
-                                    <input type="text" name="city" value="{{ old('city', $user->city ?? '') }}"
-                                        placeholder="مثال: الرياض"
-                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
-                                </div>
-                            </div>
-
-                            <div class="flex items-center justify-end pt-4 border-t border-slate-100">
-                                <button type="submit"
-                                    class="px-6 py-3 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-700/20 active:scale-95">
-                                    حفظ التغييرات
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
 
             </div>
 
@@ -730,6 +521,244 @@
                 </div>
             </div>
         </div>
+
+        {{-- 👨‍👩‍👧‍👦 نافذة المرافقين المسجلين (مستقلة) --}}
+        <div x-show="showCompanions" x-cloak x-transition.opacity
+            @keydown.escape.window="if (!openCompanionModal) showCompanions = false"
+            @click.self="showCompanions = false"
+            class="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            role="dialog" aria-modal="true" aria-label="المرافقون المسجلون">
+            <div x-show="showCompanions"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-95"
+                class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-100 text-right max-h-[88vh] overflow-y-auto"
+                dir="rtl">
+                    <div class="p-6 sm:p-8">
+                        <div
+                            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
+                            <div>
+                                <h2 class="text-lg font-black text-slate-900">المرافقون الدائمون 👨‍👩‍👧‍👦</h2>
+                                <p class="text-xs text-slate-500 font-medium mt-1">إدارة قائمة المرافقين لتسريع عملية الحجز
+                                    في الرحلات القادمة</p>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                            <button @click="openCompanion(null)"
+                                class="px-5 py-2.5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-700/20 active:scale-95 flex items-center justify-center gap-1.5">
+                                <span>+ إضافة مرافق جديد</span>
+                            </button>
+                                <button type="button" @click="showCompanions = false" aria-label="إغلاق"
+                                    class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black transition-colors">✕</button>
+                            </div>
+                        </div>
+
+                        {{-- ملخص التوثيق --}}
+                        @if ($companionsList->count() > 0)
+                            @if ($unverifiedCount > 0)
+                                <div
+                                    class="mb-5 p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3">
+                                    <span class="text-2xl shrink-0">⚠️</span>
+                                    <div class="flex-1">
+                                        <h4 class="text-sm font-black text-rose-900">
+                                            التوثيق إجباري: {{ $unverifiedCount }} من أصل {{ $companionsList->count() }}
+                                            {{ $unverifiedCount === 1 ? 'مرافق غير موثق' : 'مرافقين غير موثقين' }}
+                                        </h4>
+                                        <p class="text-xs font-bold text-rose-700/80 mt-1 leading-relaxed">
+                                            يجب رفع صورة الهوية أو الإقامة لكل مرافق غير موثق (اضغط "وثّق الآن" في كرت
+                                            المرافق).
+                                        </p>
+                                    </div>
+                                </div>
+                            @else
+                                <div
+                                    class="mb-5 p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2.5 text-xs font-black text-emerald-800">
+                                    <span class="text-lg">✅</span> جميع المرافقين ({{ $companionsList->count() }}) موثقون
+                                </div>
+                            @endif
+                        @endif
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            @forelse($companionsList as $companion)
+                                @php
+                                    $isUnverified = empty($companion->id_image) && empty($companion->id_document_path);
+                                @endphp
+                                <div
+                                    class="rounded-2xl p-4 border transition-all group relative {{ $isUnverified ? 'bg-white border-rose-200 hover:border-rose-300' : 'bg-slate-50 border-slate-200/80 hover:border-sky-300 hover:shadow-sm' }}">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="flex items-center gap-3">
+                                            <div
+                                                class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-lg shrink-0">
+                                                {{ in_array($companion->gender ?? '', ['female', 'أنثى']) ? '👩' : '👨' }}
+                                            </div>
+                                            <div>
+                                                <h3
+                                                    class="font-black text-slate-800 text-sm group-hover:text-sky-600 transition-colors flex items-center gap-2 flex-wrap">
+                                                    {{ $companion->name }}
+                                                    @if ($isUnverified)
+                                                        <span
+                                                            class="text-[9px] bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded-md border border-rose-200 font-bold"
+                                                            title="يرجى إرفاق صورة الهوية">غير موثق ⚠️</span>
+                                                    @else
+                                                        <span
+                                                            class="text-[9px] bg-emerald-50 text-emerald-600 px-1.5 py-0.5 rounded-md border border-emerald-200 font-bold">موثق
+                                                            ✓</span>
+                                                    @endif
+                                                </h3>
+                                                <span
+                                                    class="inline-block text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md mt-0.5 border border-sky-100">
+                                                    {{ $companion->relationship ?? ($companion->relation ?? 'مرافق') }}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div class="flex items-center gap-1">
+                                            <button @click="openCompanion({{ json_encode($companion) }})"
+                                                class="text-slate-400 hover:text-sky-600 transition-colors p-1"
+                                                title="تعديل البيانات">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor"
+                                                    viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                                </svg>
+                                            </button>
+
+                                            @if (Route::has('client.companions.destroy'))
+                                                <form action="{{ route('client.companions.destroy', $companion->id) }}"
+                                                    method="POST"
+                                                    onsubmit="return confirm('هل أنت متأكد من حذف هذا المرافق؟');">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit"
+                                                        class="text-slate-400 hover:text-rose-600 transition-colors p-1"
+                                                        title="حذف المرافق">
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor"
+                                                            viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                                stroke-width="2"
+                                                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                        </svg>
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        class="mt-3 pt-3 border-t border-slate-200/60 grid grid-cols-2 gap-2 text-xs font-semibold text-slate-500">
+                                        <div>
+                                            <span class="block text-[10px] font-normal text-slate-400">رقم الهوية /
+                                                الإقامة</span>
+                                            <span class="text-slate-800 font-mono">{{ $companion->national_id }}</span>
+                                        </div>
+                                        @if (!empty($companion->birth_date))
+                                            <div>
+                                                <span class="block text-[10px] font-normal text-slate-400">تاريخ
+                                                    الميلاد</span>
+                                                <span
+                                                    class="text-slate-800 font-mono">{{ \Carbon\Carbon::parse($companion->birth_date)->format('Y-m-d') }}</span>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    @if ($isUnverified)
+                                        <button type="button" @click="openCompanion({{ json_encode($companion) }})"
+                                            class="mt-3 w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black transition-all active:scale-95 flex items-center justify-center gap-1.5">
+                                            🪪 وثّق الآن (إجباري)
+                                        </button>
+                                    @endif
+                                </div>
+                            @empty
+                                <div
+                                    class="col-span-full text-center py-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
+                                    <div class="text-3xl mb-2">👨‍👩‍👧‍👦</div>
+                                    <p class="text-slate-500 font-bold text-xs">لا يوجد مرافقون مسجلون حالياً</p>
+                                    <button @click="openCompanion(null)"
+                                        class="mt-2 text-xs font-bold text-sky-600 hover:underline">
+                                        + إضافة مرافقك الأول الآن
+                                    </button>
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+            </div>
+        </div>
+
+        {{-- ⚙️ نافذة إعدادات الحساب (مستقلة) --}}
+        <div x-show="showSettings" x-cloak x-transition.opacity
+            @keydown.escape.window="showSettings = false"
+            @click.self="showSettings = false"
+            class="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            role="dialog" aria-modal="true" aria-label="إعدادات الحساب">
+            <div x-show="showSettings"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-95"
+                class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-100 text-right max-h-[88vh] overflow-y-auto"
+                dir="rtl">
+                    <div class="p-6 sm:p-8">
+                        <div class="flex items-center justify-between gap-3 mb-6 pb-3 border-b border-slate-100">
+                            <h2 class="text-lg font-black text-slate-900">بيانات المسافر الشخصية 👤</h2>
+                            <button type="button" @click="showSettings = false" aria-label="إغلاق"
+                                class="w-10 h-10 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black transition-colors">✕</button>
+                        </div>
+
+                        <form action="{{ route('client.profile.update') }}" method="POST" class="space-y-5">
+                            @csrf @method('PUT')
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">الاسم الكامل <span
+                                            class="text-rose-500">*</span></label>
+                                    <input type="text" name="name" value="{{ old('name', $user->name) }}" required
+                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">تاريخ الميلاد</label>
+                                    <input type="date" name="birth_date"
+                                        value="{{ old('birth_date', $user->birth_date) }}"
+                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">الجنس <span
+                                            class="text-rose-500">*</span></label>
+                                    <select name="gender" required
+                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
+                                        <option value="">اختر الجنس</option>
+                                        <option value="male"
+                                            {{ old('gender', $user->gender) == 'male' || old('gender', $user->gender) == 'ذكر' ? 'selected' : '' }}>
+                                            ذكر 👨</option>
+                                        <option value="female"
+                                            {{ old('gender', $user->gender) == 'female' || old('gender', $user->gender) == 'أنثى' ? 'selected' : '' }}>
+                                            أنثى 👩</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">المدينة</label>
+                                    <input type="text" name="city" value="{{ old('city', $user->city ?? '') }}"
+                                        placeholder="مثال: الرياض"
+                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 transition-all">
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-end pt-4 border-t border-slate-100">
+                                <button type="submit"
+                                    class="px-6 py-3 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-sky-700/20 active:scale-95">
+                                    حفظ التغييرات
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+            </div>
+        </div>
+
 
         {{-- 💰 مودال المدفوعات (مخفي افتراضياً) --}}
         <div x-show="showPayments" x-cloak x-transition @keydown.escape.window="showPayments = false"
