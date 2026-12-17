@@ -393,10 +393,22 @@
                                 ✅
                             </div>
                             <h3 class="text-base font-black text-slate-900 mb-1">الهوية/الإقامة موثقة</h3>
-                            <p
-                                class="text-xs text-emerald-700 font-semibold leading-relaxed mb-6 bg-emerald-50 py-2 px-3 rounded-xl border border-emerald-100">
-                                تم التحقق من حسابك بنجاح وميزة الحجز المباشر تـعمل بـكامل خصائصها 🚀
-                            </p>
+                            {{-- رسالة تظهر مرة واحدة فقط بعد التوثيق ثم تختفي --}}
+                            <div x-data="{
+                                key: 'idVerifiedNoticeSeen_{{ $user->id }}',
+                                show: false,
+                                init() {
+                                    try {
+                                        this.show = !localStorage.getItem(this.key);
+                                        localStorage.setItem(this.key, '1');
+                                    } catch (e) { this.show = false; }
+                                }
+                            }" x-show="show" x-cloak x-transition.opacity
+                                class="relative mt-4 text-xs text-emerald-700 font-semibold leading-relaxed bg-emerald-50 py-2.5 pr-3 pl-8 rounded-xl border border-emerald-100">
+                                <span>تم التحقق من حسابك بنجاح وميزة الحجز المباشر تـعمل بـكامل خصائصها 🚀</span>
+                                <button type="button" @click="show = false" aria-label="إغلاق"
+                                    class="absolute top-1.5 left-1.5 w-6 h-6 rounded-lg text-emerald-700/70 hover:bg-emerald-100 flex items-center justify-center text-[11px] font-black">✕</button>
+                            </div>
                         @elseif($user->is_verified === 0)
                             <div
                                 class="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 border border-amber-100">
