@@ -23,6 +23,8 @@ use App\Http\Controllers\Client\ClientController;
 use App\Http\Controllers\Client\PaymentController;
 use App\Http\Controllers\Client\RatingAgencyController;
 use App\Http\Controllers\Client\TicketController;
+use App\Http\Controllers\Client\GoogleAuthController;
+
 use App\Models\Agency\Trip;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
@@ -280,6 +282,12 @@ Route::prefix('client')->name('client.')->group(function () {
     Route::post('/login', [ClientController::class, 'authenticate'])->middleware('throttle:5,1')->name('auth.authenticate');
     Route::get('/register', [ClientController::class, 'create'])->name('auth.register');
     Route::post('/register', [ClientController::class, 'register'])->name('auth.register_store');
+
+    Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])
+    ->name('auth.google');
+
+Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])
+    ->name('auth.google.callback');
 
     // تقييم الوكالة
     Route::get('/rate/{agency}', [RatingAgencyController::class, 'create'])->name('rate.public');

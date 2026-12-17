@@ -34,12 +34,17 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
-    
+
     'moyasar' => [
         'secret_key' => env('MOYASAR_API_KEY'),
         'publishable_key' => env('MOYASAR_PUBLISHABLE_KEY'),
         'webhook_secret'  => env('MOYASAR_WEBHOOK_SECRET'),
 
+    ],
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
 ];
