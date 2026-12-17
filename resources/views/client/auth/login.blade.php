@@ -1,16 +1,9 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
+@extends('layouts.client')
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>@yield('title', 'تسجيل دخول المسافر | منصة عبور')</title>
-    <link rel="icon" type="image/jpeg" href="{{ asset('images/DF.jpeg') }}">
-    <meta name="description" content="@yield('meta_description', 'منصة عبور هي البوابة الرائدة لإدارة حجز الرحلات والوكالات، سجل الآن لتتمكن من إدارة وتتبع رحلاتك وحجوزاتك بكل سهولة وأمان.')">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+@section('title', 'تسجيل دخول المسافر | عُبور Abur')
+@section('minimal_nav', '1')
 
+@section('content')
     <style>
         body {
             font-family: 'Tajawal', sans-serif;
@@ -67,13 +60,10 @@
             }
         }
     </style>
-</head>
 
-<body
-    class="bg-slate-50 text-slate-900 antialiased relative min-h-screen w-screen overflow-x-hidden flex items-center justify-center p-4">
-
+    <section class="relative overflow-hidden px-4 py-10 sm:py-16">
     <!-- عناصر الخلفية -->
-    <div class="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+    <div class="absolute inset-0 z-0 pointer-events-none overflow-hidden">
         <div
             class="absolute top-1/4 -right-20 w-80 h-80 bg-indigo-200 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-blob">
         </div>
@@ -86,7 +76,7 @@
     </div>
 
     <!-- الحاوية الرئيسية للكرت -->
-    <div class="w-full max-w-lg z-10">
+    <div class="w-full max-w-lg mx-auto relative z-10">
 
         <!-- كرت تسجيل الدخول -->
         <div
@@ -254,9 +244,10 @@
 
         </div>
     </div>
+    </section>
+@endsection
 
-</body>
-
+@push('scripts')
 <script>
     function openForgotModal() {
         document.getElementById('forgotPasswordModal').classList.remove('hidden');
@@ -266,5 +257,4 @@
         document.getElementById('forgotPasswordModal').classList.add('hidden');
     }
 </script>
-
-</html>
+@endpush

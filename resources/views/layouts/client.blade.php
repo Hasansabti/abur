@@ -9,7 +9,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title class="notranslate">عُبور Abur - منصة حجز الرحلات</title>
+    <title class="notranslate">@yield('title', 'عُبور Abur - منصة حجز الرحلات')</title>
     <script>
         if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark');
     </script>
@@ -776,12 +776,16 @@
         </script>
     @endif
 
+    {{-- نافبار مبسّط: تفعّله الصفحة بـ @section('minimal_nav', '1') (مثل التسجيل والدخول) --}}
+    @php $minimalNav = $__env->hasSection('minimal_nav'); @endphp
+
     {{-- الهيدر والتنقل --}}
     <nav
         class="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-sm sticky top-0 z-50 border-b border-gray-100 dark:border-slate-800 transition-colors duration-300">
         <div class="container mx-auto px-4 sm:px-6 h-20 flex justify-between items-center gap-2">
 
             <div class="flex items-center gap-3 shrink-0">
+                @unless ($minimalNav)
                 <button @click="mobileMenuOpen = !mobileMenuOpen" data-tour="mobile-menu"
                     class="block lg:hidden text-slate-600 dark:text-slate-300 hover:text-blue-600 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 transition-colors focus:outline-none">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
@@ -795,6 +799,7 @@
                             d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
+                @endunless
 
                 <a href="{{ route('client.index') }}" data-tour="logo" class="flex items-center gap-2 shrink-0">
                     <img src="{{ asset('images/logo.jpeg') }}" alt="عبور Abur"
@@ -803,6 +808,7 @@
             </div>
 
             <div class="flex items-center gap-3 sm:gap-4 h-full shrink-0">
+                @unless ($minimalNav)
                 <div class="hidden lg:flex items-center gap-4 xl:gap-5 ms-2 h-full">
                     <a href="{{ route('client.index') }}"
                         class="relative font-bold text-sm transition-all duration-300 group py-2 {{ Route::is('client.index') ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
@@ -869,6 +875,7 @@
                             class="absolute bottom-[-10px] start-0 h-[3px] bg-blue-500 rounded-full transition-all duration-300 {{ Route::is('client.abur.connectUs') ? 'w-full' : 'w-0 group-hover:w-full' }}"></span>
                     </a>
                 </div>
+                @endunless
 
                 <div data-tour="lang-switch"
                     class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-slate-700/60 hover:border-blue-500 dark:hover:border-blue-400 transition-all shadow-sm shrink-0">
@@ -924,14 +931,18 @@
 
                     @guest
                         <div class="flex items-center gap-2">
+                            @unless (Route::is('client.auth.register'))
                             <a href="{{ route('client.auth.register') }}"
                                 class="hidden sm:flex items-center justify-center px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black rounded-xl transition-all active:scale-95 text-center">
-                                حساب جديد
+                                حساب جديد ✨
                             </a>
+                            @endunless
+                            @unless (Route::is('client.auth.login'))
                             <a href="{{ route('client.auth.login') }}"
                                 class="flex items-center justify-center px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl transition-all shadow-md shadow-blue-600/10 active:scale-95 text-center">
                                 تسجيل الدخول
                             </a>
+                            @endunless
                         </div>
                     @endguest
                 </div>
@@ -939,6 +950,7 @@
             </div>
         </div>
 
+        @unless ($minimalNav)
         {{-- القائمة المنسدلة المخصصة للجوال --}}
         <div x-show="mobileMenuOpen" x-transition:enter="transition ease-out duration-200"
             x-transition:enter-start="opacity-0 transform -translate-y-4"
@@ -1038,6 +1050,7 @@
                 </form>
             @endauth
         </div>
+        @endunless
     </nav>
 
     {{-- محتوى الصفحة المتغير --}}
@@ -1207,6 +1220,7 @@
         </div>
     </div>
 
+    @unless ($minimalNav)
     {{-- 🧭 الجولة التعليمية التفاعلية لعناصر الموقع --}}
     <div x-data="siteTour()">
 
@@ -1264,6 +1278,8 @@
             </div>
         </template>
     </div>
+
+    @endunless
 
     @stack('scripts')
 </body>
