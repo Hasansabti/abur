@@ -67,6 +67,7 @@ class GoogleAuthController extends Controller
 
         Auth::login($user, remember: true);
 
-        return redirect()->intended('/dashboard'); // عدّل المسار لصفحة العميل الرئيسية لديك
+        return redirect()->route('client.index');
+
     }
 }
