@@ -395,7 +395,7 @@
                             <h3 class="text-base font-black text-slate-900 mb-1">الهوية/الإقامة موثقة</h3>
                             {{-- رسالة تظهر مرة واحدة فقط بعد التوثيق ثم تختفي --}}
                             <div x-data="{
-                                key: 'idVerifiedNoticeSeen_{{ $user->id }}',
+                                key: 'idVerifiedNoticeSeen_{{ auth()->id() }}',
                                 show: false,
                                 init() {
                                     try {
