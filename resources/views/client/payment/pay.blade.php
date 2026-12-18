@@ -141,7 +141,7 @@
                     <h1 class="font-extrabold text-xl text-slate-900 tracking-wide">عبور <span
                             class="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">Abur</span>
                     </h1>
-                    <p class="text-xs text-slate-400">بوابة الدفع الآمنة والسريعة</p>
+                    <p class="text-xs text-slate-400">بوابة الدفع</p>
                 </div>
             </div>
         </div>
