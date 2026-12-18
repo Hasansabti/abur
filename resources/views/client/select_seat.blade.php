@@ -1873,7 +1873,7 @@
 
                         {{-- هل توجد وجبات أو خدمات إضافية في هذه الرحلة؟ (إن لم توجد تختفي الخطوة 3) --}}
                         <div class="hidden"
-                            x-effect="hasExtras = (['breakfast', 'lunch', 'dinner'].some(k => !!(baseMealPrices?.[k + '_active']) || baseMealPrices?.[k] > 0 || mealOptionsRaw?.[k] > 0 || mealOptionsRaw?.[k + '_price'] > 0 || (typeof getMealPrice === 'function' && getMealPrice(activeModalSeat, k) > 0))) || (typeof getActiveSeatPackages === 'function' && getActiveSeatPackages().length > 0) || (!!serviceOptionsRaw && serviceOptionsRaw.length > 0)">
+                            x-effect="hasExtras = (typeof hasMealsOrServices === 'undefined') ? true : !!hasMealsOrServices">
                         </div>
 
                         {{-- العودة للخطوة 1 كلما فُتحت النافذة --}}

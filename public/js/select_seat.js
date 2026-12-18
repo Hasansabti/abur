@@ -1126,6 +1126,16 @@ function bookingManager(config) {
             return this.roomOptions[roomType]?.packages || [];
         },
 
+        // هل في الرحلة وجبات أو باقات أو خدمات إضافية؟ (إن لم يوجد تُخفى خطوة "الوجبات والخدمات" في نافذة المسافر)
+        get hasMealsOrServices() {
+            const b = this.baseMealPrices || {};
+            const hasMeals = ['breakfast', 'lunch', 'dinner'].some(k => parseFloat(b[k]) > 0);
+            const hasPackages = Object.values(this.roomOptions || {}).some(r => Array.isArray(r?.packages) && r.packages.length > 0);
+            const hasServices = Array.isArray(this.serviceOptionsRaw) &&
+                this.serviceOptionsRaw.some(sv => sv && String(sv.name ?? '').trim() !== '');
+            return hasMeals || hasPackages || hasServices;
+        },
+
         get roomPrices() {
             let prices = config.roomPrices;
             if (typeof prices === 'string') {
