@@ -1853,7 +1853,7 @@
                 @click.stop dir="rtl">
 
                 <template x-if="activeModalSeat !== null">
-                    <div class="flex flex-col flex-1 min-h-0 relative z-10" x-data="{ step: 1, showValidation: false, confirmDel: false, m1: [], m2: [], missing: [] }"
+                    <div class="flex flex-col flex-1 min-h-0 relative z-10" x-data="{ step: 1, showValidation: false, confirmDel: false, m1: [], m2: [], missing: [], hasExtras: true }"
                         x-effect="if (activeModalSeat !== null) {
                     showValidation = false;
                     if (typeof passengerMeals === 'undefined' || !passengerMeals) passengerMeals = {};
@@ -1870,6 +1870,11 @@
                     if (!(activeModalSeat in seatRoomAssignments)) seatRoomAssignments = { ...seatRoomAssignments, [activeModalSeat]: '' };
                     if (!(activeModalSeat in sharedRoomTypes)) sharedRoomTypes = { ...sharedRoomTypes, [activeModalSeat]: '' };
                  }">
+
+                        {{-- هل توجد وجبات أو خدمات إضافية في هذه الرحلة؟ (إن لم توجد تختفي الخطوة 3) --}}
+                        <div class="hidden"
+                            x-effect="hasExtras = (['breakfast', 'lunch', 'dinner'].some(k => !!(baseMealPrices?.[k + '_active']) || baseMealPrices?.[k] > 0 || mealOptionsRaw?.[k] > 0 || mealOptionsRaw?.[k + '_price'] > 0 || (typeof getMealPrice === 'function' && getMealPrice(activeModalSeat, k) > 0))) || (typeof getActiveSeatPackages === 'function' && getActiveSeatPackages().length > 0) || (!!serviceOptionsRaw && serviceOptionsRaw.length > 0)">
+                        </div>
 
                         {{-- العودة للخطوة 1 كلما فُتحت النافذة --}}
                         <div class="hidden" x-effect="if (openPassengerModal) { step = 1; confirmDel = false; }"></div>
@@ -1924,9 +1929,9 @@
                             {{-- شريط الخطوات --}}
                             <div class="mt-3 flex items-center" x-show="!isEmptySeat?.[activeModalSeat]">
                                 <template
-                                    x-for="s in [{ n: 1, label: 'البيانات', icon: '👤' }, { n: 2, label: 'السكن', icon: '🛏️' }, { n: 3, label: 'الوجبات والخدمات', icon: '🍽️' }]"
+                                    x-for="s in [{ n: 1, label: 'البيانات', icon: '👤' }, { n: 2, label: 'السكن', icon: '🛏️' }, { n: 3, label: 'الوجبات والخدمات', icon: '🍽️' }].filter(s => s.n < 3 || hasExtras)"
                                     :key="s.n">
-                                    <div class="flex items-center" :class="s.n < 3 ? 'flex-1' : ''">
+                                    <div class="flex items-center" :class="s.n < (hasExtras ? 3 : 2) ? 'flex-1' : ''">
                                         <button type="button"
                                             @click="
                                         if (s.n <= step || ((s.n < 2 || m1.length === 0) && (s.n < 3 || m2.length === 0))) { step = s.n; showValidation = false; }
@@ -1944,7 +1949,7 @@
                                                 :class="[step === s.n ? 'text-slate-900' : 'text-slate-400 hidden sm:inline']"
                                                 x-text="s.label"></span>
                                         </button>
-                                        <div x-show="s.n < 3"
+                                        <div x-show="s.n < (hasExtras ? 3 : 2)"
                                             class="flex-1 h-0.5 mx-2 sm:mx-3 rounded-full transition-colors"
                                             :class="step > s.n ? 'bg-indigo-500' : 'bg-slate-200'"></div>
                                     </div>
@@ -2399,7 +2404,7 @@
                                 </button>
 
                                 {{-- التالي --}}
-                                <button type="button" x-show="step < 3 && !isEmptySeat?.[activeModalSeat]"
+                                <button type="button" x-show="step < (hasExtras ? 3 : 2) && !isEmptySeat?.[activeModalSeat]"
                                     @click="
                                 if ((step === 1 ? m1 : m2).length === 0) { step++; showValidation = false; }
                                 else { showValidation = true; }
@@ -2412,7 +2417,7 @@
                                 </button>
 
                                 {{-- حفظ (الخطوة الأخيرة، أو مقعد فارغ) --}}
-                                <button type="button" x-show="step === 3 || isEmptySeat?.[activeModalSeat]"
+                                <button type="button" x-show="step >= (hasExtras ? 3 : 2) || isEmptySeat?.[activeModalSeat]"
                                     @click="
                                 if (isEmptySeat?.[activeModalSeat] || missing.length === 0) { savePassengerModal(); }
                                 else { step = m1.length ? 1 : 2; showValidation = true; }
