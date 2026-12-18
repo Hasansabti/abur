@@ -15,7 +15,7 @@
     </script>
 
     <link rel="icon" type="image/jpeg" href="{{ asset('images/DF.jpeg') }}">
-    <script src="{{ asset('js/select_seat.js') }}" defer></script>
+    <script src="{{ asset('js/select_seat.js') }}?v={{ @filemtime(public_path('js/select_seat.js')) ?: time() }}" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
     <script src="https://cdn.tailwindcss.com"></script>
