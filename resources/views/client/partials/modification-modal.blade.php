@@ -33,7 +33,6 @@
         </div>
 
         {{-- يوجد طلب مفتوح --}}
-        {{-- يوجد طلب مفتوح --}}
 <div x-show="!loading && !sent && openRequest" x-cloak class="py-2 space-y-4">
 
     <div class="text-center">
