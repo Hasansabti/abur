@@ -1,4 +1,4 @@
-@props(['isFlight' => false, 'cols' => 5])
+\@props(['isFlight' => false, 'cols' => 5])
 
 @php
     $cols = max((int) $cols, 1);
@@ -11,6 +11,7 @@
     .bus-frame {
         --bus-bg: #ffffff;
         --bus-line: #334155;
+        --bus-glass: #e0f2fe;
         --bus-flight-border: #e2e8f0;
     }
 
@@ -18,11 +19,20 @@
     [data-theme="dark"] .bus-frame {
         --bus-bg: #0f172a;
         --bus-line: #94a3b8;
+        --bus-glass: #1e293b;
         --bus-flight-border: #334155;
     }
 
     .bus-fill {
         fill: var(--bus-bg);
+    }
+
+    .bus-glass {
+        fill: var(--bus-glass);
+    }
+
+    .bus-nostroke {
+        stroke: none;
     }
 
     .bus-svg,
@@ -34,41 +44,74 @@
 <div dir="ltr" class="bus-frame" style="position:relative; width:100%; max-width:{{ $maxW }}px; margin:0 auto;">
 
     @unless ($isFlight)
-        {{-- المقدمة --}}
+        {{-- المقدمة: قمرة السائق + الزجاج الأمامي + الباب الأمامي --}}
         <svg class="bus-svg" viewBox="0 0 221 150" style="{{ $svgBase }}" fill="none" stroke="currentColor"
             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <g>
+                {{-- المرايا الجانبية --}}
+                <path d="M2 30 H-1 M219 30 H222" stroke-width="1.8" />
+                <rect x="-9" y="22" width="8" height="20" rx="3" class="bus-fill" stroke-width="1.8" />
+                <rect x="222" y="22" width="8" height="20" rx="3" class="bus-fill" stroke-width="1.8" />
+
+                {{-- الهيكل --}}
                 <path d="M2 150 V46 Q2 4 44 3 H177 Q219 4 219 46 V150" stroke-width="3" class="bus-fill" />
                 <path d="M9 150 V48 Q9 12 46 11 H175 Q212 12 212 48 V150" stroke-width="2" />
-                <path d="M2 70 H9 M2 100 H9 M2 130 H9 M212 112 H219 M212 132 H219" stroke-width="1.5" />
-                <path d="M14 30 Q52 13 96 22 Q124 28 134 45 Q142 32 150 20" />
-                <path d="M16 36 Q54 20 94 28" stroke-width="1.2" />
-                <rect x="14" y="38" width="17" height="8" rx="2" stroke-width="1.5" />
-                <path d="M17 50 H29 M17 53 H29 M17 56 H29" stroke-width="1.2" />
-                <g transform="rotate(16 98 38)">
-                    <rect x="86" y="32" width="24" height="9" rx="2" stroke-width="1.5" />
-                    <path d="M90 35 H106 M90 38 H106" stroke-width="1" />
+
+                {{-- الزجاج الأمامي + المساحات --}}
+                <path d="M14 36 Q20 17 52 14 H169 Q201 17 207 36 Q160 26 110.5 26 Q61 26 14 36 Z" class="bus-glass"
+                    stroke-width="1.8" />
+                <path d="M110.5 14 V26" stroke-width="1.5" />
+                <path d="M66 25 L98 17 M155 25 L123 17" stroke-width="2" />
+                <circle cx="66" cy="25" r="1.6" class="bus-fill" stroke-width="1.2" />
+                <circle cx="155" cy="25" r="1.6" class="bus-fill" stroke-width="1.2" />
+
+                {{-- طبلون القيادة --}}
+                <path d="M14 40 Q61 30 110.5 30 Q160 30 207 40 V58 Q160 49 110.5 49 Q61 49 14 58 Z"
+                    class="bus-fill" stroke-width="2" />
+                <path d="M74 36 H94 M127 36 H147" stroke-width="1.2" />
+                <rect x="36" y="37" width="30" height="10" rx="3" stroke-width="1.5" />
+                <circle cx="46" cy="42" r="3.2" stroke-width="1.2" />
+                <circle cx="56" cy="42" r="3.2" stroke-width="1.2" />
+                <rect x="98" y="36" width="25" height="10" rx="2" stroke-width="1.5" />
+                <path d="M102 41 H119" stroke-width="1.2" />
+                <rect x="168" y="36" width="14" height="10" rx="2" stroke-width="1.5" />
+
+                {{-- المقود --}}
+                <path d="M50 49 V62" stroke-width="3" />
+                <g transform="rotate(-8 50 71)">
+                    <ellipse cx="50" cy="71" rx="21" ry="15" class="bus-fill" stroke-width="3.5" />
+                    <ellipse cx="50" cy="71" rx="15" ry="10" stroke-width="1.2" />
+                    <path d="M30 73 L45 71 M70 73 L55 71 M50 76 V85" stroke-width="2.2" />
+                    <circle cx="50" cy="71" r="5" class="bus-fill" stroke-width="2" />
+                    <circle cx="50" cy="71" r="1.6" stroke-width="1.2" />
                 </g>
-                <g transform="rotate(-12 54 56)">
-                    <ellipse cx="54" cy="56" rx="23" ry="17" stroke-width="2.5" />
-                    <ellipse cx="54" cy="56" rx="15" ry="10.5" stroke-width="1.5" />
-                    <circle cx="54" cy="56" r="4.5" stroke-width="1.5" />
-                    <path d="M31 56 H49.5 M58.5 56 H77 M54 60.5 V73" stroke-width="1.8" />
-                </g>
-                <rect x="24" y="84" width="52" height="46" rx="11" stroke-width="2.5" />
-                <rect x="31" y="91" width="34" height="26" rx="7" stroke-width="1.5" />
-                <rect x="36" y="121" width="24" height="6" rx="3" stroke-width="1.5" />
-                <rect x="79" y="92" width="10" height="26" rx="3" stroke-width="1.8" />
-                <circle cx="92" cy="98" r="3" stroke-width="1.5" />
-                <path d="M89 100 H91" stroke-width="1.5" />
-                <rect x="146" y="46" width="36" height="42" rx="4" stroke-width="2" />
-                <rect x="152" y="52" width="24" height="30" rx="3" stroke-width="1.5" />
-                <path d="M126 93 H193 M126 97 H193" stroke-width="2" />
-                <circle cx="187" cy="89" r="2.5" stroke-width="1.5" />
-                <path d="M189 90 L204 98 H213" stroke-width="2" />
-                <g transform="rotate(-8 218 92)">
-                    <rect x="213" y="76" width="9" height="30" rx="2" class="bus-fill" stroke-width="2" />
-                </g>
+
+                {{-- مقعد السائق --}}
+                <rect x="24" y="98" width="5" height="19" rx="2.5" stroke-width="1.5" />
+                <rect x="71" y="98" width="5" height="19" rx="2.5" stroke-width="1.5" />
+                <rect x="31" y="94" width="38" height="27" rx="9" class="bus-fill" stroke-width="2.2" />
+                <path d="M39 102 H61 M39 108 H61" stroke-width="1" />
+                <rect x="29" y="122" width="42" height="14" rx="6" class="bus-fill" stroke-width="2.2" />
+                <rect x="41" y="126" width="18" height="6" rx="3" stroke-width="1.5" />
+
+                {{-- ناقل الحركة وفرامل اليد --}}
+                <rect x="79" y="78" width="10" height="38" rx="3" stroke-width="1.6" />
+                <circle cx="84" cy="86" r="3" stroke-width="1.5" />
+                <rect x="82" y="98" width="4" height="14" rx="2" stroke-width="1.3" />
+
+                {{-- حاجز قمرة السائق --}}
+                <path d="M9 142 H85 Q91 142 91 136 V80" stroke-width="1.8" />
+
+                {{-- الباب الأمامي (على الجانب الأيمن) --}}
+                <rect x="205" y="64" width="15.7" height="64" class="bus-fill bus-nostroke" />
+                <path d="M205 64 H220 M205 128 H220" stroke-width="2.6" />
+                <path d="M219 66 L234 77 M219 69.5 L231 78.5" stroke-width="2" />
+                <path d="M219 126 L234 115 M219 122.5 L231 113.5" stroke-width="2" />
+                <rect x="190" y="70" width="22" height="52" rx="4" stroke-width="1.6" />
+                <path d="M196 72 V120 M202 72 V120 M207 72 V120" stroke-width="1.2" />
+                <path d="M185 71 V121" stroke-width="1.5" />
+                <circle cx="185" cy="68" r="2.6" class="bus-fill" stroke-width="1.5" />
+                <circle cx="185" cy="124" r="2.6" class="bus-fill" stroke-width="1.5" />
             </g>
         </svg>
     @endunless
@@ -87,21 +130,21 @@
             <div style="position:absolute; top:0; bottom:0; z-index:0; pointer-events:none; right:0.9%; border-right:3px solid var(--bus-line);"></div>
             <div style="position:absolute; top:0; bottom:0; z-index:0; pointer-events:none; right:3.6%; border-right:2px solid var(--bus-line);"></div>
 
-            {{-- الباب الخلفي --}}
-            <svg class="bus-svg" viewBox="0 0 80 64"
-                style="color:var(--bus-line); position:absolute; z-index:5; pointer-events:none; right:-4%; top:60%; width:34%; overflow:visible;"
+            {{-- الباب الخلفي (باب مطوي بدرجات ودرابزين) --}}
+            <svg class="bus-svg" viewBox="0 0 44 120"
+                style="color:var(--bus-line); position:absolute; z-index:5; pointer-events:none; right:-14px; top:min(56%, calc(100% - 9rem)); height:8.5rem; width:auto; aspect-ratio:44/120; overflow:visible;"
                 fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                 aria-hidden="true">
                 <g>
-                    <rect x="2" y="0" width="52" height="46" rx="4" class="bus-fill" />
-                    <rect x="8" y="6" width="30" height="34" rx="3" stroke-width="1.5" />
-                    <path d="M42 8 V38" stroke-width="1.5" />
-                    <path d="M2 52 H54 M2 56 H54" stroke-width="2" />
-                    <circle cx="58" cy="50" r="2.5" stroke-width="1.5" />
-                    <path d="M60 51 L68 56 H74" stroke-width="2" />
-                    <g transform="rotate(-8 76 56)">
-                        <rect x="72" y="44" width="7" height="24" rx="2" class="bus-fill" />
-                    </g>
+                    <rect x="0" y="6" width="32" height="108" class="bus-fill bus-nostroke" />
+                    <path d="M14 6 H32 M14 114 H32" stroke-width="2.6" />
+                    <path d="M31 8 L43 19 M31 11.5 L40 20" stroke-width="2" />
+                    <path d="M31 112 L43 101 M31 108.5 L40 100" stroke-width="2" />
+                    <rect x="14" y="16" width="16" height="88" rx="4" stroke-width="1.6" />
+                    <path d="M20 18 V102 M25 18 V102" stroke-width="1.2" />
+                    <path d="M10 18 V102" stroke-width="1.5" />
+                    <circle cx="10" cy="15" r="2.6" class="bus-fill" stroke-width="1.5" />
+                    <circle cx="10" cy="105" r="2.6" class="bus-fill" stroke-width="1.5" />
                 </g>
             </svg>
         @endunless
@@ -121,6 +164,10 @@
                 <path d="M2 0 V20 Q2 37 30 37 H191 Q219 37 219 20 V0" stroke-width="3" class="bus-fill" />
                 <path d="M9 0 V18 Q9 30 34 30 H187 Q212 30 212 18 V0" stroke-width="2" />
                 <path d="M2 12 H9 M212 12 H219" stroke-width="1.5" />
+                <rect x="88" y="14" width="45" height="9" rx="2" stroke-width="1.5" />
+                <path d="M94 18.5 H127" stroke-width="1.2" />
+                <rect x="16" y="20" width="14" height="5" rx="2.5" stroke-width="1.5" />
+                <rect x="191" y="20" width="14" height="5" rx="2.5" stroke-width="1.5" />
             </g>
         </svg>
     @endunless
