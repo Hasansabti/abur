@@ -1429,6 +1429,19 @@ function bookingManager(config) {
             let hotelDiscount = this.selectedSeats.filter(s => String(s).startsWith('H')).length * (this.accommodationOnlyDiscount || 0);
             return { roomsTotal, extraSeatCount, hotelDiscount };
         },
+        // نص "شامل ..." تحت المبلغ الإجمالي: يذكر فقط العناصر الموجودة فعلاً في الحجز
+        get totalIncludesText() {
+            const b = this.priceBreakdown;
+            const items = [];
+            if (b.roomsTotal > 0) items.push('الغرف');
+            if (b.extraSeatCount * this.seatPrice > 0) items.push('المقاعد');
+            if (this.totalMealsPrice > 0) items.push('الوجبات');
+            const hasServices = this.getPassengerUids().some(uid => this.getPassengerServicesDetails(uid).length > 0);
+            if (hasServices) items.push('الخدمات');
+            if (items.length === 0) return '';
+            if (items.length === 1) return 'شامل ' + items[0];
+            return 'شامل ' + items.slice(0, -1).join('، ') + ' و' + items[items.length - 1];
+        },
         get totalPrice() {
             const b = this.priceBreakdown;
             return Math.max(0, b.roomsTotal + b.extraSeatCount * this.seatPrice + this.totalMealsPrice + this.totalServicesPrice - b.hotelDiscount);

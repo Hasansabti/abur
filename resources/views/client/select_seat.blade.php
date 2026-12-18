@@ -1646,8 +1646,9 @@
                             <p class="text-3xl font-black text-slate-900 flex items-center gap-1 justify-end">
                                 <span x-text="totalPrice"></span><span class="text-xl font-normal text-slate-500">⃁</span>
                             </p>
-                            <p class="text-[10px] text-blue-600 font-bold tracking-widest uppercase mt-0.5">شامل الغرف،
-                                المقاعد، الوجبات، والخدمات</p>
+                            <p class="text-[10px] text-blue-600 font-bold tracking-widest uppercase mt-0.5"
+                                x-show="totalIncludesText"
+                                x-text="totalIncludesText"></p>
                         </div>
                     </div>
                 </div>
