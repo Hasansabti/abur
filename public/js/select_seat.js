@@ -1126,16 +1126,25 @@ function bookingManager(config) {
             return this.roomOptions[roomType]?.packages || [];
         },
 
+        // تفصيل سبب ظهور/اختفاء خطوة "الوجبات والخدمات" (للتشخيص: Alpine.$data($0).mealsServicesDebug)
+        get mealsServicesDebug() {
+            const num = v => parseFloat(v) || 0;
+            const b = this.baseMealPrices || {};
+            const rooms = Object.values(this.roomOptions || {});
+            const mp = this.mealPackages || {};
+            return {
+                baseMeals: ['breakfast', 'lunch', 'dinner'].some(k => num(b[k]) > 0),
+                roomMeals: rooms.some(r => ['breakfast', 'lunch', 'dinner'].some(k => num(r?.meals?.[k]) > 0)),
+                mealPackages: Object.values(mp).some(v => num(v) > 0),
+                roomPackages: rooms.some(r => Array.isArray(r?.packages) && r.packages.some(p => p && String(p.name ?? '').trim() !== '')),
+                services: Array.isArray(this.serviceOptionsRaw) &&
+                    this.serviceOptionsRaw.some(sv => sv && String(sv.name ?? '').trim() !== ''),
+            };
+        },
+
         // هل في الرحلة وجبات أو باقات أو خدمات إضافية؟ (إن لم يوجد تُخفى خطوة "الوجبات والخدمات" في نافذة المسافر)
         get hasMealsOrServices() {
-            const b = this.baseMealPrices || {};
-            const hasMeals = ['breakfast', 'lunch', 'dinner'].some(k => parseFloat(b[k]) > 0);
-            const mp = this.mealPackages || {};
-            const hasMealPackages = Object.values(mp).some(v => v !== null && parseFloat(v) > 0);
-            const hasPackages = hasMealPackages || Object.values(this.roomOptions || {}).some(r => Array.isArray(r?.packages) && r.packages.length > 0);
-            const hasServices = Array.isArray(this.serviceOptionsRaw) &&
-                this.serviceOptionsRaw.some(sv => sv && String(sv.name ?? '').trim() !== '');
-            return hasMeals || hasPackages || hasServices;
+            return Object.values(this.mealsServicesDebug).some(Boolean);
         },
 
         get roomPrices() {
