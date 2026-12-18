@@ -1141,6 +1141,12 @@ function bookingManager(config) {
             return { meals, packages, services };
         },
 
+        // هل توجد وجبات (أزرار وجبات فردية أو باقات) للمقعد المفتوح؟ إن لم توجد يُخفى قسم الوجبات ويبقى قسم الخدمات
+        get hasMealOptions() {
+            const d = this.mealsServicesDebug;
+            return !!(d.meals || d.packages);
+        },
+
         // هل في الرحلة وجبات أو باقات أو خدمات إضافية؟ (إن لم يوجد تُخفى خطوة "الوجبات والخدمات" في نافذة المسافر)
         get hasMealsOrServices() {
             return Object.values(this.mealsServicesDebug).some(Boolean);

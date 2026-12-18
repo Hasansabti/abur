@@ -1929,7 +1929,7 @@
                             {{-- شريط الخطوات --}}
                             <div class="mt-3 flex items-center" x-show="!isEmptySeat?.[activeModalSeat]">
                                 <template
-                                    x-for="s in [{ n: 1, label: 'البيانات', icon: '👤' }, { n: 2, label: 'السكن', icon: '🛏️' }, { n: 3, label: 'الوجبات والخدمات', icon: '🍽️' }].filter(s => s.n < 3 || hasExtras)"
+                                    x-for="s in [{ n: 1, label: 'البيانات', icon: '👤' }, { n: 2, label: 'السكن', icon: '🛏️' }, { n: 3, label: hasMealOptions ? 'الوجبات والخدمات' : 'الخدمات', icon: hasMealOptions ? '🍽️' : '✨' }].filter(s => s.n < 3 || hasExtras)"
                                     :key="s.n">
                                     <div class="flex items-center" :class="s.n < (hasExtras ? 3 : 2) ? 'flex-1' : ''">
                                         <button type="button"
@@ -2228,13 +2228,14 @@
                                     x-transition:enter-end="opacity-100 translate-x-0" class="space-y-6">
 
                                     <div>
-                                        <h4 class="text-base font-black text-slate-800">الوجبات والخدمات</h4>
+                                        <h4 class="text-base font-black text-slate-800"
+                                            x-text="hasMealOptions ? 'الوجبات والخدمات' : 'الخدمات الإضافية'"></h4>
                                         <p class="text-xs font-semibold text-slate-400 mt-0.5">كلها اختيارية — يمكنك الحفظ
                                             مباشرة.</p>
                                     </div>
 
-                                    {{-- الوجبات --}}
-                                    <div class="space-y-3" x-show="activeModalSeat !== null">
+                                    {{-- الوجبات (تُخفى إذا لم توجد وجبات أو باقات، ويبقى قسم الخدمات) --}}
+                                    <div class="space-y-3" x-show="activeModalSeat !== null && hasMealOptions">
                                         <label class="text-xs text-slate-600 block font-bold">🍽️ الوجبات والوجبات
                                             الخفيفة</label>
 
