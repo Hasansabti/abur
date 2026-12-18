@@ -1896,11 +1896,11 @@
                         </div>
 
                         {{-- ================= الرأس ================= --}}
-                        <div class="flex-shrink-0 px-5 md:px-8 pt-5 pb-4 border-b border-slate-100 bg-white">
+                        <div class="flex-shrink-0 px-5 md:px-8 pt-4 pb-3 border-b border-slate-100 bg-white">
                             <div class="flex justify-between items-center gap-3">
                                 <div class="flex items-center gap-3 min-w-0">
                                     <div
-                                        class="w-11 h-11 shrink-0 flex items-center justify-center bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-2xl text-lg shadow-md shadow-blue-500/20">
+                                        class="w-10 h-10 shrink-0 flex items-center justify-center bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-2xl text-lg shadow-md shadow-blue-500/20">
                                         💺
                                     </div>
                                     <div class="min-w-0">
@@ -1922,7 +1922,7 @@
                             </div>
 
                             {{-- شريط الخطوات --}}
-                            <div class="mt-5 flex items-center" x-show="!isEmptySeat?.[activeModalSeat]">
+                            <div class="mt-3 flex items-center" x-show="!isEmptySeat?.[activeModalSeat]">
                                 <template
                                     x-for="s in [{ n: 1, label: 'البيانات', icon: '👤' }, { n: 2, label: 'السكن', icon: '🛏️' }, { n: 3, label: 'الوجبات والخدمات', icon: '🍽️' }]"
                                     :key="s.n">
@@ -1934,7 +1934,7 @@
                                     "
                                             class="flex items-center gap-2 shrink-0 group">
                                             <span
-                                                class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-black transition-all"
+                                                class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-black transition-all"
                                                 :class="step === s.n ?
                                                     'bg-indigo-600 text-white ring-4 ring-indigo-100 shadow-md' :
                                                     (step > s.n && (s.n === 1 ? m1.length === 0 : m2.length === 0) ?
@@ -1954,10 +1954,10 @@
 
                         {{-- ================= المحتوى (خطوة واحدة في كل مرة) ================= --}}
                         <div
-                            class="flex-1 overflow-y-auto min-h-0 custom-scrollbar px-5 md:px-8 py-5 space-y-4 sm:min-h-[22rem]">
+                            class="flex-1 overflow-y-auto min-h-0 custom-scrollbar px-5 md:px-8 py-4 space-y-3 sm:min-h-[22rem]">
 
                             {{-- حالة المقعد / التكلفة --}}
-                            <div class="px-4 py-2.5 rounded-2xl border text-xs flex items-center gap-3 transition-all"
+                            <div class="px-3.5 py-2 rounded-xl border text-xs flex items-center gap-3 transition-all"
                                 :class="activeModalSeat && String(activeModalSeat).startsWith('H') ?
                                     'bg-amber-50 border-amber-200 text-amber-900' : (
                                         typeof checkIncluded === 'function' && checkIncluded() ?
@@ -1977,17 +1977,17 @@
                                 {{-- ================= الخطوة 1: البيانات ================= --}}
                                 <div x-show="step === 1" x-transition:enter="transition duration-200"
                                     x-transition:enter-start="opacity-0 translate-x-4"
-                                    x-transition:enter-end="opacity-100 translate-x-0" class="space-y-5">
+                                    x-transition:enter-end="opacity-100 translate-x-0" class="space-y-3">
 
                                     <div>
-                                        <h4 class="text-base font-black text-slate-800">البيانات الشخصية</h4>
-                                        <p class="text-xs font-semibold text-slate-400 mt-0.5">اكتب البيانات كما في بطاقة
+                                        <h4 class="text-sm font-black text-slate-800">البيانات الشخصية</h4>
+                                        <p class="text-[11px] font-semibold text-slate-400 mt-0.5">اكتب البيانات كما في بطاقة
                                             الهوية.</p>
                                     </div>
 
                                     {{-- الاسم --}}
                                     <div>
-                                        <label for="pm-name" class="text-xs text-slate-600 mb-1.5 block font-bold">
+                                        <label for="pm-name" class="text-xs text-slate-600 mb-1 block font-bold">
                                             الاسم الكامل <span class="text-red-500">*</span>
                                         </label>
                                         <div class="relative">
@@ -1995,7 +1995,7 @@
                                                 enterkeyhint="next" x-model="passengerNames[activeModalSeat]"
                                                 @keydown.enter.prevent="$refs.idInput.focus()"
                                                 placeholder="مثال: محمد عبدالله العتيبي"
-                                                class="w-full border-2 rounded-xl pr-4 pl-10 py-3.5 text-base transition-all outline-none font-bold text-slate-800 placeholder-slate-300 placeholder:font-semibold"
+                                                class="w-full border-2 rounded-xl pr-4 pl-10 py-2.5 text-sm transition-all outline-none font-bold text-slate-800 placeholder-slate-300 placeholder:font-semibold"
                                                 :class="showValidation && !(passengerNames[activeModalSeat] || '').trim() ?
                                                     'bg-red-50 border-red-400 focus:border-red-500' :
                                                     'bg-white border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10'">
@@ -2007,7 +2007,7 @@
 
                                     {{-- رقم الهوية --}}
                                     <div>
-                                        <label for="pm-id" class="text-xs text-slate-600 mb-1.5 block font-bold">
+                                        <label for="pm-id" class="text-xs text-slate-600 mb-1 block font-bold">
                                             رقم الهوية / الإقامة <span class="text-red-500">*</span>
                                         </label>
                                         <div class="relative">
@@ -2017,7 +2017,7 @@
                                                 @input="passengerIds[activeModalSeat] = passengerIds[activeModalSeat].replace(/\D/g, '')"
                                                 @keydown.enter.prevent="if (m1.length === 0) { step = 2; showValidation = false; } else { showValidation = true; }"
                                                 placeholder="10 أرقام"
-                                                class="w-full border-2 rounded-xl pr-4 pl-16 py-3.5 text-base transition-all outline-none font-bold text-slate-800 tracking-[0.2em] placeholder-slate-300 placeholder:tracking-normal placeholder:font-semibold"
+                                                class="w-full border-2 rounded-xl pr-4 pl-16 py-2.5 text-sm transition-all outline-none font-bold text-slate-800 tracking-[0.2em] placeholder-slate-300 placeholder:tracking-normal placeholder:font-semibold"
                                                 :class="showValidation && (passengerIds[activeModalSeat] || '').trim()
                                                     .length !== 10 ?
                                                     'bg-red-50 border-red-400 focus:border-red-500' :
@@ -2033,16 +2033,16 @@
                                     {{-- الجنس --}}
                                     <div
                                         x-effect="if (activeModalSeatZone === 'male') passengerGenders = { ...passengerGenders, [activeModalSeat]: 'male' }; if (activeModalSeatZone === 'female') passengerGenders = { ...passengerGenders, [activeModalSeat]: 'female' };">
-                                        <label class="text-xs text-slate-600 mb-1.5 block font-bold">
+                                        <label class="text-xs text-slate-600 mb-1 block font-bold">
                                             الجنس <span class="text-red-500">*</span>
                                         </label>
-                                        <div class="grid grid-cols-2 gap-2.5 rounded-xl transition-all"
+                                        <div class="grid grid-cols-2 gap-2 rounded-xl transition-all"
                                             :class="showValidation && !(passengerGenders[activeModalSeat] || '').trim() ?
                                                 'ring-2 ring-red-400 p-0.5' : ''">
                                             <button type="button"
                                                 @click="passengerGenders = { ...passengerGenders, [activeModalSeat]: 'male' }"
                                                 :disabled="activeModalSeatZone === 'female'"
-                                                class="flex items-center justify-center gap-1.5 py-3.5 px-3 rounded-xl text-sm font-bold transition-all border-2 select-none disabled:opacity-40 disabled:cursor-not-allowed"
+                                                class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-sm font-bold transition-all border-2 select-none disabled:opacity-40 disabled:cursor-not-allowed"
                                                 :class="passengerGenders[activeModalSeat] === 'male' ?
                                                     'bg-blue-600 border-blue-600 text-white shadow-sm' :
                                                     'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
@@ -2052,7 +2052,7 @@
                                             <button type="button"
                                                 @click="passengerGenders = { ...passengerGenders, [activeModalSeat]: 'female' }"
                                                 :disabled="activeModalSeatZone === 'male'"
-                                                class="flex items-center justify-center gap-1.5 py-3.5 px-3 rounded-xl text-sm font-bold transition-all border-2 select-none disabled:opacity-40 disabled:cursor-not-allowed"
+                                                class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-sm font-bold transition-all border-2 select-none disabled:opacity-40 disabled:cursor-not-allowed"
                                                 :class="passengerGenders[activeModalSeat] === 'female' ?
                                                     'bg-pink-500 border-pink-500 text-white shadow-sm' :
                                                     'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
