@@ -13,6 +13,13 @@
         ->all();
 @endphp
 @section('content')
+    <style>
+        .custom-scrollbar {
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+            scrollbar-gutter: auto;
+        }
+    </style>
     <div class="container mx-auto px-4 pt-10 pb-28 max-w-6xl" x-data="tripBookingApp({
         showRoomModal: false,
         maxSeats: 100,
@@ -781,7 +788,7 @@
             class="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md"
             @click="bedModalOpen = false">
 
-            <div class="bg-white border border-slate-200 shadow-2xl rounded-[2rem] p-6 max-w-md w-full space-y-4 text-right text-slate-800"
+            <div class="bg-white border border-slate-200 shadow-2xl rounded-[2rem] p-6 max-w-md w-full max-h-[90vh] overflow-y-auto custom-scrollbar space-y-4 text-right text-slate-800"
                 @click.stop dir="rtl">
 
                 {{-- العنوان --}}
@@ -801,7 +808,7 @@
                 </div>
 
                 {{-- الخيارات --}}
-                <div class="flex flex-col gap-2 max-h-[50vh] overflow-y-auto">
+                <div class="flex flex-col gap-2">
                     <template x-for="opt in (bedModalUid ? getBedOptions(bedModalUid) : [])" :key="opt.id">
                         <button type="button" @click="setBedType(bedModalUid, opt.id)"
                             :class="roomBedTypes[bedModalUid] === opt.id ?
@@ -948,7 +955,7 @@
                     </div>
                 </div>
 
-                <div class="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+                <div class="space-y-3">
                     <template x-if="selectedSeats.length === 0">
                         <div class="text-center py-12 bg-slate-50 border border-dashed border-slate-200 rounded-3xl">
                             <span class="text-4xl block mb-3 opacity-50">📝</span>
@@ -1651,7 +1658,7 @@
                         <span class="p-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs">👥</span> تفاصيل المسافرين والخدمات
                         المختارة
                     </h4>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <template x-for="uid in getPassengerUids()" :key="uid">
                             <div
                                 class="bg-white border border-slate-200 p-3.5 rounded-2xl flex flex-col gap-2 shadow-sm transition-all hover:shadow-md">
@@ -2445,7 +2452,7 @@
         <div x-show="roomPickerUid !== null" style="display: none;" x-cloak
             class="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-950/60 backdrop-blur-sm"
             @click="closeRoomPicker()" @keydown.escape.window="closeRoomPicker()">
-            <div class="bg-white border border-slate-100 shadow-2xl rounded-t-[2rem] sm:rounded-[2rem] w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-4 text-right"
+            <div class="bg-white border border-slate-100 shadow-2xl rounded-t-[2rem] sm:rounded-[2rem] w-full max-w-md max-h-[90vh] overflow-y-auto custom-scrollbar p-6 space-y-4 text-right"
                 @click.stop dir="rtl">
 
                 <div>
@@ -2584,7 +2591,7 @@
             class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md"
             @click="isQuickRoomModalOpen = false" x-cloak>
 
-            <div class="bg-white border border-slate-200 shadow-2xl rounded-[2.5rem] p-6 md:p-8 max-w-2xl w-full space-y-5 relative text-right text-slate-800"
+            <div class="bg-white border border-slate-200 shadow-2xl rounded-[2.5rem] p-6 md:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto custom-scrollbar space-y-5 relative text-right text-slate-800"
                 @click.stop dir="rtl">
 
                 <!-- عنوان النافذة زر الإغلاق -->
@@ -2608,7 +2615,7 @@
                 </div>
 
                 <!-- قائمة الغرف المتاحة -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[50vh] overflow-y-auto custom-scrollbar p-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <template x-for="(room, type) in roomOptions" :key="type">
                         <div x-show="room && room.price > 0"
                             :class="(roomQuantities[type] || 0) > 0 ? 'border-blue-600 bg-blue-50/20 ring-2 ring-blue-600/10' :
