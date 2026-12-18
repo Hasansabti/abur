@@ -929,26 +929,26 @@
                 <!-- تلميح تفاعلي متحرك لفتح بيانات المسافر -->
                 <div x-show="getPassengerUids().length > 0" x-transition:enter="transition ease-out duration-500"
                     x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0"
-                    class="mb-4 bg-gradient-to-r from-blue-50 via-indigo-50/50 to-blue-50 border border-blue-200/60 rounded-2xl p-3.5 flex items-center gap-3.5 shadow-sm relative overflow-hidden group cursor-default">
+                    class="mb-4 bg-gradient-to-r from-blue-50 via-indigo-50/50 to-blue-50 dark:from-slate-800 dark:via-slate-800 dark:to-slate-800 border border-blue-200/60 dark:border-sky-400/40 rounded-2xl p-3.5 flex items-center gap-3.5 shadow-sm relative overflow-hidden group cursor-default">
 
                     <!-- تأثير النبض التفاعلي للأيقونة -->
                     <div class="relative flex h-10 w-10 shrink-0 items-center justify-center">
                         <span
                             class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-20"></span>
                         <span
-                            class="relative inline-flex rounded-full h-9 w-9 bg-white text-blue-600 items-center justify-center text-lg shadow-sm border border-blue-100 animate-bounce group-hover:animate-none transition-all">
+                            class="relative inline-flex rounded-full h-9 w-9 bg-white dark:bg-slate-900 text-blue-600 dark:text-sky-300 items-center justify-center text-lg shadow-sm border border-blue-100 dark:border-sky-400/40 animate-bounce group-hover:animate-none transition-all">
                             👇
                         </span>
                     </div>
 
                     <div class="flex-1">
-                        <h4 class="text-sm font-black text-blue-900 mb-0.5 flex items-center gap-1.5">
+                        <h4 class="text-sm font-black text-blue-900 dark:text-sky-200 mb-0.5 flex items-center gap-1.5">
                             أكمل بيانات المسافرين! <span
-                                class="flex h-2 w-2 rounded-full bg-blue-500 animate-pulse"></span>
+                                class="flex h-2 w-2 rounded-full bg-blue-500 dark:bg-sky-400 animate-pulse"></span>
                         </h4>
-                        <p class="text-[11px] sm:text-xs font-bold text-blue-700/80 leading-relaxed">
+                        <p class="text-[11px] sm:text-xs font-bold text-blue-700/80 dark:text-slate-300 leading-relaxed">
                             اضغط على <span
-                                class="bg-blue-100/80 px-1.5 py-0.5 rounded-md text-blue-800 border border-blue-200/50">مربع
+                                class="bg-blue-100/80 dark:bg-sky-400/15 px-1.5 py-0.5 rounded-md text-blue-800 dark:text-sky-200 border border-blue-200/50 dark:border-sky-400/30">مربع
                                 اسم المسافر</span> أدناه لفتح النافذة لتعديل بيانات اوتحديد الهوية، اختيار الوجبات، وإضافة
                             الخدمات ⚙️
                         </p>
