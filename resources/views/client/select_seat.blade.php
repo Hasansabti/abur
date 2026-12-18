@@ -2223,7 +2223,7 @@
                                 </div>
 
                                 {{-- ================= الخطوة 3: الوجبات والخدمات ================= --}}
-                                <div x-show="step === 3" x-transition:enter="transition duration-200"
+                                <div x-show="step === 3 && hasExtras" x-transition:enter="transition duration-200"
                                     x-transition:enter-start="opacity-0 translate-x-4"
                                     x-transition:enter-end="opacity-100 translate-x-0" class="space-y-6">
 

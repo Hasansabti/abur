@@ -1130,7 +1130,9 @@ function bookingManager(config) {
         get hasMealsOrServices() {
             const b = this.baseMealPrices || {};
             const hasMeals = ['breakfast', 'lunch', 'dinner'].some(k => parseFloat(b[k]) > 0);
-            const hasPackages = Object.values(this.roomOptions || {}).some(r => Array.isArray(r?.packages) && r.packages.length > 0);
+            const mp = this.mealPackages || {};
+            const hasMealPackages = Object.values(mp).some(v => v !== null && parseFloat(v) > 0);
+            const hasPackages = hasMealPackages || Object.values(this.roomOptions || {}).some(r => Array.isArray(r?.packages) && r.packages.length > 0);
             const hasServices = Array.isArray(this.serviceOptionsRaw) &&
                 this.serviceOptionsRaw.some(sv => sv && String(sv.name ?? '').trim() !== '');
             return hasMeals || hasPackages || hasServices;
