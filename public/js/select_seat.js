@@ -1127,19 +1127,18 @@ function bookingManager(config) {
         },
 
         // تفصيل سبب ظهور/اختفاء خطوة "الوجبات والخدمات" (للتشخيص: Alpine.$data($0).mealsServicesDebug)
+        // يطابق تماماً ما تعرضه الخطوة 3 للمقعد المفتوح: أزرار الوجبات الفردية، باقات غرفته، الخدمات.
         get mealsServicesDebug() {
             const num = v => parseFloat(v) || 0;
             const b = this.baseMealPrices || {};
-            const rooms = Object.values(this.roomOptions || {});
-            const mp = this.mealPackages || {};
-            return {
-                baseMeals: ['breakfast', 'lunch', 'dinner'].some(k => num(b[k]) > 0),
-                roomMeals: rooms.some(r => ['breakfast', 'lunch', 'dinner'].some(k => num(r?.meals?.[k]) > 0)),
-                mealPackages: Object.values(mp).some(v => num(v) > 0),
-                roomPackages: rooms.some(r => Array.isArray(r?.packages) && r.packages.some(p => p && String(p.name ?? '').trim() !== '')),
-                services: Array.isArray(this.serviceOptionsRaw) &&
-                    this.serviceOptionsRaw.some(sv => sv && String(sv.name ?? '').trim() !== ''),
-            };
+            const raw = (this.mealOptionsRaw && typeof this.mealOptionsRaw === 'object') ? this.mealOptionsRaw : {};
+            const meals = ['breakfast', 'lunch', 'dinner'].some(k =>
+                !!b[k + '_active'] || num(b[k]) > 0 || num(raw[k]) > 0 || num(raw[k + '_price']) > 0);
+            const packages = typeof this.getActiveSeatPackages === 'function' &&
+                (this.getActiveSeatPackages() || []).some(p => p && String(p.name ?? '').trim() !== '');
+            const services = Array.isArray(this.serviceOptionsRaw) &&
+                this.serviceOptionsRaw.some(sv => sv && String(sv.name ?? '').trim() !== '');
+            return { meals, packages, services };
         },
 
         // هل في الرحلة وجبات أو باقات أو خدمات إضافية؟ (إن لم يوجد تُخفى خطوة "الوجبات والخدمات" في نافذة المسافر)
