@@ -6,6 +6,49 @@
          ║  1) تجهيز البيانات والحسابات                                  ║
          ╚══════════════════════════════════════════════════════════════╝ --}}
     @php
+        // أيقونات SVG: الاستخدام {{ $icon('bus') }} أو {{ $icon('bus', 'w-6 h-6') }}
+        $icon = function (string $name, string $class = 'w-4 h-4') {
+            $paths = [
+                'bus' => '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3M16 18v3M8 15h.01M16 15h.01"/>',
+                'plane' => '<path d="M10.5 9V4.5a1.5 1.5 0 0 1 3 0V9l8 5v2l-8-2.5V18l2.5 2v1.5L12 20.500l-4 1V20l2.5-2v-4.500l-8 2.500v-2z"/>',
+                'wallet' => '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 14h.01"/>',
+                'card' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+                'money' => '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
+                'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+                'map' => '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+                'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+                'users' => '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>',
+                'compass' => '<circle cx="12" cy="12" r="9"/><path d="m16 8-2.500 5.500L8 16l2.500-5.500z"/>',
+                'id' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16a3 3 0 0 1 6 0M15 9h3M15 13h3"/>',
+                'check' => '<path d="M20 6 9 17l-5-5"/>',
+                'check-circle' => '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+                'x' => '<path d="M18 6 6 18M6 6l12 12"/>',
+                'x-circle' => '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>',
+                'alert' => '<path d="M10.3 4 2.400 18a2 2 0 0 0 1.700 3h15.800a2 2 0 0 0 1.700-3L13.700 4a2 2 0 0 0-3.400 0zM12 9v4M12 17h.01"/>',
+                'alert-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>',
+                'gift' => '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8S10 3 7.500 4.500 9 8 12 8zm0 0s2-5 4.500-3.500S15 8 12 8z"/>',
+                'chart' => '<path d="M3 3v18h18M8 17v-5M13 17V7M18 17v-8"/>',
+                'settings' => '<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+                'ticket' => '<path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6zM14 5v2M14 11v2M14 17v2"/>',
+                'chat' => '<path d="M21 11.500a8.500 8.500 0 0 1-12.500 7.500L3 21l2-5.500A8.500 8.500 0 1 1 21 11.500z"/>',
+                'briefcase' => '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/>',
+                'shield' => '<path d="M12 3 4 6v6c0 5 3.500 8 8 9 4.500-1 8-4 8-9V6zM9 12l2 2 4-4"/>',
+                'list' => '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+                'search' => '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.500-4.500"/>',
+                'arrow-left' => '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+                'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
+                'inbox' => '<path d="M22 12h-6l-2 3h-4l-2-3H2M5.500 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>',
+                'bank' => '<path d="m3 9 9-6 9 6zM5 10v8M9.500 10v8M14.500 10v8M19 10v8M3 21h18"/>',
+                'edit' => '<path d="M12 20h9M16.500 3.500a2.100 2.100 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+                'file' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6"/>',
+            ];
+
+            return new \Illuminate\Support\HtmlString(
+                '<svg class="inline-block shrink-0 align-middle ' . $class . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+                . ($paths[$name] ?? '') . '</svg>'
+            );
+        };
+
         // مجموعات افتراضية لتفادي الأخطاء إذا لم تُمرَّر من الكنترولر
         $trips = $trips ?? collect();
         $vehicles = $vehicles ?? collect();
@@ -24,10 +67,10 @@
             'cancelled' => ['cancelled', 'ملغاة'],
         ];
         $statusBadges = [
-            'active' => ['في الطريق 🟢', 'bg-emerald-50 border-emerald-100 text-emerald-600'],
-            'completed' => ['تمت الرحلة ✅', 'bg-blue-50 border-blue-100 text-blue-600'],
-            'cancelled' => ['ملغاة ❌', 'bg-rose-50 border-rose-100 text-rose-600'],
-            'scheduled' => ['مجدولة 📅', 'bg-slate-100 border-slate-200 text-slate-600'],
+            'active' => ['في الطريق', 'bg-emerald-50 border-emerald-100 text-emerald-600', 'bus'],
+            'completed' => ['تمت الرحلة', 'bg-blue-50 border-blue-100 text-blue-600', 'check-circle'],
+            'cancelled' => ['ملغاة', 'bg-rose-50 border-rose-100 text-rose-600', 'x-circle'],
+            'scheduled' => ['مجدولة', 'bg-slate-100 border-slate-200 text-slate-600', 'calendar'],
         ];
         $tripGroup = function ($status) use ($statusGroups) {
             foreach ($statusGroups as $group => $list) {
@@ -47,14 +90,14 @@
             ->count();
 
         $financeStats = [
-            ['💰', 'إجمالي الأرباح الصافية', $money($totalEarnings ?? 0), 'ر.س', 'bg-emerald-50'],
-            ['💳', 'الرصيد المتاح للسحب', $money($availableBalance ?? 0), 'ر.س', 'bg-blue-50'],
-            ['⏳', 'الرصيد المعلق', $money($pendingBalance ?? 0), 'ر.س', 'bg-amber-50'],
+            ['money', 'إجمالي الأرباح الصافية', $money($totalEarnings ?? 0), 'ر.س', 'bg-emerald-50 text-emerald-600'],
+            ['card', 'الرصيد المتاح للسحب', $money($availableBalance ?? 0), 'ر.س', 'bg-blue-50 text-blue-600'],
+            ['clock', 'الرصيد المعلق', $money($pendingBalance ?? 0), 'ر.س', 'bg-amber-50 text-amber-600'],
         ];
         $opsStats = [
-            ['🗺️', 'رحلات مجدولة ونشطة', $upcomingTripsCount, null, 'bg-indigo-50'],
-            ['🚌', 'مركبات الأسطول', $vehicles->count(), null, 'bg-purple-50'],
-            ['👨‍✈️', 'الكباتن المسجلين', $drivers->count(), null, 'bg-teal-50'],
+            ['map', 'رحلات مجدولة ونشطة', $upcomingTripsCount, null, 'bg-indigo-50 text-indigo-600'],
+            ['bus', 'مركبات الأسطول', $vehicles->count(), null, 'bg-purple-50 text-purple-600'],
+            ['user', 'الكباتن المسجلين', $drivers->count(), null, 'bg-teal-50 text-teal-600'],
         ];
 
         // ----- شارة حالة الوكالة: [نص، لون النقطة، لون النص] -----
@@ -95,10 +138,10 @@
         }
 
         $planLimits = [
-            ['🧭', 'الرحلات النشطة', 'max_active_trips', 'trips'],
-            ['🚌', 'المركبات', 'max_vehicles', 'vehicles'],
-            ['🪪', 'السائقون', 'max_drivers', 'drivers'],
-            ['👥', 'الموظفون', 'max_employees', 'employees'],
+            ['compass', 'الرحلات النشطة', 'max_active_trips', 'trips'],
+            ['bus', 'المركبات', 'max_vehicles', 'vehicles'],
+            ['id', 'السائقون', 'max_drivers', 'drivers'],
+            ['users', 'الموظفون', 'max_employees', 'employees'],
         ];
 
         // ----- نافذة التنبيهات (نجاح / خطأ / أخطاء تحقق): [أيقونة، عنوان، نص الزر، كلاس الأيقونة، كلاس الزر] -----
@@ -111,21 +154,21 @@
                     : null));
         $flashConfig = [
             'success' => [
-                '✨',
+                'check-circle',
                 'تمت العملية بنجاح',
                 'موافق',
                 'bg-emerald-100 text-emerald-600 border-emerald-200',
                 'bg-emerald-600 hover:bg-emerald-700',
             ],
             'error' => [
-                '⚠️',
+                'alert',
                 'تنبيه',
                 'إغلاق',
                 'bg-rose-100 text-rose-600 border-rose-200',
                 'bg-rose-600 hover:bg-rose-700',
             ],
             'validation' => [
-                '🚨',
+                'alert-circle',
                 'يرجى تصحيح الأخطاء التالية',
                 'فهمت ذلك، إعادة المحاولة',
                 'bg-rose-100 text-rose-600 border-rose-200',
@@ -148,14 +191,15 @@
                 ->diffInDays(\Carbon\Carbon::parse($date)->startOfDay(), false);
 
             if ($days < 0) {
-                return ['🚨 منتهي منذ ' . abs($days) . ' يوم', 'bg-rose-50 text-rose-600 border-rose-100'];
+                return ['منتهي منذ ' . abs($days) . ' يوم', 'bg-rose-50 text-rose-600 border-rose-100', 'alert-circle'];
             }
             if ($days <= 30) {
-                return ['⚠️ ينتهي قريباً (خلال ' . $days . ' يوم)', 'bg-amber-50 text-amber-600 border-amber-100'];
+                return ['ينتهي قريباً (خلال ' . $days . ' يوم)', 'bg-amber-50 text-amber-600 border-amber-100', 'alert'];
             }
             return [
-                '✅ ' . $noun . ' سارٍ (باقي ' . $days . ' يوم)',
+                $noun . ' سارٍ (باقي ' . $days . ' يوم)',
                 'bg-emerald-50 text-emerald-600 border-emerald-100',
+                'check-circle',
             ];
         };
 
@@ -208,7 +252,7 @@
 
                     <div
                         class="w-14 h-14 border rounded-full flex items-center justify-center mx-auto mb-4 {{ $fIconClass }}">
-                        <span class="text-2xl">{{ $fIcon }}</span>
+                        {{ $icon($fIcon, 'w-7 h-7') }}
                     </div>
 
                     <h3 class="text-base font-black text-slate-800 mb-2">{{ $fTitle }}</h3>
@@ -241,7 +285,7 @@
             <div x-show="notice" x-bind="panelFx" class="modal-panel max-w-md p-6 text-center">
                 <div
                     class="w-14 h-14 bg-amber-100 text-amber-600 border border-amber-200 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <span class="text-2xl">⚠️</span>
+                    {{ $icon('alert', 'w-7 h-7') }}
                 </div>
                 <h3 class="text-base font-black text-slate-800 mb-2">غير متاح حالياً</h3>
                 <p class="text-xs font-bold text-slate-600 mb-6 leading-relaxed" x-text="notice"></p>
@@ -260,9 +304,9 @@
                 <div class="absolute -left-10 -top-10 w-32 h-32 bg-white/10 rounded-full blur-xl"></div>
                 <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-white/10 rounded-full blur-xl"></div>
 
-                <span class="text-4xl animate-bounce shrink-0">🎉</span>
+                {{ $icon('gift', 'w-10 h-10') }}
                 <div class="relative z-10">
-                    <h2 class="text-xl font-black">أهلاً بك في منصتنا! مرحباً بوكالتك الجديدة ✨</h2>
+                    <h2 class="text-xl font-black">أهلاً بك في منصتنا! مرحباً بوكالتك الجديدة</h2>
                     <p class="text-xs font-bold opacity-90 mt-1 leading-relaxed">
                         يسعدنا انضمامك إلينا. تم تسجيل بياناتك بنجاح وحسابك الآن قيد المراجعة والاعتماد من قبل الإدارة،
                         يمكنك تصفح النظام واستكمال بياناتك البنكية وإعداداتك حتى يتم التفعيل.
@@ -279,7 +323,7 @@
             <div class="flex items-center gap-4">
                 <div
                     class="w-14 h-14 bg-slate-900 rounded-2xl flex items-center justify-center text-2xl shadow-lg shadow-slate-200 shrink-0">
-                    📊</div>
+                    {{ $icon('chart', 'w-7 h-7 text-white') }}</div>
                 <div>
                     <h1 class="text-2xl font-black text-slate-900 tracking-tight leading-tight">مركز القيادة والتحكم</h1>
                     <p class="text-[11px] text-slate-400 font-bold mt-0.5">لوحة إدارة المبيعات، الأسطول، والرحلات المباشرة
@@ -292,25 +336,25 @@
                     <button type="button"
                         @click="openIfActive('bus', 'عذراً، لا يمكنك إضافة مركبات للأسطول حتى يتم اعتماد حساب وكالتك من قبل الإدارة.')"
                         class="btn bg-indigo-600 hover:bg-indigo-700 text-white">
-                        <span class="text-base">🚌</span><span>إضافة مركبة</span>
+                        {{ $icon('bus') }}<span>إضافة مركبة</span>
                     </button>
 
                     <button type="button"
                         @click="openIfActive('driver', 'عذراً، لا يمكنك تسجيل كباتن جدد حتى يتم اعتماد حساب وكالتك من قبل الإدارة.')"
                         class="btn bg-slate-900 hover:bg-slate-800 text-white">
-                        <span class="text-base">👨‍✈️</span><span>تسجيل كابتن</span>
+                        {{ $icon('user') }}<span>تسجيل كابتن</span>
                     </button>
 
                     <button type="button" @click="openModal('bank')"
                         class="btn bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-100 shadow-none">
-                        <span class="text-base">💳</span><span>البيانات البنكية</span>
+                        {{ $icon('card') }}<span>البيانات البنكية</span>
                     </button>
                 @endunless
 
                 @if ($canManageSettings)
                     <button type="button" @click="openModal('settings')"
                         class="btn bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 shadow-none">
-                        <span class="text-base">⚙️</span><span>إعدادات الوكالة والسجل</span>
+                        {{ $icon('settings') }}<span>إعدادات الوكالة والسجل</span>
                     </button>
                 @endif
 
@@ -324,7 +368,7 @@
         {{-- ═════════════ باقة الاشتراك ═════════════ --}}
         @if ($hasSubscriptions && $plan)
             <section>
-                <h2 class="sec-title"><span>🎫</span><span>باقة الاشتراك</span></h2>
+                <h2 class="sec-title">{{ $icon('ticket', 'w-5 h-5 text-slate-500') }}<span>باقة الاشتراك</span></h2>
 
                 <div class="card overflow-hidden">
                     <div class="grid grid-cols-1 lg:grid-cols-12">
@@ -372,7 +416,7 @@
                                 @if ($awaitingSub)
                                     <a href="{{ route('agency.subscription.pay', $awaitingSub) }}"
                                         class="px-4 py-2.5 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[11px] font-bold text-center hover:bg-amber-400/25 transition-colors">
-                                        ⏳ عندك عملية دفع غير مكتملة، أكمل الدفع
+                                        {{ $icon('clock') }} عندك عملية دفع غير مكتملة، أكمل الدفع
                                     </a>
                                 @endif
 
@@ -416,7 +460,7 @@
                                                     : 'bg-indigo-600');
                                     @endphp
                                     <div class="p-4 bg-slate-50/70 border border-slate-100 rounded-2xl">
-                                        <p class="text-[11px] font-bold text-slate-500 mb-1.5">{{ $lIcon }}
+                                        <p class="text-[11px] font-bold text-slate-500 mb-1.5">{{ $icon($lIcon, 'w-3.5 h-3.5') }}
                                             {{ $lLabel }}</p>
                                         <p class="text-lg font-black text-slate-800 font-mono mb-2" dir="ltr">
                                             {{ $lUsed }}<span class="text-xs font-bold text-slate-400"> /
@@ -435,7 +479,7 @@
 
                             <div class="flex flex-wrap gap-2 pt-4 border-t border-slate-100">
                                 <span class="pill bg-slate-50 text-slate-600 border-slate-200">
-                                    💰 عمولة المنصة: {{ number_format($plan->commission_per_passenger, 2) }} ر.س/مسافر
+                                    {{ $icon('money') }} عمولة المنصة: {{ number_format($plan->commission_per_passenger, 2) }} ر.س/مسافر
                                     @if ($plan->min_booking_commission !== null)
                                         • أدنى {{ number_format($plan->min_booking_commission, 2) }}
                                     @endif
@@ -443,11 +487,11 @@
                                         • أعلى {{ number_format($plan->max_booking_commission, 2) }}
                                     @endif
                                 </span>
-                                <span class="pill bg-slate-50 text-slate-600 border-slate-200">💬
+                                <span class="pill bg-slate-50 text-slate-600 border-slate-200">{{ $icon('chat') }}
                                     {{ $plan->whatsapp_monthly_limit }} رسالة واتساب/شهر</span>
                                 <span
                                     class="pill {{ $plan->allows_overflow_bus ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-slate-50 text-slate-400 border-slate-200' }}">
-                                    🚌➕ الباص الثاني: {{ $plan->allows_overflow_bus ? 'متاح' : 'غير متاح' }}
+                                    {{ $icon('bus') }} الباص الثاني: {{ $plan->allows_overflow_bus ? 'متاح' : 'غير متاح' }}
                                 </span>
                             </div>
                         </div>
@@ -460,11 +504,11 @@
         {{-- ═════════════ الملخص المالي + التشغيلي ═════════════ --}}
         <section class="space-y-6">
             <div>
-                <h2 class="sec-title"><span>💼</span><span>الملخص المالي</span></h2>
+                <h2 class="sec-title">{{ $icon('briefcase', 'w-5 h-5 text-slate-500') }}<span>الملخص المالي</span></h2>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                    @foreach ($financeStats as [$icon, $label, $value, $suffix, $iconBg])
+                    @foreach ($financeStats as [$statIcon, $label, $value, $suffix, $iconBg])
                         <div class="card stat-card">
-                            <div class="stat-icon {{ $iconBg }}">{{ $icon }}</div>
+                            <div class="stat-icon {{ $iconBg }}">{{ $icon($statIcon, 'w-6 h-6') }}</div>
                             <div>
                                 <p class="text-[11px] text-slate-400 font-bold mb-1">{{ $label }}</p>
                                 <h4 class="text-2xl font-black text-slate-800">
@@ -480,11 +524,11 @@
             </div>
 
             <div>
-                <h2 class="sec-title"><span>🧭</span><span>نظرة تشغيلية</span></h2>
+                <h2 class="sec-title">{{ $icon('compass', 'w-5 h-5 text-slate-500') }}<span>نظرة تشغيلية</span></h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                    @foreach ($opsStats as [$icon, $label, $value, $suffix, $iconBg])
+                    @foreach ($opsStats as [$statIcon, $label, $value, $suffix, $iconBg])
                         <div class="card stat-card">
-                            <div class="stat-icon {{ $iconBg }}">{{ $icon }}</div>
+                            <div class="stat-icon {{ $iconBg }}">{{ $icon($statIcon, 'w-6 h-6') }}</div>
                             <div>
                                 <p class="text-[11px] text-slate-400 font-bold mb-1">{{ $label }}</p>
                                 <h4 class="text-2xl font-black text-slate-800">{{ $value }}</h4>
@@ -494,7 +538,7 @@
 
                     {{-- حالة الوكالة --}}
                     <div class="card stat-card">
-                        <div class="stat-icon bg-slate-50">🛡️</div>
+                        <div class="stat-icon bg-slate-50 text-slate-600">{{ $icon('shield', 'w-6 h-6') }}</div>
                         <div>
                             <p class="text-[11px] text-slate-400 font-bold mb-1">حالة الوكالة</p>
                             <div class="flex items-center gap-1.5 mt-1">
@@ -522,7 +566,7 @@
                 <div
                     class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-4 mb-4 gap-3 shrink-0">
                     <h3 class="text-lg font-black text-slate-800 flex items-center gap-2">
-                        <span>قائمة الرحلات</span><span>📋</span>
+                        <span>قائمة الرحلات</span>{{ $icon('list', 'w-5 h-5 text-slate-400') }}
                     </h3>
                     <span class="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-xs font-bold w-fit">
                         إجمالي الرحلات: {{ $trips->count() }}
@@ -534,21 +578,21 @@
                     <div class="relative">
                         <input type="text" x-model="tripFilter.search" placeholder="ابحث باسم الرحلة أو المدينة..."
                             class="field-input !py-2.5 pr-9">
-                        <span class="absolute right-3 top-2.5 text-slate-400 text-xs">🔍</span>
+                        <span class="absolute right-3 top-2.5 text-slate-400 text-xs">{{ $icon('search') }}</span>
                     </div>
 
                     <select x-model="tripFilter.type" class="field-input !py-2.5">
                         <option value="all">كل أنواع النقل</option>
-                        <option value="bus">حافلات برية 🚌</option>
-                        <option value="flight">رحلات جوية ✈️</option>
+                        <option value="bus">حافلات برية</option>
+                        <option value="flight">رحلات جوية</option>
                     </select>
 
                     <select x-model="tripFilter.status" class="field-input !py-2.5">
                         <option value="all">جميع الحالات</option>
-                        <option value="active">في الطريق 🟢</option>
-                        <option value="scheduled">مجدولة 📅</option>
-                        <option value="completed">تمت ✅</option>
-                        <option value="cancelled">ملغاة ❌</option>
+                        <option value="active">في الطريق</option>
+                        <option value="scheduled">مجدولة</option>
+                        <option value="completed">تمت</option>
+                        <option value="cancelled">ملغاة</option>
                     </select>
                 </div>
 
@@ -557,7 +601,7 @@
                     @forelse ($trips as $trip)
                         @php
                             $group = $tripGroup($trip->status);
-                            [$badgeText, $badgeClass] = $statusBadges[$group];
+                            [$badgeText, $badgeClass, $badgeIcon] = $statusBadges[$group];
                             $totalSeats = max(1, $trip->total_seats ?? 1);
                             $availSeats = $trip->available_seats ?? 0;
                             $occupancy = round((max(0, $totalSeats - $availSeats) / $totalSeats) * 100);
@@ -575,7 +619,7 @@
                                 <div class="flex items-center gap-3 min-w-0">
                                     <div
                                         class="w-11 h-11 bg-white rounded-xl border border-slate-100 flex items-center justify-center text-xl shadow-sm shrink-0">
-                                        {{ $trip->transport_type == 'flight' ? '✈️' : '🚌' }}
+                                        {{ $icon($trip->transport_type == 'flight' ? 'plane' : 'bus', 'w-5 h-5') }}
                                     </div>
                                     <div class="min-w-0">
                                         <p class="text-sm font-bold text-slate-800 leading-snug truncate">
@@ -584,12 +628,12 @@
                                             class="text-[11px] font-bold text-slate-400 mt-1 flex flex-wrap items-center gap-1.5">
                                             <span
                                                 class="text-slate-700 font-extrabold">{{ $trip->from_city ?? 'غير محدد' }}</span>
-                                            <span class="text-indigo-400 text-xs">⬅</span>
+                                            {{ $icon('arrow-left', 'w-3 h-3 text-indigo-400') }}
                                             <span
                                                 class="text-slate-700 font-extrabold">{{ $trip->to_city ?? 'غير محدد' }}</span>
                                             @if ($trip->departure_at)
                                                 <span class="text-slate-300">|</span>
-                                                <span class="text-slate-500 font-medium">📅
+                                                <span class="text-slate-500 font-medium">{{ $icon('calendar', 'w-3 h-3') }}
                                                     {{ \Carbon\Carbon::parse($trip->departure_at)->format('Y-m-d') }}</span>
                                             @endif
                                         </div>
@@ -597,7 +641,8 @@
                                 </div>
 
                                 <span
-                                    class="inline-flex items-center px-3 py-1 border rounded-xl text-[11px] font-bold shrink-0 {{ $badgeClass }}">
+                                    class="inline-flex items-center gap-1.5 px-3 py-1 border rounded-xl text-[11px] font-bold shrink-0 {{ $badgeClass }}">
+                                    {{ $icon($badgeIcon, 'w-3.5 h-3.5') }}
                                     {{ $badgeText }}
                                 </span>
                             </div>
@@ -630,7 +675,7 @@
                             @if ($hasNoDriver)
                                 <div
                                     class="w-full flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl">
-                                    <span class="text-amber-600 text-sm shrink-0">⚠️</span>
+                                    {{ $icon('alert', 'w-4 h-4 text-amber-600') }}
                                     <span class="text-[11px] font-bold text-amber-700">لم يتم تعيين سائق لهذه الرحلة
                                         بعد</span>
                                 </div>
@@ -639,7 +684,7 @@
                     @empty
                         <div
                             class="h-full min-h-[240px] flex flex-col items-center justify-center p-10 text-center bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
-                            <p class="text-4xl mb-3">📭</p>
+                            <p class="mb-3 text-slate-300">{{ $icon('inbox', 'w-12 h-12') }}</p>
                             <p class="text-sm font-bold text-slate-400 italic">لا توجد رحلات مسجلة تابعة لهذه الوكالة
                                 حالياً.</p>
                         </div>
@@ -653,11 +698,12 @@
 
                 {{-- أزرار التبويبات --}}
                 <div class="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl mb-4 shrink-0">
-                    @foreach ([['drivers', '👨‍✈️ الكباتن', $drivers->count(), 'text-slate-900', 'bg-slate-900'], ['fleet', '🚀 الأسطول', $vehicles->count(), 'text-indigo-600', 'bg-indigo-600'], ['banks', '🏦 البنوك', $banks->count(), 'text-emerald-600', 'bg-emerald-600']] as [$key, $label, $count, $textActive, $badgeActive])
+                    @foreach ([['drivers', 'الكباتن', $drivers->count(), 'text-slate-900', 'bg-slate-900'], ['fleet', 'الأسطول', $vehicles->count(), 'text-indigo-600', 'bg-indigo-600'], ['banks', 'البنوك', $banks->count(), 'text-emerald-600', 'bg-emerald-600']] as [$key, $label, $count, $textActive, $badgeActive])
                         <button type="button" @click="activeTab = '{{ $key }}'"
                             :class="activeTab === '{{ $key }}' ? 'bg-white {{ $textActive }} shadow-sm' :
                                 'text-slate-500 hover:text-slate-800'"
                             class="flex-1 py-2.5 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center gap-1.5">
+                            {{ $icon(['drivers' => 'user', 'fleet' => 'bus', 'banks' => 'bank'][$key]) }}
                             <span>{{ $label }}</span>
                             <span class="text-[10px] px-1.5 py-0.5 rounded-md transition-colors"
                                 :class="activeTab === '{{ $key }}' ? '{{ $badgeActive }} text-white' :
@@ -699,7 +745,11 @@
                                         <td class="text-left">
                                             <span
                                                 class="bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded text-[9px]">
-                                                {{ $driver->status == 'available' ? '✓ جاهز' : 'في رحلة' }}
+                                                @if ($driver->status == 'available')
+                                                    {{ $icon('check', 'w-3 h-3') }} جاهز
+                                                @else
+                                                    في رحلة
+                                                @endif
                                             </span>
                                         </td>
                                     </tr>
@@ -728,7 +778,7 @@
                                         data-search="{{ mb_strtolower(($vehicle->vehicle_model ?? '') . ' ' . ($vehicle->plate_number ?? '')) }}">
                                         <td>
                                             <div class="flex items-center gap-2">
-                                                <span>{{ $vehicle->type == 'flight' ? '✈️' : '🚌' }}</span>
+                                                <span>{{ $icon($vehicle->type == 'flight' ? 'plane' : 'bus', 'w-4 h-4') }}</span>
                                                 <div>
                                                     <span
                                                         class="font-black text-slate-800 block">{{ $vehicle->vehicle_model }}</span>
@@ -805,18 +855,18 @@
 
                     <div class="modal-head bg-slate-900">
                         <div>
-                            <h2 class="text-xl font-black">إعدادات الوكالة والتراخيص ⚙️</h2>
+                            <h2 class="text-xl font-black">{{ $icon('settings', 'w-5 h-5 ml-2') }} إعدادات الوكالة والتراخيص</h2>
                             <p class="text-xs mt-1 opacity-80">إدارة معلومات الوكالة، ومتابعة حالة طلبات تحديث السجل
                                 التجاري</p>
                         </div>
-                        <button type="button" @click="closeModal()" class="modal-close">✕</button>
+                        <button type="button" @click="closeModal()" class="modal-close">{{ $icon('x', 'w-4 h-4') }}</button>
                     </div>
 
                     {{-- تنبيه حالة طلب التحديث --}}
                     @if ($updateStatus === 'pending')
                         <div
                             class="bg-amber-50 border-b border-amber-100 p-4 px-6 flex items-center gap-3 text-amber-800 text-xs font-bold">
-                            <span class="text-lg">⏳</span>
+                            {{ $icon('clock', 'w-5 h-5') }}
                             <div>
                                 <p class="font-black text-amber-900">طلب تحديث السجل قيد المراجعة</p>
                                 <p class="text-[11px] opacity-90 mt-0.5">تم إرسال بيانات السجل التجاري الجديد للإدارة وهي
@@ -826,7 +876,7 @@
                     @elseif ($updateStatus === 'rejected')
                         <div
                             class="bg-rose-50 border-b border-rose-100 p-4 px-6 flex items-start gap-3 text-rose-800 text-xs font-bold">
-                            <span class="text-lg shrink-0">❌</span>
+                            {{ $icon('x-circle', 'w-5 h-5') }}
                             <div>
                                 <p class="font-black text-rose-900">تم رفض طلب تحديث السجل التجاري</p>
                                 @if ($rejectionReason)
@@ -848,7 +898,7 @@
                                 <h3 class="section-title">البيانات الأساسية</h3>
                                 <button type="button" @click="editMode = true"
                                     class="btn !py-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
-                                    <span>تعديل البيانات</span><span>✏️</span>
+                                    <span>تعديل البيانات</span>{{ $icon('edit') }}
                                 </button>
                             </div>
                             <div class="info-grid">
@@ -875,14 +925,14 @@
                                         @if ($nStatus === 'pending')
                                             <div
                                                 class="bg-amber-50 border-b border-amber-100 p-3 px-6 flex items-center gap-3 text-amber-800 text-xs font-bold">
-                                                <span class="text-lg">⏳</span>
+                                                {{ $icon('clock', 'w-5 h-5') }}
                                                 <p>طلب تعديل ({{ $nLabel }}) قيد مراجعة الإدارة، ولن يظهر التغيير إلا
                                                     بعد الاعتماد.</p>
                                             </div>
                                         @elseif ($nStatus === 'rejected')
                                             <div
                                                 class="bg-rose-50 border-b border-rose-100 p-3 px-6 flex items-start gap-3 text-rose-800 text-xs font-bold">
-                                                <span class="text-lg shrink-0">❌</span>
+                                                {{ $icon('x-circle', 'w-5 h-5') }}
                                                 <div>
                                                     <p class="font-black">تم رفض طلب تعديل ({{ $nLabel }})</p>
                                                     @if ($nReason)
@@ -896,7 +946,7 @@
                                         @endif
                                     @endforeach
                                     @if ($expiryBadge)
-                                        <span class="pill {{ $expiryBadge[1] }}">{{ $expiryBadge[0] }}</span>
+                                        <span class="pill {{ $expiryBadge[1] }}">{{ $icon($expiryBadge[2], 'w-3.5 h-3.5') }} {{ $expiryBadge[0] }}</span>
                                     @endif
                                 </div>
                             </div>
@@ -922,7 +972,7 @@
                             <h3 class="section-title">تعديل بيانات الوكالة والسجل</h3>
                             <button type="button" @click="editMode = false"
                                 class="text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors">
-                                ✕ إلغاء والتراجع
+                                {{ $icon('x') }} إلغاء والتراجع
                             </button>
                         </div>
 
@@ -958,7 +1008,7 @@
                         <hr class="border-slate-100">
 
                         <div>
-                            <h4 class="text-xs font-bold text-slate-700 mb-3">📜 السجل التجاري</h4>
+                            <h4 class="text-xs font-bold text-slate-700 mb-3">{{ $icon('file') }} السجل التجاري</h4>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label class="field-label">رقم السجل التجاري (CR)</label>
@@ -981,7 +1031,7 @@
                         <hr class="border-slate-100">
 
                         <div>
-                            <h4 class="text-xs font-bold text-slate-700 mb-3">🪪 ترخيص المزاولة</h4>
+                            <h4 class="text-xs font-bold text-slate-700 mb-3">{{ $icon('id') }} ترخيص المزاولة</h4>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label class="field-label">رقم الترخيص</label>
@@ -1025,10 +1075,10 @@
 
                 <div class="modal-head bg-emerald-600">
                     <div>
-                        <h2 class="text-xl font-black">تسجيل البيانات البنكية الدائمة للوكالة 💳</h2>
+                        <h2 class="text-xl font-black">{{ $icon('card', 'w-5 h-5 ml-2') }} تسجيل البيانات البنكية الدائمة للوكالة</h2>
                         <p class="text-xs mt-1 opacity-80">تثبيت بيانات الحساب لاستقبال المستحقات المالية والتحويلات</p>
                     </div>
-                    <button type="button" @click="closeModal()" class="modal-close">✕</button>
+                    <button type="button" @click="closeModal()" class="modal-close">{{ $icon('x', 'w-4 h-4') }}</button>
                 </div>
 
                 <form class="modal-body grid grid-cols-1 md:grid-cols-2 gap-5" method="POST"
@@ -1073,10 +1123,10 @@
 
                 <div class="modal-head bg-indigo-600">
                     <div>
-                        <h2 class="text-xl font-black">تسجيل مركبة جديدة بالأسطول 🚌 ✈️</h2>
+                        <h2 class="text-xl font-black">{{ $icon('bus', 'w-5 h-5 ml-2') }} تسجيل مركبة جديدة بالأسطول</h2>
                         <p class="text-xs mt-1 opacity-80">توسيع أسطول نقل الوكالة وتحديث البيانات</p>
                     </div>
-                    <button type="button" @click="closeModal()" class="modal-close">✕</button>
+                    <button type="button" @click="closeModal()" class="modal-close">{{ $icon('x', 'w-4 h-4') }}</button>
                 </div>
 
                 <form class="modal-body grid grid-cols-1 md:grid-cols-2 gap-5" method="POST"
@@ -1085,8 +1135,8 @@
                     <div>
                         <label class="field-label">نوع المركبة</label>
                         <select name="type" required class="field-input">
-                            <option value="bus">حافلة برية 🚌</option>
-                            <option value="flight">طائرة نفاثة ✈️</option>
+                            <option value="bus">حافلة برية</option>
+                            <option value="flight">طائرة نفاثة</option>
                         </select>
                     </div>
                     <div>
@@ -1125,10 +1175,10 @@
 
                 <div class="modal-head bg-slate-900">
                     <div>
-                        <h2 class="text-xl font-black">تسجيل كابتن جديد 👨‍✈️</h2>
+                        <h2 class="text-xl font-black">{{ $icon('user', 'w-5 h-5 ml-2') }} تسجيل كابتن جديد</h2>
                         <p class="text-xs mt-1 opacity-80">إضافة بيانات السائق الجديد في طاقم العمل للرحلات</p>
                     </div>
-                    <button type="button" @click="closeModal()" class="modal-close">✕</button>
+                    <button type="button" @click="closeModal()" class="modal-close">{{ $icon('x', 'w-4 h-4') }}</button>
                 </div>
 
                 <form class="modal-body grid grid-cols-1 md:grid-cols-2 gap-5" method="POST"
