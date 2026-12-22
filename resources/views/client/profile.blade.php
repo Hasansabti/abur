@@ -49,27 +49,27 @@
     }">
 
         {{-- 1. الهيدر وصندوق معلومات المستخدم الأساسية --}}
-        <div class="bg-sky-950 rounded-3xl mb-8 text-white relative z-30 shadow-lg border border-sky-900">
+        <div class="bg-white rounded-3xl mb-8 text-slate-900 relative z-30 shadow-sm border border-slate-200">
             <div class="p-5 sm:p-8">
                 <div class="flex items-start gap-4">
                     <!-- الصورة الشخصية -->
                     <div class="relative shrink-0">
                         <img src="{{ $user->avatar ? asset($user->avatar) : 'https://ui-avatars.com/api/?name=' . urlencode($user->name) . '&background=0369a1&color=fff' }}"
-                            class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-white/10 object-cover" alt="Profile">
-                        <span class="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-sky-950"></span>
+                            class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-slate-200 object-cover" alt="Profile">
+                        <span class="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white"></span>
                     </div>
 
                     <div class="flex-1 min-w-0 self-center">
-                        <h1 class="text-xl sm:text-2xl font-black text-white mb-2 break-words">{{ $user->name }}</h1>
+                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 mb-2 break-words">{{ $user->name }}</h1>
                         @if ($user->is_verified === 1)
                             <span
-                                class="inline-flex items-center gap-1.5 bg-emerald-500/10 text-emerald-400 text-xs px-3 py-1 rounded-full font-bold border border-emerald-500/20">
+                                class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 text-xs px-3 py-1 rounded-full font-bold border border-emerald-500/20">
                                 <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
                                 مسافر موثق الحساب
                             </span>
                         @else
                             <span
-                                class="inline-flex items-center gap-1.5 bg-amber-500/10 text-amber-400 text-xs px-3 py-1 rounded-full font-bold border border-amber-500/20">
+                                class="inline-flex items-center gap-1.5 bg-amber-50 text-amber-700 text-xs px-3 py-1 rounded-full font-bold border border-amber-500/20">
                                 <span class="w-2 h-2 bg-amber-400 rounded-full"></span>
                                 حساب غير موثق
                             </span>
@@ -82,7 +82,7 @@
                 @keydown.escape.window="showNotifications = false">
                 <button type="button" @click="showNotifications = !showNotifications"
                     :aria-expanded="showNotifications" aria-label="الإشعارات"
-                    class="relative w-11 h-11 rounded-2xl bg-white/10 border border-white/10 hover:bg-white/20 text-xl flex items-center justify-center transition-colors">
+                    class="relative w-11 h-11 rounded-2xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-xl flex items-center justify-center transition-colors">
                     🔔
                     @if ($notificationsCount > 0)
                         <span
@@ -101,25 +101,25 @@
             </div>
                 </div>
 
-                <div class="mt-5 flex flex-col sm:flex-row sm:flex-wrap gap-2 text-sky-100/90 text-xs font-semibold">
-                        <div class="flex items-center gap-2 bg-white/5 rounded-xl px-3 h-9 min-w-0">
-                            <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="mt-5 flex flex-col sm:flex-row sm:flex-wrap gap-2 text-slate-600 text-xs font-semibold">
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 h-9 min-w-0">
+                            <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z">
                                 </path>
                             </svg>
                             <span dir="ltr">{{ $user->phone }}</span>
                         </div>
-                        <div class="flex items-center gap-2 bg-white/5 rounded-xl px-3 h-9 min-w-0">
-                            <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 h-9 min-w-0">
+                            <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2">
                                 </path>
                             </svg>
                             <span>{{ $user->national_id }}</span>
                         </div>
-                        <div class="flex items-center gap-2 bg-white/5 rounded-xl px-3 h-9 min-w-0">
-                            <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 h-9 min-w-0">
+                            <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z">
                                 </path>
@@ -130,14 +130,14 @@
             </div>
 
             <!-- الإحصائيات -->
-            <div class="grid grid-cols-2 divide-x divide-x-reverse divide-white/10 border-t border-white/10">
+            <div class="grid grid-cols-2 divide-x divide-x-reverse divide-slate-100 border-t border-slate-100">
                 <div class="px-4 py-4 text-center">
-                    <p class="text-2xl font-black text-white leading-none">{{ $user->trips_count }}</p>
-                    <p class="text-[11px] text-sky-200 font-bold mt-2">إجمالي الرحلات</p>
+                    <p class="text-2xl font-black text-sky-700 leading-none">{{ $user->trips_count }}</p>
+                    <p class="text-[11px] text-slate-500 font-bold mt-2">إجمالي الرحلات</p>
                 </div>
                 <div class="px-4 py-4 text-center">
-                    <p class="text-2xl font-black text-amber-400 leading-none">{{ $user->points ?? 0 }}</p>
-                    <p class="text-[11px] text-sky-200 font-bold mt-2">رصيد النقاط ✨</p>
+                    <p class="text-2xl font-black text-amber-600 leading-none">{{ $user->points ?? 0 }}</p>
+                    <p class="text-[11px] text-slate-500 font-bold mt-2">رصيد النقاط ✨</p>
                 </div>
             </div>
         </div>
@@ -349,33 +349,12 @@
                     <h2 class="text-lg font-black text-slate-900">حسابي</h2>
                 </div>
 
+                @if ($user->is_verified !== 1)
                 <div id="id-upload"
                     class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm text-center relative overflow-hidden">
                     <div class="relative z-10">
 
-                        @if ($user->is_verified === 1)
-                            <div
-                                class="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 border border-emerald-100">
-                                ✅
-                            </div>
-                            <h3 class="text-base font-black text-slate-900 mb-1">الهوية/الإقامة موثقة</h3>
-                            {{-- رسالة تظهر مرة واحدة فقط بعد التوثيق ثم تختفي --}}
-                            <div x-data="{
-                                key: 'idVerifiedNoticeSeen_{{ auth()->id() }}',
-                                show: false,
-                                init() {
-                                    try {
-                                        this.show = !localStorage.getItem(this.key);
-                                        localStorage.setItem(this.key, '1');
-                                    } catch (e) { this.show = false; }
-                                }
-                            }" x-show="show" x-cloak x-transition.opacity
-                                class="relative mt-4 text-xs text-emerald-700 font-semibold leading-relaxed bg-emerald-50 py-2.5 pr-3 pl-8 rounded-xl border border-emerald-100">
-                                <span>تم التحقق من حسابك بنجاح وميزة الحجز المباشر تـعمل بـكامل خصائصها 🚀</span>
-                                <button type="button" @click="show = false" aria-label="إغلاق"
-                                    class="absolute top-1.5 left-1.5 w-6 h-6 rounded-lg text-emerald-700/70 hover:bg-emerald-100 flex items-center justify-center text-[11px] font-black">✕</button>
-                            </div>
-                        @elseif($user->is_verified === 0)
+                        @if ($user->is_verified === 0)
                             <div
                                 class="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 border border-amber-100">
                                 🆔
@@ -480,6 +459,7 @@
                         </template>
                     </div>
                 </div>
+                @endif
 
                 {{-- قائمة الحساب --}}
                 <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden divide-y divide-slate-100">
