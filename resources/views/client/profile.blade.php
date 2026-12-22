@@ -43,7 +43,7 @@
         $extraPaidTotal = $extraPaidTotal ?? 0;
     @endphp
 
-    <div class="container mx-auto px-4 py-8 max-w-6xl animate-fade-in" x-data="{
+    <div class="container mx-auto px-4 py-8 max-w-xl animate-fade-in" x-data="{
         showCompanions: false,
         showSettings: false,
         showPayments: false,
@@ -78,36 +78,23 @@
         }
     }">
 
-        {{-- 1. الهيدر وصندوق معلومات المستخدم الأساسية --}}
-        <div class="bg-white rounded-3xl mb-8 text-slate-900 relative z-30 shadow-sm border border-slate-200">
-            <div class="p-5 sm:p-8">
-                <div class="flex items-start gap-4">
-                    <!-- الصورة الشخصية -->
-                    <div class="relative shrink-0">
-                        <img src="{{ $user->avatar ? asset($user->avatar) : 'https://ui-avatars.com/api/?name=' . urlencode($user->name) . '&background=0369a1&color=fff' }}"
-                            class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-slate-200 object-cover" alt="Profile">
-                        <span class="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white"></span>
-                    </div>
-
-                    <div class="flex-1 min-w-0 self-center">
-                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 mb-2 break-words">{{ $user->name }}</h1>
+        {{-- 1. بطاقة المستخدم --}}
+        <div class="relative z-30 mb-6 bg-white rounded-3xl border border-slate-200 p-5">
+            <div class="flex items-center gap-4">
+                <img src="{{ $user->avatar ? asset($user->avatar) : 'https://ui-avatars.com/api/?name=' . urlencode($user->name) . '&background=0369a1&color=fff' }}"
+                    class="w-16 h-16 rounded-full object-cover shrink-0" alt="Profile">
+                <div class="flex-1 min-w-0">
+                    <h1 class="text-lg font-black text-slate-900 flex items-center gap-1.5">
+                        <span class="truncate">{{ $user->name }}</span>
                         @if ($user->is_verified === 1)
-                            <span
-                                class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 text-xs px-3 py-1 rounded-full font-bold border border-emerald-500/20">
-                                <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
-                                مسافر موثق الحساب
-                            </span>
-                        @else
-                            <span
-                                class="inline-flex items-center gap-1.5 bg-amber-50 text-amber-700 text-xs px-3 py-1 rounded-full font-bold border border-amber-500/20">
-                                <span class="w-2 h-2 bg-amber-400 rounded-full"></span>
-                                حساب غير موثق
-                            </span>
+                            <span class="text-emerald-600" title="مسافر موثق الحساب">{!! $icon('check', 'w-5 h-5') !!}</span>
                         @endif
-                    </div>
-
-                    {{-- 🔔 الإشعارات --}}
-            {{-- 🔔 الجرس وصندوق الإشعارات --}}
+                    </h1>
+                    <p class="text-xs font-semibold text-slate-500 mt-1">
+                        {{ $user->trips_count }} رحلة · {{ $user->points ?? 0 }} نقطة
+                    </p>
+                </div>
+                {{-- 🔔 الجرس وصندوق الإشعارات --}}
             <div class="relative z-40 shrink-0" @click.outside="showNotifications = false"
                 @keydown.escape.window="showNotifications = false">
                 <button type="button" @click="showNotifications = !showNotifications"
@@ -129,75 +116,17 @@
                     @endif
                 </div>
             </div>
-                </div>
-
-                <div class="mt-5 flex flex-col sm:flex-row sm:flex-wrap gap-2 text-slate-600 text-xs font-semibold">
-                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 h-9 min-w-0">
-                            <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z">
-                                </path>
-                            </svg>
-                            <span dir="ltr">{{ $user->phone }}</span>
-                        </div>
-                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 h-9 min-w-0">
-                            <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2">
-                                </path>
-                            </svg>
-                            <span>{{ $user->national_id }}</span>
-                        </div>
-                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 h-9 min-w-0">
-                            <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z">
-                                </path>
-                            </svg>
-                            <span>{{ $user->email }}</span>
-                        </div>
-                </div>
-            </div>
-
-            <!-- الإحصائيات -->
-            <div class="grid grid-cols-2 divide-x divide-x-reverse divide-slate-100 border-t border-slate-100">
-                <div class="px-4 py-4 text-center">
-                    <p class="text-2xl font-black text-sky-700 leading-none">{{ $user->trips_count }}</p>
-                    <p class="text-[11px] text-slate-500 font-bold mt-2">إجمالي الرحلات</p>
-                </div>
-                <div class="px-4 py-4 text-center">
-                    <p class="text-2xl font-black text-amber-600 leading-none">{{ $user->points ?? 0 }}</p>
-                    <p class="text-[11px] text-slate-500 font-bold mt-2">رصيد النقاط</p>
-                </div>
-            </div>
+        </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="space-y-4">
 
             {{-- المحتوى الرئيسي (التبويبات) --}}
-            <div class="lg:col-span-8 space-y-6">
+            <div>
 
                 {{-- أحدث تذكرة فعالة (ظاهرة دائماً في مكانها) --}}
                 <div id="active-ticket" class="animate-fade-in space-y-4">
-                    <div class="flex justify-between items-center h-8">
-                        <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
-                            <span>{!! $icon('ticket', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span> أحدث تذكرة فعالة
-                        </h2>
-                        @if ($latestBooking)
-                            @if ($latestBooking->is_upcoming)
-                                <span
-                                    class="text-[11px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full flex items-center gap-1.5">
-                                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                                    تذكرة نشطة
-                                </span>
-                            @else
-                                <span
-                                    class="text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full">
-                                    آخر حجز
-                                </span>
-                            @endif
-                        @endif
-                    </div>
+                    <h2 class="text-sm font-black text-slate-500 px-1">رحلتك</h2>
 
                     @if ($latestBooking)
                         @php
@@ -269,47 +198,29 @@
                                         <p class="text-base sm:text-lg font-black text-slate-900 truncate">
                                             {{ $to }}</p>
                                         <p class="text-[11px] font-semibold text-slate-500 mt-1">
-                                            {{ $isRound && $booking->return_date ? 'العودة ' . $booking->return_date : 'ذهاب فقط' }}
+                                            {{ $isRound && $booking->return_date ? 'العودة ' . $booking->return_date . ' · ' . $booking->return_time : 'ذهاب فقط' }}
                                         </p>
                                     </div>
                                 </div>
                             </div>
 
                             {{-- المبلغ والدفع --}}
-                            <div class="mx-5 mt-3 grid grid-cols-3 gap-2">
-                                <div class="col-span-1 p-3 rounded-2xl border border-slate-100 bg-white text-center flex flex-col justify-center min-h-[72px]">
-                                    <span class="block text-[10px] font-bold text-slate-400 mb-1">الإجمالي</span>
-                                    <p class="text-base font-black text-slate-900 leading-none">
-                                        {{ $booking->price }} <span
-                                            class="text-[10px] font-bold text-emerald-600">ر.س</span>
-                                    </p>
+                            <div class="mx-5 mt-4 flex items-center justify-between gap-3">
+                                <p class="text-xs font-semibold text-slate-500">
+                                    <span class="font-black {{ $payClass }}">{{ $booking->payment_text }}</span>
+                                    · {{ $booking->payment_method }}
+                                </p>
+                                <div class="text-left">
+                                    <p class="text-lg font-black text-slate-900">{{ $booking->price }} <span class="text-xs text-slate-500">ر.س</span></p>
                                     @if (($booking->extra_paid_raw ?? 0) > 0)
-                                        <p class="text-[9px] font-bold text-amber-700 mt-1 leading-tight">
-                                            {{ $booking->base_price }} + {{ $booking->extra_paid }} إضافي
-                                        </p>
+                                        <p class="text-[10px] font-bold text-amber-700">{{ $booking->base_price }} + {{ $booking->extra_paid }} إضافي</p>
                                     @endif
-                                </div>
-                                <div class="col-span-1 p-3 rounded-2xl border border-slate-100 bg-white text-center flex flex-col justify-center min-h-[72px]">
-                                    <span class="block text-[10px] font-bold text-slate-400 mb-1">حالة الدفع</span>
-                                    <p class="text-xs font-black {{ $payClass }}">{{ $booking->payment_text }}</p>
-                                </div>
-                                <div class="col-span-1 p-3 rounded-2xl border border-slate-100 bg-white text-center flex flex-col justify-center min-h-[72px]">
-                                    <span class="block text-[10px] font-bold text-slate-400 mb-1">طريقة الدفع</span>
-                                    <p class="text-xs font-black text-slate-800">{{ $booking->payment_method }}</p>
                                 </div>
                             </div>
 
-                            @if ($isRound && $booking->return_date)
-                                <p
-                                    class="mx-5 mt-3 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                                    {!! $icon('return', 'w-4 h-4 inline-block align-middle shrink-0') !!} رحلة العودة: {{ $booking->return_date }} · <span dir="ltr"
-                                        class="inline-block">{{ $booking->return_time }}</span>
-                                </p>
-                            @endif
-
                             {{-- الأزرار (نفس شروطك) --}}
                             <div
-                                class="mt-5 px-5 py-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                                class="mt-4 px-5 py-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
                                 @if ($booking->has_ended && $booking->status === 'completed' && $booking->payment_status === 'paid')
                                     <button type="button"
                                         @click="openRating = true; selectedTrip = {id: {{ $booking->id }}, route: @js($booking->route)}"
@@ -374,11 +285,7 @@
             </div>
 
             {{-- 3. القسم الجانبي (بطاقة التوثيق والخروج) --}}
-            <div class="lg:col-span-4 space-y-4">
-                <div class="flex items-center h-8">
-                    <h2 class="text-lg font-black text-slate-900">حسابي</h2>
-                </div>
-
+            <div class="space-y-4">
                 @if ($user->is_verified !== 1)
                 <div id="id-upload"
                     class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm text-center relative overflow-hidden">
@@ -703,6 +610,12 @@
 
                 {{-- المحتوى (سكرول داخلي) --}}
                 <div class="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain ml-2 mb-3 pt-5 pb-3 pr-5 pl-3 sm:pr-8 sm:pl-6">
+                        <div class="mb-5 rounded-2xl bg-slate-50 border border-slate-100 p-4 space-y-2 text-xs font-bold text-slate-700">
+                            <p class="flex justify-between gap-3"><span class="text-slate-400">الجوال</span><span dir="ltr">{{ $user->phone }}</span></p>
+                            <p class="flex justify-between gap-3"><span class="text-slate-400">الهوية / الإقامة</span><span>{{ $user->national_id }}</span></p>
+                            <p class="flex justify-between gap-3"><span class="text-slate-400">البريد</span><span class="break-all">{{ $user->email }}</span></p>
+                        </div>
+
                         <form action="{{ route('client.profile.update') }}" method="POST" class="space-y-5">
                             @csrf @method('PUT')
 
