@@ -249,7 +249,7 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full text-right border-collapse min-w-[900px]">
+                <table class="w-full text-right border-collapse min-w-[900px] divide-y divide-slate-50">
                     <thead>
                         <tr
                             class="text-[10px] font-black text-slate-400 uppercase tracking-widest bg-slate-50/50 border-b border-slate-100">
@@ -262,14 +262,63 @@
                             <th class="p-6 text-left">إجراءات</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-50 text-xs">
-                        @forelse($recent_transactions as $transaction)
-                            <tr x-show="'{{ addslashes(strtolower('trp-' . $transaction['id'] . ' ' . ($transaction['type'] ?? ''))) }}'.includes(recordSearch.toLowerCase())"
+                    @php
+                        // تجميع مواعيد الرحلة المجدولة الواحدة في صف واحد
+                        $tripGroups = collect($recent_transactions)->groupBy(function ($t) {
+                            $raw = $t['raw_trip'] ?? null;
+                            $parent = $raw->parent_trip_id ?? ($raw->trip_schedule_id ?? ($raw->schedule_id ?? null));
+
+                            if ($parent) {
+                                return 'p' . $parent;
+                            }
+
+                            // إذا لا يوجد معرّف للجدولة: نجمع حسب العنوان وخط السير
+                            $key = trim($t['type'] ?? '') . '|' . ($raw->from_city ?? '') . '|' . ($raw->to_city ?? '');
+
+                            return 't' . mb_strtolower($key);
+                        });
+                    @endphp
+                    @forelse($tripGroups as $group)
+                        @php
+                            $group = $group->sortBy(fn($t) => strtotime((string) $t['departure_at']))->values();
+                            // الافتراضي: أقرب موعد قادم، وإلا آخر موعد
+                            $current =
+                                $group->first(fn($t) => strtotime((string) $t['departure_at']) >= time()) ??
+                                $group->last();
+                            $searchTexts = $group->mapWithKeys(
+                                fn($t) => [
+                                    $t['id'] => mb_strtolower(
+                                        'trp-' . $t['id'] . ' ' . ($t['type'] ?? '') . ' ' . $t['departure_at'],
+                                    ),
+                                ],
+                            );
+                        @endphp
+                        <tbody class="text-xs" x-data="{ selected: '{{ $current['id'] }}', texts: @js($searchTexts) }"
+                            x-effect="
+                                const q = recordSearch.toLowerCase();
+                                const hits = Object.keys(texts).filter(id => texts[id].includes(q));
+                                if (q && hits.length && !hits.includes(selected)) selected = hits[0];
+                            "
+                            x-show="Object.values(texts).some(t => t.includes(recordSearch.toLowerCase()))">
+                            @foreach ($group as $transaction)
+                            <tr x-show="selected == '{{ $transaction['id'] }}'" @if ($transaction['id'] != $current['id']) x-cloak @endif
                                 class="group hover:bg-slate-50/80 transition-all">
                                 <td class="p-6 font-mono font-black text-slate-400">#TRP-{{ $transaction['id'] }}</td>
                                 <td class="p-6">
                                     <p class="font-black text-slate-800 text-sm mb-0.5">{{ $transaction['type'] }}</p>
                                     <p class="text-[10px] text-indigo-500 font-bold italic">نقل جماعي وسياحي معتمد</p>
+                                    @if ($group->count() > 1)
+                                        <select x-model="selected" aria-label="اختر موعد الرحلة"
+                                            class="mt-2 w-full max-w-xs bg-white border border-slate-200 rounded-xl py-2 px-3 text-[11px] font-black text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                                            @foreach ($group as $option)
+                                                <option value="{{ $option['id'] }}" @selected($option['id'] == $transaction['id'])>
+                                                    {{ $option['departure_at'] }} — #TRP-{{ $option['id'] }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        <p class="text-[10px] text-slate-400 font-bold mt-1">
+                                            {{ $group->count() }} مواعيد لهذه الرحلة</p>
+                                    @endif
                                 </td>
                                 <td class="p-6 font-bold text-slate-600">{{ $transaction['departure_at'] }}</td>
                                 <td class="p-6 font-black text-slate-900 text-sm">
@@ -384,13 +433,16 @@
                                     </div>
                                 </td>
                             </tr>
-                        @empty
+                            @endforeach
+                        </tbody>
+                    @empty
+                        <tbody>
                             <tr>
                                 <td colspan="7" class="p-8 text-center text-sm text-slate-400 font-medium">لا توجد
                                     رحلات مسجلة في السجل حالياً.</td>
                             </tr>
-                        @endforelse
-                    </tbody>
+                        </tbody>
+                    @endforelse
                 </table>
             </div>
         </div>
