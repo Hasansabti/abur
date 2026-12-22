@@ -226,90 +226,84 @@
                             };
                         @endphp
 
-                        <div
-                            class="bg-white rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden">
+                        <div class="relative bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
 
-                            {{-- الهيدر --}}
-                            <div class="p-5 pb-0 flex items-start justify-between gap-3">
+                            {{-- رأس التذكرة --}}
+                            <div class="bg-sky-800 text-white px-5 sm:px-6 py-4 flex items-center justify-between gap-3">
                                 <div class="flex items-center gap-3 min-w-0">
-                                    <div
-                                        class="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center text-xl border
-                {{ $isFlight ? 'bg-sky-50 border-sky-100' : 'bg-amber-50 border-amber-100' }}">
-                                        @if ($isFlight) {!! $icon('plane', 'w-5 h-5 text-sky-600') !!} @else {!! $icon('bus', 'w-5 h-5 text-amber-600') !!} @endif
-                                    </div>
+                                    <span class="w-10 h-10 shrink-0 rounded-xl bg-white/10 flex items-center justify-center">
+                                        @if ($isFlight) {!! $icon('plane', 'w-5 h-5') !!} @else {!! $icon('bus', 'w-5 h-5') !!} @endif
+                                    </span>
                                     <div class="min-w-0">
-                                        <h3 class="text-sm font-black text-slate-900 truncate">{{ $booking->title }}</h3>
-                                        <p class="text-[11px] font-mono font-bold text-slate-400 mt-0.5">
-                                            #TRP-{{ $booking->id }}</p>
+                                        <h3 class="text-sm font-black truncate">{{ $booking->title }}</h3>
+                                        <p class="text-[11px] font-mono text-sky-200 mt-0.5" dir="ltr">#TRP-{{ $booking->id }}</p>
                                     </div>
                                 </div>
-                                <span
-                                    class="shrink-0 text-[11px] font-black px-3 py-1 rounded-full border {{ $stClass }}">{{ $stText }}</span>
+                                <span class="shrink-0 text-[11px] font-black px-3 py-1 rounded-full border {{ $stClass }}">{{ $stText }}</span>
                             </div>
 
                             {{-- المسار --}}
-                            <div class="mx-5 mt-4 p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                                <div class="flex items-center gap-3">
-                                    <div class="flex-1 min-w-0">
-                                        <p class="text-base sm:text-lg font-black text-slate-900 truncate">
-                                            {{ $from }}</p>
-                                        <p class="text-[11px] font-semibold text-slate-500 mt-1">
-                                            {{ $booking->date }} · <span dir="ltr"
-                                                class="inline-block">{{ $booking->time }}</span>
-                                        </p>
-                                    </div>
-
-                                    <div class="flex items-center gap-1 w-16 sm:w-24 shrink-0">
-                                        <span class="w-2 h-2 rounded-full bg-slate-300"></span>
-                                        <span class="flex-1 border-t-2 border-dashed border-slate-300"></span>
-                                        <span class="w-2 h-2 rounded-full bg-slate-800"></span>
-                                    </div>
-
-                                    <div class="flex-1 min-w-0 text-left">
-                                        <p class="text-base sm:text-lg font-black text-slate-900 truncate">
-                                            {{ $to }}</p>
-                                        <p class="text-[11px] font-semibold text-slate-500 mt-1">
-                                            {{ $isRound && $booking->return_date ? 'العودة ' . $booking->return_date : 'ذهاب فقط' }}
-                                        </p>
-                                    </div>
+                            <div class="px-5 sm:px-6 py-6 flex items-center gap-3">
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-[11px] font-bold text-slate-400 mb-1">من</p>
+                                    <p class="text-xl sm:text-2xl font-black text-slate-900 truncate">{{ $from }}</p>
                                 </div>
+                                <div class="flex items-center gap-2 flex-1 max-w-[11rem] text-sky-700">
+                                    <span class="flex-1 border-t-2 border-dashed border-slate-200"></span>
+                                    @if ($isFlight) {!! $icon('plane', 'w-5 h-5 -scale-x-100') !!} @else {!! $icon('bus', 'w-5 h-5') !!} @endif
+                                    <span class="flex-1 border-t-2 border-dashed border-slate-200"></span>
+                                </div>
+                                <div class="flex-1 min-w-0 text-left">
+                                    <p class="text-[11px] font-bold text-slate-400 mb-1">إلى</p>
+                                    <p class="text-xl sm:text-2xl font-black text-slate-900 truncate">{{ $to }}</p>
+                                </div>
+                            </div>
+
+                            {{-- المواعيد --}}
+                            <div class="px-5 sm:px-6 pb-5 grid grid-cols-2 sm:grid-cols-3 gap-4">
+                                <div>
+                                    <p class="text-[11px] font-bold text-slate-400 mb-1">تاريخ الذهاب</p>
+                                    <p class="text-sm font-black text-slate-800">{{ $booking->date }}</p>
+                                </div>
+                                <div>
+                                    <p class="text-[11px] font-bold text-slate-400 mb-1">الوقت</p>
+                                    <p class="text-sm font-black text-slate-800"><span dir="ltr">{{ $booking->time }}</span></p>
+                                </div>
+                                <div class="col-span-2 sm:col-span-1">
+                                    <p class="text-[11px] font-bold text-slate-400 mb-1">العودة</p>
+                                    <p class="text-sm font-black text-slate-800">
+                                        @if ($isRound && $booking->return_date)
+                                            {{ $booking->return_date }} · <span dir="ltr" class="inline-block">{{ $booking->return_time }}</span>
+                                        @else
+                                            ذهاب فقط
+                                        @endif
+                                    </p>
+                                </div>
+                            </div>
+
+                            {{-- خط القص --}}
+                            <div class="relative h-6 flex items-center">
+                                <span class="absolute -right-3 w-6 h-6 rounded-full bg-slate-50 border border-slate-200"></span>
+                                <span class="flex-1 mx-6 border-t-2 border-dashed border-slate-200"></span>
+                                <span class="absolute -left-3 w-6 h-6 rounded-full bg-slate-50 border border-slate-200"></span>
                             </div>
 
                             {{-- المبلغ والدفع --}}
-                            <div class="mx-5 mt-3 grid grid-cols-3 gap-2">
-                                <div class="col-span-1 p-3 rounded-2xl border border-slate-100 bg-white text-center flex flex-col justify-center min-h-[72px]">
-                                    <span class="block text-[10px] font-bold text-slate-400 mb-1">الإجمالي</span>
-                                    <p class="text-base font-black text-slate-900 leading-none">
-                                        {{ $booking->price }} <span
-                                            class="text-[10px] font-bold text-emerald-600">ر.س</span>
-                                    </p>
+                            <div class="px-5 sm:px-6 py-3 flex items-end justify-between gap-3">
+                                <div>
+                                    <p class="text-sm font-black {{ $payClass }}">{{ $booking->payment_text }}</p>
+                                    <p class="text-[11px] font-semibold text-slate-500 mt-1">{{ $booking->payment_method }}</p>
+                                </div>
+                                <div class="text-left">
+                                    <p class="text-2xl font-black text-slate-900">{{ $booking->price }} <span class="text-xs text-slate-500">ر.س</span></p>
                                     @if (($booking->extra_paid_raw ?? 0) > 0)
-                                        <p class="text-[9px] font-bold text-amber-700 mt-1 leading-tight">
-                                            {{ $booking->base_price }} + {{ $booking->extra_paid }} إضافي
-                                        </p>
+                                        <p class="text-[10px] font-bold text-amber-700">{{ $booking->base_price }} + {{ $booking->extra_paid }} إضافي</p>
                                     @endif
-                                </div>
-                                <div class="col-span-1 p-3 rounded-2xl border border-slate-100 bg-white text-center flex flex-col justify-center min-h-[72px]">
-                                    <span class="block text-[10px] font-bold text-slate-400 mb-1">حالة الدفع</span>
-                                    <p class="text-xs font-black {{ $payClass }}">{{ $booking->payment_text }}</p>
-                                </div>
-                                <div class="col-span-1 p-3 rounded-2xl border border-slate-100 bg-white text-center flex flex-col justify-center min-h-[72px]">
-                                    <span class="block text-[10px] font-bold text-slate-400 mb-1">طريقة الدفع</span>
-                                    <p class="text-xs font-black text-slate-800">{{ $booking->payment_method }}</p>
                                 </div>
                             </div>
 
-                            @if ($isRound && $booking->return_date)
-                                <p
-                                    class="mx-5 mt-3 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                                    {!! $icon('return', 'w-4 h-4 inline-block align-middle shrink-0') !!} رحلة العودة: {{ $booking->return_date }} · <span dir="ltr"
-                                        class="inline-block">{{ $booking->return_time }}</span>
-                                </p>
-                            @endif
-
-                            {{-- الأزرار (نفس شروطك) --}}
-                            <div
-                                class="mt-5 px-5 py-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                            {{-- الأزرار (نفس الشروط) --}}
+                            <div class="px-5 sm:px-6 pb-5 pt-2 flex flex-wrap items-center justify-end gap-2">
                                 @if ($booking->has_ended && $booking->status === 'completed' && $booking->payment_status === 'paid')
                                     <button type="button"
                                         @click="openRating = true; selectedTrip = {id: {{ $booking->id }}, route: @js($booking->route)}"
