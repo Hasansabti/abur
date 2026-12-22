@@ -23,30 +23,62 @@
         return in_array($permission, (array) $perms);
     };
 
+    // أيقونات SVG
+    $navIcon = function (string $name, string $class = 'w-[18px] h-[18px]') {
+        $paths = [
+            'bus' => '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3M16 18v3M8 15h.01M16 15h.01"/>',
+            'card' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+            'money' => '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
+            'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+            'users' => '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>',
+            'x' => '<path d="M18 6 6 18M6 6l12 12"/>',
+            'alert' => '<path d="M10.3 4 2.400 18a2 2 0 0 0 1.700 3h15.800a2 2 0 0 0 1.700-3L13.700 4a2 2 0 0 0-3.400 0zM12 9v4M12 17h.01"/>',
+            'chart' => '<path d="M3 3v18h18M8 17v-5M13 17V7M18 17v-8"/>',
+            'settings' => '<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+            'ticket' => '<path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6zM14 5v2M14 11v2M14 17v2"/>',
+            'edit' => '<path d="M12 20h9M16.500 3.500a2.100 2.100 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+            'file' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6"/>',
+            'home' => '<path d="m3 11 9-8 9 8M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/>',
+            'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+            'plus' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+            'building' => '<path d="M4 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M16 9h3a1 1 0 0 1 1 1v11M2 21h20M8 7h.01M12 7h.01M8 11h.01M12 11h.01M8 15h.01M12 15h.01"/>',
+            'van' => '<path d="M3 16V7a1 1 0 0 1 1-1h11l5 5a3 3 0 0 1 1 2v3h-2M15 16H9M5 16H3M15 6v5h5"/><circle cx="7" cy="16" r="2"/><circle cx="17" cy="16" r="2"/>',
+            'luggage' => '<rect x="5" y="7" width="14" height="13" rx="2"/><path d="M9 7V4h6v3M9 11v5M15 11v5M8 20v1M16 20v1"/>',
+            'trend' => '<path d="m3 17 6-6 4 4 8-8M15 7h6v6"/>',
+            'meals' => '<path d="M6 3v7a2 2 0 0 0 4 0V3M8 3v18M18 21V3c-2.5 1.5-4 4.5-4 9h4"/>',
+            'clipboard' => '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+        ];
+
+        return new \Illuminate\Support\HtmlString(
+            '<svg class="inline-block shrink-0 align-middle ' . $class . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            . ($paths[$name] ?? '') . '</svg>'
+        );
+    };
+
     // ───────── 3) القائمة: كل عنصر = [اسم الراوت، أيقونة، النص، الصلاحية] ─────────
     $menu = [
-        ['key' => 'trips', 'icon' => '🧳', 'label' => 'إدارة الرحلات والسكن', 'items' => [
-            ['agency.trips.create',        '➕', 'إضافة رحلة',             'trips'],
-            ['agency.trips.index',         '🚍', 'إدارة الرحلات',          'trips'],
-            ['agency.trips.private_trips', '🚐', 'طلبات رحلات خاصة',       'trips'],
-            ['agency.bookings.rooms',      '🏢', 'إدارة التسكين والغرف',   'rooms'],
-            ['agency.trips.draft',         '📄', 'مسودات الرحلات',         'trips'],
+        ['key' => 'trips', 'icon' => 'luggage', 'label' => 'إدارة الرحلات والسكن', 'items' => [
+            ['agency.trips.create',        'plus', 'إضافة رحلة',             'trips'],
+            ['agency.trips.index',         'bus', 'إدارة الرحلات',          'trips'],
+            ['agency.trips.private_trips', 'van', 'طلبات رحلات خاصة',       'trips'],
+            ['agency.bookings.rooms',      'building', 'إدارة التسكين والغرف',   'rooms'],
+            ['agency.trips.draft',         'file', 'مسودات الرحلات',         'trips'],
         ]],
-        ['key' => 'bookings', 'icon' => '🎫', 'label' => 'إدارة الحجوزات', 'items' => [
-            ['agency.addbookings',     '➕', 'إضافة حجز جديد', 'bookings'],
-            ['agency.bookings.index',  '👥', 'قائمة الحجوزات', 'bookings'],
-            ['agency.modifications.index',  '✏️', 'طلبات التعديل', 'bookings'],
+        ['key' => 'bookings', 'icon' => 'ticket', 'label' => 'إدارة الحجوزات', 'items' => [
+            ['agency.addbookings',     'plus', 'إضافة حجز جديد', 'bookings'],
+            ['agency.bookings.index',  'users', 'قائمة الحجوزات', 'bookings'],
+            ['agency.modifications.index',  'edit', 'طلبات التعديل', 'bookings'],
 
         ]],
-        ['key' => 'reports', 'icon' => '📈', 'label' => 'التقارير والمالية', 'items' => [
-            ['agency.reports.audit',        '📋', 'سجل الحركات', 'reports'],
-            ['agency.trips.reports',        '📊', 'التقارير',          'reports'],
-            ['agency.reports.meals',        '🍽', 'تقرير الوجبات',     'reports'],
-            ['agency.subscription.index',   '💳', 'الاشتراك',          'finance'],
-            ['agency.wallet.index',         '💰', 'السجلات المالية',   'finance'],
+        ['key' => 'reports', 'icon' => 'trend', 'label' => 'التقارير والمالية', 'items' => [
+            ['agency.reports.audit',        'clipboard', 'سجل الحركات', 'reports'],
+            ['agency.trips.reports',        'chart', 'التقارير',          'reports'],
+            ['agency.reports.meals',        'meals', 'تقرير الوجبات',     'reports'],
+            ['agency.subscription.index',   'card', 'الاشتراك',          'finance'],
+            ['agency.wallet.index',         'money', 'السجلات المالية',   'finance'],
         ]],
-        ['key' => 'settings', 'icon' => '⚙️', 'label' => 'الإعدادات', 'items' => [
-            ['agency.employees', '👨‍💼', 'إدارة الموظفين', 'employees'],
+        ['key' => 'settings', 'icon' => 'settings', 'label' => 'الإعدادات', 'items' => [
+            ['agency.employees', 'user', 'إدارة الموظفين', 'employees'],
         ]],
     ];
 
@@ -402,7 +434,7 @@
 
             <!-- زر إغلاق القائمة في الجوال -->
             <button type="button" @click="sidebarOpen = false"
-                class="md:hidden absolute left-4 text-slate-400 hover:text-white p-1" aria-label="إغلاق">✕</button>
+                class="md:hidden absolute left-4 text-slate-400 hover:text-white p-1" aria-label="إغلاق">{{ $navIcon('x') }}</button>
         </div>
 
         <!-- روابط التنقل -->
@@ -413,7 +445,7 @@
                 <a href="{{ route('agency.dashboard') }}" title="الرئيسية"
                     :class="compact ? 'justify-center px-0' : 'px-4'"
                     class="{{ $linkBase }} py-3 {{ $current == 'agency.dashboard' ? 'active-link' : $linkIdle }}">
-                    <span class="text-base" :class="compact ? '' : 'ml-3'">🏠</span>
+                    <span class="flex" :class="compact ? '' : 'ml-3'">{{ $navIcon('home') }}</span>
                     <span x-show="!compact">الرئيسية</span>
                 </a>
             @endif
@@ -434,8 +466,8 @@
                             ]"
                             class="w-full flex items-center py-3 rounded-xl transition-all duration-200 font-bold text-xs hover:bg-slate-800/60">
                             <span class="flex items-center">
-                                <span class="text-base relative" :class="compact ? '' : 'ml-3'">
-                                    {{ $group['icon'] }}
+                                <span class="flex relative" :class="compact ? '' : 'ml-3'">
+                                    {{ $navIcon($group['icon']) }}
                                     @if ($groupActive)
                                         <span x-show="compact"
                                             class="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-blue-500"></span>
@@ -457,10 +489,10 @@
                         <div class="acc-body" x-show="!compact" :class="openGroup === '{{ $key }}' ? 'open' : ''">
                             <div class="acc-inner">
                                 <div class="sub-links mt-1 mb-2 space-y-0.5">
-                                    @foreach ($group['items'] as [$routeName, $icon, $label])
+                                    @foreach ($group['items'] as [$routeName, $iconName, $label])
                                         <a href="{{ route($routeName) }}"
                                             class="{{ $linkBase }} px-3 py-2.5 {{ $current == $routeName ? 'active-link' : $linkIdle }}">
-                                            <span class="ml-3 text-sm">{{ $icon }}</span> {{ $label }}
+                                            <span class="flex ml-3">{{ $navIcon($iconName, 'w-4 h-4') }}</span> {{ $label }}
                                         </a>
                                     @endforeach
                                 </div>
@@ -477,7 +509,7 @@
                 onclick="window.pageLoader && window.pageLoader.show(); document.getElementById('agency-logout-form').submit();"
                 :class="compact ? 'justify-center px-0' : 'px-4'"
                 class="flex items-center w-full py-3 text-red-400 hover:bg-red-950/40 hover:text-red-300 rounded-xl transition-all font-bold text-xs">
-                <span class="text-base" :class="compact ? '' : 'ml-3'">🚪</span>
+                <span class="flex" :class="compact ? '' : 'ml-3'">{{ $navIcon('logout') }}</span>
                 <span x-show="!compact">تسجيل الخروج</span>
             </button>
             <form id="agency-logout-form" action="{{ route('agency.logout') }}" method="POST" class="hidden">
@@ -542,7 +574,7 @@
                     @if ($agencyIcon)
                         <img src="{{ asset('storage/' . $agencyIcon) }}" alt="Icon" class="w-full h-full object-cover">
                     @else
-                        <span class="text-lg">🏢</span>
+                        <span class="flex text-slate-500">{{ $navIcon('building', 'w-5 h-5') }}</span>
                     @endif
                 </div>
             </div>
@@ -556,7 +588,7 @@
                 @if (in_array($agencyStatus, ['pending', 'blocked']) && $current !== 'agency.dashboard')
                     <div class="bg-red-50 border border-red-200 p-4 rounded-2xl shadow-sm text-right" dir="rtl">
                         <div class="flex items-start gap-3">
-                            <span class="text-red-500 text-xl">⚠️</span>
+                            <span class="flex text-red-500">{{ $navIcon('alert', 'w-6 h-6') }}</span>
                             <div>
                                 <h3 class="text-xs font-black text-red-800">الحساب غير نشط</h3>
                                 <p class="text-xs text-red-600 font-bold mt-1">
