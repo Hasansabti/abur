@@ -71,7 +71,85 @@ class ClientController extends Controller
     //عرض الصفحة الرئيسية
     public function index()
     {
-        return view('client.index');
+        // الرحلات العامة القادمة فقط (نفس شروط صفحة الرحلات)
+        $query = Trip::query()->with('agency');
+        $this->applyClientVisibility($query);
+
+        $publicTrips = $query
+            ->where(fn($q) => $q->where('is_template', false)->orWhereNull('is_template'))
+            ->where(fn($q) => $q->whereNull('status')->orWhereNotIn('status', self::NON_BOOKABLE_STATUSES))
+            ->where(fn($q) => $q->where('is_private', 0)->orWhereNull('is_private'))
+            ->whereNull('private_trip_request_id')
+            ->where('departure_at', '>=', now())
+            ->orderBy('departure_at')
+            ->get();
+
+        $featuredTrips = $publicTrips
+            ->where('available_seats', '>', 0)
+            // الرحلة المتكررة تظهر مرة واحدة (أقرب موعد)
+            ->unique(fn($t) => $t->recurrence_parent_id
+                ?: implode('|', [$t->agency_id, $this->publicTitle($t), $t->from_city, $t->to_city]))
+            ->take(6)
+            ->map(function ($trip) {
+                $price = collect($this->safeJsonParse($trip->room_options))
+                    ->pluck('price')
+                    ->map(fn($p) => (float) $p)
+                    ->filter(fn($p) => $p > 0)
+                    ->min() ?? (float) $trip->price;
+
+                return (object) [
+                    'id'        => $trip->id,
+                    'title'     => $this->publicTitle($trip),
+                    'cover'     => $this->mediaUrl($trip->cover_image),
+                    'from'      => $trip->from_city,
+                    'to'        => $trip->to_city,
+                    'is_flight' => $trip->transport_type === 'flight',
+                    'agency'    => $trip->agency?->name,
+                    'date'      => Carbon::parse($trip->departure_at)->locale('ar')->translatedFormat('l j F'),
+                    'seats'     => (int) $trip->available_seats,
+                    'price'     => $price > 0 ? $this->formatMoney($price) : null,
+                ];
+            })
+            ->values();
+
+        $ratings = AgencyRating::selectRaw('agency_id, COUNT(*) as total, AVG((accommodation_rating + meals_rating + staff_rating + organization_rating + price_value_rating + transport_rating + services_rating) / 7) as average')
+            ->groupBy('agency_id')
+            ->get()
+            ->keyBy('agency_id');
+
+        $agencies = Agency::select('id', 'name', 'iconA')->get();
+
+        $topAgencies = $agencies
+            ->map(fn($a) => (object) [
+                'name'    => $a->name,
+                'logo'    => $this->mediaUrl($a->iconA),
+                'rating'  => round((float) ($ratings->get($a->id)?->average ?? 0), 1),
+                'ratings' => (int) ($ratings->get($a->id)?->total ?? 0),
+                'trips'   => $publicTrips->where('agency_id', $a->id)->count(),
+            ])
+            ->sortByDesc(fn($a) => [$a->rating, $a->ratings, $a->trips])
+            ->take(4)
+            ->values();
+
+        $fromCities = $publicTrips->pluck('from_city')->filter()->unique()->sort()->values();
+        $toCities   = $publicTrips->pluck('to_city')->filter()->unique()->sort()->values();
+
+        $stats = [
+            'رحلة قادمة'  => $publicTrips->count(),
+            'وكالة سفر'   => $agencies->count(),
+            'وجهة متاحة' => $toCities->count(),
+        ];
+
+        return view('client.index', compact('featuredTrips', 'topAgencies', 'fromCities', 'toCities', 'stats'));
+    }
+
+    /** رابط صورة مخزنة (رابط كامل أو مسار داخل storage) */
+    private function mediaUrl(?string $path): ?string
+    {
+        if (!$path) return null;
+        if (str_starts_with($path, 'http')) return $path;
+
+        return asset(str_starts_with($path, 'storage/') ? $path : 'storage/' . $path);
     }
 
     // عرض صفحة الحجوزات
