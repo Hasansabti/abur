@@ -2,6 +2,36 @@
 
 @section('content')
     @php
+        $iconPaths = [
+            'bell' => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/>',
+            'ticket' => '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 3"/>',
+            'plane' => '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+            'bus' => '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3M16 18v3M8 14.5h.01M16 14.5h.01"/>',
+            'return' => '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+            'star' => '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
+            'edit' => '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+            'refresh' => '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/>',
+            'file' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/>',
+            'upload' => '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+            'x' => '<path d="M6 6l12 12M18 6 6 18"/>',
+            'check' => '<path d="m5 12 5 5 9-10"/>',
+            'alert' => '<path d="M10.3 4 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',
+            'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+            'lock' => '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+            'id' => '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 5.500-1.5 6 0M15 10h3M15 14h3"/>',
+            'users' => '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>',
+            'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+            'wallet' => '<path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15v12H5a2 2 0 0 1-2-2V6"/><path d="M16 14h.01"/>',
+            'settings' => '<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+            'chevron' => '<path d="m15 6-6 6 6 6"/>',
+            'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+            'plus' => '<path d="M12 5v14M5 12h14"/>',
+            'building' => '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18M9 7h.01M15 7h.01M9 11h.01M15 11h.01M10 21v-5h4v5"/>',
+            'meal' => '<path d="M6 3v7a2 2 0 0 0 4 0V3M8 3v18M18 21V3c-2 1-4 4-4 8v3h4"/>',
+            'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+            'tool' => '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4L15 12l-3-3z"/>',
+        ];
+        $icon = fn($name, $class = 'w-4 h-4') => '<svg class="' . $class . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $iconPaths[$name] . '</svg>';
         $companionsList = collect($companions ?? []);
         $unverifiedCompanions = $companionsList->filter(fn($c) => empty($c->id_document_path) && empty($c->id_image));
         $unverifiedCount = $unverifiedCompanions->count();
@@ -83,7 +113,7 @@
                 <button type="button" @click="showNotifications = !showNotifications"
                     :aria-expanded="showNotifications" aria-label="الإشعارات"
                     class="relative w-11 h-11 rounded-2xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-xl flex items-center justify-center transition-colors">
-                    🔔
+                    {!! $icon('bell', 'w-6 h-6 inline-block') !!}
                     @if ($notificationsCount > 0)
                         <span
                             class="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">{{ $notificationsCount }}</span>
@@ -137,7 +167,7 @@
                 </div>
                 <div class="px-4 py-4 text-center">
                     <p class="text-2xl font-black text-amber-600 leading-none">{{ $user->points ?? 0 }}</p>
-                    <p class="text-[11px] text-slate-500 font-bold mt-2">رصيد النقاط ✨</p>
+                    <p class="text-[11px] text-slate-500 font-bold mt-2">رصيد النقاط</p>
                 </div>
             </div>
         </div>
@@ -151,7 +181,7 @@
                 <div id="active-ticket" class="animate-fade-in space-y-4">
                     <div class="flex justify-between items-center h-8">
                         <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
-                            <span>🎫</span> أحدث تذكرة فعالة
+                            <span>{!! $icon('ticket', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span> أحدث تذكرة فعالة
                         </h2>
                         @if ($latestBooking)
                             @if ($latestBooking->is_upcoming)
@@ -205,7 +235,7 @@
                                     <div
                                         class="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center text-xl border
                 {{ $isFlight ? 'bg-sky-50 border-sky-100' : 'bg-amber-50 border-amber-100' }}">
-                                        {{ $isFlight ? '✈️' : '🚌' }}
+                                        @if ($isFlight) {!! $icon('plane', 'w-5 h-5 text-sky-600') !!} @else {!! $icon('bus', 'w-5 h-5 text-amber-600') !!} @endif
                                     </div>
                                     <div class="min-w-0">
                                         <h3 class="text-sm font-black text-slate-900 truncate">{{ $booking->title }}</h3>
@@ -272,7 +302,7 @@
                             @if ($isRound && $booking->return_date)
                                 <p
                                     class="mx-5 mt-3 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                                    ↩️ رحلة العودة: {{ $booking->return_date }} · <span dir="ltr"
+                                    {!! $icon('return', 'w-4 h-4 inline-block align-middle shrink-0') !!} رحلة العودة: {{ $booking->return_date }} · <span dir="ltr"
                                         class="inline-block">{{ $booking->return_time }}</span>
                                 </p>
                             @endif
@@ -284,7 +314,7 @@
                                     <button type="button"
                                         @click="openRating = true; selectedTrip = {id: {{ $booking->id }}, route: @js($booking->route)}"
                                         class="px-4 py-2 bg-amber-400 hover:bg-amber-500 text-amber-950 rounded-xl text-xs font-black active:scale-95 transition">
-                                        ⭐ قيم رحلتك
+                                        {!! $icon('star', 'w-4 h-4 inline-block align-middle shrink-0') !!} قيم رحلتك
                                     </button>
                                 @endif
 
@@ -303,7 +333,7 @@
                                     <button type="button"
                                         @click="openEditModal = true; editBookingId = {{ $booking->id }}; editNotes = ''"
                                         class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold active:scale-95 transition">
-                                        طلب تعديل ✏️
+                                        طلب تعديل {!! $icon('edit', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                                     </button>
                                 @endif
 
@@ -313,27 +343,27 @@
                                         !in_array($booking->status, ['cancelled', 'completed']))
                                     <a href="{{ route('client.select_seat', ['id' => $booking->trip_id, 'booking_id' => $booking->id]) }}"
                                         class="px-4 py-2 bg-amber-400 hover:bg-amber-500 text-amber-950 rounded-xl text-xs font-black active:scale-95 transition">
-                                        إكمال الحجز 🔄
+                                        إكمال الحجز {!! $icon('refresh', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                                     </a>
                                 @endif
 
                                 @if (in_array($booking->status, ['confirmed', 'completed']) || $booking->payment_status === 'paid')
                                     <a href="{{ route('client.success', ['id' => $booking->id]) }}"
                                         class="px-5 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-black active:scale-95 transition">
-                                        عرض التذكرة 📄
+                                        عرض التذكرة {!! $icon('file', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                                     </a>
                                 @endif
                             </div>
                         </div>
                     @else
                         <div class="text-center py-16 bg-white rounded-3xl border border-dashed border-slate-200 p-6">
-                            <div class="text-5xl mb-3">🎫</div>
+                            <div class="text-5xl mb-3">{!! $icon('ticket', 'w-6 h-6 inline-block') !!}</div>
                             <h3 class="text-slate-800 font-black text-base mb-1">لا توجد تذكرة فعالة حالياً</h3>
                             <p class="text-slate-500 font-medium text-xs max-w-sm mx-auto mb-6">استكشف جميع الرحلات
                                 والوجهات المتاحة عبر منصة عبور وابدأ رحلتك الآن.</p>
                             <a href="{{ route('client.trips') }}"
                                 class="inline-block px-6 py-3 bg-sky-700 text-white rounded-xl text-xs font-black shadow-md shadow-sky-700/20 hover:bg-sky-800 transition-all active:scale-95">
-                                احجز رحلتك الجديدة 🚀
+                                احجز رحلتك الجديدة
                             </a>
                         </div>
                     @endif
@@ -357,7 +387,7 @@
                         @if ($user->is_verified === 0)
                             <div
                                 class="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 border border-amber-100">
-                                🆔
+                                {!! $icon('id', 'w-6 h-6') !!}
                             </div>
                             <h3 class="text-base font-black text-slate-900 mb-1">توثيق الهوية/الإقامة</h3>
                             <p class="text-xs text-slate-500 leading-relaxed mb-5">ارفع صورة هويتك الوطنية أو الإقامة
@@ -369,7 +399,7 @@
                                 <label class="cursor-pointer block">
                                     <span
                                         class="block py-3 px-4 bg-sky-700 text-white rounded-xl text-xs font-black shadow-md shadow-sky-700/20 hover:bg-sky-800 transition-all">
-                                        رفع صورة الهوية/الإقامة الآن 📤
+                                        رفع صورة الهوية/الإقامة الآن {!! $icon('upload', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                                     </span>
                                     <input type="file" name="id_image" accept="image/*" class="hidden"
                                         @change="idUploaded = true; $el.form.submit()">
@@ -378,12 +408,12 @@
                         @elseif($user->is_verified === 2)
                             <div
                                 class="w-14 h-14 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 border border-rose-100">
-                                ❌
+                                {!! $icon('x', 'w-6 h-6 inline-block') !!}
                             </div>
                             <h3 class="text-base font-black text-slate-900 mb-1">تم رفض المستند المرفوع</h3>
                             <p
                                 class="text-xs text-rose-700 font-semibold leading-relaxed mb-5 bg-rose-50 py-2.5 px-3 rounded-xl border border-rose-100">
-                                تم رفض صورة الهوية لعدم وضوح البيانات، يرجى إعادة رفع صورة واضحة. ⚠️
+                                تم رفض صورة الهوية لعدم وضوح البيانات، يرجى إعادة رفع صورة واضحة. {!! $icon('alert', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                             </p>
 
                             <form action="{{ route('client.profile.id') }}" method="POST" enctype="multipart/form-data"
@@ -392,7 +422,7 @@
                                 <label class="cursor-pointer block">
                                     <span
                                         class="block py-3 px-4 bg-sky-700 text-white rounded-xl text-xs font-black shadow-md shadow-sky-700/20 hover:bg-sky-800 transition-all">
-                                        إعادة رفع الهوية 📤
+                                        إعادة رفع الهوية {!! $icon('upload', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                                     </span>
                                     <input type="file" name="id_image" accept="image/*" class="hidden"
                                         @change="idUploaded = true; $el.form.submit()">
@@ -401,12 +431,12 @@
                         @else
                             <div
                                 class="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 border border-amber-100 animate-pulse">
-                                ⏳
+                                {!! $icon('clock', 'w-6 h-6 inline-block') !!}
                             </div>
                             <h3 class="text-base font-black text-slate-900 mb-1">قيد المراجعة</h3>
                             <p
                                 class="text-xs text-amber-700 font-semibold leading-relaxed mb-4 bg-amber-50 py-2 px-3 rounded-xl border border-amber-100">
-                                تم استلام الهوية بنجاح، وهي الآن قيد تدقيق البيانات ⚙️
+                                تم استلام الهوية بنجاح، وهي الآن قيد تدقيق البيانات {!! $icon('settings', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                             </p>
 
                             <div x-data="{ showIdModal: false }">
@@ -418,7 +448,7 @@
                                     <div class="absolute inset-0 bg-slate-950/30 flex items-center justify-center">
                                         <span
                                             class="bg-white/95 text-slate-800 text-[10px] font-bold px-2.5 py-1 rounded-lg shadow-sm">
-                                            🔒 معاينة المستند
+                                            {!! $icon('lock', 'w-4 h-4 inline-block align-middle shrink-0') !!} معاينة المستند
                                         </span>
                                     </div>
                                 </div>
@@ -433,11 +463,11 @@
                                             <div
                                                 class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
                                                 <h3 class="font-black text-slate-800 text-sm flex items-center gap-1.5">
-                                                    <span>🪪</span> معاينة صورة الهوية/الإقامة
+                                                    <span>{!! $icon('id', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span> معاينة صورة الهوية/الإقامة
                                                 </h3>
                                                 <button @click="showIdModal = false" type="button"
                                                     class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">
-                                                    ✕
+                                                    {!! $icon('x', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                                                 </button>
                                             </div>
                                             <div
@@ -454,7 +484,7 @@
                         <template x-if="idUploaded">
                             <div
                                 class="mt-3 p-2.5 bg-emerald-50 text-emerald-700 rounded-xl text-xs font-bold animate-pulse flex items-center justify-center gap-1 border border-emerald-100">
-                                <span>⏳ جاري معالجة ورفع المستند...</span>
+                                <span>{!! $icon('clock', 'w-4 h-4 inline-block align-middle shrink-0') !!} جاري معالجة ورفع المستند...</span>
                             </div>
                         </template>
                     </div>
@@ -465,30 +495,30 @@
                 <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden divide-y divide-slate-100">
                     <button type="button" @click="showCompanions = true"
                         class="w-full h-14 px-4 flex items-center gap-3 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors">
-                        <span class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base shrink-0">👨‍👩‍👧‍👦</span>
+                        <span class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base shrink-0">{!! $icon('users', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                         <span class="flex-1 text-right">المرافقون المسجلون</span>
                         @if ($unverifiedCount > 0)
                             <span class="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center" title="مرافقون غير موثقين">{{ $unverifiedCount }}</span>
                         @endif
-                        <span class="text-slate-300 text-lg">‹</span>
+                        <span class="text-slate-300 text-lg">{!! $icon('chevron', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                     </button>
                     <button type="button" @click="showPayments = true"
                         class="w-full h-14 px-4 flex items-center gap-3 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors">
-                        <span class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base shrink-0">💰</span>
+                        <span class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base shrink-0">{!! $icon('wallet', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                         <span class="flex-1 text-right">سجل المدفوعات</span>
-                        <span class="text-slate-300 text-lg">‹</span>
+                        <span class="text-slate-300 text-lg">{!! $icon('chevron', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                     </button>
                     <button type="button" @click="showSettings = true"
                         class="w-full h-14 px-4 flex items-center gap-3 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors">
-                        <span class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base shrink-0">⚙️</span>
+                        <span class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base shrink-0">{!! $icon('settings', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                         <span class="flex-1 text-right">إعدادات الحساب</span>
-                        <span class="text-slate-300 text-lg">‹</span>
+                        <span class="text-slate-300 text-lg">{!! $icon('chevron', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                     </button>
                 </div>
 
                 <button type="button" onclick="document.getElementById('user-logout-form').submit();"
                     class="w-full h-12 rounded-2xl bg-white border border-slate-200 text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors">
-                    تسجيل الخروج 🚪
+                    تسجيل الخروج {!! $icon('logout', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                 </button>
                         <form id="user-logout-form" action="{{ route('client.logout') }}" method="POST"
                             class="hidden">
@@ -512,11 +542,11 @@
                     {{-- رأس ثابت --}}
                 <div class="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-8 py-4 border-b border-slate-100">
                     <div>
-                        <h2 class="text-lg font-black text-slate-900">المرافقون الدائمون 👨‍👩‍👧‍👦</h2>
+                        <h2 class="text-lg font-black text-slate-900">المرافقون الدائمون {!! $icon('users', 'w-4 h-4 inline-block align-middle shrink-0') !!}</h2>
                         <p class="text-xs text-slate-500 font-medium mt-1">إدارة قائمة المرافقين لتسريع عملية الحجز في الرحلات القادمة</p>
                     </div>
                     <button type="button" @click="showCompanions = false" aria-label="إغلاق"
-                            class="w-10 h-10 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black transition-colors">✕</button>
+                            class="w-10 h-10 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black transition-colors">{!! $icon('x', 'w-4 h-4 inline-block align-middle shrink-0') !!}</button>
                 </div>
 
                 {{-- المحتوى (سكرول داخلي) --}}
@@ -531,7 +561,7 @@
                             @if ($unverifiedCount > 0)
                                 <div
                                     class="mb-5 p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3">
-                                    <span class="text-2xl shrink-0">⚠️</span>
+                                    <span class="text-2xl shrink-0">{!! $icon('alert', 'w-6 h-6 inline-block') !!}</span>
                                     <div class="flex-1">
                                         <h4 class="text-sm font-black text-rose-900">
                                             التوثيق إجباري: {{ $unverifiedCount }} من أصل {{ $companionsList->count() }}
@@ -546,7 +576,7 @@
                             @else
                                 <div
                                     class="mb-5 p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2.5 text-xs font-black text-emerald-800">
-                                    <span class="text-lg">✅</span> جميع المرافقين ({{ $companionsList->count() }}) موثقون
+                                    <span class="text-lg">{!! $icon('check', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span> جميع المرافقين ({{ $companionsList->count() }}) موثقون
                                 </div>
                             @endif
                         @endif
@@ -562,7 +592,7 @@
                                         <div class="flex items-center gap-3">
                                             <div
                                                 class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-lg shrink-0">
-                                                {{ in_array($companion->gender ?? '', ['female', 'أنثى']) ? '👩' : '👨' }}
+                                                {!! $icon('user', 'w-5 h-5') !!}
                                             </div>
                                             <div>
                                                 <h3
@@ -571,11 +601,11 @@
                                                     @if ($isUnverified)
                                                         <span
                                                             class="text-[9px] bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded-md border border-rose-200 font-bold"
-                                                            title="يرجى إرفاق صورة الهوية">غير موثق ⚠️</span>
+                                                            title="يرجى إرفاق صورة الهوية">غير موثق {!! $icon('alert', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                                                     @else
                                                         <span
                                                             class="text-[9px] bg-emerald-50 text-emerald-600 px-1.5 py-0.5 rounded-md border border-emerald-200 font-bold">موثق
-                                                            ✓</span>
+                                                            {!! $icon('check', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                                                     @endif
                                                 </h3>
                                                 <span
@@ -636,14 +666,14 @@
                                     @if ($isUnverified)
                                         <button type="button" @click="openCompanion({{ json_encode($companion) }})"
                                             class="mt-3 w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black transition-all active:scale-95 flex items-center justify-center gap-1.5">
-                                            🪪 وثّق الآن (إجباري)
+                                            {!! $icon('id', 'w-4 h-4 inline-block align-middle shrink-0') !!} وثّق الآن (إجباري)
                                         </button>
                                     @endif
                                 </div>
                             @empty
                                 <div
                                     class="col-span-full text-center py-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-                                    <div class="text-3xl mb-2">👨‍👩‍👧‍👦</div>
+                                    <div class="text-3xl mb-2">{!! $icon('users', 'w-6 h-6 inline-block') !!}</div>
                                     <p class="text-slate-500 font-bold text-xs">لا يوجد مرافقون مسجلون حالياً</p>
                                     <button @click="openCompanion(null)"
                                         class="mt-2 text-xs font-bold text-sky-600 hover:underline">
@@ -666,9 +696,9 @@
                 dir="rtl">
                     {{-- رأس ثابت --}}
                 <div class="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-8 py-4 border-b border-slate-100">
-                    <h2 class="text-lg font-black text-slate-900">بيانات المسافر الشخصية 👤</h2>
+                    <h2 class="text-lg font-black text-slate-900">بيانات المسافر الشخصية {!! $icon('user', 'w-4 h-4 inline-block align-middle shrink-0') !!}</h2>
                     <button type="button" @click="showSettings = false" aria-label="إغلاق"
-                            class="w-10 h-10 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black transition-colors">✕</button>
+                            class="w-10 h-10 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black transition-colors">{!! $icon('x', 'w-4 h-4 inline-block align-middle shrink-0') !!}</button>
                 </div>
 
                 {{-- المحتوى (سكرول داخلي) --}}
@@ -699,10 +729,10 @@
                                         <option value="">اختر الجنس</option>
                                         <option value="male"
                                             {{ old('gender', $user->gender) == 'male' || old('gender', $user->gender) == 'ذكر' ? 'selected' : '' }}>
-                                            ذكر 👨</option>
+                                            ذكر</option>
                                         <option value="female"
                                             {{ old('gender', $user->gender) == 'female' || old('gender', $user->gender) == 'أنثى' ? 'selected' : '' }}>
-                                            أنثى 👩</option>
+                                            أنثى</option>
                                     </select>
                                 </div>
 
@@ -738,12 +768,12 @@
                 <div class="p-5 sm:px-6 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
                     <div class="flex items-center gap-3">
                         <span
-                            class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg border border-emerald-100">💰</span>
+                            class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg border border-emerald-100">{!! $icon('wallet', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                         <h3 class="text-sm font-black text-slate-900">المدفوعات وسجل العمليات</h3>
                     </div>
                     <button type="button" @click="showPayments = false"
                         class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">
-                        ✕
+                        {!! $icon('x', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                     </button>
                 </div>
 
@@ -777,7 +807,7 @@
                             <div class="flex items-start gap-3">
                                 <span
                                     class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-base {{ $payment['type'] === 'extra' ? 'bg-amber-100 text-amber-700' : 'bg-sky-100 text-sky-700' }}">
-                                    {{ $payment['type'] === 'extra' ? '➕' : '🎫' }}
+                                    @if ($payment['type'] === 'extra') {!! $icon('plus', 'w-4 h-4 inline-block align-middle shrink-0') !!} @else {!! $icon('ticket', 'w-4 h-4 inline-block align-middle shrink-0') !!} @endif
                                 </span>
                                 <div>
                                     <p class="text-xs font-black text-slate-900 flex items-center gap-2 flex-wrap">
@@ -792,7 +822,7 @@
                                         @else
                                             <span
                                                 class="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded-md border border-emerald-200 font-bold">مدفوع
-                                                ✓</span>
+                                                {!! $icon('check', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                                         @endif
                                     </p>
                                     @if (!empty($payment['description']))
@@ -817,7 +847,7 @@
                         </div>
                     @empty
                         <div class="text-center py-8 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-                            <div class="text-3xl mb-2">💰</div>
+                            <div class="text-3xl mb-2">{!! $icon('wallet', 'w-6 h-6 inline-block') !!}</div>
                             <p class="text-slate-500 font-bold text-xs">لا توجد مدفوعات مسجلة حتى الآن</p>
                         </div>
                     @endforelse
@@ -918,7 +948,7 @@
 
                         // 3. قراءة النص عبر Tesseract
                         if (typeof Tesseract === 'undefined') {
-                            this.scanWarning = '⚠️ تعذر تشغيل الفحص التلقائي. يمكنك المتابعة وسيتم تدقيق المستند من الإدارة.';
+                            this.scanWarning = 'تعذر تشغيل الفحص التلقائي. يمكنك المتابعة وسيتم تدقيق المستند من الإدارة.';
                             return;
                         }
                         const result = await Tesseract.recognize(canvas, 'ara+eng');
@@ -985,7 +1015,7 @@
                         // أ. رقم الهوية
                         if (foundID) {
                             if (currentNationalId && currentNationalId !== foundID) {
-                                this.scanError = `❌ رقم الهوية في المستند (${foundID}) لا يطابق الرقم المدخل (${currentNationalId})`;
+                                this.scanError = `رقم الهوية في المستند (${foundID}) لا يطابق الرقم المدخل (${currentNationalId})`;
                                 hasError = true;
                             } else if (!currentNationalId) {
                                 companionForm.national_id = foundID;
@@ -995,7 +1025,7 @@
                         // ب. تاريخ الميلاد
                         if (!hasError && extractedBirthDate) {
                             if (currentBirthDate && currentBirthDate !== extractedBirthDate) {
-                                this.scanError = `❌ تاريخ الميلاد في المستند (${extractedBirthDate}) لا يطابق التاريخ المدخل (${currentBirthDate})`;
+                                this.scanError = `تاريخ الميلاد في المستند (${extractedBirthDate}) لا يطابق التاريخ المدخل (${currentBirthDate})`;
                                 hasError = true;
                             } else if (!currentBirthDate) {
                                 companionForm.birth_date = extractedBirthDate;
@@ -1009,7 +1039,7 @@
                             let cleanFirstName = firstName.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 
                             if (cleanFirstName.length > 2 && !cleanNormText.includes(cleanFirstName)) {
-                                this.scanError = `❌ الاسم المدخل (${firstName}) غير موجود داخل مستند الهوية المرفق.`;
+                                this.scanError = `الاسم المدخل (${firstName}) غير موجود داخل مستند الهوية المرفق.`;
                                 hasError = true;
                             }
                         }
@@ -1017,7 +1047,7 @@
                         if (!hasError) {
                             if (!foundID && !extractedBirthDate) {
                                 // تعذرت القراءة: تحذير فقط، لا يمنع الحفظ (الملف مرفق وسيُراجع من الإدارة)
-                                this.scanWarning = '⚠️ تعذر قراءة بيانات المستند تلقائياً. يمكنك المتابعة وسيتم تدقيقه من الإدارة، أو ارفع صورة أوضح.';
+                                this.scanWarning = 'تعذر قراءة بيانات المستند تلقائياً. يمكنك المتابعة وسيتم تدقيقه من الإدارة، أو ارفع صورة أوضح.';
                             } else {
                                 this.scanSuccess = true;
                             }
@@ -1046,7 +1076,7 @@
                 <div class="text-center mb-6">
                     <div
                         class="w-12 h-12 bg-sky-50 text-sky-600 text-xl flex items-center justify-center rounded-2xl mx-auto mb-2 border border-sky-100">
-                        👨‍👩‍👧‍👦
+                        {!! $icon('users', 'w-6 h-6 inline-block') !!}
                     </div>
                     <h2 class="text-lg font-black text-slate-900"
                         x-text="editCompanion ? 'تعديل بيانات المرافق' : 'إضافة مرافق جديد'"></h2>
@@ -1104,20 +1134,20 @@
                                 'bg-sky-50/50 border-sky-100')">
                         <div class="flex items-center justify-between mb-2">
                             <div class="flex items-center gap-1.5">
-                                <span class="text-base">🪪</span>
+                                <span class="text-base">{!! $icon('id', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
                                 <h3 class="text-xs font-bold text-slate-800">
                                     صورة الهوية / الإقامة للتوثيق
                                     <span class="text-rose-500" x-show="docRequired">* إجباري</span>
                                 </h3>
                             </div>
                             <span class="text-[10px] bg-sky-100 text-sky-700 px-2 py-0.5 rounded-lg font-bold">فحص
-                                الـ OCR ⚡</span>
+                                الـ OCR</span>
                         </div>
 
                         <!-- حالة المرافق الموثق مسبقاً -->
                         <div x-show="editCompanion && companionForm.has_document && !fileChosen"
                             class="mb-2 text-[11px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 rounded-lg p-2">
-                            ✓ هذا المرافق موثق ولديه مستند مرفوع مسبقاً.
+                            {!! $icon('check', 'w-4 h-4 inline-block align-middle shrink-0') !!} هذا المرافق موثق ولديه مستند مرفوع مسبقاً.
                         </div>
 
                         <div class="flex flex-col sm:flex-row items-center gap-3">
@@ -1159,7 +1189,7 @@
                         </div>
                         <div x-show="scanSuccess"
                             class="mt-2 text-[11px] text-emerald-600 font-bold flex items-center gap-1">
-                            <span>✅</span> تم التحقق وتطابق البيانات بنجاح!
+                            <span>{!! $icon('check', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span> تم التحقق وتطابق البيانات بنجاح!
                         </div>
                         <div x-show="scanWarning"
                             class="mt-2 text-[11px] text-amber-700 font-bold bg-amber-50 p-2 rounded-lg border border-amber-200"
@@ -1183,8 +1213,8 @@
                                     class="text-rose-500">*</span></label>
                             <select name="gender" x-model="companionForm.gender" required
                                 class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-sky-500 transition-all">
-                                <option value="male">ذكر 👨</option>
-                                <option value="female">أنثى 👩</option>
+                                <option value="male">ذكر</option>
+                                <option value="female">أنثى</option>
                             </select>
                         </div>
 
@@ -1198,7 +1228,7 @@
                     <div class="flex items-center gap-3 pt-3">
                         <button type="submit" :disabled="!canSubmit"
                             class="flex-1 py-3 bg-sky-700 hover:bg-sky-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-xl font-black text-xs shadow-md shadow-sky-700/20 transition-all active:scale-95"
-                            x-text="isScanning ? 'جاري فحص المستند...' : (editCompanion ? 'حفظ التعديلات ✅' : 'حفظ المرافق ✅')">
+                            x-text="isScanning ? 'جاري فحص المستند...' : (editCompanion ? 'حفظ التعديلات' : 'حفظ المرافق')">
                         </button>
                         <button type="button" @click="openCompanionModal = false"
                             class="px-5 py-3 bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-xl font-bold text-xs transition-all">
@@ -1232,7 +1262,7 @@
                 <div class="text-center mb-6">
                     <div
                         class="w-12 h-12 bg-amber-50 text-amber-500 text-xl flex items-center justify-center rounded-2xl mx-auto mb-2 border border-amber-100">
-                        ⭐
+                        {!! $icon('star', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                     </div>
                     <h2 class="text-lg font-black text-slate-900">تقييم تجربة الرحلة مع الوكالة</h2>
                     <p class="text-sky-600 text-xs font-bold mt-1 bg-sky-50 inline-block px-3 py-1 rounded-full"
@@ -1245,82 +1275,82 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">🏢 السكن الإقامي</span>
+                            <span class="text-xs font-bold text-slate-700">{!! $icon('building', 'w-4 h-4 inline-block align-middle shrink-0') !!} السكن الإقامي</span>
                             <div class="flex gap-1" dir="ltr">
                                 <template x-for="i in 5">
                                     <button type="button" @mouseenter="hovers.accommodation = i"
                                         @mouseleave="hovers.accommodation = 0" @click="ratings.accommodation = i"
                                         class="text-xl transition transform hover:scale-110 focus:outline-none"
                                         :class="(hovers.accommodation >= i || ratings.accommodation >= i) ? 'text-amber-400' :
-                                        'text-slate-200'">★</button>
+                                        'text-slate-200'"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
                                 </template>
                             </div>
                             <input type="hidden" name="accommodation_rating" :value="ratings.accommodation">
                         </div>
 
                         <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">🍽️ الوجبات الغذائية</span>
+                            <span class="text-xs font-bold text-slate-700">{!! $icon('meal', 'w-4 h-4 inline-block align-middle shrink-0') !!} الوجبات الغذائية</span>
                             <div class="flex gap-1" dir="ltr">
                                 <template x-for="i in 5">
                                     <button type="button" @mouseenter="hovers.meals = i" @mouseleave="hovers.meals = 0"
                                         @click="ratings.meals = i"
                                         class="text-xl transition transform hover:scale-110 focus:outline-none"
-                                        :class="(hovers.meals >= i || ratings.meals >= i) ? 'text-amber-400' : 'text-slate-200'">★</button>
+                                        :class="(hovers.meals >= i || ratings.meals >= i) ? 'text-amber-400' : 'text-slate-200'"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
                                 </template>
                             </div>
                             <input type="hidden" name="meals_rating" :value="ratings.meals">
                         </div>
 
                         <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">👨‍💼 كادر العمل والمشرفين</span>
+                            <span class="text-xs font-bold text-slate-700">{!! $icon('users', 'w-4 h-4 inline-block align-middle shrink-0') !!} كادر العمل والمشرفين</span>
                             <div class="flex gap-1" dir="ltr">
                                 <template x-for="i in 5">
                                     <button type="button" @mouseenter="hovers.staff = i" @mouseleave="hovers.staff = 0"
                                         @click="ratings.staff = i"
                                         class="text-xl transition transform hover:scale-110 focus:outline-none"
-                                        :class="(hovers.staff >= i || ratings.staff >= i) ? 'text-amber-400' : 'text-slate-200'">★</button>
+                                        :class="(hovers.staff >= i || ratings.staff >= i) ? 'text-amber-400' : 'text-slate-200'"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
                                 </template>
                             </div>
                             <input type="hidden" name="staff_rating" :value="ratings.staff">
                         </div>
 
                         <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">📅 التنظيم والالتزام</span>
+                            <span class="text-xs font-bold text-slate-700">{!! $icon('calendar', 'w-4 h-4 inline-block align-middle shrink-0') !!} التنظيم والالتزام</span>
                             <div class="flex gap-1" dir="ltr">
                                 <template x-for="i in 5">
                                     <button type="button" @mouseenter="hovers.organization = i"
                                         @mouseleave="hovers.organization = 0" @click="ratings.organization = i"
                                         class="text-xl transition transform hover:scale-110 focus:outline-none"
                                         :class="(hovers.organization >= i || ratings.organization >= i) ? 'text-amber-400' :
-                                        'text-slate-200'">★</button>
+                                        'text-slate-200'"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
                                 </template>
                             </div>
                             <input type="hidden" name="organization_rating" :value="ratings.organization">
                         </div>
 
                         <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">💰 السعر مقابل الخدمة</span>
+                            <span class="text-xs font-bold text-slate-700">{!! $icon('wallet', 'w-4 h-4 inline-block align-middle shrink-0') !!} السعر مقابل الخدمة</span>
                             <div class="flex gap-1" dir="ltr">
                                 <template x-for="i in 5">
                                     <button type="button" @mouseenter="hovers.price_value = i"
                                         @mouseleave="hovers.price_value = 0" @click="ratings.price_value = i"
                                         class="text-xl transition transform hover:scale-110 focus:outline-none"
                                         :class="(hovers.price_value >= i || ratings.price_value >= i) ? 'text-amber-400' :
-                                        'text-slate-200'">★</button>
+                                        'text-slate-200'"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
                                 </template>
                             </div>
                             <input type="hidden" name="price_value_rating" :value="ratings.price_value">
                         </div>
 
                         <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <span class="text-xs font-bold text-slate-700">🚌 جودة وراحة النقل</span>
+                            <span class="text-xs font-bold text-slate-700">{!! $icon('bus', 'w-4 h-4 inline-block align-middle shrink-0') !!} جودة وراحة النقل</span>
                             <div class="flex gap-1" dir="ltr">
                                 <template x-for="i in 5">
                                     <button type="button" @mouseenter="hovers.transport = i"
                                         @mouseleave="hovers.transport = 0" @click="ratings.transport = i"
                                         class="text-xl transition transform hover:scale-110 focus:outline-none"
                                         :class="(hovers.transport >= i || ratings.transport >= i) ? 'text-amber-400' :
-                                        'text-slate-200'">★</button>
+                                        'text-slate-200'"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
                                 </template>
                             </div>
                             <input type="hidden" name="transport_rating" :value="ratings.transport">
@@ -1328,14 +1358,14 @@
 
                         <div
                             class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 md:col-span-2">
-                            <span class="text-xs font-bold text-slate-700">🛠️ الخدمات الإضافية</span>
+                            <span class="text-xs font-bold text-slate-700">{!! $icon('tool', 'w-4 h-4 inline-block align-middle shrink-0') !!} الخدمات الإضافية</span>
                             <div class="flex gap-1" dir="ltr">
                                 <template x-for="i in 5">
                                     <button type="button" @mouseenter="hovers.services = i"
                                         @mouseleave="hovers.services = 0" @click="ratings.services = i"
                                         class="text-xl transition transform hover:scale-110 focus:outline-none"
                                         :class="(hovers.services >= i || ratings.services >= i) ? 'text-amber-400' :
-                                        'text-slate-200'">★</button>
+                                        'text-slate-200'"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
                                 </template>
                             </div>
                             <input type="hidden" name="services_rating" :value="ratings.services">
@@ -1350,7 +1380,7 @@
 
                     <button type="submit"
                         class="w-full py-3.5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl font-black text-xs shadow-md transition-all active:scale-95">
-                        إرسال التقييم ✨
+                        إرسال التقييم
                     </button>
                 </form>
             </div>
