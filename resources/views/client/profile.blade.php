@@ -43,7 +43,7 @@
         $extraPaidTotal = $extraPaidTotal ?? 0;
     @endphp
 
-    <div class="container mx-auto px-4 py-8 max-w-xl animate-fade-in" x-data="{
+    <div class="container mx-auto px-4 py-8 max-w-6xl animate-fade-in" x-data="{
         showCompanions: false,
         showSettings: false,
         showPayments: false,
@@ -79,20 +79,31 @@
     }">
 
         {{-- 1. بطاقة المستخدم --}}
-        <div class="relative z-30 mb-6 bg-white rounded-3xl border border-slate-200 p-5">
-            <div class="flex items-center gap-4">
+        <div class="relative z-30 mb-6 bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-7">
+            <div class="flex items-center gap-4 sm:gap-5">
                 <img src="{{ $user->avatar ? asset($user->avatar) : 'https://ui-avatars.com/api/?name=' . urlencode($user->name) . '&background=0369a1&color=fff' }}"
-                    class="w-16 h-16 rounded-full object-cover shrink-0" alt="Profile">
+                    class="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover shrink-0" alt="Profile">
                 <div class="flex-1 min-w-0">
-                    <h1 class="text-lg font-black text-slate-900 flex items-center gap-1.5">
+                    <h1 class="text-lg sm:text-2xl font-black text-slate-900 flex items-center gap-1.5">
                         <span class="truncate">{{ $user->name }}</span>
                         @if ($user->is_verified === 1)
                             <span class="text-emerald-600" title="مسافر موثق الحساب">{!! $icon('check', 'w-5 h-5') !!}</span>
                         @endif
                     </h1>
-                    <p class="text-xs font-semibold text-slate-500 mt-1">
+                    <p class="hidden sm:block text-sm font-semibold text-slate-500 mt-1" dir="ltr" style="text-align:right">{{ $user->phone }}</p>
+                    <p class="text-xs font-semibold text-slate-500 mt-1 sm:hidden">
                         {{ $user->trips_count }} رحلة · {{ $user->points ?? 0 }} نقطة
                     </p>
+                </div>
+                <div class="hidden sm:flex items-center gap-8 px-8 border-x border-slate-100 text-center">
+                    <div>
+                        <p class="text-2xl font-black text-slate-900">{{ $user->trips_count }}</p>
+                        <p class="text-xs font-bold text-slate-400 mt-1">رحلة</p>
+                    </div>
+                    <div>
+                        <p class="text-2xl font-black text-amber-600">{{ $user->points ?? 0 }}</p>
+                        <p class="text-xs font-bold text-slate-400 mt-1">نقطة</p>
+                    </div>
                 </div>
                 {{-- 🔔 الجرس وصندوق الإشعارات --}}
             <div class="relative z-40 shrink-0" @click.outside="showNotifications = false"
@@ -119,10 +130,10 @@
         </div>
         </div>
 
-        <div class="space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
             {{-- المحتوى الرئيسي (التبويبات) --}}
-            <div>
+            <div class="lg:col-span-8">
 
                 {{-- أحدث تذكرة فعالة (ظاهرة دائماً في مكانها) --}}
                 <div id="active-ticket" class="animate-fade-in space-y-4">
@@ -285,7 +296,8 @@
             </div>
 
             {{-- 3. القسم الجانبي (بطاقة التوثيق والخروج) --}}
-            <div class="space-y-4">
+            <div class="lg:col-span-4 space-y-4">
+                <h2 class="text-sm font-black text-slate-500 px-1">حسابي</h2>
                 @if ($user->is_verified !== 1)
                 <div id="id-upload"
                     class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm text-center relative overflow-hidden">
