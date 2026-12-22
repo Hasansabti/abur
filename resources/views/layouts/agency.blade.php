@@ -1,4 +1,4 @@
-@php
+\@php
     $current = Route::currentRouteName();
 
     // ───────── 1) المستخدم الحالي (موظف أو مالك وكالة) ─────────
@@ -96,7 +96,7 @@
 
     // ───────── 4) كلاسات مشتركة ─────────
     $linkBase = 'flex items-center rounded-xl transition-all duration-200 font-bold text-xs';
-    $linkIdle = 'text-slate-400 hover:text-white hover:bg-slate-800/60';
+    $linkIdle = 'text-slate-500 hover:text-slate-900 hover:bg-slate-100';
 @endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -152,9 +152,9 @@
 
         /* الرابط النشط */
         .active-link {
-            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-            color: #ffffff !important;
-            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+            background: #eff6ff;
+            color: #1d4ed8 !important;
+            box-shadow: none;
         }
 
         /* القوائم المنسدلة */
@@ -174,14 +174,14 @@
         .sub-links {
             margin-right: 1.25rem;
             padding-right: 0.75rem;
-            border-right: 1px solid rgba(51, 65, 85, 0.7);
+            border-right: 1px solid #e2e8f0;
         }
 
         /* Scrollbar */
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 8px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
         /* ===== غلاف التحميل (شعار متحرك) ===== */
         #page-loader {
@@ -414,7 +414,7 @@
             compact ? 'md:w-20' : 'md:w-64',
             ready ? 'transition-all duration-300 ease-in-out' : ''
         ]"
-        class="fixed md:relative inset-y-0 right-0 w-64 bg-slate-900 text-white flex flex-col z-50 shadow-2xl shrink-0">
+        class="fixed md:relative inset-y-0 right-0 w-64 bg-white text-slate-700 border-l border-slate-200 flex flex-col z-50 shrink-0">
 
         <!-- سهم الطي / التوسيع (ديسكتوب فقط) -->
         <button type="button" @click="collapsed = !collapsed"
@@ -428,13 +428,13 @@
         </button>
 
         <!-- الشعار -->
-        <div class="h-20 flex justify-center items-center px-4 border-b border-slate-800/80 relative shrink-0">
+        <div class="h-20 flex justify-center items-center px-4 border-b border-slate-100 relative shrink-0">
             <img src="{{ asset('images/logo.jpeg') }}" alt="شعار عبور"
                 class="w-auto object-contain transition-all duration-300" :class="compact ? 'h-10' : 'h-16'">
 
             <!-- زر إغلاق القائمة في الجوال -->
             <button type="button" @click="sidebarOpen = false"
-                class="md:hidden absolute left-4 text-slate-400 hover:text-white p-1" aria-label="إغلاق">{{ $navIcon('x') }}</button>
+                class="md:hidden absolute left-4 text-slate-400 hover:text-slate-800 p-1" aria-label="إغلاق">{{ $navIcon('x') }}</button>
         </div>
 
         <!-- روابط التنقل -->
@@ -462,9 +462,9 @@
                         <button type="button" @click="toggleGroup('{{ $key }}')" title="{{ $group['label'] }}"
                             :class="[
                                 compact ? 'justify-center px-0' : 'justify-between px-4',
-                                openGroup === '{{ $key }}' && !compact ? 'bg-slate-800/50 text-white' : 'text-slate-300'
+                                openGroup === '{{ $key }}' && !compact ? 'bg-slate-50 text-slate-900' : 'text-slate-600'
                             ]"
-                            class="w-full flex items-center py-3 rounded-xl transition-all duration-200 font-bold text-xs hover:bg-slate-800/60">
+                            class="w-full flex items-center py-3 rounded-xl transition-all duration-200 font-bold text-xs hover:bg-slate-100">
                             <span class="flex items-center">
                                 <span class="flex relative" :class="compact ? '' : 'ml-3'">
                                     {{ $navIcon($group['icon']) }}
@@ -504,11 +504,11 @@
         </nav>
 
         <!-- تسجيل الخروج -->
-        <div class="p-4 border-t border-slate-800/80 bg-slate-950/40 shrink-0">
+        <div class="p-4 border-t border-slate-100 shrink-0">
             <button type="button" title="تسجيل الخروج"
                 onclick="window.pageLoader && window.pageLoader.show(); document.getElementById('agency-logout-form').submit();"
                 :class="compact ? 'justify-center px-0' : 'px-4'"
-                class="flex items-center w-full py-3 text-red-400 hover:bg-red-950/40 hover:text-red-300 rounded-xl transition-all font-bold text-xs">
+                class="flex items-center w-full py-3 text-red-500 hover:bg-red-50 hover:text-red-600 rounded-xl transition-all font-bold text-xs">
                 <span class="flex" :class="compact ? '' : 'ml-3'">{{ $navIcon('logout') }}</span>
                 <span x-show="!compact">تسجيل الخروج</span>
             </button>
