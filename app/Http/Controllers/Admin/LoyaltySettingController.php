@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\LoyaltySetting;
+use App\Models\Client\Loyalty\LoyaltySetting;
 use Illuminate\Http\Request;
 
 class LoyaltySettingController extends Controller

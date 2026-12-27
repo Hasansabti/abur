@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Booking\Booking;
-use App\Models\LoyaltySetting;
+use App\Models\Client\Loyalty\LoyaltySetting;
 
 use App\Models\Agency\CustomerPointTransaction;
 use App\Models\Client\User;

@@ -19,6 +19,8 @@
         'المالية' => [
             ['admin.payouts',          'admin.payouts',        '💳', 'إدارة المال',  $sidebarTripsCount ?? 0, 'amber'],
             ['admin.moyasar.payments', 'admin.moyasar.*',      '🧾', 'مدفوعات ميسر', null,                    null],
+            ['admin.loyalty.edit',     'admin.loyalty.*',      '🎁', 'نظام النقاط',  null,                    null],
+
         ],
         'المستخدمون' => [
             ['admin.users.pending',  'admin.users.pending',  '🪪', 'اعتماد الهوية',    $sidebarUsersCount ?? 0, 'emerald'],
