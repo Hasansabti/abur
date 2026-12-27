@@ -1345,8 +1345,10 @@
                                             @click="showActions = false; go('receive')">استلام مبلغ</button>
                                         {{-- <button type="button" class="ab-menu-item" @click="openAction('credit')">إضافة
                                             رصيد</button> --}}
-                                        <button type="button" class="ab-menu-item" @click="openAction('points')">صرف
-                                            نقاط</button>
+                                        @if ($booking->user_id && \App\Models\LoyaltySetting::current()->enabled)
+                                            <button type="button" class="ab-menu-item" @click="openAction('points')">صرف
+                                                نقاط</button>
+                                        @endif
                                         @if ($paidAmount - $extraPaidTotal > 0.009)
                                             <button type="button" class="ab-menu-item" @click="openRefund()">استرجاع
                                                 مبلغ للعميل</button>
@@ -1381,7 +1383,7 @@
                                                         sms: 'إرسال SMS',
                                                         whatsapp: 'مشاركة واتساب',
                                                         link: 'رابط الزبون',
-                                                        credit: 'إضافة رصيد للوكالة',
+                                                        {{-- credit: 'إضافة رصيد للوكالة', --}}
                                                         points: 'صرف نقاط'
                                                     }[actionModal]">
                                                     </h3>
@@ -1403,8 +1405,14 @@
                                                         placeholder="المبلغ">
                                                 </template> --}}
                                                 <template x-if="actionModal==='points'">
-                                                    <input type="number" min="1" x-model.number="pointsAmount"
-                                                        class="ab-input" placeholder="عدد النقاط">
+                                                    <div class="space-y-1">
+                                                        <p class="text-xs text-slate-500">رصيد المسافر:
+                                                            {{ (int) $booking->user?->loyalty_points }} نقطة</p>
+                                                        <input type="number" min="1"
+                                                            max="{{ (int) $booking->user?->loyalty_points }}"
+                                                            x-model.number="pointsAmount" class="ab-input"
+                                                            placeholder="عدد النقاط">
+                                                    </div>
                                                 </template>
                                                 <p x-show="customerLink"
                                                     class="text-[11px] break-all bg-slate-50 border border-slate-200 p-2 rounded-lg"

@@ -20,7 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-            // Mail::alwaysTo('mohammad.gamer1899@gmail.com');
+            
+        \App\Models\Booking\Booking::observe(\App\Observers\BookingLoyaltyObserver::class);
         
     }
 }

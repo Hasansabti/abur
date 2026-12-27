@@ -6,6 +6,9 @@ use App\Http\Controllers\Admin\MoyasarReconciliationController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
+use App\Http\Controllers\Admin\LoyaltySettingController;
+
+
 use App\Http\Controllers\Agency\AgencyController;
 use App\Http\Controllers\Agency\RefundController;
 use App\Http\Controllers\Agency\AgencyEmployeeController;
@@ -381,6 +384,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/logout', [AdminController::class, 'logout'])->name('auth.logout');
         Route::get('/moyasar/payments', [MoyasarReconciliationController::class, 'index'])->name('moyasar.payments');
         Route::get('/users/{user}/id-image', [AdminController::class, 'userIdImage'])->name('user_id_image');
+
+        Route::get('/admin/loyalty', [LoyaltySettingController::class, 'edit'])->name('loyalty.edit');
+Route::post('/admin/loyalty', [LoyaltySettingController::class, 'update'])->name('loyalty.update');
 
         // === مشتركة: المدير العام + الشريك + الدعم الفني ===
         Route::middleware('admin.role:super_admin,partner,support')->group(function () {

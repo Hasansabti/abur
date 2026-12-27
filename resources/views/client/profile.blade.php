@@ -165,10 +165,13 @@
                     <p class="text-2xl font-black text-sky-700 leading-none">{{ $user->trips_count }}</p>
                     <p class="text-[11px] text-slate-500 font-bold mt-2">إجمالي الرحلات</p>
                 </div>
+                @if (\App\Models\LoyaltySetting::current()->enabled)
+
                 <div class="px-4 py-4 text-center">
                     <p class="text-2xl font-black text-amber-600 leading-none">{{ $user->points ?? 0 }}</p>
                     <p class="text-[11px] text-slate-500 font-bold mt-2">رصيد النقاط</p>
                 </div>
+                @endif
             </div>
         </div>
 
