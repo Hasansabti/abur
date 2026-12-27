@@ -5,160 +5,118 @@
 
 @section('content')
     @php
-        $field = 'w-full h-12 rounded-xl border border-slate-300 bg-white text-base text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15';
+        $field = 'h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pr-10 text-sm text-slate-900 placeholder:text-right placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/15';
+        $icon = 'pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400 transition group-focus-within:text-indigo-600';
+        $primary = 'flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:bg-indigo-700 active:translate-y-0 focus:outline-none focus:ring-4 focus:ring-indigo-500/30 disabled:opacity-70';
     @endphp
 
     <style>
         body { font-family: 'Tajawal', sans-serif; }
-        [x-cloak] { display: none !important; }
+        .route-dot { offset-path: path('M180 60 C140 60 140 15 100 15 S60 60 20 60'); offset-rotate: 0deg; transition: offset-distance .6s ease; }
+        .shake { animation: shake .4s ease; }
+        @keyframes shake { 25% { transform: translateX(6px); } 75% { transform: translateX(-6px); } }
+        @media (prefers-reduced-motion: reduce) { .route-dot { transition: none; } .shake { animation: none; } }
     </style>
 
-    <section class="bg-slate-50 px-4 py-6 sm:py-10 lg:py-14">
-        <div class="mx-auto w-full max-w-md lg:max-w-4xl lg:grid lg:grid-cols-[2fr_3fr] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
+    <section class="bg-gradient-to-b from-indigo-50 to-slate-50 px-4 py-4 sm:py-6">
+        <div x-data="{
+                forgot: {{ old('national_id') !== null ? 'true' : 'false' }},
+                email: @js(old('email', '')),
+                password: '', show: false, caps: false, loading: false
+             }"
+             x-on:pageshow.window="loading = false"
+             x-on:keydown.escape.window="forgot = false"
+             class="mx-auto w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-xl shadow-indigo-950/10">
 
-            {{-- لوحة الهوية: تظهر على الشاشات الكبيرة --}}
-            <aside class="hidden lg:flex flex-col justify-between bg-indigo-950 p-10 text-white">
-                <p class="text-xl font-black">منصة عُـبـور</p>
-
-                {{-- خط الرحلة --}}
-                <svg class="my-8 w-full text-indigo-300" viewBox="0 0 240 120" fill="none" aria-hidden="true">
-                    <path d="M220 100C170 100 180 20 120 20S70 100 20 70" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 8"/>
-                    <circle cx="220" cy="100" r="7" fill="currentColor"/>
-                    <circle cx="20" cy="70" r="7" stroke="#fff" stroke-width="3"/>
+            {{-- رأس البطاقة: خط الرحلة يتقدم مع تعبئة الحقول --}}
+            <header class="bg-indigo-950 px-6 pb-3 pt-4 text-center text-white">
+                <svg class="mx-auto h-[75px] w-[200px] text-indigo-400" viewBox="0 0 200 75" fill="none" aria-hidden="true">
+                    <path d="M180 60 C140 60 140 15 100 15 S60 60 20 60" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 7"/>
+                    <circle cx="180" cy="60" r="5" fill="currentColor"/>
+                    <circle cx="20" cy="60" r="6" stroke="#fff" stroke-width="2"/>
+                    <circle class="route-dot" r="7" fill="#fff" style="offset-distance:0%"
+                        :style="{ offsetDistance: ((email.includes('@') ? 50 : 0) + (password.length >= 6 ? 50 : 0)) + '%' }"/>
                 </svg>
-
-                <div>
-                    <h2 class="text-3xl font-black leading-snug">رحلتك القادمة تبدأ من هنا</h2>
-                    <p class="mt-3 text-base leading-relaxed text-indigo-200">تابع رحلاتك وأدر حجوزاتك من مكان واحد.</p>
+                <div class="flex items-center justify-center gap-2">
+                    <img src="{{ asset('images/DF.jpeg') }}" alt="" class="h-8 w-8 rounded-lg object-cover">
+                    <h1 class="text-lg font-black">منصة عُـبـور</h1>
                 </div>
-            </aside>
+                <p class="mt-1 text-xs text-indigo-200" x-text="forgot ? 'استعادة كلمة المرور' : 'تسجيل دخول المسافر'">تسجيل دخول المسافر</p>
+            </header>
 
-            <div class="p-5 sm:p-8 lg:p-10">
-                <header class="mb-6 text-center lg:text-right">
-                    <img src="{{ asset('images/DF.jpeg') }}" alt="شعار عُبور"
-                        class="mx-auto lg:mx-0 mb-3 h-14 w-14 rounded-2xl object-cover ring-1 ring-slate-200">
-                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900">تسجيل دخول المسافر</h1>
-                    <p class="mt-1 text-sm text-slate-500">ادخل لإدارة رحلاتك وحجوزاتك</p>
-                </header>
-
-                {{-- رسائل التنبيه والخطأ --}}
+            <div class="p-5">
                 @if (session('status'))
-                    <div role="status" class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">
-                        {{ session('status') }}
-                    </div>
+                    <div role="status" class="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-center text-xs font-bold text-emerald-800">{{ session('status') }}</div>
                 @endif
-
                 @if ($errors->any())
-                    <div role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">
-                        {{ $errors->has('email') ? $errors->first('email') : $errors->first() }}
-                    </div>
+                    <div role="alert" class="shake mb-3 rounded-xl bg-rose-50 px-3 py-2 text-center text-xs font-bold text-rose-800">{{ $errors->has('email') ? $errors->first('email') : $errors->first() }}</div>
                 @endif
 
-                <form action="{{ route('client.auth.authenticate') }}" method="post" class="space-y-4">
-                    @csrf
-                    <div>
-                        <label for="email" class="mb-1.5 block text-sm font-bold text-slate-700">البريد الإلكتروني</label>
-                        <input id="email" type="email" name="email" value="{{ old('email') }}" required
-                            autocomplete="email" dir="ltr" placeholder="name@example.com"
-                            class="{{ $field }} px-4 text-right">
-                    </div>
+                {{-- اللوحتان فوق بعض حتى لا يتغير ارتفاع البطاقة --}}
+                <div class="grid">
+                    <div class="[grid-area:1/1] min-w-0 transition duration-300"
+                        :class="forgot ? 'invisible opacity-0 translate-x-6' : ''">
+                        <form action="{{ route('client.auth.authenticate') }}" method="post" class="space-y-3" @submit="loading = true">
+                            @csrf
+                            <div class="group relative">
+                                <input type="email" name="email" x-model="email" value="{{ old('email') }}" required autocomplete="email"
+                                    dir="ltr" placeholder="البريد الإلكتروني" aria-label="البريد الإلكتروني" class="{{ $field }} pl-3 text-right">
+                                <svg class="{{ $icon }}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg>
+                            </div>
 
-                    <div x-data="{ show: false }">
-                        <div class="mb-1.5 flex items-center justify-between gap-3">
-                            <label for="password" class="text-sm font-bold text-slate-700">كلمة المرور</label>
-                            <button type="button" onclick="openForgotModal()"
-                                class="py-1 text-sm font-bold text-indigo-600 hover:text-indigo-800">نسيت كلمة المرور؟</button>
-                        </div>
-                        <div class="relative">
-                            <input id="password" :type="show ? 'text' : 'password'" type="password" name="password" required
-                                autocomplete="current-password" dir="ltr"
-                                class="{{ $field }} pl-20 pr-4 text-right">
-                            <button type="button" @click="show = !show" :aria-pressed="show.toString()"
-                                class="absolute inset-y-1.5 left-1.5 min-w-[3.75rem] rounded-lg bg-slate-100 text-xs font-bold text-indigo-700 hover:bg-slate-200">
-                                <span x-text="show ? 'إخفاء' : 'إظهار'">إظهار</span>
+                            <div class="group relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="password" x-model="password" required
+                                    autocomplete="current-password" dir="ltr" placeholder="كلمة المرور" aria-label="كلمة المرور"
+                                    @keyup="caps = $event.getModifierState && $event.getModifierState('CapsLock')"
+                                    class="{{ $field }} pl-16 text-right">
+                                <svg class="{{ $icon }}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+                                <button type="button" @click="show = !show" x-text="show ? 'إخفاء' : 'إظهار'"
+                                    class="absolute inset-y-1.5 left-1.5 w-12 rounded-lg text-xs font-bold text-indigo-600 hover:bg-indigo-50">إظهار</button>
+                            </div>
+
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-amber-600"><span x-show="caps" style="display:none">زر Caps Lock مفعّل</span></span>
+                                <button type="button" @click="forgot = true" class="font-bold text-indigo-600 hover:underline">نسيت كلمة المرور؟</button>
+                            </div>
+
+                            <button type="submit" class="{{ $primary }}" :disabled="loading">
+                                <span x-show="loading" style="display:none" class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"></span>
+                                <span x-text="loading ? 'جارٍ الدخول…' : 'تسجيل الدخول'">تسجيل الدخول</span>
                             </button>
-                        </div>
-                    </div>
+                        </form>
 
-                    <button type="submit"
-                        class="h-12 w-full rounded-xl bg-indigo-600 text-base font-bold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-600/30">
-                        تسجيل الدخول
-                    </button>
-                </form>
-
-                <div class="my-4 flex items-center gap-3">
-                    <span class="h-px flex-1 bg-slate-200"></span>
-                    <span class="text-xs font-bold text-slate-400">أو</span>
-                    <span class="h-px flex-1 bg-slate-200"></span>
-                </div>
-
-                <a href="{{ route('client.auth.google') }}"
-                    class="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-200">
-                    <svg class="h-5 w-5" viewBox="0 0 48 48" aria-hidden="true">
+                        <a href="{{ route('client.auth.google') }}"
+                            class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 transition hover:-translate-y-0.5 hover:bg-slate-50">
+                            <svg class="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true">
                         <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
                         <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
                         <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
                         <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
                     </svg>
-                    المتابعة عبر قوقل
-                </a>
+                            المتابعة عبر قوقل
+                        </a>
+                    </div>
 
-                <p class="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-500">
+                    <div class="[grid-area:1/1] min-w-0 self-center transition duration-300"
+                        :class="forgot ? '' : 'invisible opacity-0 -translate-x-6'">
+                        <form id="passengerForgotForm" action="{{ route('passenger.password.email') }}" method="POST" class="space-y-3">
+                            @csrf
+                            <input type="text" name="national_id" value="{{ old('national_id') }}" required maxlength="10" pattern="[0-9]{10}"
+                                inputmode="numeric" dir="ltr" placeholder="رقم الهوية" aria-label="رقم الهوية"
+                                oninput="this.value = this.value.replace(/[^0-9]/g, '')" class="{{ $field }} !pr-3 pl-3 text-right">
+                            <input type="email" name="email" x-model="email" required dir="ltr" placeholder="البريد الإلكتروني"
+                                aria-label="البريد الإلكتروني" class="{{ $field }} !pr-3 pl-3 text-right">
+                            <button type="submit" class="{{ $primary }}">إرسال رابط الاستعادة</button>
+                            <button type="button" @click="forgot = false" class="h-11 w-full rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-50">رجوع لتسجيل الدخول</button>
+                        </form>
+                    </div>
+                </div>
+
+                <p class="mt-4 text-center text-xs text-slate-500">
                     ليس لديك حساب؟
-                    <a href="{{ route('client.auth.register') }}" class="mr-1 font-bold text-indigo-600 hover:text-indigo-800">سجل الآن</a>
+                    <a href="{{ route('client.auth.register') }}" class="font-bold text-indigo-600 hover:underline">سجل الآن</a>
                 </p>
             </div>
         </div>
     </section>
-
-    {{-- نافذة استعادة كلمة المرور: خارج البطاقة لتغطي الشاشة كاملة --}}
-    <div id="forgotPasswordModal" role="dialog" aria-modal="true" aria-labelledby="forgotTitle"
-        class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center bg-slate-950/50 sm:p-4"
-        onclick="if (event.target === this) closeForgotModal()">
-        <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl">
-            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-                <h3 id="forgotTitle" class="text-lg font-bold text-slate-900">استعادة كلمة المرور</h3>
-                <button type="button" onclick="closeForgotModal()" aria-label="إغلاق"
-                    class="h-10 w-10 rounded-xl text-2xl leading-none text-slate-500 hover:bg-slate-100">&times;</button>
-            </div>
-
-            <form id="passengerForgotForm" action="{{ route('passenger.password.email') }}" method="POST" class="space-y-4 p-5">
-                @csrf
-                <div>
-                    <label for="national_id" class="mb-1.5 block text-sm font-bold text-slate-700">رقم الهوية</label>
-                    <input id="national_id" type="text" name="national_id" required maxlength="10" pattern="[0-9]{10}"
-                        inputmode="numeric" dir="ltr" placeholder="1XXXXXXXXX"
-                        oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                        class="{{ $field }} px-4 text-right">
-                </div>
-                <div>
-                    <label for="forgot_email" class="mb-1.5 block text-sm font-bold text-slate-700">البريد الإلكتروني</label>
-                    <input id="forgot_email" type="email" name="email" required autocomplete="email" dir="ltr"
-                        placeholder="example@mail.com" class="{{ $field }} px-4 text-right">
-                </div>
-                <button type="submit" class="h-12 w-full rounded-xl bg-indigo-600 text-sm font-bold text-white hover:bg-indigo-700">
-                    إرسال رابط الاستعادة
-                </button>
-            </form>
-        </div>
-    </div>
 @endsection
-
-@push('scripts')
-<script>
-    function openForgotModal() {
-        document.getElementById('forgotPasswordModal').classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
-        document.getElementById('national_id').focus();
-    }
-
-    function closeForgotModal() {
-        document.getElementById('forgotPasswordModal').classList.add('hidden');
-        document.body.style.overflow = '';
-    }
-
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeForgotModal();
-    });
-</script>
-@endpush
