@@ -4,257 +4,117 @@
 @section('minimal_nav', '1')
 
 @section('content')
+    @php
+        $field = 'h-11 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pr-10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-right placeholder-slate-400 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15';
+        $icon = 'pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400 transition group-focus-within:text-blue-600';
+        $primary = 'flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-bold text-white shadow-md shadow-blue-600/20 transition hover:bg-blue-700 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-blue-500/30 disabled:opacity-70';
+    @endphp
+
     <style>
-        body {
-            font-family: 'Tajawal', sans-serif;
-        }
-
-        [x-cloak] {
-            display: none !important;
-        }
-
-        /* تأثير حركة الخلفية الحية */
-        @keyframes blob {
-            0% {
-                transform: translate(0px, 0px) scale(1);
-            }
-
-            33% {
-                transform: translate(30px, -50px) scale(1.1);
-            }
-
-            66% {
-                transform: translate(-20px, 20px) scale(0.95);
-            }
-
-            100% {
-                transform: translate(0px, 0px) scale(1);
-            }
-        }
-
-        .animate-blob {
-            animation: blob 10s infinite alternate ease-in-out;
-        }
-
-        .animation-delay-2000 {
-            animation-delay: 2s;
-        }
-
-        .animation-delay-4000 {
-            animation-delay: 4s;
-        }
-
-        .animate-slide-up {
-            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        @keyframes slideUp {
-            from {
-                opacity: 0;
-                transform: translateY(12px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
+        /* صفحة الدخول فقط: بدون الفوتر، والمحتوى يملأ المساحة تحت الهيدر */
+        body > footer { display: none; }
+        main { display: flex; flex-direction: column; }
     </style>
 
-    <section class="relative overflow-hidden px-4 py-10 sm:py-16">
-    <!-- عناصر الخلفية -->
-    <div class="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-        <div
-            class="absolute top-1/4 -right-20 w-80 h-80 bg-indigo-200 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-blob">
-        </div>
-        <div
-            class="absolute bottom-1/4 -left-20 w-80 h-80 bg-emerald-100 rounded-full mix-blend-multiply filter blur-3xl opacity-50 animate-blob animation-delay-2000">
-        </div>
-        <div
-            class="absolute top-1/2 left-1/3 w-60 h-60 bg-purple-100 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-blob animation-delay-4000">
-        </div>
-    </div>
+    <section class="flex flex-1 flex-col items-center justify-center px-4 py-4">
+        <div x-data="{
+                forgot: {{ old('national_id') !== null ? 'true' : 'false' }},
+                email: @js(old('email', '')),
+                password: '', show: false, caps: false, loading: false
+             }"
+             x-on:pageshow.window="loading = false"
+             x-on:keydown.escape.window="forgot = false"
+             class="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl shadow-slate-900/5">
 
-    <!-- الحاوية الرئيسية للكرت -->
-    <div class="w-full max-w-lg mx-auto relative z-10">
-
-        <!-- كرت تسجيل الدخول -->
-        <div
-            class="bg-white/90 backdrop-blur-md p-6 sm:p-10 md:p-12 rounded-3xl shadow-2xl shadow-indigo-950/5 border border-white/60 relative animate-slide-up">
-
-            <!-- الهيدر والشعار -->
-            <div class="text-center mb-6 sm:mb-8 relative">
-                <div
-                    class="inline-flex items-center justify-center w-14 h-14 p-1 rounded-xl from-indigo-600 to-violet-500 shadow-lg shadow-indigo-500/30 mb-4 transform hover:rotate-6 transition-transform duration-300">
-                    <img src="{{ asset('images/DF.jpeg') }}" alt="Logo"
-                        class="w-full h-full object-cover rounded-lg">
-                </div>
-                <h1 class="text-3xl sm:text-4xl font-900 text-slate-900 tracking-tight">
-                    منصة عُـبـور<span class="text-indigo-600">.</span>
-                </h1>
-                <p class="text-sm font-medium text-slate-500 mt-2">
-                    تسجيل دخول المسافر لإدارة رحلاتك وحجوزاتك
-                </p>
+            {{-- شريط تقدم يمتلئ مع تعبئة الحقول --}}
+            <div class="h-1 bg-slate-100 dark:bg-slate-800">
+                <div class="h-full bg-blue-600 transition-all duration-500" style="width:0%"
+                    :style="{ width: ((email.includes('@') ? 50 : 0) + (password.length >= 6 ? 50 : 0)) + '%' }"></div>
             </div>
 
-            {{-- رسائل التنبيه والخطأ --}}
-            @if (session('status'))
-                <div
-                    class="mb-5 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-800 text-sm font-bold px-4 py-3 text-center animate-slide-up flex items-center justify-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    {{ session('status') }}
-                </div>
-            @endif
+            <header class="px-5 pt-5 text-center">
+                <img src="{{ asset('images/DF.jpeg') }}" alt="شعار عُبور" class="mx-auto h-12 w-12 rounded-xl object-cover">
+                <h1 class="mt-2 text-xl font-black text-slate-900 dark:text-slate-100"
+                    x-text="forgot ? 'استعادة كلمة المرور' : 'تسجيل دخول المسافر'">تسجيل دخول المسافر</h1>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">رحلاتك وحجوزاتك في مكان واحد</p>
+            </header>
 
-            @if ($errors->any())
-                <div
-                    class="mb-5 rounded-2xl bg-rose-50 border border-rose-100 text-rose-800 text-sm font-bold px-4 py-3 text-center animate-slide-up flex items-center justify-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-                    {{ $errors->has('email') ? $errors->first('email') : $errors->first() }}
-                </div>
-            @endif
+            <div class="p-5">
+                @if (session('status'))
+                    <div role="status" class="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-center text-xs font-bold text-emerald-800">{{ session('status') }}</div>
+                @endif
 
-            {{-- ==================== فورم تسجيل دخول المسافر ==================== --}}
-            <div class="space-y-5">
-                <form action="{{ route('client.auth.authenticate') }}" method="post" class="space-y-5">
-                    @csrf
-                    <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-2">البريد الإلكتروني للمسافر</label>
-                        <div class="relative group">
-                            <input type="email" name="email" value="{{ old('email') }}"
-                                placeholder="name@example.com" required
-                                class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl pr-4 pl-11 py-3.5 text-base text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all duration-200">
-                            <span
-                                class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-500 transition-colors">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207">
-                                    </path>
-                                </svg>
-                            </span>
-                        </div>
-                    </div>
-
-                    <div x-data="{ show: false }">
-                        <div class="flex justify-between items-center mb-2">
-                            <label class="block text-sm font-bold text-slate-700">كلمة المرور</label>
-                            <button type="button" onclick="openForgotModal()"
-                                class="text-xs sm:text-sm text-indigo-600 font-bold hover:text-indigo-700 transition">نسيت
-                                كلمة المرور؟</button>
-                        </div>
-                        <div class="relative group">
-                            <input :type="show ? 'text' : 'password'" name="password" required
-                                class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl px-4 py-3.5 text-base text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all duration-200">
-                            <button type="button" @click="show = !show"
-                                class="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition focus:outline-none bg-slate-100 px-2.5 py-1 rounded-lg">
-                                <span x-text="show ? 'إخفاء' : 'إظهار'"></span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <button type="submit"
-                        class="w-full py-4 bg-slate-950 text-white rounded-2xl font-bold text-base hover:bg-indigo-600 shadow-xl shadow-slate-950/10 hover:shadow-indigo-600/20 transition-all duration-200 active:scale-[0.99] focus:ring-4 focus:ring-indigo-100 flex items-center justify-center gap-2">
-                        تسجيل الدخول
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M13 5l7 7-7 7M5 5l7 7-7 7"></path>
-                        </svg>
-                    </button>
-                </form>
-                <div class="flex items-center gap-3">
-                    <span class="h-px flex-1 bg-slate-200"></span>
-                    <span class="text-xs font-bold text-slate-400">أو</span>
-                    <span class="h-px flex-1 bg-slate-200"></span>
-                </div>
-
-                <a href="{{ route('client.auth.google') }}"
-                    class="w-full py-3.5 bg-white border border-slate-200 rounded-2xl text-slate-700 font-bold text-sm hover:bg-slate-50 hover:border-slate-300 shadow-sm transition-all duration-200 active:scale-[0.99] flex items-center justify-center gap-3">
-                    <svg class="w-5 h-5" viewBox="0 0 48 48">
-                        <path fill="#EA4335"
-                            d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                        <path fill="#4285F4"
-                            d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                        <path fill="#FBBC05"
-                            d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                        <path fill="#34A853"
-                            d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-                    </svg>
-                    المتابعة عبر قوقل
-                </a>
-            </div>
-
-            {{-- ==================== فورم نسيت كلمة المرور للمسافر (Modal) ==================== --}}
-            <div id="forgotPasswordModal"
-                class="fixed inset-0 z-50 hidden bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4">
-                <div
-                    class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all duration-300 border border-slate-100 animate-slide-up">
-
-                    <div class="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/80">
-                        <h3 class="text-base font-bold text-slate-900">استعادة كلمة المرور</h3>
-                        <button type="button" onclick="closeForgotModal()"
-                            class="text-slate-400 hover:text-slate-600 transition p-1.5 rounded-lg hover:bg-slate-100">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
-                                    d="M6 18L18 6M6 6l12 12"></path>
-                            </svg>
-                        </button>
-                    </div>
-
-                    <div class="p-6">
-                        <form id="passengerForgotForm" action="{{ route('passenger.password.email') }}"
-                            method="POST" class="space-y-4">
+                {{-- اللوحتان فوق بعض حتى لا يتغير ارتفاع البطاقة --}}
+                <div class="grid">
+                    <div class="[grid-area:1/1] min-w-0 transition duration-300"
+                        :class="forgot ? 'invisible opacity-0 translate-x-6' : ''">
+                        <form action="{{ route('client.auth.authenticate') }}" method="post" class="space-y-3" @submit="loading = true">
                             @csrf
-
-                            <!-- حقل رقم الهوية -->
-                            <div>
-                                <label class="block text-sm font-bold text-slate-700 mb-2">رقم الهوية</label>
-                                <input type="text" name="national_id" required placeholder="1XXXXXXXXX"
-                                    maxlength="10" pattern="[0-9]{10}" inputmode="numeric"
-                                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                                    class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3.5 text-base text-slate-900 outline-none focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all">
+                            <div class="group relative">
+                                <input type="email" name="email" x-model="email" value="{{ old('email') }}" required autocomplete="email"
+                                    dir="ltr" placeholder="البريد الإلكتروني" aria-label="البريد الإلكتروني" class="{{ $field }} pl-3 text-right">
+                                <svg class="{{ $icon }}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg>
                             </div>
 
-                            <!-- حقل البريد الإلكتروني -->
-                            <div>
-                                <label class="block text-sm font-bold text-slate-700 mb-2">البريد الإلكتروني
-                                    للمسافر</label>
-                                <input type="email" name="email" required placeholder="example@mail.com"
-                                    class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3.5 text-base text-slate-900 outline-none focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all">
+                            <div class="group relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="password" x-model="password" required
+                                    autocomplete="current-password" dir="ltr" placeholder="كلمة المرور" aria-label="كلمة المرور"
+                                    @keyup="caps = $event.getModifierState && $event.getModifierState('CapsLock')"
+                                    class="{{ $field }} pl-16 text-right">
+                                <svg class="{{ $icon }}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+                                <button type="button" @click="show = !show" x-text="show ? 'إخفاء' : 'إظهار'"
+                                    class="absolute inset-y-1.5 left-1.5 w-12 rounded-lg text-xs font-bold text-blue-600 hover:bg-blue-50">إظهار</button>
                             </div>
 
-                            <button type="submit"
-                                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm py-4 rounded-2xl transition shadow-lg shadow-indigo-600/10">
-                                إرسال رابط الاستعادة
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-amber-600"><span x-show="caps" style="display:none">زر Caps Lock مفعّل</span></span>
+                                <button type="button" @click="forgot = true" class="font-bold text-blue-600 hover:underline">نسيت كلمة المرور؟</button>
+                            </div>
+
+                            <button type="submit" class="{{ $primary }}" :disabled="loading">
+                                <span x-show="loading" style="display:none" class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"></span>
+                                <span x-text="loading ? 'جارٍ الدخول…' : 'تسجيل الدخول'">تسجيل الدخول</span>
                             </button>
+                        </form>
+
+                        <a href="{{ route('client.auth.google') }}"
+                            class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 transition hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98]">
+                            <svg class="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true">
+                        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                    </svg>
+                            المتابعة عبر قوقل
+                        </a>
+                    </div>
+
+                    <div class="[grid-area:1/1] min-w-0 self-center transition duration-300"
+                        :class="forgot ? '' : 'invisible opacity-0 -translate-x-6'">
+                        <form id="passengerForgotForm" action="{{ route('passenger.password.email') }}" method="POST" class="space-y-3">
+                            @csrf
+                            <input type="text" name="national_id" value="{{ old('national_id') }}" required maxlength="10" pattern="[0-9]{10}"
+                                inputmode="numeric" dir="ltr" placeholder="رقم الهوية" aria-label="رقم الهوية"
+                                oninput="this.value = this.value.replace(/[^0-9]/g, '')" class="{{ $field }} !pr-3 pl-3 text-right">
+                            <input type="email" name="email" x-model="email" required dir="ltr" placeholder="البريد الإلكتروني"
+                                aria-label="البريد الإلكتروني" class="{{ $field }} !pr-3 pl-3 text-right">
+                            <button type="submit" class="{{ $primary }}">إرسال رابط الاستعادة</button>
+                            <button type="button" @click="forgot = false" class="h-11 w-full rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-50">رجوع لتسجيل الدخول</button>
                         </form>
                     </div>
                 </div>
-            </div>
 
-            <!-- رابط إنشاء الحساب السفلي -->
-            <div class="text-center mt-6 sm:mt-8 relative border-t border-slate-100 pt-6">
-                <p class="text-sm font-medium text-slate-500">
+                <p class="mt-4 text-center text-xs text-slate-500">
                     ليس لديك حساب؟
-                    <a href="{{ route('client.auth.register') }}"
-                        class="text-indigo-600 hover:text-indigo-700 font-bold transition-all mr-1">
-                        سجل الآن
-                    </a>
+                    <a href="{{ route('client.auth.register') }}" class="font-bold text-blue-600 hover:underline">سجل الآن</a>
                 </p>
             </div>
-
         </div>
-    </div>
+
+        <p class="mt-3 text-center text-xs text-slate-400">
+            <a href="{{ route('agency.login') }}" class="hover:text-blue-600">دخول الوكالة</a>
+            <span class="mx-2">|</span>
+            <a href="{{ route('abur.policies') }}" class="hover:text-blue-600">الخصوصية والشروط</a>
+        </p>
     </section>
 @endsection
-
-@push('scripts')
-<script>
-    function openForgotModal() {
-        document.getElementById('forgotPasswordModal').classList.remove('hidden');
-    }
-
-    function closeForgotModal() {
-        document.getElementById('forgotPasswordModal').classList.add('hidden');
-    }
-</script>
-@endpush
