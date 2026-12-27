@@ -1345,7 +1345,7 @@
                                             @click="showActions = false; go('receive')">استلام مبلغ</button>
                                         {{-- <button type="button" class="ab-menu-item" @click="openAction('credit')">إضافة
                                             رصيد</button> --}}
-                                        @if ($booking->user_id && \App\Models\LoyaltySetting::current()->enabled)
+                                        @if ($booking->user_id && \App\Models\Client\Loyalty\LoyaltySetting::current()->enabled)
                                             <button type="button" class="ab-menu-item" @click="openAction('points')">صرف
                                                 نقاط</button>
                                         @endif
