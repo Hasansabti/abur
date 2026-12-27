@@ -16,6 +16,40 @@ class LoyaltyService
     {
         return (int) ($user->loyalty_points ?? 0);
     }
+    public function earn(Booking $booking): ?CustomerPointTransaction
+{
+    $points = (int) config('bookings.loyalty.earn_per_booking', 0);
+    if ($points <= 0 || !$booking->user_id) {
+        return null;
+    }
+
+    return DB::transaction(function () use ($booking, $points) {
+        $user = User::where('id', $booking->user_id)->lockForUpdate()->firstOrFail();
+        $ref = 'PTS-EARN-' . $booking->id;
+
+        if ($existing = CustomerPointTransaction::where('reference', $ref)->first()) {
+            return $existing; // لا تُمنح مرتين لنفس الحجز
+        }
+
+        $before = (int) $user->loyalty_points;
+        $user->loyalty_points = $before + $points;
+        $user->save();
+
+        return CustomerPointTransaction::create([
+            'customer_id' => $user->id,
+            'agency_id' => $booking->agency_id,
+            'booking_id' => $booking->id,
+            'transaction_type' => 'earn',
+            'points' => $points,
+            'monetary_value' => 0,
+            'balance_before' => $before,
+            'balance_after' => $user->loyalty_points,
+            'reference' => $ref,
+            'notes' => 'نقاط حجز مدفوع',
+            'created_by' => 'system',
+        ]);
+    });
+}
 
     public function redeem(User $user, Booking $booking, int $points, string $notes, string $actor, string $reference = null): CustomerPointTransaction
     {

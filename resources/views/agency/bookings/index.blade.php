@@ -180,12 +180,12 @@
         showMessageModal: false,
         showAll: false,
         searchQuery: @js(request('search') ?? request('x_search', '')),
-
+    
         init() {
             // تذكّر خيار إظهار التفاصيل
             try { this.showAll = localStorage.getItem('agBookingsShowAll') === '1'; } catch (e) {}
             this.$watch('showAll', v => { try { localStorage.setItem('agBookingsShowAll', v ? '1' : '0'); } catch (e) {} });
-
+    
             // قفل تمرير الصفحة الخلفية أثناء فتح أي نافذة
             this.$watch('showTrackingModal', v => lockBody(v ? 1 : -1));
             this.$watch('showMessageModal', v => lockBody(v ? 1 : -1));
@@ -909,7 +909,8 @@
                             }
                         } elseif (
                             in_array($booking->payment_status, ['paid', 'paidof']) ||
-                            ($booking->payment_status === 'refunded' && $refundsTotal > 0 &&
+                            ($booking->payment_status === 'refunded' &&
+                                $refundsTotal > 0 &&
                                 $booking->cashReceipts->whereNull('extra_charge_id')->isEmpty())
                         ) {
                             $paymentRows[] = [
@@ -922,7 +923,8 @@
                             ];
                         } elseif (
                             (float) ($booking->cash_paid ?? 0) +
-                                ($fromCashPaid = (float) $refunds->sum(fn($r) => $r->cash_paid_part ?? $r->amount)) > 0
+                                ($fromCashPaid = (float) $refunds->sum(fn($r) => $r->cash_paid_part ?? $r->amount)) >
+                            0
                         ) {
                             $paymentRows[] = [
                                 'id' => $booking->id,
@@ -984,7 +986,11 @@
 
                         $eligible = [];
                         foreach ($paymentRows as $k => $row) {
-                            if ($row['amount'] > 0 && empty($row['refund_id']) && !str_starts_with((string) $row['id'], 'E')) {
+                            if (
+                                $row['amount'] > 0 &&
+                                empty($row['refund_id']) &&
+                                !str_starts_with((string) $row['id'], 'E')
+                            ) {
                                 $eligible[] = $k;
                             }
                         }
@@ -1151,7 +1157,7 @@
                             actionBusy: false,
                             smsBody: '',
                             waBody: '',
-                            creditAmount: 0,
+                            {{-- creditAmount: 0, --}}
                             pointsAmount: 0,
                             customerLink: '',
                             actionMsg: '',
@@ -1291,7 +1297,7 @@
                                     </button>
 
                                     <button type="button"
-    @click="
+                                        @click="
         const r = $el.getBoundingClientRect();
         const vh = window.innerHeight;
         const below = vh - r.bottom - 12;
@@ -1303,20 +1309,22 @@
         menuLeft = Math.min(Math.max(8, r.left), window.innerWidth - 224);
         showActions = !showActions
     "
-    class="ab-btn" title="المزيد">
-    المزيد
-    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-    </svg>
-</button>
+                                        class="ab-btn" title="المزيد">
+                                        المزيد
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor"
+                                            viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
 
                                     {{-- قائمة المزيد --}}
                                     <div x-show="showActions" x-transition @click.outside="showActions=false"
-    @scroll.window.capture="if (showActions && !$event.target.closest?.('.ab-menu')) showActions = false"
-    @resize.window="showActions = false"
-    :style="(menuTop !== null ? 'top:' + menuTop + 'px;' : 'bottom:' + menuBottom + 'px;') + 'left:' + menuLeft + 'px;max-height:' + menuMax + 'px'"
-    style="display:none"
-    class="ab-menu fixed z-[60] w-52 text-right overflow-y-auto">
+                                        @scroll.window.capture="if (showActions && !$event.target.closest?.('.ab-menu')) showActions = false"
+                                        @resize.window="showActions = false"
+                                        :style="(menuTop !== null ? 'top:' + menuTop + 'px;' : 'bottom:' + menuBottom + 'px;') +
+                                        'left:' + menuLeft + 'px;max-height:' + menuMax + 'px'"
+                                        style="display:none" class="ab-menu fixed z-[60] w-52 text-right overflow-y-auto">
 
                                         <p class="ab-menu-title">تواصل مع العميل</p>
                                         <button type="button" class="ab-menu-item" @click="openAction('sms')">إرسال
@@ -1335,8 +1343,8 @@
                                             @click="showActions = false; go('extra')">إنشاء فاتورة إضافية</button>
                                         <button type="button" class="ab-menu-item"
                                             @click="showActions = false; go('receive')">استلام مبلغ</button>
-                                        <button type="button" class="ab-menu-item" @click="openAction('credit')">إضافة
-                                            رصيد</button>
+                                        {{-- <button type="button" class="ab-menu-item" @click="openAction('credit')">إضافة
+                                            رصيد</button> --}}
                                         <button type="button" class="ab-menu-item" @click="openAction('points')">صرف
                                             نقاط</button>
                                         @if ($paidAmount - $extraPaidTotal > 0.009)
@@ -1389,11 +1397,11 @@
                                                 <template x-if="actionModal==='whatsapp'">
                                                     <textarea x-model="waBody" class="ab-input" rows="3" placeholder="تفاصيل الحجز + رابط الزبون"></textarea>
                                                 </template>
-                                                <template x-if="actionModal==='credit'">
+                                                {{-- <template x-if="actionModal==='credit'">
                                                     <input type="number" min="0.01" step="0.01"
                                                         x-model.number="creditAmount" class="ab-input"
                                                         placeholder="المبلغ">
-                                                </template>
+                                                </template> --}}
                                                 <template x-if="actionModal==='points'">
                                                     <input type="number" min="1" x-model.number="pointsAmount"
                                                         class="ab-input" placeholder="عدد النقاط">
@@ -1654,7 +1662,7 @@
                                                     mealPrices: @js($mp),
                                                     indivPrices: @js($ip),
                                                     roomPerPerson: @js($roomPricePerPerson),
-
+                                                
                                                     init() {
                                                         (this.seats || []).forEach((_, i) => this.updateRoomPackageMeals(i));
                                                         this.baseCalc = this.rawCalc;
@@ -1668,7 +1676,7 @@
                                                     updateRoomPackageMeals(index) {
                                                         const s = this.seats[index];
                                                         if (!s) return;
-
+                                                
                                                         if (s.room_type === 'additional') {
                                                             s.meal_pkg = '';
                                                             s.room_package = '';
@@ -1677,17 +1685,17 @@
                                                             (s.services || []).forEach(srv => srv.selected = false);
                                                             return;
                                                         }
-
+                                                
                                                         s._auto = s._auto || { bf: false, ln: false, dn: false };
                                                         const map = { bf: 'breakfast', ln: 'lunch', dn: 'dinner' };
-
+                                                
                                                         Object.keys(map).forEach(k => {
                                                             if (s._auto[k]) {
                                                                 s[k] = false;
                                                                 s._auto[k] = false;
                                                             }
                                                         });
-
+                                                
                                                         const pkg = this.getSelectedPackage(s.room_type, s.room_package);
                                                         if (pkg && pkg.meals) {
                                                             Object.keys(map).forEach(k => {
@@ -1708,26 +1716,26 @@
                                                         if (!this.seats || this.seats.length === 0) {
                                                             return 0;
                                                         }
-
+                                                
                                                         let total = 0;
                                                         const roomCounts = {};
                                                         const capacities = { single: 1, double: 2, triple: 3, quad: 4 };
-
+                                                
                                                         this.seats.forEach(s => {
                                                             const rType = (s.room_type || '').toString().toLowerCase().trim();
                                                             const solo = rType === 'additional' || !!s.is_shared;
-
+                                                
                                                             if (solo) {
                                                                 total += parseFloat(this.standalonePrice) || 0;
                                                             } else if (capacities[rType]) {
                                                                 roomCounts[rType] = (roomCounts[rType] || 0) + 1;
                                                             }
-
+                                                
                                                             if (rType === 'additional') return;
-
+                                                
                                                             const pkg = this.getSelectedPackage(s.room_type, s.room_package);
                                                             if (pkg) total += parseFloat(pkg.price) || 0;
-
+                                                
                                                             if (s.meal_pkg && Object.prototype.hasOwnProperty.call(this.mealPrices, s.meal_pkg)) {
                                                                 total += parseFloat(this.mealPrices[s.meal_pkg]) || 0;
                                                             } else {
@@ -1735,19 +1743,19 @@
                                                                 if (s.ln && !(pkg && pkg.meals && pkg.meals.lunch)) total += parseFloat(this.indivPrices.ln) || 0;
                                                                 if (s.dn && !(pkg && pkg.meals && pkg.meals.dinner)) total += parseFloat(this.indivPrices.dn) || 0;
                                                             }
-
+                                                
                                                             (s.services || []).forEach(srv => {
                                                                 if (srv.selected) total += parseFloat(srv.price) || 0;
                                                             });
                                                         });
-
+                                                
                                                         for (const type in roomCounts) {
                                                             const units = this.roomPerPerson ?
                                                                 roomCounts[type] :
                                                                 Math.ceil(roomCounts[type] / (capacities[type] || 1));
                                                             total += units * (parseFloat(this.roomPrices[type]) || 0);
                                                         }
-
+                                                
                                                         return total;
                                                     },
                                                     get liveGross() {
@@ -1773,7 +1781,7 @@
                                                     <button type="button" @click="close()" class="ab-x">✕</button>
                                                 </div>
 
-                                        
+
                                                 {{-- السعر الإجمالي (شامل المدفوعات الإضافية) --}}
                                                 <div class="mb-4 rounded-xl p-4 text-white"
                                                     style="background:var(--ab-ink)">
@@ -1812,7 +1820,7 @@
                                                     </div>
                                                 </div>
 
-                                
+
                                                 {{-- إيصال الدفع --}}
                                                 <div
                                                     class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3 mb-4">
@@ -2189,8 +2197,8 @@
                                                                         مدفوع (من وكالة)</option>
                                                                     <option value="failed" @selected($booking->payment_status == 'failed')>
                                                                         فشل الدفع</option>
-                                                                    <option value="refunded"
-                                                                        @selected($booking->payment_status == 'refunded')>تم الاسترجاع</option>
+                                                                    <option value="refunded" @selected($booking->payment_status == 'refunded')>
+                                                                        تم الاسترجاع</option>
                                                                 </select>
                                                             </div>
                                                             <div>
@@ -2297,8 +2305,8 @@
                                             <a href="{{ route('agency.modifications.index') }}"
                                                 class="block hover:opacity-80 transition">
                                                 <p class="text-xs font-bold text-slate-800">طلب تعديل من المسافر</p>
-                                                <p class="text-[11px] font-semibold mt-0.5"
-                                                    style="color:var(--ab-brand)">{{ $modLabels[$openMod->status] }}</p>
+                                                <p class="text-[11px] font-semibold mt-0.5" style="color:var(--ab-brand)">
+                                                    {{ $modLabels[$openMod->status] }}</p>
                                                 @if ($openMod->traveler_note)
                                                     <p class="text-xs text-slate-600 mt-1 leading-relaxed">
                                                         {{ \Illuminate\Support\Str::limit($openMod->traveler_note, 80) }}
@@ -2886,21 +2894,6 @@
                     } catch (_) {
                         ctx.actionMsg = 'انسخ الرابط يدوياً';
                     }
-                } else if (ctx.actionModal === 'credit') {
-                    const res = await fetch(`/agency/bookings/${bookingId}/credit`, {
-                        method: 'POST',
-                        headers: jsonHeaders,
-                        body: JSON.stringify({
-                            wallet_type: 'agency',
-                            amount: ctx.creditAmount,
-                            method: 'cash',
-                            reason: 'إضافة رصيد من الحجز',
-                            idempotency_key: 'CR-' + bookingId + '-' + Date.now()
-                        })
-                    });
-                    const data = await res.json();
-                    if (!res.ok) throw new Error(data.message || 'تعذر إضافة الرصيد');
-                    ctx.actionMsg = 'تمت إضافة الرصيد';
                 } else if (ctx.actionModal === 'points') {
                     const res = await fetch(`/agency/bookings/${bookingId}/points`, {
                         method: 'POST',

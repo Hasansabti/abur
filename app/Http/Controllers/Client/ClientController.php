@@ -712,7 +712,7 @@ class ClientController extends Controller
             'birth_date'   => $currentUser->birth_date ? \Carbon\Carbon::parse($currentUser->birth_date)->format('Y-m-d') : null,
             'member_since' => $currentUser->created_at ? $currentUser->created_at->translatedFormat('F Y') : 'أكتوبر 2025',
             'trips_count'  => $tripsCount,
-            'points'       => $currentUser->points ?? (250 * $tripsCount),
+            'points'       => (int) $currentUser->loyalty_points,
         ];
 
         if ($request->expectsJson() || $request->wantsJson()) {

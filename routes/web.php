@@ -212,7 +212,7 @@ Route::prefix('agency')->name('agency.')->group(function () {
                 Route::get('/invoices/{invoice}/print', [BookingOperationsController::class, 'printInvoice'])->name('bookings.invoice.print');
                 Route::get('/bookings/{booking}/changes', [BookingOperationsController::class, 'changeLogs'])->name('bookings.changes');
                 Route::post('/bookings/{booking}/sms', [BookingOperationsController::class, 'sendSms'])->name('bookings.sms');
-                Route::post('/bookings/{booking}/credit', [BookingOperationsController::class, 'addCredit'])->name('bookings.credit');
+                // Route::post('/bookings/{booking}/credit', [BookingOperationsController::class, 'addCredit'])->name('bookings.credit');
                 Route::post('/bookings/{booking}/customer-link', [BookingOperationsController::class, 'customerLink'])->name('bookings.customer-link');
                 Route::post('/bookings/{booking}/whatsapp', [BookingOperationsController::class, 'shareWhatsapp'])->name('bookings.whatsapp');
                 Route::post('/bookings/{booking}/points', [BookingOperationsController::class, 'redeemPoints'])->name('bookings.points');

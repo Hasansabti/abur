@@ -308,58 +308,58 @@ class BookingOperationsController extends Controller
         return response()->json(['status' => $log->status, 'id' => $log->id]);
     }
 
-    public function addCredit(Request $request, Booking $booking)
-    {
-        $this->assertAgencyBooking($booking);
-        $data = $request->validate([
-            'wallet_type' => 'required|in:agency',
-            'amount' => 'required|numeric|min:0.01',
-            'method' => 'required|string|max:50',
-            'reference' => 'nullable|string|max:80',
-            'reason' => 'required|string|max:255',
-            'notes' => 'nullable|string|max:500',
-            'idempotency_key' => 'nullable|string|max:80',
-        ]);
+    // public function addCredit(Request $request, Booking $booking)
+    // {
+    //     $this->assertAgencyBooking($booking);
+    //     $data = $request->validate([
+    //         'wallet_type' => 'required|in:agency',
+    //         'amount' => 'required|numeric|min:0.01',
+    //         'method' => 'required|string|max:50',
+    //         'reference' => 'nullable|string|max:80',
+    //         'reason' => 'required|string|max:255',
+    //         'notes' => 'nullable|string|max:500',
+    //         'idempotency_key' => 'nullable|string|max:80',
+    //     ]);
 
-        $reference = ($data['idempotency_key'] ?? null) ?: ('CR-' . $booking->id . '-' . ($data['reference'] ?? Str::uuid()));
+    //     $reference = ($data['idempotency_key'] ?? null) ?: ('CR-' . $booking->id . '-' . ($data['reference'] ?? Str::uuid()));
 
-        $tx = DB::transaction(function () use ($booking, $data, $reference) {
-            $existing = AgencyTransaction::where('agency_id', $this->agencyId())
-                ->where('description', 'like', '%' . $reference . '%')
-                ->first();
-            if ($existing) {
-                return $existing;
-            }
+    //     $tx = DB::transaction(function () use ($booking, $data, $reference) {
+    //         $existing = AgencyTransaction::where('agency_id', $this->agencyId())
+    //             ->where('description', 'like', '%' . $reference . '%')
+    //             ->first();
+    //         if ($existing) {
+    //             return $existing;
+    //         }
 
-            $tx = AgencyTransaction::create([
-                'agency_id' => $this->agencyId(),
-                'booking_id' => $booking->id,
-                'type' => 'credit',
-                'amount' => $data['amount'],
-                'status' => 'available',
-                'description' => 'إضافة رصيد #' . $reference . ' - ' . $data['reason'] . (!empty($data['notes']) ? ' | ' . $data['notes'] : ''),
-            ]);
+    //         $tx = AgencyTransaction::create([
+    //             'agency_id' => $this->agencyId(),
+    //             'booking_id' => $booking->id,
+    //             'type' => 'credit',
+    //             'amount' => $data['amount'],
+    //             'status' => 'available',
+    //             'description' => 'إضافة رصيد #' . $reference . ' - ' . $data['reason'] . (!empty($data['notes']) ? ' | ' . $data['notes'] : ''),
+    //         ]);
 
-            $this->logger->log($booking, 'wallet_credit', [], [
-                'amount' => $data['amount'],
-                'method' => $data['method'],
-            ], ['force' => true]);
+    //         $this->logger->log($booking, 'wallet_credit', [], [
+    //             'amount' => $data['amount'],
+    //             'method' => $data['method'],
+    //         ], ['force' => true]);
 
-            return $tx;
-        });
-        Audit::record('money', 'increase',
-    "إضافة رصيد يدوي ({$data['amount']} ر.س) للمحفظة عبر ({$data['method']}) - السبب: {$data['reason']} - حجز #{$booking->id}.",
-    ['agency_id' => $this->agencyId(), 'trip_id' => $booking->trip_id, 'booking_id' => $booking->id, 'amount' => $data['amount']]);
+    //         return $tx;
+    //     });
+    //     Audit::record('money', 'increase',
+    // "إضافة رصيد يدوي ({$data['amount']} ر.س) للمحفظة عبر ({$data['method']}) - السبب: {$data['reason']} - حجز #{$booking->id}.",
+    // ['agency_id' => $this->agencyId(), 'trip_id' => $booking->trip_id, 'booking_id' => $booking->id, 'amount' => $data['amount']]);
 
 
-        $agency = \App\Models\Agency\Agency::find($this->agencyId());
+    //     $agency = \App\Models\Agency\Agency::find($this->agencyId());
 
-        return response()->json([
-            'transaction_id' => $tx->id,
-            'amount' => $tx->amount,
-            'new_balance' => $agency?->available_balance,
-        ]);
-    }
+    //     return response()->json([
+    //         'transaction_id' => $tx->id,
+    //         'amount' => $tx->amount,
+    //         'new_balance' => $agency?->available_balance,
+    //     ]);
+    // }
 
     public function customerLink(Request $request, Booking $booking)
     {
