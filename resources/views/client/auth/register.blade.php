@@ -5,111 +5,40 @@
 @section('minimal_nav', '1')
 
 @section('content')
+    @php
+        $field = 'h-11 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15';
+        $label = 'mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300';
+        $digits = "this.value = this.value.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776).replace(/[^0-9]/g, '')";
+    @endphp
+
     <style>
-        body {
-            font-family: 'Tajawal', sans-serif;
-        }
-
-        [x-cloak] {
-            display: none !important;
-        }
-
-        @keyframes blob {
-            0% {
-                transform: translate(0px, 0px) scale(1);
-            }
-
-            33% {
-                transform: translate(30px, -50px) scale(1.1);
-            }
-
-            66% {
-                transform: translate(-20px, 20px) scale(0.95);
-            }
-
-            100% {
-                transform: translate(0px, 0px) scale(1);
-            }
-        }
-
-        .animate-blob {
-            animation: blob 10s infinite alternate ease-in-out;
-        }
-
-        .animation-delay-2000 {
-            animation-delay: 2s;
-        }
-
-        .animation-delay-4000 {
-            animation-delay: 4s;
-        }
-
-        .animate-slide-up {
-            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        @keyframes slideUp {
-            from {
-                opacity: 0;
-                transform: translateY(12px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
+        body > footer { display: none; }
+        [x-cloak] { display: none !important; }
     </style>
 
-    <section class="relative overflow-hidden px-4 py-8 sm:py-12">
-    <div class="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-        <div
-            class="absolute top-1/4 -right-20 w-80 h-80 bg-indigo-200 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-blob">
-        </div>
-        <div
-            class="absolute bottom-1/4 -left-20 w-80 h-80 bg-emerald-100 rounded-full mix-blend-multiply filter blur-3xl opacity-50 animate-blob animation-delay-2000">
-        </div>
-        <div
-            class="absolute top-1/2 left-1/3 w-60 h-60 bg-purple-100 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-blob animation-delay-4000">
-        </div>
-    </div>
+    <section class="px-4 py-5">
+        <div class="mx-auto w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl shadow-slate-900/5">
+            <div class="h-1 bg-blue-600"></div>
 
-    <div class="w-full max-w-2xl mx-auto relative z-10">
-
-        <div
-            class="bg-white/90 backdrop-blur-md p-6 sm:p-10 md:p-12 rounded-3xl shadow-2xl shadow-indigo-950/5 border border-white/60 relative animate-slide-up">
-
-            <div class="text-center mb-8 relative">
-                <div
-                    class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white shadow-lg shadow-indigo-500/20 mb-3 transform hover:rotate-6 transition-transform duration-300">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
-                            d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z">
-                        </path>
-                    </svg>
+            <header class="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 px-5 py-4">
+                <img src="{{ asset('images/DF.jpeg') }}" alt="شعار عُبور" class="h-12 w-12 rounded-xl object-cover">
+                <div>
+                    <h1 class="text-xl font-black text-slate-900 dark:text-slate-100">إنشاء حساب مسافر</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">رحلاتك وحجوزاتك في مكان واحد</p>
                 </div>
-                <h2 class="text-2xl sm:text-3xl font-900 text-slate-900 tracking-tight">انضم لمنصة عُـبـور كمسافر<span
-                        class="text-indigo-600">.</span></h2>
-                <p class="text-sm font-medium text-slate-500 mt-1">أنشئ حسابك لتبدأ حجز وتتبع رحلاتك بكل سهولة</p>
-            </div>
+                <a href="{{ route('client.auth.login') }}" class="ms-auto text-xs font-bold text-blue-600 hover:underline">لديك حساب؟ سجل دخولك</a>
+            </header>
 
-            {{-- كل أخطاء التحقق --}}
             @if ($errors->any())
-                <div class="mb-6 rounded-2xl bg-rose-50 border border-rose-100 text-rose-800 text-sm font-bold px-4 py-3.5">
-                    <ul class="space-y-1.5">
-                        @foreach ($errors->all() as $error)
-                            <li class="flex items-start gap-2">
-                                <span class="w-2 h-2 mt-1.5 rounded-full bg-rose-500 shrink-0"></span>
-                                <span>{{ $error }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
+                <ul role="alert" class="mx-5 mt-4 list-inside list-disc rounded-xl bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
             @endif
 
-            {{-- ==================== فورم المسافر (يشمل قراءة الهوية ورفعها) ==================== --}}
             <form action="{{ route('client.auth.register') }}" method="POST" enctype="multipart/form-data"
-                class="grid grid-cols-1 md:grid-cols-2 gap-5"
+                class="grid grid-cols-1 lg:grid-cols-[18rem_1fr]"
                 x-data="registerForm(@js([
                     'name' => old('name'),
                     'national_id' => old('national_id'),
@@ -126,45 +55,28 @@
                 @submit="validateBeforeSubmit($event)">
                 @csrf
 
-                {{-- ===== صورة الهوية: تُقرأ لتعبئة البيانات وتُرفع مع التسجيل ===== --}}
-                <div class="md:col-span-2 bg-indigo-50/50 border border-indigo-100 rounded-2xl p-4 sm:p-5 text-right transition-all">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xl">🪪</span>
-                            <h3 class="text-sm font-bold text-slate-800">صورة الهوية (تعبئة تلقائية + توثيق الحساب)</h3>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col sm:flex-row items-center gap-4">
-                        <label class="w-full sm:w-auto flex-1 cursor-pointer">
-                            <div
-                                class="flex items-center justify-center gap-2 px-4 py-3 bg-white border-2 border-dashed border-indigo-200 hover:border-indigo-500 rounded-xl transition-all shadow-sm group">
-                                <svg class="w-5 h-5 text-indigo-500 group-hover:scale-110 transition-transform"
-                                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M3 9a2 2 0 012-2h0.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                                </svg>
-                                <span class="text-xs font-bold text-slate-700">اختر صورة الهوية أو صوّرها</span>
-                                <input type="file" name="id_image" accept="image/jpeg,image/png" class="hidden"
-                                    @change="processIDCard($event)">
-                            </div>
+                <aside class="space-y-5 border-b lg:border-b-0 lg:border-l border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-5">
+                    <div x-data="{ avatarPreview: null }" class="flex flex-col items-center gap-2">
+                        <label class="flex h-24 w-24 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-slate-300 bg-white dark:bg-slate-800 text-xs font-bold text-blue-600 hover:border-blue-500">
+                            <img x-show="avatarPreview" x-cloak :src="avatarPreview" alt="" class="h-full w-full object-cover">
+                            <span x-show="!avatarPreview">أضف صورة</span>
+                            <input type="file" name="avatar" accept="image/jpeg,image/png" class="sr-only"
+                                @change="const f = $el.files[0]; if (f) { const r = new FileReader(); r.onload = e => avatarPreview = e.target.result; r.readAsDataURL(f); }">
                         </label>
-
-                        <template x-if="idImagePreview">
-                            <div class="w-12 h-12 rounded-xl border border-slate-200 overflow-hidden shrink-0 shadow-sm">
-                                <img :src="idImagePreview" class="w-full h-full object-cover">
-                            </div>
-                        </template>
+                        <span class="text-xs text-slate-500">الصورة الشخصية (اختياري)</span>
                     </div>
 
-                    <p class="mt-3 text-[11px] font-medium text-slate-500 leading-relaxed">
-                        صوّر الهوية بإضاءة جيدة وبشكل مستقيم. سنحاول تعبئة الاسم ورقم الهوية وتاريخ الميلاد والجنس والمدينة، وسيتم حفظ الصورة
-                        لتوثيق حسابك. راجع البيانات دائماً قبل الإرسال.
-                    </p>
-
-                    <div x-show="isScanning" x-cloak class="mt-3 flex items-center gap-2 text-xs text-indigo-600 font-bold">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">صورة الهوية</h2>
+                        <p class="mt-1 text-xs leading-relaxed text-slate-500">نعبئ بياناتك منها تلقائياً ونحفظها لتوثيق حسابك. راجع البيانات قبل الإرسال.</p>
+                        <label class="mt-3 flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed border-blue-200 bg-white dark:bg-slate-800 p-2 text-xs font-bold text-blue-600 hover:border-blue-500">
+                            <template x-if="idImagePreview">
+                                <img :src="idImagePreview" alt="" class="max-h-32 w-full rounded-lg object-contain">
+                            </template>
+                            <span x-text="idImagePreview ? 'تغيير الصورة' : 'اختر الصورة أو صوّرها'">اختر الصورة أو صوّرها</span>
+                            <input type="file" name="id_image" accept="image/jpeg,image/png" class="sr-only" @change="processIDCard($event)">
+                        </label>
+                        <div x-show="isScanning" x-cloak class="mt-3 flex items-center gap-2 text-xs text-indigo-600 font-bold">
                         <svg class="animate-spin w-4 h-4 text-indigo-600" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
                                 stroke-width="4"></circle>
@@ -184,111 +96,65 @@
                     </template>
                     <div x-show="scanError" x-cloak class="mt-3 text-xs text-rose-500 font-bold flex items-center gap-1.5"
                         x-text="scanError"></div>
-                </div>
-
-                {{-- الصورة الشخصية --}}
-                <div class="md:col-span-2 flex flex-col items-center justify-center bg-slate-50/60 p-5 rounded-2xl border border-slate-200/50 shadow-inner mb-2"
-                    x-data="{ avatarPreview: null }">
-                    <label class="block text-xs font-bold text-slate-500 uppercase mb-3">الصورة الشخصية
-                        (اختياري)</label>
-                    <div
-                        class="relative w-20 h-20 rounded-full bg-white border-2 border-slate-200 shadow-sm overflow-hidden group flex items-center justify-center transition-all hover:border-indigo-500">
-                        <template x-if="avatarPreview">
-                            <img :src="avatarPreview" class="w-full h-full object-cover">
-                        </template>
-                        <template x-if="!avatarPreview">
-                            <span class="text-2xl opacity-40 group-hover:opacity-60 transition-opacity">👤</span>
-                        </template>
-                        <label
-                            class="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold cursor-pointer transition-all backdrop-blur-[1px]">
-                            رفع 📸
-                            <input type="file" name="avatar" accept="image/jpeg,image/png" class="hidden"
-                                @change="const file = $el.files[0]; if (file) { const reader = new FileReader(); reader.onload = (e) => { avatarPreview = e.target.result; }; reader.readAsDataURL(file); }">
-                        </label>
                     </div>
-                </div>
+                </aside>
 
-                <div class="md:col-span-1">
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">الاسم الكامل</label>
-                    <input type="text" name="name" x-model="name" placeholder="الاسم الثلاثي كما في الهوية"
-                        required :class="ocrFilled.name ? 'ring-2 ring-emerald-200' : ''"
-                        class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-500 outline-none transition-all duration-200">
-                </div>
-
-                <div class="md:col-span-1">
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">البريد الإلكتروني</label>
-                    <input type="email" name="email" value="{{ old('email') }}" placeholder="mail@example.com"
-                        required
-                        class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-500 outline-none transition-all duration-200">
-                </div>
-
-                <div class="md:col-span-1">
-                    <label class="block text-sm font-bold mb-1.5 text-indigo-600">رقم الهوية / الإقامة</label>
-                    <input type="text" name="national_id" x-model="national_id" placeholder="1XXXXXXXXX" required
-                        maxlength="10" minlength="10" pattern="\d{10}" inputmode="numeric"
-                        oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                        :class="ocrFilled.national_id ? 'ring-2 ring-emerald-200' : ''"
-                        class="w-full bg-slate-50/50 border border-indigo-100 rounded-2xl px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-500 outline-none transition-all duration-200">
-                </div>
-
-                <div class="md:col-span-1">
-                    <label class="block text-sm font-bold mb-1.5 text-indigo-600">رقم الهاتف الجوال</label>
-                    <div class="flex items-center w-full bg-slate-50/50 border border-indigo-100 rounded-2xl focus-within:bg-white focus-within:border-indigo-500 transition-all overflow-hidden"
-                        dir="ltr">
-                        <select name="country_code"
-                            class="bg-transparent border-none py-3 pl-4 pr-6 text-sm font-bold text-slate-700 focus:ring-0 outline-none cursor-pointer">
-                            <option value="+966" {{ old('country_code') == '+966' ? 'selected' : '' }}>+966</option>
-                            <option value="+971" {{ old('country_code') == '+971' ? 'selected' : '' }}>+971</option>
-                        </select>
-                        <div class="w-px h-6 bg-indigo-200 mx-1"></div>
-                        <input type="text" name="phone" value="{{ old('phone') }}" placeholder="05XXXXXXXX" required
-                            maxlength="10" minlength="9" pattern="\d{9,10}" inputmode="numeric"
-                            oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                            class="w-full bg-transparent border-none px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:ring-0 outline-none text-left">
+                <div class="grid content-start grid-cols-1 gap-4 p-5 md:grid-cols-2">
+                    <div>
+                        <label class="{{ $label }}">الاسم الكامل</label>
+                        <input type="text" name="name" x-model="name" required placeholder="الاسم الثلاثي كما في الهوية"
+                            :class="ocrFilled.name ? 'ring-2 ring-emerald-200' : ''" class="{{ $field }} px-3">
                     </div>
-                </div>
-
-                {{-- تاريخ الميلاد --}}
-                <div class="md:col-span-2 bg-slate-50/30 border border-slate-200/50 p-5 rounded-2xl space-y-4"
-                    :class="ocrFilled.birth ? 'ring-2 ring-emerald-200' : ''">
-                    <div
-                        class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
-                        <label class="text-sm font-bold text-slate-700 flex items-center gap-1.5">
-                            📅 <span>تاريخ الميلاد</span>
-                        </label>
-                        <div class="flex bg-slate-100 p-0.5 rounded-xl w-full sm:w-48 border border-slate-200/30">
-                            <button type="button" @click="birthType = 'gregorian'"
-                                :class="birthType === 'gregorian' ? 'bg-white text-indigo-600 shadow-sm' :
-                                    'text-slate-500 hover:text-slate-800'"
-                                class="flex-1 py-1.5 text-xs font-bold rounded-lg transition-all">ميلادي</button>
-                            <button type="button" @click="birthType = 'hijri'"
-                                :class="birthType === 'hijri' ? 'bg-white text-indigo-600 shadow-sm' :
-                                    'text-slate-500 hover:text-slate-800'"
-                                class="flex-1 py-1.5 text-xs font-bold rounded-lg transition-all">هجري</button>
+                    <div>
+                        <label class="{{ $label }}">البريد الإلكتروني</label>
+                        <input type="email" name="email" value="{{ old('email') }}" required dir="ltr" placeholder="mail@example.com" class="{{ $field }} px-3 text-right">
+                    </div>
+                    <div>
+                        <label class="{{ $label }}">رقم الهوية / الإقامة</label>
+                        <input type="text" name="national_id" x-model="national_id" required minlength="10" maxlength="10" pattern="\d{10}" inputmode="numeric" dir="ltr" placeholder="1XXXXXXXXX"
+                            oninput="{{ $digits }}" :class="ocrFilled.national_id ? 'ring-2 ring-emerald-200' : ''" class="{{ $field }} px-3 text-right">
+                    </div>
+                    <div>
+                        <label class="{{ $label }}">رقم الجوال</label>
+                        <div class="flex gap-2" dir="ltr">
+                            <select name="country_code" class="{{ $field }} !w-24 px-2">
+                                <option value="+966" @selected(old('country_code') == '+966')>+966</option>
+                                <option value="+971" @selected(old('country_code') == '+971')>+971</option>
+                            </select>
+                            <input type="text" name="phone" value="{{ old('phone') }}" required minlength="9" maxlength="10" pattern="\d{9,10}" inputmode="numeric" placeholder="05XXXXXXXX"
+                                oninput="{{ $digits }}" class="{{ $field }} px-3">
                         </div>
                     </div>
 
-                    <input type="hidden" name="birth_type" :value="birthType">
+                    <div class="md:col-span-2" :class="ocrFilled.birth ? 'rounded-xl ring-2 ring-emerald-200' : ''">
+                        <div class="mb-1 flex items-center justify-between">
+                            <span class="{{ $label }}">تاريخ الميلاد</span>
+                            <div class="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5">
+                                <button type="button" @click="birthType = 'gregorian'" :class="birthType === 'gregorian' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'" class="rounded-md px-4 py-1 text-xs font-bold">ميلادي</button>
+                                <button type="button" @click="birthType = 'hijri'" :class="birthType === 'hijri' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'" class="rounded-md px-4 py-1 text-xs font-bold">هجري</button>
+                            </div>
+                        </div>
+                        <input type="hidden" name="birth_type" :value="birthType">
                     <input type="hidden" name="birth_date" :value="birthDate">
 
                     <!-- التاريخ الميلادي -->
                     <div x-show="birthType === 'gregorian'" x-transition class="grid grid-cols-3 gap-3">
                         <select name="gregorian_day" x-model="gDay"
-                            class="w-full bg-white border border-slate-200/80 rounded-xl px-3 py-3 text-xs text-slate-700 focus:border-indigo-500 outline-none">
+                            class="{{ $field }} px-2">
                             <option value="">اليوم</option>
                             @for ($i = 1; $i <= 31; $i++)
                                 <option value="{{ $i }}">{{ sprintf('%02d', $i) }}</option>
                             @endfor
                         </select>
                         <select name="gregorian_month" x-model="gMonth"
-                            class="w-full bg-white border border-slate-200/80 rounded-xl px-3 py-3 text-xs text-slate-700 focus:border-indigo-500 outline-none">
+                            class="{{ $field }} px-2">
                             <option value="">الشهر</option>
                             @foreach ([1 => 'يناير', 2 => 'فبراير', 3 => 'مارس', 4 => 'أبريل', 5 => 'مايو', 6 => 'يونيو', 7 => 'يوليو', 8 => 'أغسطس', 9 => 'سبتمبر', 10 => 'أكتوبر', 11 => 'نوفمبر', 12 => 'ديسمبر'] as $num => $monthName)
                                 <option value="{{ $num }}">{{ sprintf('%02d', $num) }} - {{ $monthName }}</option>
                             @endforeach
                         </select>
                         <select name="gregorian_year" x-model="gYear"
-                            class="w-full bg-white border border-slate-200/80 rounded-xl px-3 py-3 text-xs text-slate-700 focus:border-indigo-500 outline-none">
+                            class="{{ $field }} px-2">
                             <option value="">السنة</option>
                             @for ($i = date('Y'); $i >= 1930; $i--)
                                 <option value="{{ $i }}">{{ $i }} م</option>
@@ -299,32 +165,31 @@
                     <!-- التاريخ الهجري -->
                     <div x-show="birthType === 'hijri'" x-transition class="grid grid-cols-3 gap-3">
                         <select name="hijri_day" x-model="hDay"
-                            class="w-full bg-white border border-slate-200/80 rounded-xl px-3 py-3 text-xs text-slate-700 focus:border-indigo-500 outline-none">
+                            class="{{ $field }} px-2">
                             <option value="">اليوم</option>
                             @for ($i = 1; $i <= 30; $i++)
                                 <option value="{{ $i }}">{{ sprintf('%02d', $i) }}</option>
                             @endfor
                         </select>
                         <select name="hijri_month" x-model="hMonth"
-                            class="w-full bg-white border border-slate-200/80 rounded-xl px-3 py-3 text-xs text-slate-700 focus:border-indigo-500 outline-none">
+                            class="{{ $field }} px-2">
                             <option value="">الشهر</option>
                             @foreach ([1 => 'محرم', 2 => 'صفر', 3 => 'ربيع الأول', 4 => 'ربيع الثاني', 5 => 'جمادى الأولى', 6 => 'جمادى الآخرة', 7 => 'رجب', 8 => 'شعبان', 9 => 'رمضان', 10 => 'شوال', 11 => 'ذو القعدة', 12 => 'ذو الحجة'] as $num => $monthName)
                                 <option value="{{ $num }}">{{ $num }} - {{ $monthName }}</option>
                             @endforeach
                         </select>
                         <select name="hijri_year" x-model="hYear"
-                            class="w-full bg-white border border-slate-200/80 rounded-xl px-3 py-3 text-xs text-slate-700 focus:border-indigo-500 outline-none">
+                            class="{{ $field }} px-2">
                             <option value="">السنة</option>
                             @for ($i = 1450; $i >= 1350; $i--)
                                 <option value="{{ $i }}">{{ $i }} هـ</option>
                             @endfor
                         </select>
                     </div>
-                </div>
+                    </div>
 
-                {{-- المدينة --}}
-                <div class="md:col-span-1">
-                    @php
+                    <div>
+                        @php
                         $saudiCities = [
                             'الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الظهران',
                             'الهفوف', 'الطائف', 'تبوك', 'أبها', 'خميس مشيط', 'جازان', 'نجران', 'حائل',
@@ -332,103 +197,56 @@
                             'القريات', 'رابغ', 'الخرج', 'الدوادمي', 'المجمعة',
                         ];
                     @endphp
-                    <div x-data="{ open: false, search: '', cities: @js($saudiCities) }" @click.outside="open = false" class="relative z-50">
-                        <label class="block text-sm font-bold text-slate-700 mb-1.5">المدينة الحاليّة</label>
-                        <div class="relative">
+                    <div x-data="{ open: false, search: '', cities: @js($saudiCities) }" @click.outside="open = false" class="relative">
+                            <span class="{{ $label }}">المدينة الحالية</span>
                             <input type="hidden" name="city" :value="city">
-                            <button type="button" @click="open = !open"
-                                :class="ocrFilled.city ? 'ring-2 ring-emerald-200' : ''"
-                                class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl px-4 py-3 text-sm text-right flex justify-between items-center font-medium transition-all hover:border-indigo-300 focus:outline-none">
-                                <span x-text="city ? city : 'اختر المدينة الحاليّة...'"
-                                    :class="!city ? 'text-slate-400' : 'text-slate-900 font-bold'"></span>
+                            <button type="button" @click="open = !open" :class="ocrFilled.city ? 'ring-2 ring-emerald-200' : ''" class="{{ $field }} px-3 text-right">
+                                <span x-text="city || 'اختر المدينة'" :class="city ? 'font-bold' : 'text-slate-400'"></span>
                             </button>
-                            <div x-show="open"
-                                class="absolute z-50 mt-2 w-full bg-white rounded-2xl shadow-xl border border-slate-100 p-2 max-h-64 overflow-y-auto top-full right-0"
-                                style="display: none;">
-                                <div class="sticky top-0 bg-white pb-2 z-10">
-                                    <input type="text" x-model="search" placeholder="ابحث عن مدينة..."
-                                        class="w-full bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none">
-                                </div>
-                                <div class="space-y-0.5">
-                                    <template x-for="c in cities.filter(item => item.includes(search))"
-                                        :key="c">
-                                        <button type="button" @click="city = c; open = false; search = ''"
-                                            class="w-full text-right px-3 py-2 text-xs font-bold rounded-xl transition-colors hover:bg-slate-50"
-                                            :class="city === c ? 'bg-indigo-50 text-indigo-600' : 'text-slate-600'"
-                                            x-text="c"></button>
-                                    </template>
-                                </div>
+                            <div x-show="open" x-cloak class="absolute z-50 mt-2 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 shadow-xl">
+                                <input type="text" x-model="search" placeholder="ابحث عن مدينة" class="{{ $field }} mb-1 px-3">
+                                <template x-for="c in cities.filter(i => i.includes(search))" :key="c">
+                                    <button type="button" @click="city = c; open = false; search = ''" x-text="c"
+                                        :class="city === c ? 'bg-blue-50 text-blue-600' : 'text-slate-600 dark:text-slate-300'"
+                                        class="w-full rounded-lg px-3 py-2 text-right text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800"></button>
+                                </template>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                {{-- الجنس --}}
-                <div class="md:col-span-1 flex flex-col">
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">الجنس</label>
-                    <div
-                        class="flex gap-3 bg-slate-50/50 p-1.5 rounded-2xl border border-slate-200/80 h-[48px] items-center"
-                        :class="ocrFilled.gender ? 'ring-2 ring-emerald-200' : ''">
-                        <label
-                            class="flex-1 flex items-center justify-center gap-2 bg-white h-full rounded-xl border border-slate-200/60 cursor-pointer shadow-sm"><input
-                                type="radio" name="gender" value="male" required
-                                x-model="gender"
-                                class="w-4 h-4 text-indigo-600"><span class="text-sm font-bold text-slate-700">ذكر
-                                👨</span></label>
-                        <label
-                            class="flex-1 flex items-center justify-center gap-2 bg-white h-full rounded-xl border border-slate-200/60 cursor-pointer shadow-sm"><input
-                                type="radio" name="gender" value="female" required
-                                x-model="gender"
-                                class="w-4 h-4 text-pink-600"><span class="text-sm font-bold text-slate-700">أنثى
-                                👩</span></label>
+                    <div>
+                        <span class="{{ $label }}">الجنس</span>
+                        <div class="grid grid-cols-2 gap-2" :class="ocrFilled.gender ? 'rounded-xl ring-2 ring-emerald-200' : ''">
+                            @foreach (['male' => 'ذكر', 'female' => 'أنثى'] as $value => $text)
+                                <label class="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200"
+                                    :class="gender === '{{ $value }}' ? 'border-blue-500 bg-blue-50 dark:bg-blue-950' : ''">
+                                    <input type="radio" name="gender" value="{{ $value }}" x-model="gender" required class="text-blue-600">{{ $text }}
+                                </label>
+                            @endforeach
+                        </div>
                     </div>
-                </div>
 
-                {{-- كلمة المرور --}}
-                <div x-data="{ show: false }" class="md:col-span-1">
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">كلمة المرور</label>
-                    <div class="relative">
-                        <input :type="show ? 'text' : 'password'" name="password" required minlength="8" maxlength="8"
-                            pattern="\d{8}" inputmode="numeric" autocomplete="new-password"
-                            oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                            placeholder="8 أرقام"
-                            class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl pl-12 pr-4 py-3 text-sm focus:outline-none">
-                        <button type="button" @click="show = !show"
-                            class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">👁️</button>
+                    <div x-data="{ show: false }" class="grid gap-4 md:col-span-2 md:grid-cols-2">
+                        @foreach (['password' => 'كلمة المرور', 'password_confirmation' => 'تأكيد كلمة المرور'] as $name => $text)
+                            <div>
+                                <label class="{{ $label }}">{{ $text }}</label>
+                                <input type="password" :type="show ? 'text' : 'password'" name="{{ $name }}" required minlength="8" maxlength="8" pattern="\d{8}" inputmode="numeric" autocomplete="new-password" dir="ltr" placeholder="8 أرقام"
+                                    oninput="this.value = this.value.replace(/[^0-9]/g, '')" class="{{ $field }} px-3 text-right">
+                            </div>
+                        @endforeach
+                        <label class="flex items-center gap-2 text-xs font-bold text-slate-500 md:col-span-2">
+                            <input type="checkbox" x-model="show" class="rounded text-blue-600"> إظهار كلمة المرور
+                        </label>
                     </div>
+
+                    <div x-show="formError" x-cloak x-text="formError" class="rounded-xl bg-rose-50 px-3 py-2 text-center text-sm font-bold text-rose-800 md:col-span-2"></div>
+
+                    <button type="submit" :disabled="isScanning" class="h-12 rounded-xl bg-blue-600 text-sm font-bold text-white shadow-md shadow-blue-600/20 transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-500/30 disabled:cursor-wait disabled:opacity-60 md:col-span-2">
+                        إنشاء الحساب
+                    </button>
                 </div>
-
-                <div x-data="{ show: false }" class="md:col-span-1">
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">تأكيد كلمة المرور</label>
-                    <div class="relative">
-                        <input :type="show ? 'text' : 'password'" name="password_confirmation" required minlength="8" maxlength="8"
-                            pattern="\d{8}" inputmode="numeric" autocomplete="new-password"
-                            oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                            placeholder="••••••••"
-                            class="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl pl-12 pr-4 py-3 text-sm focus:outline-none">
-                        <button type="button" @click="show = !show"
-                            class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">👁️</button>
-                    </div>
-                </div>
-
-                <div x-show="formError" x-cloak
-                    class="md:col-span-2 rounded-2xl bg-rose-50 border border-rose-100 text-rose-800 text-sm font-bold px-4 py-3 text-center"
-                    x-text="formError"></div>
-
-                <button type="submit" :disabled="isScanning" :class="isScanning ? 'opacity-60 cursor-wait' : ''"
-                    class="md:col-span-2 py-4 bg-slate-950 text-white rounded-2xl font-bold text-base hover:bg-indigo-600 transition-all duration-200 mt-2">
-                    تأكيد إنشاء حساب مسافر ✨
-                </button>
             </form>
-
-            <div class="text-center mt-6 border-t border-slate-100 pt-5">
-                <a href="{{ route('client.auth.login') }}"
-                    class="text-sm font-bold text-slate-400 hover:text-indigo-600 transition-all">لديك حساب بالفعل؟ سجل
-                    دخولك من هنا</a>
-            </div>
-
         </div>
-    </div>
     </section>
 @endsection
 

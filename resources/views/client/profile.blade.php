@@ -385,6 +385,10 @@
                 @if ($user->is_verified !== 1)
                 <div id="id-upload"
                     class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm text-center relative overflow-hidden">
+                        @error('id_image')
+                            <p role="alert" class="mb-3 rounded-xl bg-rose-50 border border-rose-100 px-3 py-2 text-xs font-bold text-rose-700">{{ $message }}</p>
+                        @enderror
+
                     <div class="relative z-10">
 
                         @if ($user->is_verified === 0)
@@ -404,7 +408,7 @@
                                         class="block py-3 px-4 bg-sky-700 text-white rounded-xl text-xs font-black shadow-md shadow-sky-700/20 hover:bg-sky-800 transition-all">
                                         رفع صورة الهوية/الإقامة الآن {!! $icon('upload', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                                     </span>
-                                    <input type="file" name="id_image" accept="image/*" class="hidden"
+                                    <input type="file" name="id_image" accept="image/jpeg,image/png" class="hidden"
                                         @change="idUploaded = true; $el.form.submit()">
                                 </label>
                             </form>
@@ -427,7 +431,7 @@
                                         class="block py-3 px-4 bg-sky-700 text-white rounded-xl text-xs font-black shadow-md shadow-sky-700/20 hover:bg-sky-800 transition-all">
                                         إعادة رفع الهوية {!! $icon('upload', 'w-4 h-4 inline-block align-middle shrink-0') !!}
                                     </span>
-                                    <input type="file" name="id_image" accept="image/*" class="hidden"
+                                    <input type="file" name="id_image" accept="image/jpeg,image/png" class="hidden"
                                         @change="idUploaded = true; $el.form.submit()">
                                 </label>
                             </form>
@@ -445,7 +449,7 @@
                             <div x-data="{ showIdModal: false }">
                                 <div @click="showIdModal = true"
                                     class="relative rounded-xl overflow-hidden mb-4 border border-slate-200 cursor-pointer group shadow-2xs">
-                                    <img src="{{ asset($user->id_image) }}"
+                                    <img src="{{ route('client.id_image') }}"
                                         class="w-full h-24 object-cover filter blur-[4px] group-hover:scale-105 transition duration-300"
                                         alt="ID Preview">
                                     <div class="absolute inset-0 bg-slate-950/30 flex items-center justify-center">
@@ -475,7 +479,7 @@
                                             </div>
                                             <div
                                                 class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center">
-                                                <img src="{{ asset($user->id_image) }}"
+                                                <img src="{{ route('client.id_image') }}"
                                                     class="w-full h-auto max-h-[75vh] object-contain" alt="صورة الهوية">
                                             </div>
                                         </div>
