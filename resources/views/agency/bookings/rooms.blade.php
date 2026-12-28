@@ -825,7 +825,7 @@
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6 text-right">
             <div>
                 <h1 class="text-xl font-black text-slate-900 flex items-center gap-2">
-                    <span class="p-2 bg-indigo-50 text-indigo-600 rounded-2xl text-lg">🏢</span>
+                    <span class="p-2 bg-primary-50 text-primary-600 rounded-2xl text-lg">🏢</span>
                     <span>إدارة تسكين وتوزيع غرف الرحلات</span>
                 </h1>
                 <p class="text-xs text-slate-500 mt-1 font-medium">
@@ -844,7 +844,7 @@
                         data-confirm="هل تريد ربط وتوزيع الحجوزات تلقائيًا وتسكين أصحاب الحجز الواحد في غرف متجاورة؟">
                         @csrf
                         <button type="submit"
-                            class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center gap-1.5 shadow-sm cursor-pointer">
+                            class="bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center gap-1.5 shadow-sm cursor-pointer">
                             <span>🤖</span> توزيع تلقائي
                         </button>
                     </form>
@@ -868,8 +868,8 @@
                 <label class="block text-[11px] font-black text-slate-500 mb-1.5">الرحلة المجدولة / الرحلة</label>
 
                 <button type="button" @click="toggle()" :aria-expanded="open"
-                    class="w-full flex items-center justify-between gap-3 bg-slate-50 hover:bg-white text-slate-800 px-4 py-3 rounded-xl border border-slate-200 text-xs font-bold focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all cursor-pointer"
-                    :class="open ? 'bg-white border-indigo-500 ring-4 ring-indigo-500/10' : ''">
+                    class="w-full flex items-center justify-between gap-3 bg-slate-50 hover:bg-white text-slate-800 px-4 py-3 rounded-xl border border-slate-200 text-xs font-bold focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 outline-none transition-all cursor-pointer"
+                    :class="open ? 'bg-white border-primary-500 ring-4 ring-primary-500/10' : ''">
                     <span class="flex items-center gap-2 min-w-0">
                         <span>🔎</span>
                         <span class="truncate" x-text="current ? current.label : 'اختر رحلة...'"></span>
@@ -886,7 +886,7 @@
                     class="absolute z-40 mt-2 w-full bg-white border border-slate-200 rounded-2xl shadow-xl p-2">
                     <input type="text" x-ref="search" x-model="q" autocomplete="off"
                         @keydown.enter.prevent="go(filtered[0])" placeholder="ابحث باسم الرحلة أو التاريخ أو الرقم..."
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-indigo-500 font-bold text-slate-700 mb-2">
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-primary-500 font-bold text-slate-700 mb-2">
 
                     <div class="max-h-72 overflow-y-auto custom-scrollbar space-y-2 pl-1">
                         <template x-for="[name, items] in groups" :key="name">
@@ -895,10 +895,10 @@
                                 <template x-for="o in items" :key="o.url">
                                     <button type="button" @click="go(o)"
                                         class="w-full flex items-center justify-between gap-2 text-right text-xs font-bold px-3 py-2 rounded-xl cursor-pointer transition-colors"
-                                        :class="o.active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-50'">
+                                        :class="o.active ? 'bg-primary-50 text-primary-700' : 'text-slate-700 hover:bg-slate-50'">
                                         <span class="truncate" x-text="o.label"></span>
                                         <span class="text-[10px] font-mono shrink-0 px-1.5 py-0.5 rounded-md"
-                                            :class="o.active ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'"
+                                            :class="o.active ? 'bg-primary-100 text-primary-700' : 'bg-slate-100 text-slate-500'"
                                             x-text="o.meta"></span>
                                     </button>
                                 </template>
@@ -921,13 +921,13 @@
                         <div class="flex items-center gap-1.5">
                             @if ($prevTrip)
                                 <a href="{{ $tripUrl($prevTrip->id) }}"
-                                    class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-black text-slate-600 hover:border-indigo-300 hover:text-indigo-700">
+                                    class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-black text-slate-600 hover:border-primary-300 hover:text-primary-700">
                                     → السابقة
                                 </a>
                             @endif
                             @if ($nextTrip)
                                 <a href="{{ $tripUrl($nextTrip->id) }}"
-                                    class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-black text-slate-600 hover:border-indigo-300 hover:text-indigo-700">
+                                    class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-black text-slate-600 hover:border-primary-300 hover:text-primary-700">
                                     التالية ←
                                 </a>
                             @endif
@@ -943,13 +943,13 @@
                             <a href="{{ $tripUrl($st->id) }}" @if ($isCurrent) aria-current="page" @endif
                                 class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-2
                         {{ $isCurrent
-                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                            ? 'bg-primary-600 border-primary-600 text-white shadow-sm'
                             : ($isPast
-                                ? 'bg-slate-50 border-slate-200 text-slate-400 hover:text-indigo-700 hover:border-indigo-300'
-                                : 'bg-white border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-700') }}">
+                                ? 'bg-slate-50 border-slate-200 text-slate-400 hover:text-primary-700 hover:border-primary-300'
+                                : 'bg-white border-slate-200 text-slate-600 hover:border-primary-300 hover:text-primary-700') }}">
                                 <span class="font-mono">{{ $depLabel($st) }}</span>
                                 @if ($siblingTitlesDiffer)
-                                    <span class="{{ $isCurrent ? 'text-indigo-100' : 'text-slate-400' }} font-medium">
+                                    <span class="{{ $isCurrent ? 'text-primary-100' : 'text-slate-400' }} font-medium">
                                         {{ \Illuminate\Support\Str::limit($st->title, 24) }}
                                     </span>
                                 @endif
@@ -977,7 +977,7 @@
                             <span class="text-xl font-black font-mono {{ $card['num'] }}">{{ $card['value'] }}</span>
                         </div>
                         <span
-                            class="w-11 h-11 bg-indigo-50 text-indigo-600 flex items-center justify-center rounded-2xl text-lg">{{ $card['icon'] }}</span>
+                            class="w-11 h-11 bg-primary-50 text-primary-600 flex items-center justify-center rounded-2xl text-lg">{{ $card['icon'] }}</span>
                     </div>
                 @endforeach
             </div>
@@ -1002,14 +1002,14 @@
                                     <input type="number" id="{{ $fname }}" name="{{ $fname }}"
                                         value="{{ $fval }}" min="0" max="500" step="1"
                                         required inputmode="numeric"
-                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono outline-none focus:border-indigo-500">
+                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono outline-none focus:border-primary-500">
                                 </div>
                             @endif
                         @endforeach
 
                         <div class="col-span-2 {{ $mdSpan }} flex justify-end mt-2">
                             <button type="submit"
-                                class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-all cursor-pointer">
+                                class="bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-all cursor-pointer">
                                 تحديث وإرسال المخزون ✓
                             </button>
                         </div>
@@ -1020,7 +1020,7 @@
                     class="bg-white border border-slate-200/70 rounded-2xl p-5 mb-6 text-center text-xs text-slate-600 font-bold flex flex-col sm:flex-row items-center justify-center gap-3">
                     <span>ℹ️ لا توجد غرف مخصصة أو متاحة لتحديث مخزونها في هذه الرحلة حالياً.</span>
                     <a href="{{ route('agency.trips.edit', $activeTrip->id) }}"
-                        class="px-3 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl transition-all text-xs font-black inline-flex items-center gap-1">
+                        class="px-3 py-2 bg-primary-50 text-primary-700 hover:bg-primary-100 rounded-xl transition-all text-xs font-black inline-flex items-center gap-1">
                         ✏️ تعديل بيانات الرحلة
                     </a>
                 </div>
@@ -1031,7 +1031,7 @@
                 {{-- أزرار التحكم في العرض الرئيسي --}}
                 <div class="inline-flex flex-wrap gap-1 mb-6 p-1 bg-slate-100 rounded-2xl text-right">
                     <button type="button" @click="viewMode = 'shared_allocation'"
-                        :class="viewMode === 'shared_allocation' ? 'bg-white text-indigo-700 shadow-sm' :
+                        :class="viewMode === 'shared_allocation' ? 'bg-white text-primary-700 shadow-sm' :
                             'text-slate-500 hover:text-slate-700'"
                         class="px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 outline-none cursor-pointer">
                         <span>📊</span> غرف العام (المتاحة للتسكين)
@@ -1039,7 +1039,7 @@
                     </button>
 
                     <button type="button" @click="viewMode = 'customer_booked'"
-                        :class="viewMode === 'customer_booked' ? 'bg-white text-indigo-700 shadow-sm' :
+                        :class="viewMode === 'customer_booked' ? 'bg-white text-primary-700 shadow-sm' :
                             'text-slate-500 hover:text-slate-700'"
                         class="px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 outline-none cursor-pointer">
                         <span>🛎️</span> الغرف المحجوزة
@@ -1112,7 +1112,7 @@
 
                             <label class="flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer">
                                 <input type="checkbox" x-model="showFull"
-                                    class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    class="rounded border-slate-300 text-primary-600 focus:ring-primary-500">
                                 إظهار الغرف الممتلئة (لإلغاء التسكين)
                             </label>
                         </div>
@@ -1221,7 +1221,7 @@
                                                                     <button type="button" title="نقل / تبديل"
                                                                         aria-label="نقل أو تبديل {{ $seatName($allocatedSeat) }}"
                                                                         @click="openMove(@js($movePayload))"
-                                                                        class="text-indigo-600 hover:bg-indigo-50 rounded-lg text-[11px] px-1.5 py-0.5 font-bold cursor-pointer">⇄</button>
+                                                                        class="text-primary-600 hover:bg-primary-50 rounded-lg text-[11px] px-1.5 py-0.5 font-bold cursor-pointer">⇄</button>
 
                                                                     <form
                                                                         action="{{ route('agency.bookings.remove_passenger') }}"
@@ -1241,7 +1241,7 @@
                                                                 data-label="{{ $b->pickLabel }}"
                                                                 data-gender="{{ $b->gender }}"
                                                                 @click="openAssign($el.dataset.uid, $el.dataset.label, $el.dataset.gender)"
-                                                                class="w-full text-[10px] text-slate-500 hover:text-indigo-700 font-black p-2.5 flex items-center justify-center gap-1.5 border border-dashed border-slate-300 hover:border-indigo-300 hover:bg-indigo-50/50 rounded-xl transition-all outline-none cursor-pointer">
+                                                                class="w-full text-[10px] text-slate-500 hover:text-primary-700 font-black p-2.5 flex items-center justify-center gap-1.5 border border-dashed border-slate-300 hover:border-primary-300 hover:bg-primary-50/50 rounded-xl transition-all outline-none cursor-pointer">
                                                                 <span>➕</span> تسكين مسافر بالسرير
                                                             </button>
                                                         @endif
@@ -1309,7 +1309,7 @@
                                                     </span>
                                                     @if ($firstG->isShared)
                                                         <span
-                                                            class="text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md">مشتركة</span>
+                                                            class="text-[10px] font-bold bg-primary-50 text-primary-700 px-2 py-0.5 rounded-md">مشتركة</span>
                                                     @else
                                                         <span
                                                             class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">خاصة</span>
@@ -1428,7 +1428,7 @@
                                                                             <button type="button" title="نقل / تبديل"
                                                                                 aria-label="نقل أو تبديل {{ $seatName($p) }}"
                                                                                 @click="openMove(@js($movePayload))"
-                                                                                class="text-[11px] font-black text-indigo-600 hover:bg-indigo-50 rounded-lg px-2 py-1 cursor-pointer outline-none">
+                                                                                class="text-[11px] font-black text-primary-600 hover:bg-primary-50 rounded-lg px-2 py-1 cursor-pointer outline-none">
                                                                                 ⇄
                                                                             </button>
                                                                         </div>
@@ -1441,7 +1441,7 @@
                                                                     data-label="{{ $roomLabel($g->type, $g->roomNumber) }}"
                                                                     data-gender="{{ $g->gender }}"
                                                                     @click="openAssign($el.dataset.uid, $el.dataset.label, $el.dataset.gender)"
-                                                                    class="w-full text-[11px] text-indigo-700 hover:bg-indigo-50 font-black p-2 rounded-xl flex items-center justify-center gap-1.5 transition-all border border-dashed border-indigo-300 outline-none cursor-pointer">
+                                                                    class="w-full text-[11px] text-primary-700 hover:bg-primary-50 font-black p-2 rounded-xl flex items-center justify-center gap-1.5 transition-all border border-dashed border-primary-300 outline-none cursor-pointer">
                                                                     <span>➕</span> تسكين مسافر إضافي بالغرفة
                                                                     ({{ $g->guestCount }}/{{ $g->capacity }})
                                                                 </button>
@@ -1464,7 +1464,7 @@
                                                                         data-room-type="{{ $g->type }}"
                                                                         data-seat-ids="{{ $seatIdsJson }}"
                                                                         placeholder="رقم الغرفة"
-                                                                        class="ajax-room-number-input w-full bg-white text-slate-800 px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-center outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all">
+                                                                        class="ajax-room-number-input w-full bg-white text-slate-800 px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-center outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/10 transition-all">
                                                                     <span
                                                                         class="save-status-indicator absolute inset-y-0 left-2 flex items-center text-[10px] font-bold text-emerald-600 hidden">✓</span>
                                                                 </div>
@@ -1483,7 +1483,7 @@
                                                                         data-room-type="{{ $g->type }}"
                                                                         data-seat-ids="{{ $seatIdsJson }}"
                                                                         placeholder="أضف ملاحظة..."
-                                                                        class="ajax-room-notes-input w-full bg-white text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all">
+                                                                        class="ajax-room-notes-input w-full bg-white text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/10 transition-all">
                                                                     <span
                                                                         class="save-notes-indicator absolute inset-y-0 left-2 flex items-center text-[10px] font-bold text-emerald-600 hidden">✓</span>
                                                                 </div>
@@ -1647,7 +1647,7 @@
 
                         <input type="text" x-model="assign.search" x-ref="assignSearch" autocomplete="off"
                             placeholder="🔍 ابحث بالاسم أو رقم الحجز..."
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-indigo-500 font-bold text-slate-700 mb-3">
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-primary-500 font-bold text-slate-700 mb-3">
 
                         <div class="max-h-72 overflow-y-auto custom-scrollbar space-y-3 pl-1">
                             <div x-show="filteredMales.length > 0">
@@ -1724,7 +1724,7 @@
 
                         <input type="text" x-model="move.search" autocomplete="off"
                             placeholder="🔍 ابحث باسم مسافر أو نوع غرفة..."
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-indigo-500 font-bold mb-3">
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-primary-500 font-bold mb-3">
 
                         <div class="max-h-80 overflow-y-auto custom-scrollbar space-y-2 pl-1">
                             <template x-for="t in filteredTargets" :key="t.key">
@@ -1740,12 +1740,12 @@
                                             class="w-full text-right text-xs font-bold text-slate-700 p-1.5 hover:bg-white rounded-lg flex items-center justify-between disabled:opacity-50 cursor-pointer">
                                             <span
                                                 x-text="(g.gender === 'male' ? '👨 ' : (g.gender === 'female' ? '👩 ' : '👤 ')) + g.name"></span>
-                                            <span class="text-[10px] text-indigo-600">⇄ تبديل</span>
+                                            <span class="text-[10px] text-primary-600">⇄ تبديل</span>
                                         </button>
                                     </template>
                                     <button type="button" x-show="canMoveInto(t)" :disabled="submitting"
                                         @click="submitMove('move', t, null)"
-                                        class="w-full mt-1 text-[11px] font-black text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg p-1.5 disabled:opacity-50 cursor-pointer">
+                                        class="w-full mt-1 text-[11px] font-black text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-lg p-1.5 disabled:opacity-50 cursor-pointer">
                                         ↪ نقل إلى هذه الغرفة (مكان فارغ)
                                     </button>
                                 </div>
@@ -2043,7 +2043,7 @@
 
             const borderStates = {
                 idle: 'border-slate-200',
-                saving: 'border-indigo-400',
+                saving: 'border-primary-400',
                 ok: 'border-emerald-500',
                 error: 'border-rose-400'
             };
@@ -2226,7 +2226,7 @@
             const printStyle = doc.createElement('style');
             printStyle.textContent = `
                 @page { size: A4 landscape; margin: 6mm; }
-                body { font-family: 'Cairo', sans-serif !important; background: #fff; padding: 12px; color: #000; }
+                body { font-family: 'Tajawal', sans-serif !important; background: #fff; padding: 12px; color: #000; }
                 * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
                 .page-break-inside-avoid { page-break-inside: avoid !important; break-inside: avoid !important; }
             `;
