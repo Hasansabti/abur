@@ -7,9 +7,6 @@
     ];
 
     $sections = [
-        'الرئيسية' => [
-            ['admin.dashboard', 'admin.dashboard', '📊', 'ملخص النظام', null, null],
-        ],
         'الإدارة التشغيلية' => [
             ['admin.agencies.index',    'admin.agencies.*',        '🏢',  'الوكالات',       $sidebarAgenciesCount ?? 0,      'rose'],
             ['admin.trips.approveTrip', 'admin.trips.approveTrip', '🚍',  'اعتماد الرحلات', $sidebarTripsCount ?? 0,         'amber'],
@@ -19,7 +16,6 @@
         'المالية' => [
             ['admin.payouts',          'admin.payouts',        '💳', 'إدارة المال',  $sidebarTripsCount ?? 0, 'amber'],
             ['admin.moyasar.payments', 'admin.moyasar.*',      '🧾', 'مدفوعات ميسر', null,                    null],
-            ['admin.loyalty.edit',     'admin.loyalty.*',      '🎁', 'نظام النقاط',  null,                    null],
 
         ],
         'المستخدمون' => [
@@ -170,7 +166,7 @@
 
     {{-- ═════════════ الإشعارات العائمة ═════════════ --}}
     @if (count($toasts))
-        <div class="fixed top-24 end-6 z-[3000] max-w-sm w-full space-y-3 pointer-events-none" dir="rtl">
+        <div class="fixed top-20 end-4 z-[3000] max-w-sm w-full space-y-3 pointer-events-none" dir="rtl">
             @foreach ($toasts as $toast)
                 @php $c = $toast['color']; @endphp
                 <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, {{ $toast['ms'] }})" x-cloak
@@ -234,7 +230,7 @@
         <button type="button" @click="collapsed = !collapsed"
             :title="collapsed ? 'توسيع القائمة' : 'إخفاء القائمة'"
             :aria-label="collapsed ? 'توسيع القائمة' : 'إخفاء القائمة'"
-            class="hidden lg:flex absolute -left-3 top-7 z-10 w-6 h-6 items-center justify-center rounded-full bg-white text-slate-600 border border-slate-200 shadow-md hover:bg-indigo-600 hover:text-white hover:border-indigo-600 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+            class="hidden lg:flex absolute -left-3 top-5 z-10 w-6 h-6 items-center justify-center rounded-full bg-white text-slate-600 border border-slate-200 shadow-md hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
             <svg class="w-3 h-3 transition-transform duration-300" :class="compact ? 'rotate-180' : ''"
                 fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M9 5l7 7-7 7" />
@@ -242,15 +238,13 @@
         </button>
 
         {{-- الشعار --}}
-        <div class="h-20 px-4 flex items-center border-b border-slate-900 bg-slate-950/50 shrink-0"
+        <div class="h-16 px-4 flex items-center border-b border-slate-900 bg-slate-950/50 shrink-0"
             :class="compact ? 'justify-center' : 'justify-between px-6'">
             <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center font-black text-white text-xl shadow-lg shadow-indigo-600/30 shrink-0">
-                    ع
-                </div>
+                <img src="{{ asset('images/DF.jpeg') }}" alt="عبور" class="h-9 w-9 shrink-0 rounded-xl object-cover">
                 <h1 x-show="!compact" class="text-xl font-black text-white tracking-tight flex items-center gap-2">
                     عبور
-                    <span class="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 px-2 py-0.5 rounded-full tracking-wider">
+                    <span class="text-[10px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded-full tracking-wider">
                         ADMIN
                     </span>
                 </h1>
@@ -261,26 +255,29 @@
                 class="lg:hidden text-slate-400 hover:text-white p-2 rounded-xl bg-slate-900">✕</button>
         </div>
 
-        {{-- فتح / إغلاق كل الأقسام --}}
-        <div x-show="!compact" class="px-6 pt-4 flex items-center justify-between shrink-0">
-            <span class="text-[10px] font-black tracking-wider text-slate-600">القائمة</span>
-            <button type="button" @click="toggleAll()"
-                class="text-[10px] font-bold text-slate-500 hover:text-indigo-400 transition-colors focus:outline-none focus-visible:text-indigo-400"
-                x-text="allOpen ? 'طيّ الكل' : 'فتح الكل'"></button>
+        {{-- الرئيسية: ثابتة دائماً ولا تُطوى --}}
+        @php $homeActive = request()->routeIs('admin.dashboard'); @endphp
+        <div class="px-3 pt-3 shrink-0">
+            <a href="{{ route('admin.dashboard') }}" title="الرئيسية" @if ($homeActive) aria-current="page" @endif
+                :class="compact ? 'justify-center px-0' : 'px-3'"
+                class="flex h-11 items-center gap-3 rounded-xl text-[13px] font-black transition-colors {{ $homeActive ? 'bg-blue-600 text-white' : 'bg-slate-900 text-slate-200 hover:bg-slate-800' }}">
+                <span class="text-base">📊</span>
+                <span x-show="!compact">الرئيسية</span>
+            </a>
         </div>
 
         {{-- قائمة التنقل --}}
-        <nav class="flex-1 px-4 py-3 overflow-y-auto overflow-x-hidden custom-scrollbar" aria-label="القائمة الرئيسية">
+        <nav class="flex-1 px-3 py-2 overflow-y-auto overflow-x-hidden custom-scrollbar" aria-label="القائمة الرئيسية">
             @foreach ($sections as $sectionTitle => $items)
                 @php $meta = $sectionMeta[$sectionTitle]; @endphp
 
-                <div class="{{ $loop->first ? '' : 'mt-2' }}">
+                <div class="mt-2">
 
                     {{-- رأس القسم (زر فتح/إغلاق) — يختفي عند الطي ويظهر بدله خط فاصل --}}
                     <button type="button" x-show="!compact" @click="toggle('{{ $meta['key'] }}')"
                         :aria-expanded="isOpen('{{ $meta['key'] }}').toString()"
                         aria-controls="section-{{ $meta['key'] }}"
-                        class="group w-full flex items-center gap-2 px-3 py-2 rounded-xl text-slate-500 hover:text-slate-200 hover:bg-slate-900/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        class="group w-full flex items-center gap-2 px-3 py-2 rounded-xl text-slate-500 hover:text-slate-200 hover:bg-slate-900/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                         <span class="text-[11px] font-black tracking-wider">{{ $sectionTitle }}</span>
 
                         {{-- مجموع العدادات يظهر فقط عندما يكون القسم مغلقاً --}}
@@ -298,9 +295,7 @@
                         </svg>
                     </button>
 
-                    @unless ($loop->first)
-                        <div x-show="compact" class="my-3 border-t border-slate-800/80"></div>
-                    @endunless
+                    <div x-show="compact" class="my-3 border-t border-slate-800/80"></div>
 
                     {{-- عناصر القسم --}}
                     <div id="section-{{ $meta['key'] }}" class="section-body"
@@ -313,8 +308,8 @@
                                     <a href="{{ route($routeName) }}" title="{{ $label }}"
                                         @if ($isActive) aria-current="page" @endif
                                         :class="compact ? 'justify-center px-0' : 'px-4'"
-                                        class="flex items-center gap-3 py-3 rounded-2xl text-xs font-bold transition-all duration-200 {{ $isActive ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 font-black' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                                        <span class="text-lg relative">
+                                        class="flex h-10 items-center gap-3 rounded-xl text-[13px] font-bold transition-all duration-200 {{ $isActive ? 'bg-blue-600 text-white font-black' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
+                                        <span class="relative w-5 text-center text-base">
                                             {{ $icon }}
                                             @if ($count > 0)
                                                 {{-- نقطة تنبيه عند الطي --}}
@@ -339,11 +334,11 @@
         </nav>
 
         {{-- بطاقة المستخدم وتسجيل الخروج --}}
-        <div class="p-4 m-4 bg-slate-900/80 rounded-2xl border border-slate-800/80 shrink-0"
+        <div class="p-3 m-3 bg-slate-900/80 rounded-xl border border-slate-800/80 shrink-0"
             :class="compact ? 'px-2 py-3 mx-3' : ''">
             <div class="flex items-center gap-3" :class="compact ? 'justify-center' : 'justify-between'">
                 <div x-show="!compact" class="flex items-center gap-3 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-400 shrink-0">
+                    <div class="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center font-bold text-blue-400 shrink-0">
                         {{ $adminInitial }}
                     </div>
                     <div class="min-w-0">
@@ -367,7 +362,7 @@
     <div class="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
 
         {{-- الهيدر العلوي --}}
-        <header class="h-20 bg-white border-b border-slate-200/80 flex items-center justify-between px-6 lg:px-10 shrink-0 shadow-sm z-10">
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-3 px-4 lg:px-6 shrink-0 z-10">
 
             <div class="flex items-center gap-4">
                 {{-- زر القائمة في الهواتف --}}
@@ -383,18 +378,11 @@
                 </div>
             </div>
 
-            {{-- التاريخ وحالة الاتصال --}}
-            <div class="text-left bg-slate-50 border border-slate-100 px-4 py-2 rounded-2xl">
-                <p class="text-xs font-black text-slate-800">{{ now()->translatedFormat('j F Y') }}</p>
-                <div class="flex items-center justify-end gap-1.5 mt-0.5">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <p class="text-[10px] font-bold text-emerald-600">النظام متصل</p>
-                </div>
-            </div>
+            <p class="shrink-0 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">{{ now()->translatedFormat('j F Y') }}</p>
         </header>
 
         {{-- منطقة المحتوى --}}
-        <main class="flex-1 overflow-y-auto p-6 lg:p-10 bg-slate-50/50">
+        <main class="flex-1 overflow-y-auto p-4 lg:p-6 bg-slate-100">
             @yield('content')
         </main>
     </div>
