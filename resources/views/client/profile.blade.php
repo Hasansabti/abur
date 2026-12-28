@@ -108,6 +108,16 @@
                     </div>
 
                     {{-- الإشعارات --}}
+            {{-- تسجيل الخروج --}}
+            <form action="{{ route('client.logout') }}" method="POST" class="shrink-0">
+                @csrf
+                <button type="submit" aria-label="تسجيل الخروج" title="تسجيل الخروج"
+                    class="h-11 min-w-[44px] px-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-600 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 active:scale-95 transition flex items-center justify-center gap-2">
+                    {!! $icon('logout', 'w-5 h-5') !!}
+                    <span class="hidden sm:inline">تسجيل الخروج</span>
+                </button>
+            </form>
+
             {{-- الجرس وصندوق الإشعارات --}}
             <div class="relative z-40 shrink-0" @click.outside="showNotifications = false"
                 @keydown.escape.window="showNotifications = false">
@@ -205,7 +215,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
             {{-- المحتوى الرئيسي (التبويبات) --}}
-            <div class="lg:col-span-8 space-y-6">
+            <div class="{{ $user->is_verified === 1 ? 'lg:col-span-12' : 'lg:col-span-8' }} space-y-6">
 
                 {{-- أحدث تذكرة فعالة (ظاهرة دائماً في مكانها) --}}
                 <div id="active-ticket" class="animate-fade-in space-y-4">
@@ -404,7 +414,7 @@
             </div>
 
             {{-- 3. القسم الجانبي (بطاقة التوثيق والخروج) --}}
-            <div class="lg:col-span-4 space-y-4">
+            <div class="lg:col-span-4 space-y-4 lg:pt-12 {{ $user->is_verified === 1 ? 'hidden' : '' }}">
                 
 
                 @if ($user->is_verified !== 1)
@@ -523,14 +533,6 @@
                 </div>
                 @endif
 
-                <button type="button" onclick="document.getElementById('user-logout-form').submit();"
-                    class="w-full h-12 rounded-2xl bg-white border border-slate-200 text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors">
-                    تسجيل الخروج {!! $icon('logout', 'w-4 h-4 inline-block align-middle shrink-0') !!}
-                </button>
-                        <form id="user-logout-form" action="{{ route('client.logout') }}" method="POST"
-                            class="hidden">
-                            @csrf
-                        </form>
             </div>
         </div>
 
