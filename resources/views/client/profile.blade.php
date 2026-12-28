@@ -189,8 +189,8 @@
                 ['showSettings', 'settings', 'إعدادات الحساب', 'عدّل بياناتك الشخصية', 'bg-blue-50 text-blue-700', 'hover:border-blue-300'],
             ] as [$flag, $ic, $title, $hint, $color, $border])
                 <button type="button" @click="{{ $flag }} = true"
-                    class="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-right shadow-sm transition {{ $border }}">
-                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl {{ $color }}">{!! $icon($ic, 'w-6 h-6') !!}</span>
+                    class="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-right shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg active:scale-[0.98] {{ $border }}">
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition group-hover:scale-110 group-hover:rotate-6 {{ $color }}">{!! $icon($ic, 'w-6 h-6') !!}</span>
                     <span class="flex-1">
                         <span class="block text-sm font-bold text-slate-900">{{ $title }}</span>
                         <span class="block text-[11px] text-slate-500">{{ $hint }}</span>
@@ -582,7 +582,7 @@
                                     $isUnverified = empty($companion->id_image) && empty($companion->id_document_path);
                                 @endphp
                                 <div
-                                    class="rounded-2xl p-4 border transition-all group relative {{ $isUnverified ? 'bg-white border-slate-200 hover:border-blue-300' : 'bg-slate-50 border-slate-200/80 hover:border-blue-300 hover:shadow-sm' }}">
+                                    class="rounded-2xl p-4 border transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md group relative {{ $isUnverified ? 'bg-white border-slate-200 hover:border-blue-300' : 'bg-slate-50 border-slate-200/80 hover:border-blue-300 hover:shadow-sm' }}">
                                     <div class="flex items-start justify-between gap-3">
                                         <div class="flex items-center gap-3">
                                             <div
@@ -660,7 +660,7 @@
 
                                     @if ($isUnverified)
                                         <button type="button" @click="openCompanion({{ json_encode($companion) }})"
-                                            class="mt-3 w-full py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5">
+                                            class="mt-3 w-full py-2 bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5">
                                             {!! $icon('id', 'w-4 h-4 inline-block align-middle shrink-0') !!} وثّق الآن
                                         </button>
                                     @endif
