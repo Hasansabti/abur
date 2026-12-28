@@ -17,17 +17,17 @@
 
                 {{-- رأس الصفحة --}}
                 <div
-                    class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
+                    class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
                     <div>
-                        <h3 class="text-2xl font-black text-slate-800 flex items-center gap-2">
-                            <span>🚍</span> إدارة وحجز رحلات المسافرين
+                        <h3 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+إدارة وحجز رحلات المسافرين
                         </h3>
                         <p class="text-slate-400 text-xs font-bold mt-1">
                             لوحة مخصصة للوكالة لتتبع الرحلات، حجز المقاعد، تخصيص الغرف للركاب وإصدار التذاكر.
                         </p>
                     </div>
                     <a href="{{ route('agency.trips.create') }}"
-                        class="px-5 py-3 bg-blue-600 text-white rounded-2xl font-bold text-sm shadow-md shadow-blue-200 hover:bg-blue-700 transition-all active:scale-95 flex items-center gap-2">
+                        class="px-5 py-3 bg-primary-600 text-white rounded-2xl font-bold text-sm shadow-md shadow-primary-200 hover:bg-primary-700 transition-all active:scale-95 flex items-center gap-2">
                         <span>➕</span> إضافة رحلة جديدة
                     </a>
                 </div>
@@ -76,23 +76,23 @@
                 {{-- تبويبات: الرحلات العادية / الرحلات المجدولة --}}
                 <div class="flex items-center gap-2">
                     <a href="{{ route('agency.addbookings', array_merge($bookingFilters, ['tab' => 'regular'])) }}"
-                        class="px-5 py-2.5 rounded-2xl text-xs font-black transition-all inline-flex items-center gap-2
+                        class="px-5 py-2.5 rounded-2xl text-xs font-bold transition-all inline-flex items-center gap-2
                         {{ !$isScheduledTab ? 'bg-slate-900 text-white shadow-md' : 'bg-white text-slate-500 border border-slate-100 hover:bg-slate-100' }}">
-                        🚍 الرحلات العادية
+                        الرحلات العادية
                         <span
-                            class="px-2 py-0.5 rounded-full text-[10px] {{ !$isScheduledTab ? 'bg-white/20' : 'bg-slate-100' }}">{{ $regularCount ?? 0 }}</span>
+                            class="px-2 py-0.5 rounded-full text-[11px] {{ !$isScheduledTab ? 'bg-white/20' : 'bg-slate-100' }}">{{ $regularCount ?? 0 }}</span>
                     </a>
                     <a href="{{ route('agency.addbookings', array_merge($bookingFilters, ['tab' => 'scheduled'])) }}"
-                        class="px-5 py-2.5 rounded-2xl text-xs font-black transition-all inline-flex items-center gap-2
+                        class="px-5 py-2.5 rounded-2xl text-xs font-bold transition-all inline-flex items-center gap-2
                         {{ $isScheduledTab ? 'bg-slate-900 text-white shadow-md' : 'bg-white text-slate-500 border border-slate-100 hover:bg-slate-100' }}">
-                        🗓️ الرحلات المجدولة
+                        الرحلات المجدولة
                         <span
-                            class="px-2 py-0.5 rounded-full text-[10px] {{ $isScheduledTab ? 'bg-white/20' : 'bg-slate-100' }}">{{ $scheduledCount ?? 0 }}</span>
+                            class="px-2 py-0.5 rounded-full text-[11px] {{ $isScheduledTab ? 'bg-white/20' : 'bg-slate-100' }}">{{ $scheduledCount ?? 0 }}</span>
                     </a>
                 </div>
 
                 {{-- شريط البحث والفلترة --}}
-                <div class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm">
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
                     <form action="{{ route('agency.addbookings') }}" method="GET"
                         class="flex flex-col md:flex-row gap-3 items-end justify-between">
                         <input type="hidden" name="tab" value="{{ $tab ?? 'regular' }}">
@@ -106,14 +106,13 @@
                             <div class="relative">
                                 <input id="trip_search" type="text" name="search" value="{{ request('search') }}"
                                     placeholder="ابحث عن رحلة باسمها أو رقم التعريف (#)..."
-                                    class="w-full pr-10 pl-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500 transition-all">
-                                <span class="absolute right-3.5 top-2.5 text-slate-400 text-sm">🔍</span>
+                                    class="w-full pr-10 pl-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 focus:outline-none focus:border-primary-500 transition-all">
                             </div>
                         </div>
 
                         <div class="flex items-center gap-2 w-full md:w-auto">
                             <button type="submit"
-                                class="px-5 py-2.5 bg-blue-600 text-white font-bold text-xs rounded-2xl hover:bg-blue-700 transition-all shadow-sm active:scale-95">
+                                class="px-5 py-2.5 bg-primary-600 text-white font-bold text-xs rounded-2xl hover:bg-primary-700 transition-all shadow-sm active:scale-95">
                                 بحث
                             </button>
                             @if (request('search'))
@@ -137,22 +136,22 @@
                             $bookedSeatsCount = $t->total_seats - $t->available_seats;
                         @endphp
                         <div
-                            class="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition-all p-6 flex flex-col justify-between space-y-5 relative overflow-hidden">
+                            class="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all p-6 flex flex-col justify-between space-y-5 relative overflow-hidden">
 
                             {{-- الشريط العلوي للبطاقة --}}
                             <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                                 <div class="flex items-center gap-2">
                                     <span
-                                        class="text-xs font-mono font-black text-slate-400 bg-slate-100 px-2.5 py-1 rounded-xl">#{{ $t->id }}</span>
+                                        class="text-xs font-mono font-bold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-xl">#{{ $t->id }}</span>
                                     @if ($t->transport_type === 'flight')
                                         <span
-                                            class="inline-flex items-center gap-1 px-3 py-1 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-full text-[11px] font-black">
+                                            class="inline-flex items-center gap-1 px-3 py-1 bg-primary-50 border border-primary-100 text-primary-600 rounded-full text-[11px] font-bold">
                                             ✈️ طيران
                                         </span>
                                     @else
                                         <span
-                                            class="inline-flex items-center gap-1 px-3 py-1 bg-amber-50 border border-amber-100 text-amber-600 rounded-full text-[11px] font-black">
-                                            🚌 حافلة برية
+                                            class="inline-flex items-center gap-1 px-3 py-1 bg-amber-50 border border-amber-100 text-amber-600 rounded-full text-[11px] font-bold">
+                                            حافلة برية
                                         </span>
                                     @endif
                                 </div>
@@ -160,59 +159,57 @@
                                 {{-- شارة حالة الرحلة --}}
                                 @if ($t->status === 'completed' || $t->status === 'تمت الرحلة')
                                     <span
-                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-blue-50 text-blue-600 border border-blue-100">●
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-primary-50 text-primary-600 border border-primary-100">●
                                         تمت الرحلة</span>
                                 @elseif ($t->status === 'active')
                                     <span
-                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 border border-emerald-100">●
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100">●
                                         في الطريق</span>
                                 @elseif ($t->status === 'approved')
                                     <span
-                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 border border-emerald-100">●
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100">●
                                         معتمدة</span>
                                 @elseif($t->status === 'pending' || $t->status === 'published')
                                     <span
-                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-50 text-amber-600 border border-amber-100">●
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-600 border border-amber-100">●
                                         قيد المراجعة</span>
                                 @elseif($t->status === 'draft')
                                     <span
-                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">●
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">●
                                         مسودة</span>
                                 @elseif($t->status === 'cancellation_requested')
                                     <span
-                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-orange-50 text-orange-600 border border-orange-100">●
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-orange-50 text-orange-600 border border-orange-100">●
                                         تم طلب إلغاء الرحلة</span>
                                 @elseif($t->status === 'cancelled')
                                     <span
-                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-50 text-rose-600 border border-rose-100">●
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-600 border border-rose-100">●
                                         ملغاة</span>
                                 @else
                                     <span
-                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-50 text-rose-600 border border-rose-100">●
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-600 border border-rose-100">●
                                         مرفوضة</span>
                                 @endif
                             </div>
 
                             {{-- تفاصيل الرحلة المسار والاسم --}}
                             <div class="space-y-2">
-                                <h4 class="text-base font-black text-slate-800 leading-snug">
+                                <h4 class="text-base font-bold text-slate-800 leading-snug">
                                     {{ !empty($t->is_scheduled) ? ($t->display_name ?: $t->title) : $t->title }}
                                 </h4>
                                 @if (!empty($t->is_scheduled))
                                     <span
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-black">
-                                        🔁 {{ $t->day_name }} {{ $t->date }}
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-50 text-primary-700 border border-primary-100 text-[11px] font-bold">
+                                        {{ $t->day_name }} {{ $t->date }}
                                     </span>
                                 @endif
                                 <div
                                     class="flex items-center justify-between bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs text-slate-600 font-bold">
                                     <div class="flex items-center gap-1">
-                                        <span class="text-blue-500">📍</span>
                                         <span>{{ $t->from_city ?? 'الإنطلاق' }}</span>
                                     </div>
                                     <span class="text-slate-300">⬅️</span>
                                     <div class="flex items-center gap-1">
-                                        <span class="text-emerald-500">🏁</span>
                                         <span>{{ $t->to_city ?? 'الوجهة' }}</span>
                                     </div>
                                 </div>
@@ -222,16 +219,16 @@
                             <div
                                 class="grid grid-cols-2 gap-2 text-xs font-bold text-slate-600 bg-slate-50/50 p-3 rounded-2xl">
                                 <div>
-                                    <span class="text-[10px] text-slate-400 block mb-0.5">تاريخ المغادرة</span>
-                                    <span>📅 {{ $t->date }}</span>
+                                    <span class="text-[11px] text-slate-400 block mb-0.5">تاريخ المغادرة</span>
+                                    <span>{{ $t->date }}</span>
                                     <span
-                                        class="text-[10px] text-slate-400 block font-mono font-normal mt-0.5">{{ $t->departure_at }}</span>
+                                        class="text-[11px] text-slate-400 block font-mono font-normal mt-0.5">{{ $t->departure_at }}</span>
                                 </div>
                                 <div class="border-r border-slate-200/60 pr-2">
-                                    <span class="text-[10px] text-slate-400 block mb-0.5">المدة / السعر</span>
-                                    <span>⏱️ {{ $t->days }} أيام</span>
+                                    <span class="text-[11px] text-slate-400 block mb-0.5">المدة / السعر</span>
+                                    <span>{{ $t->days }} أيام</span>
                                     <span
-                                        class="text-[11px] text-emerald-600 font-black block mt-0.5">{{ number_format($t->price, 2) }}
+                                        class="text-[11px] text-emerald-600 font-bold block mt-0.5">{{ number_format($t->price, 2) }}
                                         ⃁</span>
                                 </div>
                             </div>
@@ -240,11 +237,11 @@
                             <div class="space-y-1.5">
                                 <div class="flex justify-between items-center text-xs font-bold">
                                     <span class="text-slate-400">المقاعد المحجوزة:</span>
-                                    <span class="text-slate-800 font-black font-mono">{{ $bookedSeatsCount }} /
+                                    <span class="text-slate-800 font-bold font-mono">{{ $bookedSeatsCount }} /
                                         {{ $t->total_seats }}</span>
                                 </div>
                                 <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                                    <div class="bg-blue-600 h-full rounded-full transition-all duration-300"
+                                    <div class="bg-primary-600 h-full rounded-full transition-all duration-300"
                                         style="width: {{ $percentage }}%"></div>
                                 </div>
                             </div>
@@ -253,8 +250,8 @@
                             <div class="pt-2">
                                 @if ($t->transport_type == 'bus' || $t->transport_type == 'flight')
                                     <a href="{{ route('agency.addbookings', array_merge(request()->query(), ['tab' => $tab ?? 'regular', 'selected_trip_id' => $t->id])) }}"
-                                        class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-black text-xs transition-all shadow-md shadow-blue-100 flex items-center justify-center gap-2 active:scale-95">
-                                        <span>🎫</span> إدارة وحجز المسافرين
+                                        class="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl font-bold text-xs transition-all shadow-md shadow-primary-100 flex items-center justify-center gap-2 active:scale-95">
+إدارة وحجز المسافرين
                                     </a>
                                 @endif
                             </div>
@@ -262,8 +259,7 @@
                         </div>
                     @empty
                         <div
-                            class="col-span-full bg-white rounded-3xl p-12 text-center text-slate-400 font-bold border border-slate-100">
-                            <div class="text-4xl mb-3">📭</div>
+                            class="col-span-full bg-white rounded-2xl p-12 text-center text-slate-400 font-bold border border-slate-100">
                             <p class="text-sm">
                                 {{ ($tab ?? 'regular') === 'scheduled' ? 'لا توجد رحلات مجدولة مطابقة للبحث حالياً.' : 'لا توجد أي رحلات مسجلة مطابقة للبحث حالياً.' }}
                             </p>
@@ -274,7 +270,7 @@
                 {{-- الترقيم (Pagination) --}}
                 @if ($trips->hasPages())
                     <div
-                        class="bg-white p-4 rounded-3xl border border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4">
+                        class="bg-white p-4 rounded-2xl border border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4">
                         <div class="text-xs text-slate-500 font-bold">
                             عرض من {{ $trips->firstItem() ?? 0 }} إلى {{ $trips->lastItem() ?? 0 }} من إجمالي
                             {{ $trips->total() }} رحلة
@@ -334,10 +330,10 @@
                 $roomPricesJs = [];
                 $roomPackagesJs = [];
                 $roomTypesMeta = [
-                    'single' => ['name' => 'غرفة مفردة', 'icon' => '🛌', 'label' => 'فردية'],
-                    'double' => ['name' => 'غرفة ثنائية', 'icon' => '👥', 'label' => 'ثنائية'],
-                    'triple' => ['name' => 'غرفة ثلاثية', 'icon' => '👑', 'label' => 'ثلاثية'],
-                    'quad' => ['name' => 'غرفة رباعية', 'icon' => '🏰', 'label' => 'رباعية'],
+                    'single' => ['name' => 'غرفة مفردة', 'icon' => '', 'label' => 'فردية'],
+                    'double' => ['name' => 'غرفة ثنائية', 'icon' => '', 'label' => 'ثنائية'],
+                    'triple' => ['name' => 'غرفة ثلاثية', 'icon' => '', 'label' => 'ثلاثية'],
+                    'quad' => ['name' => 'غرفة رباعية', 'icon' => '', 'label' => 'رباعية'],
                 ];
                 foreach ($roomTypesMeta as $rk => $rm) {
                     $roomPricesJs[$rk] = (float) ($roomOptions[$rk]['price'] ?? 0);
@@ -364,9 +360,9 @@
                 }
 
                 $mealsMeta = [
-                    'breakfast' => ['icon' => '🍳', 'label' => 'وجبة إفطار'],
-                    'lunch' => ['icon' => '🍗', 'label' => 'وجبة غداء'],
-                    'dinner' => ['icon' => '🍔', 'label' => 'وجبة عشاء'],
+                    'breakfast' => ['icon' => '', 'label' => 'وجبة إفطار'],
+                    'lunch' => ['icon' => '', 'label' => 'وجبة غداء'],
+                    'dinner' => ['icon' => '', 'label' => 'وجبة عشاء'],
                 ];
 
                 $hasVisibleRooms = collect($roomPricesJs)->contains(fn($p) => $p > 0);
@@ -535,7 +531,7 @@
                                     title: 'تنبيه',
                                     text: msg,
                                     confirmButtonText: 'حسناً',
-                                    confirmButtonColor: '#4f46e5',
+                                    confirmButtonColor: '#2563eb',
                                     target: 'body'
                                 });
                             } else {
@@ -555,7 +551,7 @@
                         fieldClass(bad, ok = false) {
                             if (bad) return 'border-rose-400 bg-rose-50/50 focus:ring-rose-100';
                             if (ok) return 'border-emerald-400 bg-emerald-50/30 focus:ring-emerald-100';
-                            return 'border-slate-200 focus:border-indigo-500 focus:ring-indigo-100';
+                            return 'border-slate-200 focus:border-primary-500 focus:ring-primary-100';
                         },
                         touch(seat) {
                             this.touchedSeats[seat] = true;
@@ -970,10 +966,10 @@
                         },
                         getSelectedRoomsList() {
                             const meta = {
-                                single: 'غرفة مفردة 🛌',
-                                double: 'غرفة ثنائية 👥',
-                                triple: 'غرفة ثلاثية 👑',
-                                quad: 'غرفة رباعية 🏰'
+                                single: 'غرفة مفردة',
+                                double: 'غرفة ثنائية',
+                                triple: 'غرفة ثلاثية',
+                                quad: 'غرفة رباعية'
                             };
                             return this.roomKeys
                                 .filter(k => parseInt(this.roomQuantities[k]) > 0)
@@ -1781,7 +1777,7 @@
                         {{-- رأس النافذة --}}
                         <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-4 flex-shrink-0">
                             <div>
-                                <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">🎫 لوحة حجز وإصدار
+                                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">لوحة حجز وإصدار
                                     تذاكر الرحلة</h3>
                                 @if ($errors->any())
                                     <div class="p-4 mb-4 text-sm text-red-800 rounded-lg bg-red-50 text-right"
@@ -1800,8 +1796,8 @@
                                     </div>
                                 @endif
                                 <p class="text-slate-400 text-[11px] font-bold mt-0.5"> الرحلة: <span
-                                        class="text-blue-600 font-black">{{ $trip->title }}</span> | سعر المقعد الأساسي:
-                                    <span class="text-emerald-600 font-black">{{ number_format($trip->price, 2) }}
+                                        class="text-primary-600 font-bold">{{ $trip->title }}</span> | سعر المقعد الأساسي:
+                                    <span class="text-emerald-600 font-bold">{{ number_format($trip->price, 2) }}
                                         ⃁</span>
                                 </p>
                             </div>
@@ -1846,15 +1842,15 @@
                                 {{-- بيانات العميل والدفع --}}
                                 <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-100 space-y-3.5">
                                     <h4
-                                        class="text-xs font-black text-slate-800 flex items-center gap-2 border-b border-slate-200/60 pb-2">
-                                        👤 بيانات العميل وطريقة الدفع</h4>
+                                        class="text-xs font-bold text-slate-800 flex items-center gap-2 border-b border-slate-200/60 pb-2">
+                                        بيانات العميل وطريقة الدفع</h4>
                                     <div class="grid grid-cols-2 gap-3">
                                         <div>
                                             <div class="flex items-center justify-between mb-1">
                                                 <label for="customer_phone_input"
                                                     class="text-[11px] text-slate-500 font-bold block">رقم هاتف العميل
                                                     *</label>
-                                                <span class="text-[10px] font-mono font-black"
+                                                <span class="text-[11px] font-mono font-bold"
                                                     :class="customerPhone.length === 10 ? 'text-emerald-600' : 'text-slate-400'"
                                                     x-text="customerPhone.length + ' / 10'"></span>
                                             </div>
@@ -1865,7 +1861,7 @@
                                                 class="w-full bg-white border-2 rounded-xl px-3 py-2 text-xs font-mono font-bold outline-none transition focus:ring-4"
                                                 :class="fieldClass(phoneTouched && !!phoneError(), customerPhone.length === 10)">
                                             <p x-show="phoneTouched && phoneError()" x-text="phoneError()"
-                                                class="text-[10px] font-black text-rose-600 mt-1"></p>
+                                                class="text-[11px] font-bold text-rose-600 mt-1"></p>
                                         </div>
                                         <div>
                                             <label for="customer_email_input"
@@ -1873,7 +1869,7 @@
                                                 الإلكتروني للعميل (اختياري)</label>
                                             <input id="customer_email_input" type="email" name="customer_email"
                                                 x-model="customerEmail" dir="ltr" placeholder="name@domain.com"
-                                                class="w-full bg-white border-2 border-slate-200 focus:border-blue-500 rounded-xl px-3 py-2 text-xs font-medium outline-none">
+                                                class="w-full bg-white border-2 border-slate-200 focus:border-primary-500 rounded-xl px-3 py-2 text-xs font-medium outline-none">
                                         </div>
                                     </div>
                                 </div>
@@ -1882,9 +1878,9 @@
                                 @if ($hasVisibleRooms)
                                     <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-100 space-y-4">
                                         <div>
-                                            <h4 class="text-xs font-black text-slate-800 flex items-center gap-2">🏢 حجز
+                                            <h4 class="text-xs font-bold text-slate-800 flex items-center gap-2">حجز
                                                 وتخصيص باقات السكن المتاحة</h4>
-                                            <p class="text-[10px] text-slate-400 font-bold mt-0.5">حدد عدد الغرف المطلوبة
+                                            <p class="text-[11px] text-slate-400 font-bold mt-0.5">حدد عدد الغرف المطلوبة
                                                 لتسكين أفراد عائلة العميل بالرحلة. تُحسب الغرفة مرة واحدة بغض النظر عن عدد
                                                 من فيها.</p>
                                         </div>
@@ -1900,26 +1896,26 @@
                                                         class="bg-white p-3 rounded-xl border border-slate-100 shadow-sm flex flex-col justify-between">
                                                         <div class="flex flex-col mb-2">
                                                             <span
-                                                                class="text-xs font-black text-slate-700">{{ $rm['name'] }}
+                                                                class="text-xs font-bold text-slate-700">{{ $rm['name'] }}
                                                                 {{ $rm['icon'] }}</span>
-                                                            <span class="text-[11px] font-black text-emerald-600 mt-0.5"
+                                                            <span class="text-[11px] font-bold text-emerald-600 mt-0.5"
                                                                 x-text="getRoomPrice('{{ $rk }}').toLocaleString() + ' ⃁'"></span>
                                                             @if ($rCount > 0)
                                                                 <span
-                                                                    class="text-[9px] font-bold text-slate-400 mt-0.5">متبقي:
+                                                                    class="text-[11px] font-bold text-slate-400 mt-0.5">متبقي:
                                                                     {{ $rCount }}</span>
                                                             @endif
                                                         </div>
                                                         @if ($rCount > 0)
                                                             <label
-                                                                class="text-[10px] text-slate-500 font-bold mb-1 block">عدد
+                                                                class="text-[11px] text-slate-500 font-bold mb-1 block">عدد
                                                                 الغرف المطلوبة</label>
                                                             <div
-                                                                class="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-1 focus-within:border-blue-500 transition-colors w-full">
+                                                                class="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-1 focus-within:border-primary-500 transition-colors w-full">
                                                                 <button type="button"
                                                                     @click="roomQuantities.{{ $rk }} = Math.max(0, (parseInt(roomQuantities.{{ $rk }}) || 0) - 1)"
                                                                     :disabled="roomQuantities.{{ $rk }} <= 0"
-                                                                    class="w-7 h-7 flex items-center justify-center bg-white hover:bg-slate-200 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed rounded-md shadow-sm transition-all font-black text-sm shrink-0 active:scale-95">-</button>
+                                                                    class="w-7 h-7 flex items-center justify-center bg-white hover:bg-slate-200 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed rounded-md shadow-sm transition-all font-bold text-sm shrink-0 active:scale-95">-</button>
                                                                 <input type="number" min="0"
                                                                     max="{{ $rCount }}" title="عدد الغرف المطلوبة"
                                                                     x-model.number="roomQuantities.{{ $rk }}"
@@ -1929,12 +1925,12 @@
                                                                     @click="roomQuantities.{{ $rk }} = Math.min({{ $rCount }}, (parseInt(roomQuantities.{{ $rk }}) || 0) + 1)"
                                                                     :disabled="roomQuantities.{{ $rk }} >=
                                                                         {{ $rCount }}"
-                                                                    class="w-7 h-7 flex items-center justify-center bg-white hover:bg-slate-200 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed rounded-md shadow-sm transition-all font-black text-sm shrink-0 active:scale-95">+</button>
+                                                                    class="w-7 h-7 flex items-center justify-center bg-white hover:bg-slate-200 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed rounded-md shadow-sm transition-all font-bold text-sm shrink-0 active:scale-95">+</button>
                                                             </div>
                                                         @else
                                                             <div
-                                                                class="w-full bg-red-50 text-red-600 font-black text-center rounded-xl py-1.5 text-[11px] border border-red-100/70 select-none">
-                                                                غير متاح ❌</div>
+                                                                class="w-full bg-red-50 text-red-600 font-bold text-center rounded-xl py-1.5 text-[11px] border border-red-100/70 select-none">
+                                                                غير متاح</div>
                                                         @endif
                                                     </div>
                                                 @endif
@@ -1947,20 +1943,20 @@
                                 <div x-show="selectedSeats.length > 0 || getSelectedRoomsList().length > 0" x-transition
                                     class="bg-amber-50/50 rounded-2xl p-4 border border-amber-200/70 space-y-2 text-xs">
                                     <h4
-                                        class="font-black text-slate-800 flex items-center gap-1.5 border-b border-amber-200 pb-1.5">
-                                        📋 كشف تفاصيل البيانات المختارة:</h4>
+                                        class="font-bold text-slate-800 flex items-center gap-1.5 border-b border-amber-200 pb-1.5">
+                                        كشف تفاصيل البيانات المختارة:</h4>
                                     <div x-show="selectedSeats.length > 0" class="space-y-1.5 text-slate-600">
                                         <div class="flex items-center justify-between gap-2">
                                             <span
                                                 class="font-bold shrink-0">{{ $isFlight ? 'المقاعد المحددة بالطائرة:' : 'المقاعد المحددة بالباص:' }}</span>
-                                            <span class="text-[10px] font-bold text-slate-400">اضغط رقم المقعد لتعديل
+                                            <span class="text-[11px] font-bold text-slate-400">اضغط رقم المقعد لتعديل
                                                 بياناته</span>
                                         </div>
                                         <div class="flex flex-wrap gap-1.5">
                                             <template x-for="s in [...selectedSeats].sort((a,b)=>a-b)"
                                                 :key="'chip-' + s">
                                                 <span
-                                                    class="inline-flex items-stretch rounded-lg border font-mono font-black overflow-hidden"
+                                                    class="inline-flex items-stretch rounded-lg border font-mono font-bold overflow-hidden"
                                                     :class="isExtraSeat(s) ? 'bg-amber-100 border-amber-300 text-amber-800' :
                                                         (isSeatComplete(s) ?
                                                             'bg-emerald-50 border-emerald-300 text-emerald-700' :
@@ -1972,26 +1968,26 @@
                                                             'بيانات ناقصة — اضغط للإكمال')"
                                                         class="px-2 py-0.5 flex items-center gap-1">
                                                         <span x-text="s"></span>
-                                                        <span class="text-[9px]"
+                                                        <span class="text-[11px]"
                                                             x-text="isExtraSeat(s) ? '＋' : (isSeatComplete(s) ? '✓' : '!')"></span>
                                                     </button>
                                                     <button type="button" @click="cancelSeat(s)" title="إلغاء المقعد"
-                                                        class="px-1.5 text-[10px] border-r border-current/20 hover:bg-rose-100 hover:text-rose-600 transition-colors">✕</button>
+                                                        class="px-1.5 text-[11px] border-r border-current/20 hover:bg-rose-100 hover:text-rose-600 transition-colors">✕</button>
                                                 </span>
                                             </template>
                                         </div>
                                     </div>
                                     <div x-show="selectedSeats.length > 0"
                                         class="pt-1.5 border-t border-dashed border-amber-200 flex justify-between items-center text-slate-500 text-[11px]">
-                                        <span class="font-bold">✨ الخدمات الإضافية:</span>
-                                        <span class="font-black text-indigo-700" x-text="getServicesSummary()"></span>
+                                        <span class="font-bold">الخدمات الإضافية:</span>
+                                        <span class="font-bold text-primary-700" x-text="getServicesSummary()"></span>
                                     </div>
 
                                     <div class="space-y-1">
                                         <template x-for="room in getSelectedRoomsList()" :key="'rs-' + room.key">
                                             <div class="flex justify-between items-center text-slate-600">
                                                 <span x-text="room.name + ':'"></span>
-                                                <span class="font-black text-slate-800"
+                                                <span class="font-bold text-slate-800"
                                                     x-text="room.count + ' غرف'"></span>
                                             </div>
                                         </template>
@@ -2000,7 +1996,7 @@
                                     <div x-show="selectedSeats.length > 0"
                                         class="pt-1.5 border-t border-dashed border-amber-200 flex justify-between items-center text-slate-500 text-[11px]">
                                         <span class="font-bold">الوجبات والباقات المضافة للركاب:</span>
-                                        <span class="font-black text-amber-800" x-text="getMealsSummary()"></span>
+                                        <span class="font-bold text-amber-800" x-text="getMealsSummary()"></span>
                                     </div>
                                 </div>
 
@@ -2008,17 +2004,17 @@
                                 <div class="bg-white border border-slate-100 rounded-2xl p-3 space-y-3">
                                     <div class="flex justify-between items-center">
                                         <div>
-                                            <span class="text-[11px] font-black block">🛠 خدمات مخصصة</span>
-                                            <span class="text-[10px] text-slate-400 font-bold">أضف أي خدمة إضافية بسعر
+                                            <span class="text-[11px] font-bold block">خدمات مخصصة</span>
+                                            <span class="text-[11px] text-slate-400 font-bold">أضف أي خدمة إضافية بسعر
                                                 خاص (تُحسب: الكمية × سعر الوحدة)</span>
                                         </div>
                                         <button type="button" @click="addCustomService()"
-                                            class="text-[10px] font-black text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg transition-colors">+
+                                            class="text-[11px] font-bold text-primary-600 bg-primary-50 hover:bg-primary-100 px-2.5 py-1.5 rounded-lg transition-colors">+
                                             إضافة خدمة مخصصة</button>
                                     </div>
 
                                     <template x-if="customServices.length === 0">
-                                        <p class="text-[10px] text-slate-400 font-bold text-center py-1">لا توجد خدمات
+                                        <p class="text-[11px] text-slate-400 font-bold text-center py-1">لا توجد خدمات
                                             مخصصة مضافة.</p>
                                     </template>
 
@@ -2026,26 +2022,26 @@
                                         <div
                                             class="grid grid-cols-2 md:grid-cols-12 gap-2 items-end bg-slate-50/70 p-2 rounded-xl border border-slate-100">
                                             <div class="md:col-span-3">
-                                                <label class="text-[10px] text-slate-500 font-bold mb-1 block">اسم الخدمة
+                                                <label class="text-[11px] text-slate-500 font-bold mb-1 block">اسم الخدمة
                                                     *</label>
                                                 <input class="w-full text-[11px] border rounded-lg px-2 py-1.5"
                                                     placeholder="مثال: نقل من المطار" x-model="svc.name">
                                             </div>
                                             <div class="md:col-span-3">
                                                 <label
-                                                    class="text-[10px] text-slate-500 font-bold mb-1 block">الوصف</label>
+                                                    class="text-[11px] text-slate-500 font-bold mb-1 block">الوصف</label>
                                                 <input class="w-full text-[11px] border rounded-lg px-2 py-1.5"
                                                     placeholder="وصف مختصر (اختياري)" x-model="svc.description">
                                             </div>
                                             <div class="md:col-span-2">
                                                 <label
-                                                    class="text-[10px] text-slate-500 font-bold mb-1 block">الكمية</label>
+                                                    class="text-[11px] text-slate-500 font-bold mb-1 block">الكمية</label>
                                                 <input type="number" min="1"
                                                     class="w-full text-[11px] border rounded-lg px-2 py-1.5"
                                                     x-model.number="svc.quantity">
                                             </div>
                                             <div class="md:col-span-2">
-                                                <label class="text-[10px] text-slate-500 font-bold mb-1 block">سعر
+                                                <label class="text-[11px] text-slate-500 font-bold mb-1 block">سعر
                                                     الوحدة (ر.س)</label>
                                                 <input type="number" min="0" step="0.01"
                                                     class="w-full text-[11px] border rounded-lg px-2 py-1.5"
@@ -2053,8 +2049,8 @@
                                             </div>
                                             <div class="md:col-span-1">
                                                 <label
-                                                    class="text-[10px] text-slate-500 font-bold mb-1 block">الإجمالي</label>
-                                                <div class="text-[11px] font-black font-mono text-emerald-700 py-1.5"
+                                                    class="text-[11px] text-slate-500 font-bold mb-1 block">الإجمالي</label>
+                                                <div class="text-[11px] font-bold font-mono text-emerald-700 py-1.5"
                                                     x-text="((Number(svc.quantity)||0) * (Number(svc.unit_price)||0)).toLocaleString()">
                                                 </div>
                                             </div>
@@ -2069,18 +2065,18 @@
 
                                 {{-- كود الخصم --}}
                                 <div class="bg-white border border-slate-100 rounded-2xl p-3 space-y-2">
-                                    <label for="discount_code_input" class="text-[11px] font-black block">🏷 كود الخصم
+                                    <label for="discount_code_input" class="text-[11px] font-bold block">كود الخصم
                                         (اختياري)</label>
                                     <div class="flex gap-2">
                                         <input id="discount_code_input" x-model="discountCode"
                                             class="flex-1 text-xs border rounded-xl px-2 py-2"
                                             placeholder="اكتب الكود ثم اضغط تطبيق">
                                         <button type="button" @click="applyDiscount()" :disabled="discountApplying"
-                                            class="px-3 py-2 bg-amber-500 text-white rounded-xl text-[10px] font-black disabled:opacity-50">تطبيق</button>
+                                            class="px-3 py-2 bg-amber-500 text-white rounded-xl text-[11px] font-bold disabled:opacity-50">تطبيق</button>
                                         <button type="button" @click="clearDiscount()"
-                                            class="px-3 py-2 bg-slate-100 rounded-xl text-[10px] font-black">إزالة</button>
+                                            class="px-3 py-2 bg-slate-100 rounded-xl text-[11px] font-bold">إزالة</button>
                                     </div>
-                                    <p class="text-[10px] font-bold"
+                                    <p class="text-[11px] font-bold"
                                         :class="discountAmount > 0 ? 'text-emerald-600' : 'text-rose-600'"
                                         x-text="discountMessage"></p>
                                 </div>
@@ -2088,10 +2084,10 @@
                                 {{-- طرق الدفع (قريبة من الإجمالي) --}}
                                     <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-100 space-y-3">
                                         <div class="flex items-center justify-between mb-2">
-                                            <span class="text-[11px] text-slate-500 font-bold block">💳 طرق الدفع (يمكنك
+                                            <span class="text-[11px] text-slate-500 font-bold block">طرق الدفع (يمكنك
                                                 الدفع بأكثر من طريقة) *</span>
                                             <button type="button" @click="addPayment()"
-                                                class="text-[10px] font-black text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-1.5 rounded-lg transition-colors flex items-center gap-1 active:scale-95">
+                                                class="text-[11px] font-bold text-primary-600 bg-primary-50 hover:bg-primary-100 px-2 py-1.5 rounded-lg transition-colors flex items-center gap-1 active:scale-95">
                                                 <span>➕</span> إضافة دفعة أخرى
                                             </button>
                                         </div>
@@ -2100,13 +2096,13 @@
                                             style="scrollbar-width: thin;">
                                             <template x-for="(payment, index) in payments" :key="index">
                                                 <div
-                                                    class="grid grid-cols-2 lg:grid-cols-7 items-end gap-2 bg-white p-2.5 rounded-xl border border-blue-100 shadow-sm relative">
+                                                    class="grid grid-cols-2 lg:grid-cols-7 items-end gap-2 bg-white p-2.5 rounded-xl border border-primary-100 shadow-sm relative">
 
                                                     <div class="lg:col-span-2">
-                                                        <label class="text-[10px] text-slate-500 font-bold mb-1 block"
+                                                        <label class="text-[11px] text-slate-500 font-bold mb-1 block"
                                                             x-text="'طريقة الدفع (دفعة ' + (index + 1) + ')'"></label>
                                                         <select x-model="payment.method"
-                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs font-bold outline-none">
+                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-primary-500 rounded-lg px-2 py-1.5 text-xs font-bold outline-none">
                                                             <option value="moyasar">إلكتروني (Moyasar)</option>
                                                             <option value="balance">محفظة الوكالة</option>
                                                             <option value="bank_transfer">تحويل بنكي</option>
@@ -2116,20 +2112,20 @@
 
                                                     <div class="lg:col-span-2">
                                                         <label
-                                                            class="text-[10px] text-slate-500 font-bold mb-1 block">المبلغ
+                                                            class="text-[11px] text-slate-500 font-bold mb-1 block">المبلغ
                                                             المدفوع (ر.س)</label>
                                                         <input type="number" step="0.01" min="0"
                                                             x-model.number="payment.amount"
-                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs font-bold outline-none text-blue-900"
+                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-primary-500 rounded-lg px-2 py-1.5 text-xs font-bold outline-none text-primary-900"
                                                             placeholder="0.00">
                                                     </div>
 
                                                     {{-- رقم المرجع: يظهر دائماً لكل طرق الدفع (كان يختفي عند اختيار نقدي) --}}
                                                     <div class="lg:col-span-2">
-                                                        <label class="text-[10px] text-slate-500 font-bold mb-1 block">رقم
+                                                        <label class="text-[11px] text-slate-500 font-bold mb-1 block">رقم
                                                             المرجع / الحوالة (اختياري)</label>
                                                         <input type="text" x-model="payment.reference"
-                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-lg px-2 py-1.5 text-xs outline-none"
+                                                            class="w-full bg-slate-50 border border-slate-200 focus:border-primary-500 rounded-lg px-2 py-1.5 text-xs outline-none"
                                                             placeholder="رقم الحوالة / العملية / الإيصال">
                                                     </div>
 
@@ -2145,44 +2141,44 @@
                                     </div>
 
                                 {{-- التكلفة الإجمالية --}}
-                                <div class="bg-blue-900 text-white rounded-2xl p-4 space-y-3 shadow-lg shadow-blue-900/20">
+                                <div class="bg-primary-900 text-white rounded-2xl p-4 space-y-3 shadow-lg shadow-primary-900/20">
                                     <div class="flex items-center justify-between">
                                         <div class="space-y-0.5">
-                                            <span class="text-[10px] font-bold text-blue-200 block">ملخص مالي — صافي
+                                            <span class="text-[11px] font-bold text-primary-200 block">ملخص مالي — صافي
                                                 الفاتورة</span>
                                             <span class="text-xs font-bold text-white block">المقاعد المحجوزة: <span
                                                     x-text="selectedSeats.length"
-                                                    class="font-mono text-amber-300 font-black"></span> تذاكر</span>
+                                                    class="font-mono text-amber-300 font-bold"></span> تذاكر</span>
                                         </div>
                                         <div class="text-left">
-                                            <span class="text-xl font-black text-amber-300 font-mono"
+                                            <span class="text-xl font-bold text-amber-300 font-mono"
                                                 x-text="(Number(calculateTotal()) || 0).toLocaleString()">0</span>
-                                            <span class="text-[16px] font-black text-blue-100 mr-1">ر.س</span>
+                                            <span class="text-[16px] font-bold text-primary-100 mr-1">ر.س</span>
                                         </div>
                                     </div>
 
-                                    <div class="pt-2 border-t border-blue-800/80 space-y-1 text-[11px]">
-                                        <div class="flex justify-between text-blue-200"><span>تكلفة الغرف</span><span
+                                    <div class="pt-2 border-t border-primary-800/80 space-y-1 text-[11px]">
+                                        <div class="flex justify-between text-primary-200"><span>تكلفة الغرف</span><span
                                                 x-text="roomsTotal().toLocaleString()"></span></div>
-                                        <div class="flex justify-between text-blue-200"><span>المقاعد والوجبات
+                                        <div class="flex justify-between text-primary-200"><span>المقاعد والوجبات
                                                 والخدمات</span><span x-text="seatsTotal().toLocaleString()"></span></div>
-                                        <div class="flex justify-between text-blue-200" x-show="extraBedsTotal() > 0">
+                                        <div class="flex justify-between text-primary-200" x-show="extraBedsTotal() > 0">
                                             <span>الأسرّة الإضافية</span><span
                                                 x-text="extraBedsTotal().toLocaleString()"></span>
                                         </div>
-                                        <div class="flex justify-between text-blue-200"
+                                        <div class="flex justify-between text-primary-200"
                                             x-show="customServicesTotal() > 0"><span>خدمات مخصصة</span><span
                                                 x-text="customServicesTotal().toLocaleString()"></span></div>
-                                        <div class="flex justify-between border-t border-blue-800/60 pt-1"><span>قبل
+                                        <div class="flex justify-between border-t border-primary-800/60 pt-1"><span>قبل
                                                 الخصم</span><span x-text="grossTotal().toLocaleString()"></span></div>
                                         <div class="flex justify-between"><span>الخصومات</span><span
                                                 x-text="(Number(discountAmount)||0).toLocaleString()"></span></div>
                                         <div class="flex justify-between"><span>الضرائب</span><span>0</span></div>
-                                        <div class="flex justify-between font-black"><span>الصافي</span><span
+                                        <div class="flex justify-between font-bold"><span>الصافي</span><span
                                                 x-text="netTotal().toLocaleString()"></span></div>
                                         <div class="flex justify-between text-emerald-300"><span>المدفوع</span><span
                                                 x-text="(calculateTotalPaid()||0).toLocaleString()"></span></div>
-                                        <div class="flex justify-between font-black"
+                                        <div class="flex justify-between font-bold"
                                             :class="paymentState().remaining > 0 ? 'text-rose-300' : 'text-slate-300'">
                                             <span>المتبقي</span><span
                                                 x-text="paymentState().remaining.toLocaleString()"></span>
@@ -2190,7 +2186,7 @@
                                         <div class="flex justify-between" x-show="paymentState().over > 0"><span>مبلغ
                                                 زائد</span><span x-text="paymentState().over.toLocaleString()"></span>
                                         </div>
-                                        <div class="text-amber-200 font-black"
+                                        <div class="text-amber-200 font-bold"
                                             x-text="'حالة الدفع: ' + paymentState().label"></div>
                                     </div>
                                 </div>
@@ -2198,32 +2194,31 @@
                                 <div class="pt-1">
                                     <button type="submit"
                                         :disabled="selectedSeats.length === 0 || hasInvalidAssignments() || isBooking"
-                                        class="w-full py-3.5 bg-blue-600 text-white rounded-2xl font-black text-sm shadow-md shadow-blue-200 hover:bg-blue-700 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
-                                        <span>✨</span>
+                                        class="w-full py-3.5 bg-primary-600 text-white rounded-2xl font-bold text-sm shadow-md shadow-primary-200 hover:bg-primary-700 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                                         <span
                                             x-text="isBooking ? 'جاري الحفظ...' : 'اعتماد وتثبيت حجز التذاكر الآن'"></span>
                                     </button>
                                 </div>
                                 <p x-show="hasInvalidAssignments()"
-                                    class="text-[11px] font-black text-rose-600 text-center mt-2">
-                                    ⚠️ يوجد مقعد بدون سكن أو بدون نوع الغرفة المشتركة
+                                    class="text-[11px] font-bold text-rose-600 text-center mt-2">
+                                    يوجد مقعد بدون سكن أو بدون نوع الغرفة المشتركة
                                 </p>
                             </div>
 
                             {{-- الشق الأيسر: خريطة المقاعد --}}
-                            <div class="w-full md:w-[420px] bg-slate-50 rounded-3xl p-4 border border-slate-100 flex flex-col items-center justify-between overflow-hidden"
+                            <div class="w-full md:w-[420px] bg-slate-50 rounded-2xl p-4 border border-slate-100 flex flex-col items-center justify-between overflow-hidden"
                                 dir="ltr">
                                 <div class="w-full mb-3" dir="rtl">
                                     <div
-                                        class="text-center text-[10px] font-bold p-2.5 bg-white rounded-xl border shadow-sm tracking-wide flex flex-wrap items-center justify-center gap-3">
+                                        class="text-center text-[11px] font-bold p-2.5 bg-white rounded-xl border shadow-sm tracking-wide flex flex-wrap items-center justify-center gap-3">
                                         <span class="flex items-center gap-1.5"><span
                                                 class="w-2.5 h-2.5 bg-amber-400 rounded-full"></span> مقعد محدد</span>
                                         <span class="flex items-center gap-1.5"><span
                                                 class="w-2.5 h-2.5 bg-pink-200 rounded-full"></span> حجز نساء</span>
                                         <span class="flex items-center gap-1.5"><span
-                                                class="w-2.5 h-2.5 bg-blue-200 rounded-full"></span> حجز رجال</span>
+                                                class="w-2.5 h-2.5 bg-primary-200 rounded-full"></span> حجز رجال</span>
                                         <span class="flex items-center gap-1.5"><span
-                                                class="w-2.5 h-2.5 bg-slate-700 rounded-full"></span> مقعد مغلق 🔒</span>
+                                                class="w-2.5 h-2.5 bg-slate-700 rounded-full"></span> مقعد مغلق</span>
                                     </div>
                                 </div>
 
@@ -2255,25 +2250,25 @@
 
                                 <div class="w-full mb-3 grid grid-cols-5 gap-1.5 text-center" dir="rtl">
                                     <div class="bg-white border border-slate-200 rounded-xl py-2">
-                                        <div class="text-lg font-black text-slate-800">{{ $seatStats['total'] }}</div>
-                                        <div class="text-[10px] font-bold text-slate-500">الإجمالي</div>
+                                        <div class="text-lg font-bold text-slate-800">{{ $seatStats['total'] }}</div>
+                                        <div class="text-[11px] font-bold text-slate-500">الإجمالي</div>
                                     </div>
-                                    <div class="bg-blue-50 border border-blue-200 rounded-xl py-2">
-                                        <div class="text-lg font-black text-blue-700">{{ $seatStats['booked'] }}</div>
-                                        <div class="text-[10px] font-bold text-blue-700">محجوز</div>
+                                    <div class="bg-primary-50 border border-primary-200 rounded-xl py-2">
+                                        <div class="text-lg font-bold text-primary-700">{{ $seatStats['booked'] }}</div>
+                                        <div class="text-[11px] font-bold text-primary-700">محجوز</div>
                                     </div>
                                     <div class="bg-emerald-50 border border-emerald-200 rounded-xl py-2">
-                                        <div class="text-lg font-black text-emerald-700"
+                                        <div class="text-lg font-bold text-emerald-700"
                                             x-text="{{ $seatStats['available'] }} - selectedSeats.length">{{ $seatStats['available'] }}</div>
-                                        <div class="text-[10px] font-bold text-emerald-700">متوفر</div>
+                                        <div class="text-[11px] font-bold text-emerald-700">متوفر</div>
                                     </div>
                                     <div class="bg-amber-50 border border-amber-200 rounded-xl py-2">
-                                        <div class="text-lg font-black text-amber-700" x-text="selectedSeats.length">0</div>
-                                        <div class="text-[10px] font-bold text-amber-700">محدد</div>
+                                        <div class="text-lg font-bold text-amber-700" x-text="selectedSeats.length">0</div>
+                                        <div class="text-[11px] font-bold text-amber-700">محدد</div>
                                     </div>
                                     <div class="bg-slate-100 border border-slate-300 rounded-xl py-2">
-                                        <div class="text-lg font-black text-slate-700">{{ $seatStats['closed'] }}</div>
-                                        <div class="text-[10px] font-bold text-slate-600">مغلق</div>
+                                        <div class="text-lg font-bold text-slate-700">{{ $seatStats['closed'] }}</div>
+                                        <div class="text-[11px] font-bold text-slate-600">مغلق</div>
                                     </div>
                                 </div>
 
@@ -2321,25 +2316,24 @@
                                 $iconClass = 'text-pink-500';
                                 $seatShape = 'female';
                             } else {
-                                $btnClass = 'bg-gradient-to-b from-blue-100 to-blue-200 border-blue-400 text-blue-800 cursor-pointer';
-                                $iconClass = 'text-blue-600';
+                                $btnClass = 'bg-gradient-to-b from-primary-100 to-primary-200 border-primary-400 text-primary-800 cursor-pointer';
+                                $iconClass = 'text-primary-600';
                             }
                         } else {
                             $btnClass = $isFemaleZone
                                 ? 'bg-white border-pink-200 text-pink-700 hover:bg-pink-50'
-                                : 'bg-white border-blue-200 text-blue-700 hover:bg-blue-50';
-                            $iconClass = $isFemaleZone ? 'text-pink-300' : 'text-blue-300';
+                                : 'bg-white border-primary-200 text-primary-700 hover:bg-primary-50';
+                            $iconClass = $isFemaleZone ? 'text-pink-300' : 'text-primary-300';
                         }
                     @endphp
 
                     <button type="button"
                         class="relative w-full h-12 rounded-t-xl rounded-b-md transition-all flex flex-col items-center justify-center border shadow-sm"
                         @if ($isBooked) @click="showTicket({{ $i }})" :class="'{{ $btnClass }}'" @else @click="openSeat({{ $i }}, '{{ $zone }}')" :class="isSelected({{ $i }}) ? 'bg-gradient-to-b from-amber-400 to-amber-500 border-amber-600 text-amber-950 shadow-md scale-95' : '{{ $btnClass }}'" @endif>
-                        <span class="text-[10px] font-black z-10 mb-0.5">{{ $i }}</span>
+                        <span class="text-[11px] font-bold z-10 mb-0.5">{{ $i }}</span>
                         <div class="flex flex-col items-center scale-75"
                             :class="isSelected({{ $i }}) ? 'text-amber-100' : '{{ $iconClass }}'">
                             @if ($isBlocked)
-                                <span class="text-xs">🔒</span>
                             @elseif ($seatShape === 'female')
                                 <div class="w-2.5 h-2.5 bg-current rounded-full"></div>
                                 <div class="w-3.5 h-2 bg-current rounded-t-full -mt-0.5"></div>
@@ -2376,21 +2370,21 @@
 
                                 {{-- الرأس --}}
                                 <div
-                                    class="bg-gradient-to-l from-indigo-600 to-blue-600 text-white px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
+                                    class="bg-gradient-to-l from-primary-600 to-primary-600 text-white px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
                                     <div class="flex items-center gap-3 min-w-0">
                                         <div
                                             class="w-12 h-12 rounded-2xl bg-white/20 flex flex-col items-center justify-center leading-none shrink-0">
-                                            <span class="text-[9px] font-bold text-indigo-100">مقعد</span>
-                                            <span class="text-lg font-black font-mono" x-text="activeModalSeat"></span>
+                                            <span class="text-[11px] font-bold text-primary-100">مقعد</span>
+                                            <span class="text-lg font-bold font-mono" x-text="activeModalSeat"></span>
                                         </div>
                                         <div class="min-w-0">
-                                            <h3 class="text-sm font-black truncate"
+                                            <h3 class="text-sm font-bold truncate"
                                                 x-text="(passengerNames[activeModalSeat] || '').trim() || 'راكب جديد'">
                                             </h3>
                                             <p
-                                                class="text-[10px] font-bold text-indigo-100 flex items-center gap-2 mt-0.5">
-                                                <span x-show="activeSeatZone === 'female'">👩 قسم النساء</span>
-                                                <span x-show="activeSeatZone === 'male'">👨 قسم الرجال</span>
+                                                class="text-[11px] font-bold text-primary-100 flex items-center gap-2 mt-0.5">
+                                                <span x-show="activeSeatZone === 'female'">قسم النساء</span>
+                                                <span x-show="activeSeatZone === 'male'">قسم الرجال</span>
                                                 <span
                                                     x-text="isSeatComplete(activeModalSeat) ? '✓ البيانات مكتملة' : 'بيانات ناقصة'"></span>
                                             </p>
@@ -2399,7 +2393,7 @@
 
                                     {{-- التقدم --}}
                                     <div class="hidden sm:flex flex-col items-end gap-1 min-w-[140px]">
-                                        <span class="text-[10px] font-black text-indigo-100"
+                                        <span class="text-[11px] font-bold text-primary-100"
                                             x-text="'اكتمل ' + completedCount() + ' من ' + mainSeats().length + ' ركاب'"></span>
                                         <div class="w-full h-1.5 bg-white/20 rounded-full overflow-hidden">
                                             <div class="h-full bg-emerald-300 rounded-full transition-all duration-300"
@@ -2418,7 +2412,7 @@
                                     {{-- ===== قائمة الركاب الجانبية ===== --}}
                                     <aside
                                         class="shrink-0 bg-slate-50 border-b md:border-b-0 md:border-l border-slate-100 md:w-60 flex md:flex-col">
-                                        <div class="hidden md:block px-3 pt-3 pb-1 text-[10px] font-black text-slate-400">
+                                        <div class="hidden md:block px-3 pt-3 pb-1 text-[11px] font-bold text-slate-400">
                                             ركاب هذا الحجز</div>
                                         <div class="flex md:flex-col gap-1.5 p-2 overflow-x-auto md:overflow-y-auto md:flex-1"
                                             style="scrollbar-width: thin;">
@@ -2426,29 +2420,29 @@
                                                 <button type="button" @click="switchSeat(s)"
                                                     class="shrink-0 md:w-full flex items-center gap-2 p-2 rounded-xl border-2 text-right transition-all"
                                                     :class="Number(activeModalSeat) === s ?
-                                                        'bg-white border-indigo-500 shadow-sm' :
+                                                        'bg-white border-primary-500 shadow-sm' :
                                                         'bg-white/60 border-transparent hover:bg-white hover:border-slate-200'">
                                                     <span
-                                                        class="w-8 h-8 rounded-lg flex items-center justify-center font-mono font-black text-xs shrink-0"
+                                                        class="w-8 h-8 rounded-lg flex items-center justify-center font-mono font-bold text-xs shrink-0"
                                                         :class="isSeatComplete(s) ? 'bg-emerald-100 text-emerald-700' :
                                                             'bg-rose-100 text-rose-700'"
                                                         x-text="s"></span>
                                                     <span class="min-w-0 hidden md:block">
-                                                        <span class="block text-[11px] font-black truncate"
+                                                        <span class="block text-[11px] font-bold truncate"
                                                             x-text="(passengerNames[s] || '').trim() || 'بدون اسم'"></span>
-                                                        <span class="block text-[9px] font-bold"
+                                                        <span class="block text-[11px] font-bold"
                                                             :class="isSeatComplete(s) ? 'text-emerald-600' : 'text-rose-500'"
                                                             x-text="isSeatComplete(s) ? '✓ مكتمل' : 'ناقص'
                                                                 + ((passengerExtraSeats[s] || []).length ? ' · +' + passengerExtraSeats[s].length + ' إضافي' : '')"></span>
                                                     </span>
-                                                    <span class="md:hidden text-[10px] font-black"
+                                                    <span class="md:hidden text-[11px] font-bold"
                                                         x-text="isSeatComplete(s) ? '✓' : '!'"></span>
                                                 </button>
                                             </template>
                                         </div>
                                         <div class="hidden md:block p-2 border-t border-slate-100">
                                             <button type="button" @click="openPassengerModal = false"
-                                                class="w-full py-2 text-[11px] font-black text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-all">
+                                                class="w-full py-2 text-[11px] font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-xl transition-all">
                                                 ＋ اختيار مقعد آخر من الخريطة
                                             </button>
                                         </div>
@@ -2462,15 +2456,15 @@
                                             class="grid grid-cols-3 gap-1.5 p-2 bg-white border-b border-slate-100 shrink-0">
                                             <template x-for="t in tabs" :key="t.id">
                                                 <button type="button" @click="goTab(t.id)"
-                                                    class="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-black transition-all border"
+                                                    class="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-bold transition-all border"
                                                     :class="activeTab === t.id ?
-                                                        'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-sm' :
+                                                        'bg-primary-50 border-primary-200 text-primary-700 shadow-sm' :
                                                         'border-transparent text-slate-500 hover:bg-slate-50'">
                                                     <span
-                                                        class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0"
+                                                        class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0"
                                                         :class="tabBad(t.id) ? 'bg-rose-500 text-white' : (tabDone(t.id) ?
                                                             'bg-emerald-500 text-white' :
-                                                            (activeTab === t.id ? 'bg-indigo-600 text-white' :
+                                                            (activeTab === t.id ? 'bg-primary-600 text-white' :
                                                                 'bg-slate-200 text-slate-600'))"
                                                         x-text="tabBad(t.id) ? '!' : (tabDone(t.id) ? '✓' : t.n)"></span>
                                                     <span x-text="t.label"></span>
@@ -2490,9 +2484,9 @@
                                                 <div>
                                                     <div class="flex items-center justify-between mb-1.5">
                                                         <label for="passenger_id_input"
-                                                            class="text-[11px] font-black text-slate-600">رقم الهوية /
+                                                            class="text-[11px] font-bold text-slate-600">رقم الهوية /
                                                             الإقامة <span class="text-rose-500">*</span></label>
-                                                        <span class="text-[10px] font-mono font-black"
+                                                        <span class="text-[11px] font-mono font-bold"
                                                             :class="(passengerIds[activeModalSeat] || '').length === 10 ?
                                                                 'text-emerald-600' : 'text-slate-400'"
                                                             x-text="(passengerIds[activeModalSeat] || '').length + ' / 10'"></span>
@@ -2504,20 +2498,18 @@
                                                             :value="passengerIds[activeModalSeat]"
                                                             @input="onIdInput($event)" @blur="touch(activeModalSeat)"
                                                             @keydown.enter.prevent="$refs.nameInput?.focus()"
-                                                            class="w-full bg-slate-50 border-2 rounded-xl px-3 py-3 text-base font-mono font-black tracking-[0.25em] text-center outline-none transition focus:bg-white focus:ring-4"
+                                                            class="w-full bg-slate-50 border-2 rounded-xl px-3 py-3 text-base font-mono font-bold tracking-[0.25em] text-center outline-none transition focus:bg-white focus:ring-4"
                                                             :class="fieldClass(touchedSeats[activeModalSeat] && !!idError(
                                                                 activeModalSeat), !idError(activeModalSeat))">
-                                                        <span x-show="lookupLoading"
-                                                            class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">⏳</span>
                                                     </div>
                                                     <p x-show="touchedSeats[activeModalSeat] && idError(activeModalSeat)"
                                                         x-text="idError(activeModalSeat)"
-                                                        class="text-[10px] font-black text-rose-600 mt-1.5"></p>
+                                                        class="text-[11px] font-bold text-rose-600 mt-1.5"></p>
                                                     <p x-show="!(touchedSeats[activeModalSeat] && idError(activeModalSeat)) && !lookupMessage"
-                                                        class="text-[10px] font-bold text-slate-400 mt-1.5">عند اكتمال 10
+                                                        class="text-[11px] font-bold text-slate-400 mt-1.5">عند اكتمال 10
                                                         أرقام يبحث النظام تلقائياً عن العميل المسجل.</p>
                                                     <p x-show="lookupMessage" x-text="lookupMessage"
-                                                        class="text-[11px] font-black mt-1.5"
+                                                        class="text-[11px] font-bold mt-1.5"
                                                         :class="lookupOk === true ? 'text-emerald-600' : (lookupOk === false ?
                                                             'text-rose-600' : 'text-slate-500')">
                                                     </p>
@@ -2525,12 +2517,12 @@
                                                     <div class="grid grid-cols-2 gap-2 mt-2.5">
                                                         <button type="button" @click="lookupCurrentPassenger(true)"
                                                             :disabled="lookupLoading"
-                                                            class="py-2 text-[11px] font-black bg-slate-100 hover:bg-slate-200 rounded-xl transition-all disabled:opacity-50">
-                                                            🔎 <span
+                                                            class="py-2 text-[11px] font-bold bg-slate-100 hover:bg-slate-200 rounded-xl transition-all disabled:opacity-50">
+                                                            <span
                                                                 x-text="lookupLoading ? 'جاري البحث...' : 'عميل مسجل'"></span>
                                                         </button>
                                                         <button type="button" @click="openCompanions()"
-                                                            class="py-2 text-[11px] font-black bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl transition-all">👨‍👩‍👧
+                                                            class="py-2 text-[11px] font-bold bg-primary-50 hover:bg-primary-100 text-primary-700 rounded-xl transition-all">
                                                             اختيار تابع</button>
                                                     </div>
                                                 </div>
@@ -2538,7 +2530,7 @@
                                                 {{-- الاسم + الجنس --}}
                                                 <div>
                                                     <label for="passenger_name_input"
-                                                        class="text-[11px] font-black text-slate-600 mb-1.5 block">الاسم
+                                                        class="text-[11px] font-bold text-slate-600 mb-1.5 block">الاسم
                                                         الكامل للمسافر <span class="text-rose-500">*</span></label>
                                                     <input id="passenger_name_input" x-ref="nameInput" type="text"
                                                         x-model="passengerNames[activeModalSeat]"
@@ -2549,39 +2541,39 @@
                                                             activeModalSeat), false)">
                                                     <p x-show="touchedSeats[activeModalSeat] && nameError(activeModalSeat)"
                                                         x-text="nameError(activeModalSeat)"
-                                                        class="text-[10px] font-black text-rose-600 mt-1.5"></p>
+                                                        class="text-[11px] font-bold text-rose-600 mt-1.5"></p>
 
                                                     <span
-                                                        class="text-[11px] font-black text-slate-600 mt-3.5 mb-1.5 block">جنس
+                                                        class="text-[11px] font-bold text-slate-600 mt-3.5 mb-1.5 block">جنس
                                                         المسافر</span>
                                                     <div class="grid gap-2"
                                                         :class="activeSeatZone === 'any' ? 'grid-cols-2' : 'grid-cols-1'">
                                                         <button type="button"
                                                             x-show="activeSeatZone === 'any' || activeSeatZone === 'male'"
                                                             @click="passengerGenders[activeModalSeat] = 'male'"
-                                                            class="py-2.5 rounded-xl border-2 transition-all text-xs font-black select-none focus:outline-none"
+                                                            class="py-2.5 rounded-xl border-2 transition-all text-xs font-bold select-none focus:outline-none"
                                                             :class="passengerGenders[activeModalSeat] === 'male' ?
-                                                                'bg-indigo-50 border-indigo-500 text-indigo-700' :
-                                                                'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-600'">👨
+                                                                'bg-primary-50 border-primary-500 text-primary-700' :
+                                                                'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-600'">
                                                             ذكر</button>
                                                         <button type="button"
                                                             x-show="activeSeatZone === 'any' || activeSeatZone === 'female'"
                                                             @click="passengerGenders[activeModalSeat] = 'female'"
-                                                            class="py-2.5 rounded-xl border-2 transition-all text-xs font-black select-none focus:outline-none"
+                                                            class="py-2.5 rounded-xl border-2 transition-all text-xs font-bold select-none focus:outline-none"
                                                             :class="passengerGenders[activeModalSeat] === 'female' ?
                                                                 'bg-rose-50 border-rose-500 text-rose-700' :
-                                                                'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-600'">👩
+                                                                'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-600'">
                                                             أنثى</button>
                                                     </div>
                                                 </div>
 
                                                 {{-- التابعون (عرض كامل) --}}
                                                 <div x-show="companionOpen" x-transition
-                                                    class="md:col-span-2 bg-indigo-50/70 border border-indigo-100 rounded-2xl p-3 space-y-2">
-                                                    <p class="text-[10px] font-black text-indigo-800">التابعون المرتبطون
+                                                    class="md:col-span-2 bg-primary-50/70 border border-primary-100 rounded-2xl p-3 space-y-2">
+                                                    <p class="text-[11px] font-bold text-primary-800">التابعون المرتبطون
                                                         بالعميل (راكب مستقل، ليس مقعداً إضافياً)</p>
                                                     <template x-if="!companionList.length">
-                                                        <p class="text-[10px] text-slate-500">لا يوجد تابعون. اكتب هوية
+                                                        <p class="text-[11px] text-slate-500">لا يوجد تابعون. اكتب هوية
                                                             عميل مسجل أولاً.</p>
                                                     </template>
                                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2595,14 +2587,14 @@
                                                             </button>
                                                         </template>
                                                     </div>
-                                                    <details class="border-t border-indigo-100 pt-2">
+                                                    <details class="border-t border-primary-100 pt-2">
                                                         <summary
-                                                            class="text-[10px] font-black cursor-pointer text-indigo-700">
+                                                            class="text-[11px] font-bold cursor-pointer text-primary-700">
                                                             + إنشاء تابع جديد</summary>
                                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
                                                             <div>
                                                                 <label
-                                                                    class="text-[10px] text-slate-500 font-bold mb-1 block">اسم
+                                                                    class="text-[11px] text-slate-500 font-bold mb-1 block">اسم
                                                                     التابع *</label>
                                                                 <input
                                                                     class="w-full text-[11px] border rounded-lg px-2 py-1.5"
@@ -2611,7 +2603,7 @@
                                                             </div>
                                                             <div>
                                                                 <label
-                                                                    class="text-[10px] text-slate-500 font-bold mb-1 block">رقم
+                                                                    class="text-[11px] text-slate-500 font-bold mb-1 block">رقم
                                                                     هوية التابع *</label>
                                                                 <input
                                                                     class="w-full text-[11px] border rounded-lg px-2 py-1.5 font-mono"
@@ -2622,7 +2614,7 @@
                                                             </div>
                                                             <div>
                                                                 <label
-                                                                    class="text-[10px] text-slate-500 font-bold mb-1 block">تاريخ
+                                                                    class="text-[11px] text-slate-500 font-bold mb-1 block">تاريخ
                                                                     ميلاد التابع</label>
                                                                 <input type="date"
                                                                     class="w-full text-[11px] border rounded-lg px-2 py-1.5"
@@ -2630,7 +2622,7 @@
                                                             </div>
                                                             <div>
                                                                 <label
-                                                                    class="text-[10px] text-slate-500 font-bold mb-1 block">صلة
+                                                                    class="text-[11px] text-slate-500 font-bold mb-1 block">صلة
                                                                     القرابة بالعميل</label>
                                                                 <input
                                                                     class="w-full text-[11px] border rounded-lg px-2 py-1.5"
@@ -2639,7 +2631,7 @@
                                                             </div>
                                                             <div>
                                                                 <label
-                                                                    class="text-[10px] text-slate-500 font-bold mb-1 block">جنس
+                                                                    class="text-[11px] text-slate-500 font-bold mb-1 block">جنس
                                                                     التابع</label>
                                                                 <select
                                                                     class="w-full text-[11px] border rounded-lg px-2 py-1.5"
@@ -2650,7 +2642,7 @@
                                                             </div>
                                                             <div class="flex items-end">
                                                                 <button type="button"
-                                                                    class="w-full py-2 bg-indigo-600 text-white rounded-lg text-[11px] font-black"
+                                                                    class="w-full py-2 bg-primary-600 text-white rounded-lg text-[11px] font-bold"
                                                                     @click="createCompanion()">حفظ التابع وتعبئة
                                                                     المقعد</button>
                                                             </div>
@@ -2661,22 +2653,22 @@
                                                 {{-- الجنسية --}}
                                                 <div>
                                                     <span
-                                                        class="text-[11px] font-black text-slate-600 mb-1.5 block">الجنسية</span>
+                                                        class="text-[11px] font-bold text-slate-600 mb-1.5 block">الجنسية</span>
                                                     <div class="grid grid-cols-5 gap-2">
                                                         <div class="col-span-2">
                                                             <label
-                                                                class="text-[10px] text-slate-400 font-bold mb-1 block">بحث
+                                                                class="text-[11px] text-slate-400 font-bold mb-1 block">بحث
                                                                 عن دولة</label>
                                                             <input type="text" x-model="nationalityQuery"
-                                                                placeholder="🔍 اكتب اسم الدولة"
-                                                                class="w-full text-xs bg-slate-50 border-2 border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:border-indigo-500">
+                                                                placeholder="اكتب اسم الدولة"
+                                                                class="w-full text-xs bg-slate-50 border-2 border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:border-primary-500">
                                                         </div>
                                                         <div class="col-span-3">
                                                             <label
-                                                                class="text-[10px] text-slate-400 font-bold mb-1 block">اختر
+                                                                class="text-[11px] text-slate-400 font-bold mb-1 block">اختر
                                                                 الجنسية</label>
                                                             <select x-model="passengerNationalities[activeModalSeat]"
-                                                                class="w-full text-xs font-bold bg-slate-50 border-2 border-slate-200 rounded-xl px-2 py-2 outline-none focus:border-indigo-500">
+                                                                class="w-full text-xs font-bold bg-slate-50 border-2 border-slate-200 rounded-xl px-2 py-2 outline-none focus:border-primary-500">
                                                                 <template x-for="n in filteredNationalities()"
                                                                     :key="n.code">
                                                                     <option :value="n.code"
@@ -2692,7 +2684,7 @@
                                                 {{-- مسح البيانات --}}
                                                 <div class="flex items-end justify-start md:justify-end">
                                                     <button type="button" @click="resetPassenger(activeModalSeat)"
-                                                        class="text-[11px] font-black text-rose-600 hover:text-rose-700">🧹
+                                                        class="text-[11px] font-bold text-rose-600 hover:text-rose-700">
                                                         مسح بيانات الراكب</button>
                                                 </div>
 
@@ -2700,12 +2692,12 @@
                                                 <details
                                                     class="md:col-span-2 bg-slate-50 border border-slate-100 rounded-2xl">
                                                     <summary
-                                                        class="px-4 py-3 text-[11px] font-black text-slate-600 cursor-pointer">
-                                                        📄 بيانات الوثيقة وتاريخ الميلاد (اختياري)</summary>
+                                                        class="px-4 py-3 text-[11px] font-bold text-slate-600 cursor-pointer">
+                                                        بيانات الوثيقة وتاريخ الميلاد (اختياري)</summary>
                                                     <div class="px-4 pb-4 grid grid-cols-2 md:grid-cols-4 gap-3">
                                                         <div>
                                                             <label
-                                                                class="text-[10px] text-slate-500 font-black block mb-1">رقم
+                                                                class="text-[11px] text-slate-500 font-bold block mb-1">رقم
                                                                 نسخة الهوية</label>
                                                             <input type="text"
                                                                 x-model="passengerIdentityVersions[activeModalSeat]"
@@ -2714,7 +2706,7 @@
                                                         </div>
                                                         <div>
                                                             <label
-                                                                class="text-[10px] text-slate-500 font-black block mb-1">مصدر
+                                                                class="text-[11px] text-slate-500 font-bold block mb-1">مصدر
                                                                 إصدار الوثيقة</label>
                                                             <input type="text"
                                                                 x-model="passengerIssuePlaces[activeModalSeat]"
@@ -2723,18 +2715,18 @@
                                                         </div>
                                                         <div>
                                                             <label
-                                                                class="text-[10px] text-slate-500 font-black block mb-1">تاريخ
+                                                                class="text-[11px] text-slate-500 font-bold block mb-1">تاريخ
                                                                 انتهاء الوثيقة</label>
                                                             <input type="date"
                                                                 x-model="passengerExpiryDates[activeModalSeat]"
                                                                 class="w-full text-xs bg-white border rounded-xl px-2 py-2">
                                                             <p x-show="isIdentityExpired(activeModalSeat)"
-                                                                class="text-[10px] text-amber-600 font-black mt-1">
+                                                                class="text-[11px] text-amber-600 font-bold mt-1">
                                                                 تنبيه: الوثيقة منتهية.</p>
                                                         </div>
                                                         <div>
                                                             <label
-                                                                class="text-[10px] text-slate-500 font-black block mb-1">تاريخ
+                                                                class="text-[11px] text-slate-500 font-bold block mb-1">تاريخ
                                                                 الميلاد</label>
                                                             <input type="date"
                                                                 x-model="passengerBirthDates[activeModalSeat]"
@@ -2748,10 +2740,10 @@
                                                 <details
                                                     class="md:col-span-2 bg-slate-100 rounded-2xl border border-slate-200">
                                                     <summary
-                                                        class="px-4 py-3 text-[11px] font-black text-slate-700 cursor-pointer">
-                                                        🚫 إغلاق هذا المقعد للوكالة بدلاً من حجزه</summary>
+                                                        class="px-4 py-3 text-[11px] font-bold text-slate-700 cursor-pointer">
+                                                        إغلاق هذا المقعد للوكالة بدلاً من حجزه</summary>
                                                     <div class="px-4 pb-4 space-y-2">
-                                                        <p class="text-[10px] text-slate-500 font-bold">تعطيل المقعد وحجبه
+                                                        <p class="text-[11px] text-slate-500 font-bold">تعطيل المقعد وحجبه
                                                             عن الحجوزات العامة.</p>
                                                         <form action="{{ route('agency.trips.addstoreBooking') }}"
                                                             method="POST" class="w-full">
@@ -2783,8 +2775,8 @@
                                                                 value='{"single":0,"double":0,"triple":0,"quad":0}'>
 
                                                             <button type="submit"
-                                                                class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-black text-xs rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5">
-                                                                <span>🔒</span> تأكيد إغلاق المقعد
+                                                                class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5">
+تأكيد إغلاق المقعد
                                                             </button>
                                                         </form>
                                                     </div>
@@ -2795,12 +2787,12 @@
                                             <div x-show="activeTab === 'room'" class="space-y-4">
 
                                                 <div class="flex items-center justify-between gap-2">
-                                                    <span class="text-[11px] font-black text-slate-600 block">تصنيف المقعد
+                                                    <span class="text-[11px] font-bold text-slate-600 block">تصنيف المقعد
                                                         أو نوع الغرفة <span class="text-rose-500">*</span></span>
                                                     <button type="button" x-show="prevSeatOf() !== null"
                                                         @click="copyHousingFromPrev()"
-                                                        class="px-2.5 py-1.5 text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded-lg transition-all active:scale-95">
-                                                        📋 نفس سكن الراكب السابق
+                                                        class="px-2.5 py-1.5 text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded-lg transition-all active:scale-95">
+                                                        نفس سكن الراكب السابق
                                                     </button>
                                                 </div>
 
@@ -2808,31 +2800,31 @@
                                                     @if ($trip->allows_shared_rooms)
                                                         <button type="button"
                                                             @click="setAssignment(activeModalSeat, 'shared')"
-                                                            class="p-3 border-2 rounded-2xl text-xs font-black transition-all flex flex-col items-center justify-center gap-1.5"
+                                                            class="p-3 border-2 rounded-2xl text-xs font-bold transition-all flex flex-col items-center justify-center gap-1.5"
                                                             :class="seatRoomAssignments[activeModalSeat] === 'shared' ?
-                                                                'border-indigo-600 bg-indigo-50 text-indigo-700' :
+                                                                'border-primary-600 bg-primary-50 text-primary-700' :
                                                                 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'">
-                                                            <span class="text-xl">👥</span><span>غرفة مشتركة</span>
+<span>غرفة مشتركة</span>
                                                         </button>
                                                     @endif
 
                                                     <button type="button" @click="startPrivateRoom()"
-                                                        class="p-3 border-2 rounded-2xl text-xs font-black transition-all flex flex-col items-center justify-center gap-1.5 {{ $trip->allows_shared_rooms ? '' : 'col-span-2' }}"
+                                                        class="p-3 border-2 rounded-2xl text-xs font-bold transition-all flex flex-col items-center justify-center gap-1.5 {{ $trip->allows_shared_rooms ? '' : 'col-span-2' }}"
                                                         :class="seatRoomAssignments[activeModalSeat] !== 'shared' ?
                                                             'border-emerald-600 bg-emerald-50 text-emerald-700' :
                                                             'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'">
-                                                        <span class="text-xl">🏢</span><span>ضمن غرفة محجوزة</span>
+<span>ضمن غرفة محجوزة</span>
                                                     </button>
                                                 </div>
                                                 <p x-show="touchedSeats[activeModalSeat] && housingError(activeModalSeat)"
                                                     x-text="housingError(activeModalSeat)"
-                                                    class="text-[10px] font-black text-rose-600"></p>
+                                                    class="text-[11px] font-bold text-rose-600"></p>
 
                                                 {{-- نوع الغرفة المشتركة --}}
                                                 <div x-show="seatRoomAssignments[activeModalSeat] === 'shared'"
                                                     x-transition
-                                                    class="p-3 bg-indigo-50/50 border border-indigo-100 rounded-2xl space-y-2">
-                                                    <span class="text-[11px] text-slate-600 font-black block">
+                                                    class="p-3 bg-primary-50/50 border border-primary-100 rounded-2xl space-y-2">
+                                                    <span class="text-[11px] text-slate-600 font-bold block">
                                                         نوع الغرفة المشتركة <span class="text-rose-500">*</span></span>
                                                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                                         <template x-for="type in getAvailableSharedRoomTypes()"
@@ -2840,11 +2832,11 @@
                                                             <button type="button"
                                                                 @click="sharedRoomTypes[activeModalSeat] = type.id"
                                                                 :class="sharedRoomTypes[activeModalSeat] === type.id ?
-                                                                    'bg-indigo-600 text-white border-indigo-600 shadow-sm' :
+                                                                    'bg-primary-600 text-white border-primary-600 shadow-sm' :
                                                                     'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
-                                                                class="py-2 border-2 rounded-xl text-xs font-black transition-all">
+                                                                class="py-2 border-2 rounded-xl text-xs font-bold transition-all">
                                                                 <span class="block" x-text="type.name"></span>
-                                                                <span class="block text-[9px] font-mono opacity-80"
+                                                                <span class="block text-[11px] font-mono opacity-80"
                                                                     x-text="type.price.toLocaleString() + ' ⃁'"></span>
                                                             </button>
                                                         </template>
@@ -2855,14 +2847,14 @@
                                                 <div x-show="seatRoomAssignments[activeModalSeat] !== 'shared'"
                                                     x-transition
                                                     class="p-3 bg-emerald-50/60 rounded-2xl border border-emerald-200 space-y-2">
-                                                    <span class="text-[11px] font-black text-emerald-800 block">اختر
+                                                    <span class="text-[11px] font-bold text-emerald-800 block">اختر
                                                         الغرفة المحجوزة لهذا المسافر:</span>
                                                     <template x-if="getSelectedRoomsList().length === 0">
                                                         <div
                                                             class="text-[11px] font-bold text-rose-600 bg-white p-3 rounded-xl border border-rose-100 text-center space-y-2">
-                                                            <p>⚠️ لم تحدد أي غرف في الفاتورة بعد.</p>
+                                                            <p>لم تحدد أي غرف في الفاتورة بعد.</p>
                                                             <button type="button" @click="openPassengerModal = false"
-                                                                class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[10px] font-black">إغلاق
+                                                                class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[11px] font-bold">إغلاق
                                                                 النافذة وإضافة غرف</button>
                                                         </div>
                                                     </template>
@@ -2895,11 +2887,11 @@
                                                                     <template
                                                                         x-if="isRoomFull(room.key, room.count, activeModalSeat)">
                                                                         <span
-                                                                            class="text-[9px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded font-black">مكتملة</span>
+                                                                            class="text-[11px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded font-bold">مكتملة</span>
                                                                     </template>
                                                                 </div>
                                                                 <span
-                                                                    class="text-[10px] font-black px-2 py-0.5 rounded-md transition-colors"
+                                                                    class="text-[11px] font-bold px-2 py-0.5 rounded-md transition-colors"
                                                                     :class="isRoomFull(room.key, room.count, activeModalSeat) ?
                                                                         'bg-rose-100 text-rose-700' :
                                                                         'bg-slate-100 text-slate-500'"
@@ -2916,15 +2908,15 @@
                                                         <div class="grid grid-cols-2 gap-2">
                                                             <button type="button"
                                                                 @click="passengerBedTypes[activeModalSeat] = 'single'"
-                                                                class="py-2 rounded-xl border text-xs font-black"
+                                                                class="py-2 rounded-xl border text-xs font-bold"
                                                                 :class="passengerBedTypes[activeModalSeat] === 'single' ?
-                                                                    'bg-indigo-600 text-white' : 'bg-white'">سرير
+                                                                    'bg-primary-600 text-white' : 'bg-white'">سرير
                                                                 مفرد</button>
                                                             <button type="button"
                                                                 @click="passengerBedTypes[activeModalSeat] = 'double'"
-                                                                class="py-2 rounded-xl border text-xs font-black"
+                                                                class="py-2 rounded-xl border text-xs font-bold"
                                                                 :class="passengerBedTypes[activeModalSeat] === 'double' ?
-                                                                    'bg-indigo-600 text-white' : 'bg-white'">سرير
+                                                                    'bg-primary-600 text-white' : 'bg-white'">سرير
                                                                 مزدوج</button>
                                                         </div>
                                                         <label class="text-[11px] font-bold text-slate-600 block">عدد
@@ -2934,7 +2926,7 @@
                                                             x-model.number="passengerExtraBeds[activeModalSeat]"
                                                             @change="passengerExtraBeds[activeModalSeat] = Math.min(maxExtraBeds, Math.max(0, parseInt(passengerExtraBeds[activeModalSeat]) || 0))"
                                                             class="w-full text-xs border rounded-xl px-2 py-2">
-                                                        <p class="text-[10px] text-slate-500">سعر السرير الإضافي: <span
+                                                        <p class="text-[11px] text-slate-500">سعر السرير الإضافي: <span
                                                                 x-text="extraBedPrice"></span> ر.س</p>
                                                     </div>
 
@@ -2945,14 +2937,13 @@
                                                             class="mt-2 p-3 bg-amber-50 rounded-xl border border-amber-200/80 space-y-2">
                                                             <div class="flex items-center justify-between gap-2">
                                                                 <span
-                                                                    class="text-xs font-black text-amber-900 flex items-center gap-1.5"><span>🎁</span>
-                                                                    باقة وجبات الغرفة (<span
+                                                                    class="text-xs font-bold text-amber-900 flex items-center gap-1.5">                                                                    باقة وجبات الغرفة (<span
                                                                         x-text="roomPackages[seatRoomAssignments[activeModalSeat]].name"></span>)
                                                                     <span class="font-mono text-emerald-700"
                                                                         x-text="'+' + (roomPackages[seatRoomAssignments[activeModalSeat]].price || 0) + ' ⃁'"></span></span>
                                                                 <button type="button"
                                                                     @click="togglePackage(activeModalSeat)"
-                                                                    class="px-2.5 py-1 rounded-lg text-[10px] font-black transition-all shrink-0"
+                                                                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all shrink-0"
                                                                     :class="seatPackageSelection[
                                                                             activeModalSeat] === 'package' ?
                                                                         'bg-amber-600 text-white shadow-sm' :
@@ -2964,7 +2955,7 @@
                                                             <div class="flex flex-wrap gap-2 pt-1 text-[11px] font-bold">
                                                                 @foreach ($mealsMeta as $mk => $mm)
                                                                     <span
-                                                                        class="px-2.5 py-1 rounded-lg border text-[10px] flex items-center gap-1"
+                                                                        class="px-2.5 py-1 rounded-lg border text-[11px] flex items-center gap-1"
                                                                         :class="roomPackages[seatRoomAssignments[
                                                                                 activeModalSeat]]
                                                                             ?.meals?.{{ $mk }} ?
@@ -2990,15 +2981,15 @@
                                                     <div class="flex items-center justify-between">
                                                         <div>
                                                             <h4
-                                                                class="text-xs font-black text-amber-900 flex items-center gap-1.5">
-                                                                🍽 وجبات الطعام</h4>
-                                                            <p class="text-[10px] text-amber-600 font-bold mt-0.5">تُقفل
+                                                                class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                                                                وجبات الطعام</h4>
+                                                            <p class="text-[11px] text-amber-600 font-bold mt-0.5">تُقفل
                                                                 الخيارات عند تفعيل باقة الغرفة.</p>
                                                         </div>
                                                         <template
                                                             x-if="seatPackageSelection[activeModalSeat] === 'package'">
                                                             <span
-                                                                class="px-2 py-0.5 bg-amber-200 text-amber-900 text-[9px] font-black rounded-md">مشمول
+                                                                class="px-2 py-0.5 bg-amber-200 text-amber-900 text-[11px] font-bold rounded-md">مشمول
                                                                 بالباقة</span>
                                                         </template>
                                                     </div>
@@ -3024,7 +3015,7 @@
                                                                             class="text-xs font-bold text-slate-700">{{ $mm['icon'] }}
                                                                             {{ $mm['label'] }}</span>
                                                                     </div>
-                                                                    <span class="text-[11px] font-black text-amber-600"
+                                                                    <span class="text-[11px] font-bold text-amber-600"
                                                                         x-text="getMealPrice(activeModalSeat, '{{ $mk }}') + ' ⃁'"></span>
                                                                 </label>
                                                             @endif
@@ -3037,16 +3028,16 @@
                                                     <div
                                                         class="bg-slate-50/80 rounded-2xl p-4 border border-slate-100 space-y-3">
                                                         <h4
-                                                            class="text-xs font-black text-slate-800 flex items-center gap-2">
-                                                            ✨ الخدمات الإضافية</h4>
+                                                            class="text-xs font-bold text-slate-800 flex items-center gap-2">
+                                                            الخدمات الإضافية</h4>
                                                         <div class="grid grid-cols-1 gap-2">
                                                             <template x-for="(service, sIdx) in extraServices"
                                                                 :key="sIdx">
                                                                 <label
-                                                                    class="flex items-start gap-2.5 p-2.5 bg-white rounded-xl border border-slate-200 hover:border-blue-300 transition-all cursor-pointer">
+                                                                    class="flex items-start gap-2.5 p-2.5 bg-white rounded-xl border border-slate-200 hover:border-primary-300 transition-all cursor-pointer">
                                                                     <input type="checkbox"
                                                                         x-model="passengerServices[activeModalSeat][sIdx]"
-                                                                        class="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4">
+                                                                        class="mt-0.5 rounded text-primary-600 focus:ring-primary-500 w-4 h-4">
                                                                     <div class="flex-1 min-w-0">
                                                                         <div
                                                                             class="flex justify-between items-center gap-1">
@@ -3054,10 +3045,10 @@
                                                                                 class="text-xs font-bold text-slate-800 truncate"
                                                                                 x-text="service.name"></span>
                                                                             <span
-                                                                                class="text-[11px] font-black text-emerald-600 font-mono shrink-0"
+                                                                                class="text-[11px] font-bold text-emerald-600 font-mono shrink-0"
                                                                                 x-text="(parseFloat(service.price) || 0).toLocaleString() + ' ⃁'"></span>
                                                                         </div>
-                                                                        <p class="text-[10px] text-slate-400 font-medium leading-tight mt-0.5"
+                                                                        <p class="text-[11px] text-slate-400 font-medium leading-tight mt-0.5"
                                                                             x-text="service.description"></p>
                                                                     </div>
                                                                 </label>
@@ -3070,23 +3061,22 @@
                                                 @if ($trip->allow_to_add_seat)
                                                     <div x-data="{ enableExtraSeats: false }"
                                                         x-effect="enableExtraSeats = Boolean(passengerExtraSeats[activeModalSeat] && passengerExtraSeats[activeModalSeat].length > 0)"
-                                                        class="md:col-span-2 bg-indigo-50/60 p-4 rounded-2xl border border-indigo-100 transition-all">
+                                                        class="md:col-span-2 bg-primary-50/60 p-4 rounded-2xl border border-primary-100 transition-all">
 
                                                         <label
                                                             class="flex items-center justify-between cursor-pointer select-none">
                                                             <div class="flex items-center gap-2">
-                                                                <span>💺</span>
-                                                                <span class="text-[11px] text-indigo-800 font-black">إضافة
+                                                                <span class="text-[11px] text-primary-800 font-bold">إضافة
                                                                     مقاعد إضافية لهذا المسافر (لتوسعة المساحة)</span>
                                                             </div>
                                                             <input type="checkbox" x-model="enableExtraSeats"
                                                                 @change="if (!enableExtraSeats) disableExtraSeatsFor(activeModalSeat)"
-                                                                class="text-indigo-600 rounded border-slate-300 w-4 h-4 focus:ring-indigo-500 cursor-pointer">
+                                                                class="text-primary-600 rounded border-slate-300 w-4 h-4 focus:ring-primary-500 cursor-pointer">
                                                         </label>
 
                                                         <div x-show="enableExtraSeats" x-transition
-                                                            class="mt-3 pt-3 border-t border-indigo-100/80">
-                                                            <p class="text-[10px] text-indigo-600 mb-3 font-bold">
+                                                            class="mt-3 pt-3 border-t border-primary-100/80">
+                                                            <p class="text-[11px] text-primary-600 mb-3 font-bold">
                                                                 اختر المقاعد الإضافية لتحديدها فوراً لهذا المسافر بدون وجبات
                                                                 أو خدمات.</p>
                                                             <div
@@ -3094,14 +3084,14 @@
                                                                 <template x-for="seat in getAvailableExtraSeats()"
                                                                     :key="seat">
                                                                     <label
-                                                                        class="flex items-center gap-2 p-2 bg-white rounded-xl border border-indigo-100 cursor-pointer hover:border-indigo-300 transition-all">
+                                                                        class="flex items-center gap-2 p-2 bg-white rounded-xl border border-primary-100 cursor-pointer hover:border-primary-300 transition-all">
                                                                         <input type="checkbox" :value="seat"
                                                                             :checked="passengerExtraSeats[activeModalSeat] &&
                                                                                 passengerExtraSeats[activeModalSeat]
                                                                                 .map(
                                                                                     Number).includes(Number(seat))"
                                                                             @change="toggleExtraSeat(Number(seat))"
-                                                                            class="text-indigo-600 rounded border-slate-300 w-4 h-4 focus:ring-indigo-500">
+                                                                            class="text-primary-600 rounded border-slate-300 w-4 h-4 focus:ring-primary-500">
                                                                         <span class="text-xs font-bold text-slate-700"
                                                                             x-text="'مقعد ' + seat"></span>
                                                                     </label>
@@ -3118,21 +3108,21 @@
                                             class="p-3 bg-white border-t border-slate-100 shrink-0 flex items-center gap-2 flex-wrap">
                                             <button type="button" @click="cancelSeat(activeModalSeat)"
                                                 title="إلغاء هذا المقعد"
-                                                class="px-3 py-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl font-black text-xs hover:bg-rose-100 transition-all active:scale-95">🗑</button>
+                                                class="px-3 py-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs hover:bg-rose-100 transition-all active:scale-95"></button>
 
                                             <button type="button" x-show="activeTab !== 'info'" @click="prevStep()"
-                                                class="px-4 py-3 bg-slate-100 text-slate-700 rounded-xl font-black text-xs hover:bg-slate-200 transition-all active:scale-95">→
+                                                class="px-4 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-200 transition-all active:scale-95">→
                                                 السابق</button>
 
                                             <button type="button"
                                                 x-show="activeTab !== 'extras' && isSeatComplete(activeModalSeat)"
                                                 @click="saveSeat(false)"
-                                                class="px-4 py-3 text-[11px] font-black text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-all">
+                                                class="px-4 py-3 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-all">
                                                 ✓ حفظ وإغلاق
                                             </button>
 
                                             <button type="button" @click="nextStep()"
-                                                class="flex-1 min-w-[160px] py-3 bg-indigo-600 text-white rounded-xl font-black text-xs shadow-md shadow-indigo-200 hover:bg-indigo-700 transition-all active:scale-95"
+                                                class="flex-1 min-w-[160px] py-3 bg-primary-600 text-white rounded-xl font-bold text-xs shadow-md shadow-primary-200 hover:bg-primary-700 transition-all active:scale-95"
                                                 x-text="activeTab === 'extras'
                                                     ? (nextIncompleteSeat() !== null ? 'حفظ والانتقال للراكب التالي ←' : 'حفظ وإغلاق ✓')
                                                     : 'التالي ←'"></button>
@@ -3153,9 +3143,9 @@
                         @click.stop>
 
                         <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4 flex-shrink-0">
-                            <h3 class="text-base font-black flex items-center gap-2 text-slate-900">
-                                <span>🎫</span> بيانات الراكب للمقعد (<span x-text="activeBookedSeat"
-                                    class="text-blue-600"></span>)
+                            <h3 class="text-base font-bold flex items-center gap-2 text-slate-900">
+بيانات الراكب للمقعد (<span x-text="activeBookedSeat"
+                                    class="text-primary-600"></span>)
                             </h3>
                             <button type="button" @click="openBookedTicketModal = false"
                                 class="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all text-xs font-bold">✕</button>
@@ -3167,15 +3157,14 @@
                                     {{-- مقعد مغلق --}}
                                     <template x-if="isBlockedSeat(activeSeat)">
                                         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center">
-                                            <span class="text-4xl mb-3 block">🔒</span>
-                                            <h4 class="text-sm font-black text-slate-700 mb-1">المقعد مغلق ومحجوز للوكالة
+                                            <h4 class="text-sm font-bold text-slate-700 mb-1">المقعد مغلق ومحجوز للوكالة
                                             </h4>
-                                            <p class="text-[10px] text-slate-500 font-bold mb-4">هذا المقعد غير متاح
+                                            <p class="text-[11px] text-slate-500 font-bold mb-4">هذا المقعد غير متاح
                                                 للعملاء حالياً وتم حجبه.</p>
                                             <button type="button"
                                                 @click="unlockSeat(activeSeat.booking_id, activeBookedSeat)"
-                                                class="w-full py-2 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-black hover:bg-emerald-100 transition-all shadow-sm flex justify-center items-center gap-1.5 active:scale-95">
-                                                <span>🔓</span> فك القفل وإتاحة المقعد
+                                                class="w-full py-2 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-bold hover:bg-emerald-100 transition-all shadow-sm flex justify-center items-center gap-1.5 active:scale-95">
+فك القفل وإتاحة المقعد
                                             </button>
                                         </div>
                                     </template>
@@ -3187,10 +3176,10 @@
                                             {{-- العميل الأساسي --}}
                                             <template x-if="!activeSeat.is_extra_seat && !activeSeat.is_extra">
                                                 <div
-                                                    class="bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100 flex items-center gap-4">
+                                                    class="bg-primary-50/50 p-4 rounded-2xl border border-primary-100 flex items-center gap-4">
                                                     <template x-if="activeSeat.qr_code">
                                                         <div
-                                                            class="shrink-0 bg-white p-1.5 rounded-xl border border-indigo-100 shadow-sm">
+                                                            class="shrink-0 bg-white p-1.5 rounded-xl border border-primary-100 shadow-sm">
                                                             <img :src="activeSeat.qr_code"
                                                                 class="w-16 h-16 object-cover rounded-lg" alt="QR Code">
                                                         </div>
@@ -3198,30 +3187,30 @@
                                                     <div class="flex-1 grid grid-cols-2 gap-3">
                                                         <div>
                                                             <span
-                                                                class="text-[10px] font-bold text-slate-400 block mb-1">الاسم
+                                                                class="text-[11px] font-bold text-slate-400 block mb-1">الاسم
                                                                 الكامل</span>
-                                                            <span class="text-xs font-black text-slate-800"
+                                                            <span class="text-xs font-bold text-slate-800"
                                                                 x-text="activeSeat.passenger_name || activeSeat.name || 'غير متوفر'"></span>
                                                         </div>
                                                         <div>
                                                             <span
-                                                                class="text-[10px] font-bold text-slate-400 block mb-1">رقم
+                                                                class="text-[11px] font-bold text-slate-400 block mb-1">رقم
                                                                 الهوية / الجواز</span>
-                                                            <span class="text-xs font-black text-slate-800 font-mono"
+                                                            <span class="text-xs font-bold text-slate-800 font-mono"
                                                                 x-text="activeSeat.passenger_national_id || activeSeat.identity || 'غير متوفر'"></span>
                                                         </div>
                                                         <div>
                                                             <span
-                                                                class="text-[10px] font-bold text-slate-400 block mb-1">الجنس</span>
-                                                            <span class="text-[11px] font-black text-slate-800"
-                                                                x-text="(activeSeat.gender === 'female' || activeSeat.gender === 'أنثى') ? '👩 أنثى' : '👨 ذكر'"></span>
+                                                                class="text-[11px] font-bold text-slate-400 block mb-1">الجنس</span>
+                                                            <span class="text-[11px] font-bold text-slate-800"
+                                                                x-text="(activeSeat.gender === 'female' || activeSeat.gender === 'أنثى') ? 'أنثى' : 'ذكر'"></span>
                                                         </div>
                                                         <div>
                                                             <span
-                                                                class="text-[10px] font-bold text-slate-400 block mb-1">التسكين
+                                                                class="text-[11px] font-bold text-slate-400 block mb-1">التسكين
                                                                 / الغرفة</span>
                                                             <span
-                                                                class="text-[11px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100"
+                                                                class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100"
                                                                 x-text="seatRoomLabel(activeSeat)"></span>
                                                         </div>
                                                     </div>
@@ -3241,24 +3230,23 @@
                                                     </template>
                                                     <div class="flex-1">
                                                         <div class="flex items-center gap-1.5 mb-3">
-                                                            <span class="text-amber-500 text-sm">🔗</span>
-                                                            <span class="text-[10px] font-black text-amber-800">هذا المقعد
+                                                            <span class="text-[11px] font-bold text-amber-800">هذا المقعد
                                                                 إضافي ومرتبط بالعميل الأساسي:</span>
                                                         </div>
                                                         <div class="grid grid-cols-2 gap-4">
                                                             <div>
                                                                 <span
-                                                                    class="text-[9px] font-bold text-amber-600/70 block mb-0.5">اسم
+                                                                    class="text-[11px] font-bold text-amber-600/70 block mb-0.5">اسم
                                                                     العميل الأساسي</span>
-                                                                <span class="text-[11px] font-black text-amber-900"
+                                                                <span class="text-[11px] font-bold text-amber-900"
                                                                     x-text="activeSeat.parent_name || activeSeat.passenger_name || 'غير متوفر'"></span>
                                                             </div>
                                                             <div>
                                                                 <span
-                                                                    class="text-[9px] font-bold text-amber-600/70 block mb-0.5">هوية
+                                                                    class="text-[11px] font-bold text-amber-600/70 block mb-0.5">هوية
                                                                     العميل الأساسي</span>
                                                                 <span
-                                                                    class="text-[11px] font-black text-amber-900 font-mono"
+                                                                    class="text-[11px] font-bold text-amber-900 font-mono"
                                                                     x-text="activeSeat.parent_identity || activeSeat.passenger_national_id || 'غير متوفر'"></span>
                                                             </div>
                                                         </div>
@@ -3268,15 +3256,15 @@
 
                                             <div class="grid grid-cols-2 gap-3">
                                                 <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                                                    <span class="text-[10px] font-bold text-slate-400 block mb-1">رقم الحجز
+                                                    <span class="text-[11px] font-bold text-slate-400 block mb-1">رقم الحجز
                                                         المرجعي</span>
-                                                    <span class="text-xs font-black text-slate-700 font-mono"
+                                                    <span class="text-xs font-bold text-slate-700 font-mono"
                                                         x-text="activeSeat.booking_id ? '#' + activeSeat.booking_id : 'غير متوفر'"></span>
                                                 </div>
                                                 <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                                                    <span class="text-[10px] font-bold text-slate-400 block mb-1">حالة
+                                                    <span class="text-[11px] font-bold text-slate-400 block mb-1">حالة
                                                         الحجز / التذكرة</span>
-                                                    <span class="text-[11px] font-black"
+                                                    <span class="text-[11px] font-bold"
                                                         :class="(activeSeat.status === 'مؤكد' || activeSeat
                                                             .status === 'confirmed') ? 'text-emerald-600' :
                                                         'text-slate-700'"
@@ -3288,21 +3276,21 @@
                                             <div class="pt-3 border-t border-slate-100 space-y-2">
                                                 <div class="grid grid-cols-2 gap-2">
                                                     <button type="button" @click="changeSeatNumber(activeBookedSeat)"
-                                                        class="py-2.5 px-3 rounded-xl border text-xs font-black transition-all flex items-center justify-center gap-1.5 bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 shadow-sm active:scale-95">
-                                                        <span>🪑</span><span>تغيير رقم المقعد</span>
+                                                        class="py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 shadow-sm active:scale-95">
+<span>تغيير رقم المقعد</span>
                                                     </button>
 
                                                     <button type="button"
                                                         @click="deleteBookedSeat(activeSeat.id, activeBookedSeat)"
-                                                        class="py-2.5 px-3 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
-                                                        <span>🗑️</span> حذف المقعد
+                                                        class="py-2.5 px-3 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
+حذف المقعد
                                                     </button>
                                                 </div>
 
                                                 <template x-if="activeSeat.booking_id">
                                                     <a :href="`/agency/bookings?id=${activeSeat.booking_id}`"
-                                                        class="w-full py-2.5 bg-blue-600 text-white rounded-xl text-xs font-black hover:bg-blue-700 transition-all text-center shadow-md shadow-blue-200 active:scale-95 flex items-center justify-center gap-1.5">
-                                                        <span>🧾</span> الانتقال لإدارة الحجوزات
+                                                        class="w-full py-2.5 bg-primary-600 text-white rounded-xl text-xs font-bold hover:bg-primary-700 transition-all text-center shadow-md shadow-primary-200 active:scale-95 flex items-center justify-center gap-1.5">
+الانتقال لإدارة الحجوزات
                                                     </a>
                                                 </template>
                                             </div>
@@ -3320,11 +3308,11 @@
                     class="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
                     @click="openChangeSeatModal = false" x-cloak style="display: none;">
 
-                    <div class="bg-white border border-slate-100 shadow-2xl rounded-3xl p-6 max-w-md w-full text-right relative"
+                    <div class="bg-white border border-slate-100 shadow-2xl rounded-2xl p-6 max-w-md w-full text-right relative"
                         @click.stop>
 
                         <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
-                            <h3 class="text-lg font-black text-slate-900 flex items-center gap-2"><span>🔄</span> تغيير رقم
+                            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">تغيير رقم
                                 المقعد</h3>
                             <button @click="openChangeSeatModal = false" type="button"
                                 class="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400 hover:bg-slate-100 transition-colors">✕</button>
@@ -3332,7 +3320,7 @@
 
                         <div class="space-y-4">
                             <p class="text-sm text-slate-600 font-bold">
-                                المقعد الحالي: <span class="text-blue-600 font-black"
+                                المقعد الحالي: <span class="text-primary-600 font-bold"
                                     x-text="seatToMove.currentNum"></span>
                             </p>
                             <div>
@@ -3340,7 +3328,7 @@
                                     المقعد الجديد المستهدف
                                     *</label>
                                 <input id="target_seat_input" type="number" min="1" x-model="targetSeatNumber"
-                                    class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-xl px-3 py-2 text-sm font-bold outline-none"
+                                    class="w-full bg-slate-50 border border-slate-200 focus:border-primary-500 rounded-xl px-3 py-2 text-sm font-bold outline-none"
                                     placeholder="أدخل رقم المقعد الجديد">
                             </div>
                         </div>
@@ -3348,12 +3336,12 @@
                         <div class="mt-6 flex gap-3">
                             <button type="button" @click="submitChangeSeat()"
                                 :disabled="isSubmitting || !targetSeatNumber"
-                                class="flex-1 py-2.5 bg-blue-600 text-white rounded-xl font-black text-sm shadow-md hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                                class="flex-1 py-2.5 bg-primary-600 text-white rounded-xl font-bold text-sm shadow-md hover:bg-primary-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                                 <span x-show="!isSubmitting">حفظ التغيير</span>
                                 <span x-show="isSubmitting">جاري الحفظ...</span>
                             </button>
                             <button @click="openChangeSeatModal = false" type="button"
-                                class="flex-1 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-black text-sm hover:bg-slate-200 transition-all">إلغاء</button>
+                                class="flex-1 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-bold text-sm hover:bg-slate-200 transition-all">إلغاء</button>
                         </div>
                     </div>
                 </div>

@@ -9,7 +9,7 @@
         <!-- Header Section -->
         <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
             <div>
-                <h1 class="text-2xl font-black text-slate-800">طلبات الرحلات الخاصة 🚀</h1>
+                <h1 class="text-2xl font-bold text-slate-800">طلبات الرحلات الخاصة</h1>
                 <p class="text-xs font-semibold text-slate-500 mt-1">استعراض وإدارة طلبات الرحلات المخصصة الواردة للوكالة</p>
             </div>
         </div>
@@ -19,40 +19,28 @@
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
                 <div>
                     <span class="text-xs font-bold text-slate-400 block mb-1">إجمالي الطلبات</span>
-                    <span class="text-2xl font-black text-slate-800">{{ $stats['total'] }}</span>
-                </div>
-                <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center font-bold text-xl">
-                    📋
+                    <span class="text-2xl font-bold text-slate-800">{{ $stats['total'] }}</span>
                 </div>
             </div>
 
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
                 <div>
                     <span class="text-xs font-bold text-slate-400 block mb-1">موجهة لوكالتك مباشرة</span>
-                    <span class="text-2xl font-black text-emerald-600">{{ $stats['direct'] }}</span>
-                </div>
-                <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center font-bold text-xl">
-                    🎯
+                    <span class="text-2xl font-bold text-emerald-600">{{ $stats['direct'] }}</span>
                 </div>
             </div>
 
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
                 <div>
                     <span class="text-xs font-bold text-slate-400 block mb-1">طلبات عامة (لكافة الوكالات)</span>
-                    <span class="text-2xl font-black text-blue-600">{{ $stats['public'] }}</span>
-                </div>
-                <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center font-bold text-xl">
-                    🌐
+                    <span class="text-2xl font-bold text-primary-600">{{ $stats['public'] }}</span>
                 </div>
             </div>
 
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
                 <div>
                     <span class="text-xs font-bold text-slate-400 block mb-1">قيد الانتظار</span>
-                    <span class="text-2xl font-black text-amber-500">{{ $stats['pending'] }}</span>
-                </div>
-                <div class="w-12 h-12 bg-amber-50 text-amber-500 rounded-xl flex items-center justify-center font-bold text-xl">
-                    ⏳
+                    <span class="text-2xl font-bold text-amber-500">{{ $stats['pending'] }}</span>
                 </div>
             </div>
         </div>
@@ -111,23 +99,23 @@
                             <div class="flex items-center gap-2">
                                 <!-- Direct / Public Badge -->
                                 @if ($item->agency_id)
-                                    <span class="bg-emerald-50 text-emerald-700 text-[11px] font-black px-2.5 py-1 rounded-lg border border-emerald-200/50">
-                                        🎯 موجه لوكالتك حصراً
+                                    <span class="bg-emerald-50 text-emerald-700 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-emerald-200/50">
+                                        موجه لوكالتك حصراً
                                     </span>
                                 @else
-                                    <span class="bg-blue-50 text-blue-700 text-[11px] font-black px-2.5 py-1 rounded-lg border border-blue-200/50">
-                                        🌐 طلب عام لكافة الوكالات
+                                    <span class="bg-primary-50 text-primary-700 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-primary-200/50">
+                                        طلب عام لكافة الوكالات
                                     </span>
                                 @endif
 
                                 <!-- Status Badge -->
                                 @if ($item->status == 'pending')
                                     <span class="bg-amber-50 text-amber-600 text-[11px] font-bold px-2.5 py-1 rounded-lg">
-                                        ⏳ قيد الانتظار
+                                        قيد الانتظار
                                     </span>
                                 @elseif($item->status == 'accepted')
                                     <span class="bg-emerald-50 text-emerald-600 text-[11px] font-bold px-2.5 py-1 rounded-lg">
-                                        ✅ تم قبول الطلب
+                                        تم قبول الطلب
                                     </span>
                                 @else
                                     <span class="bg-slate-100 text-slate-600 text-[11px] font-bold px-2.5 py-1 rounded-lg">
@@ -147,25 +135,25 @@
                             <!-- Route & Trip Details -->
                             <div class="md:col-span-2">
                                 <div class="flex items-center gap-2 mb-2">
-                                    <span class="text-base font-black text-slate-800">{{ $item->from_city }}</span>
+                                    <span class="text-base font-bold text-slate-800">{{ $item->from_city }}</span>
                                     <span class="text-slate-400">⬅️</span>
-                                    <span class="text-base font-black text-slate-800">{{ $item->to_city }}</span>
+                                    <span class="text-base font-bold text-slate-800">{{ $item->to_city }}</span>
                                 </div>
 
                                 <div class="flex flex-wrap gap-2 text-xs font-semibold text-slate-500">
                                     <span class="bg-slate-100 px-2.5 py-1 rounded-lg">
-                                        📅 المغادرة: <strong class="text-slate-700">{{ $item->departure_date ? $item->departure_date->format('Y-m-d') : 'غير محدد' }}</strong>
+                                        المغادرة: <strong class="text-slate-700">{{ $item->departure_date ? $item->departure_date->format('Y-m-d') : 'غير محدد' }}</strong>
                                     </span>
                                     @if ($item->return_date)
                                         <span class="bg-slate-100 px-2.5 py-1 rounded-lg">
-                                            🔄 العودة: <strong class="text-slate-700">{{ $item->return_date->format('Y-m-d') }}</strong>
+                                            العودة: <strong class="text-slate-700">{{ $item->return_date->format('Y-m-d') }}</strong>
                                         </span>
                                     @endif
                                     <span class="bg-slate-100 px-2.5 py-1 rounded-lg">
-                                        👥 الركاب: <strong class="text-slate-700">{{ $item->passengers_count }}</strong>
+                                        الركاب: <strong class="text-slate-700">{{ $item->passengers_count }}</strong>
                                     </span>
                                     <span class="bg-slate-100 px-2.5 py-1 rounded-lg">
-                                        🚘 الوسيلة:
+                                        الوسيلة:
                                         <strong class="text-slate-700">
                                             @switch($item->transport_type)
                                                 @case('bus') حافلة (باص) @break
@@ -182,7 +170,7 @@
                             <!-- Contact Details -->
                             <div class="border-t md:border-t-0 md:border-r border-slate-100 pt-3 md:pt-0 md:pr-4">
                                 <span class="block text-[11px] font-bold text-slate-400 mb-1">صاحب الطلب:</span>
-                                <h4 class="text-sm font-black text-slate-800 mb-1">{{ $item->contact_name }}</h4>
+                                <h4 class="text-sm font-bold text-slate-800 mb-1">{{ $item->contact_name }}</h4>
                                 <p class="text-xs font-bold text-slate-600 dir-ltr text-right mb-2">{{ $item->contact_phone }}</p>
                             </div>
 
@@ -207,7 +195,7 @@
                                         @csrf
                                         @method('PATCH')
                                         <button type="button" onclick="confirmReject({{ $item->id }})" class="w-full py-2.5 px-3 bg-red-500 hover:bg-red-600 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-sm">
-                                            ❌ رفض الطلب
+                                            رفض الطلب
                                         </button>
                                     </form>
                                 @endif
@@ -238,16 +226,13 @@
         @else
             <!-- Empty State -->
             <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-                <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center text-2xl mx-auto mb-4">
-                    🔍
-                </div>
                 <h3 class="text-base font-bold text-slate-700 mb-1">لا توجد طلبات رحلات خاصة حالياً</h3>
                 <p class="text-xs text-slate-400">ستظهر الطلبات الموجهة لوكالتك أو الطلبات العامة هنا بمجرد إرسالها من العملاء.</p>
             </div>
         @endif
     </div>
 
-    <!-- 🟢 تم نقل السكريبت هنا خارج حلقة التكرار -->
+    <!-- تم نقل السكريبت هنا خارج حلقة التكرار -->
     <script>
         function confirmReject(id) {
             Swal.fire({
