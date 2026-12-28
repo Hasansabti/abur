@@ -2,16 +2,9 @@
 
 @section('content')
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
-
-        /* خط موحّد لكل عناصر الصفحة (ما عدا أيقونات الخطوط) */
-        .font-cairo,
-        .font-cairo *:not(i):not([class*="fa-"]) {
-            font-family: 'Cairo', sans-serif !important;
-        }
-
-        /* الأرقام بنفس الخط وبعرض متساوٍ */
+        /* الأرقام بنفس خط الصفحة وبعرض متساوٍ */
         .font-cairo .font-mono {
+            font-family: inherit;
             font-variant-numeric: tabular-nums;
         }
 
