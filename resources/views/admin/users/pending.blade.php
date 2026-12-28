@@ -152,10 +152,10 @@
                         <div x-show="!confirmReject" class="grid grid-cols-2 gap-2">
                             <form :action="'/admin/users/verify/' + user?.id" method="POST" @submit="sending ? $event.preventDefault() : sending = 'verify'">
                                 @csrf
-                                <button type="submit" :disabled="sending" class="h-11 w-full rounded-xl bg-blue-600 text-sm font-bold text-white transition hover:bg-blue-700 active:scale-95 disabled:opacity-60"
+                                <button type="submit" :disabled="sending !== ''" class="h-11 w-full rounded-xl bg-blue-600 text-sm font-bold text-white transition hover:bg-blue-700 active:scale-95 disabled:opacity-60"
                                     x-text="sending === 'verify' ? 'جاري الاعتماد...' : 'اعتماد'">اعتماد</button>
                             </form>
-                            <button type="button" @click="confirmReject = true" :disabled="sending" class="h-11 rounded-xl border border-rose-200 text-sm font-bold text-rose-600 transition hover:bg-rose-50 active:scale-95">رفض</button>
+                            <button type="button" @click="confirmReject = true" :disabled="sending !== ''" class="h-11 rounded-xl border border-rose-200 text-sm font-bold text-rose-600 transition hover:bg-rose-50 active:scale-95">رفض</button>
                         </div>
 
                         <div x-show="confirmReject" x-cloak x-transition class="rounded-xl bg-rose-50 p-3">
@@ -163,10 +163,10 @@
                             <div class="grid grid-cols-2 gap-2">
                                 <form :action="'/admin/users/reject/' + user?.id" method="POST" @submit="sending ? $event.preventDefault() : sending = 'reject'">
                                     @csrf
-                                    <button type="submit" :disabled="sending" class="h-10 w-full rounded-lg bg-rose-600 text-sm font-bold text-white disabled:opacity-60"
+                                    <button type="submit" :disabled="sending !== ''" class="h-10 w-full rounded-lg bg-rose-600 text-sm font-bold text-white disabled:opacity-60"
                                         x-text="sending === 'reject' ? 'جاري الرفض...' : 'نعم، ارفض'">نعم، ارفض</button>
                                 </form>
-                                <button type="button" @click="confirmReject = false" :disabled="sending" class="h-10 rounded-lg bg-white text-sm font-bold text-slate-600">تراجع</button>
+                                <button type="button" @click="confirmReject = false" :disabled="sending !== ''" class="h-10 rounded-lg bg-white text-sm font-bold text-slate-600">تراجع</button>
                             </div>
                         </div>
 
