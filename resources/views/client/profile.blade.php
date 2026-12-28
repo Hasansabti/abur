@@ -405,9 +405,7 @@
 
             {{-- 3. القسم الجانبي (بطاقة التوثيق والخروج) --}}
             <div class="lg:col-span-4 space-y-4">
-                <div class="flex items-center h-8">
-                    <h2 class="text-lg font-bold text-slate-900">حسابي</h2>
-                </div>
+                
 
                 @if ($user->is_verified !== 1)
                 <div id="id-upload"
