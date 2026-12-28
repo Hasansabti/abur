@@ -98,130 +98,58 @@
             </div>
         @endif --}}
 
-        <!-- هيدر ترحيبي علوي -->
-        <div
-            class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b border-slate-100 pb-6">
+        {{-- رأس الصفحة --}}
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-2">
             <div>
-                <h1 class="text-2xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-                    <span class="text-blue-600">📊</span> لوحة الإشراف والمتابعة
-                </h1>
-                <p class="text-sm text-slate-500 font-semibold mt-1">مرحباً بك مجدداً! إليك حالة حركة الحجوزات والوكالات في
-                    منصة عُبور اليوم.</p>
+                <h1 class="text-xl font-black text-slate-900">مركز التحكم</h1>
+                <p class="text-xs font-semibold text-slate-500">طلبات الاعتماد وإعدادات المنصة</p>
             </div>
-            <div class="flex items-center gap-3">
-                <span
-                    class="text-xs bg-green-50 text-green-700 px-4 py-2 rounded-xl font-bold flex items-center gap-2 border border-green-100 shadow-sm">
-                    <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span> النظام مستقر
-                </span>
-                <span
-                    class="text-xs bg-white text-slate-500 px-4 py-2 rounded-xl font-bold border border-slate-200/60 shadow-sm">
-                    📅 {{ now()->format('Y-m-d') }}
-                </span>
-            </div>
+            <span class="text-xs font-bold text-slate-500">{{ now()->format('Y-m-d') }}</span>
         </div>
 
-        <!-- كروت الإحصائيات العلوية -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-
-            <!-- كارت الوكالات النشطة -->
-            <div
-                class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-all duration-300">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <p class="text-slate-400 text-xs font-bold uppercase tracking-wider">الوكالات المعتمدة</p>
-                        <p class="text-3xl font-black text-slate-800 mt-2">{{ $activeAgenciesCount }}</p>
-                    </div>
-                    <div class="p-3 bg-indigo-50 text-indigo-600 rounded-xl font-bold text-xl">🏢</div>
-                </div>
-                <div class="mt-4 flex items-center gap-1.5 text-xs font-bold text-slate-500">
-                    <span class="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
-                    <span>شركاء نجاح منصة عبور</span>
-                </div>
-            </div>
-
-            <!-- كارت الرحلات المعتمدة -->
-            <div
-                class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-all duration-300">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <p class="text-slate-400 text-xs font-bold uppercase tracking-wider">الرحلات النشطة حالياً</p>
-                        <p class="text-3xl font-black text-slate-800 mt-2">{{ $activeTripsCount }}</p>
-                    </div>
-                    <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl font-bold text-xl">🚍</div>
-                </div>
-                <div class="mt-4 flex items-center gap-1.5 text-xs font-bold text-emerald-600">
-                    <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
-                    <span>متاحة للحجز المباشر الآن</span>
-                </div>
-            </div>
-
-            <!-- كارت الإجراءات المعلقة -->
-            <div
-                class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-all duration-300 relative overflow-hidden">
-                @if ($pendingTripsCount + $pendingAgenciesCount > 0)
-                    <div class="absolute right-0 top-0 h-full w-1.5 bg-amber-500"></div>
-                @endif
-                <div class="flex justify-between items-start">
-                    <div>
-                        <p class="text-slate-400 text-xs font-bold uppercase tracking-wider">طلبات بانتظار المراجعة</p>
-                        <p class="text-3xl font-black text-slate-800 mt-2">{{ $pendingTripsCount + $pendingAgenciesCount }}
-                        </p>
-                    </div>
-                    <div class="p-3 bg-amber-50 text-amber-600 rounded-xl font-bold text-xl">⏳</div>
-                </div>
-                <div class="mt-4 flex items-center justify-between text-xs font-bold text-slate-500">
-                    <span>رحلات: {{ $pendingTripsCount }}</span>
-                    <span class="text-slate-300">•</span>
-                    <span>وكالات: {{ $pendingAgenciesCount }}</span>
-                </div>
-            </div>
-
-            <!-- كارت المستخدمين -->
-            <div
-                class="bg-slate-900 p-6 rounded-2xl shadow-lg text-white relative overflow-hidden group hover:bg-slate-850 transition-all duration-300">
-                <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-blue-600/10 rounded-full blur-xl"></div>
-                <div class="flex justify-between items-start">
-                    <div>
-                        <p class="text-slate-400 text-xs font-bold uppercase tracking-wider"> المستخدمين</p>
-                        <p class="text-3xl font-black mt-2 tracking-tight">{{ number_format($onlineUsersCount) }}</p>
-                    </div>
-                    <div class="p-3 bg-white/10 text-emerald-400 rounded-xl text-xl animate-pulse">🟢</div>
-                </div>
-                <div class="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
-                    <div class="flex -space-x-2 space-x-reverse">
-                        <div class="w-6 h-6 rounded-full border-2 border-slate-900 bg-blue-500"></div>
-                        <div class="w-6 h-6 rounded-full border-2 border-slate-900 bg-purple-500"></div>
-                    </div>
-                    <span class="text-[11px] font-bold text-slate-400">مراقبة حية للنشاط</span>
-                </div>
-            </div>
+        {{-- شريط المؤشرات: بطاقات الانتظار تفتح تبويبها --}}
+        <div class="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-3 xl:grid-cols-6">
+            @foreach ([
+                ['رحلات تنتظر', $pendingTripsCount, 'pending'],
+                ['وكالات تنتظر', $pendingAgenciesCount, 'agencies'],
+                ['هويات تنتظر', $pendingUsers->count(), 'users'],
+                ['وكالات معتمدة', $activeAgenciesCount, null],
+                ['رحلات نشطة', $activeTripsCount, null],
+                ['متصلون الآن', number_format($onlineUsersCount), null],
+            ] as [$label, $number, $tab])
+                <button type="button" @if ($tab) @click="activeTab = '{{ $tab }}'" @endif
+                    class="bg-white p-4 text-right {{ $tab ? 'hover:bg-slate-50' : 'cursor-default' }}">
+                    <span class="block text-[11px] font-bold text-slate-500">{{ $label }}</span>
+                    <span class="mt-1 block text-2xl font-black tabular-nums {{ $tab && $number > 0 ? 'text-amber-600' : 'text-slate-900' }}">{{ $number }}</span>
+                </button>
+            @endforeach
         </div>
 
         <!-- الجزء الرئيسي للوحة التحكم -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
             {{-- الجزء الأيمن (8 أعمدة): طلبات الاعتماد --}}
-            <div class="lg:col-span-8 space-y-8">
+            <div class="lg:col-span-8 space-y-3">
 
                 {{-- أزرار التبديل --}}
                 <div class="bg-white p-2 rounded-xl border border-slate-100 shadow-sm flex flex-wrap gap-2">
                     <button @click="activeTab = 'pending'"
-                        :class="activeTab === 'pending' ? 'bg-blue-600 text-white shadow-md' :
+                        :class="activeTab === 'pending' ? 'bg-slate-900 text-white' :
                             'text-slate-600 hover:bg-slate-50'"
-                        class="flex-1 py-3 px-4 rounded-lg font-bold text-sm transition-all duration-200 relative flex items-center justify-center gap-2">
+                        class="flex-1 py-2 px-3 rounded-lg font-bold text-sm transition-all duration-200 relative flex items-center justify-center gap-2">
                         <span>🚌 رحلات معلقة</span>
                         @if ($pendingTripsCount > 0)
                             <span
-                                class="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black animate-bounce">
+                                class="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
                                 {{ $pendingTripsCount }}
                             </span>
                         @endif
                     </button>
 
                     <button @click="activeTab = 'agencies'"
-                        :class="activeTab === 'agencies' ? 'bg-blue-600 text-white shadow-md' :
+                        :class="activeTab === 'agencies' ? 'bg-slate-900 text-white' :
                             'text-slate-600 hover:bg-slate-50'"
-                        class="flex-1 py-3 px-4 rounded-lg font-bold text-sm transition-all duration-200 relative flex items-center justify-center gap-2">
+                        class="flex-1 py-2 px-3 rounded-lg font-bold text-sm transition-all duration-200 relative flex items-center justify-center gap-2">
                         <span>🏢 طلبات الوكالات</span>
                         @if ($pendingAgenciesCount > 0)
                             <span class="bg-blue-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
@@ -231,13 +159,13 @@
                     </button>
 
                     <button @click="activeTab = 'users'"
-                        :class="activeTab === 'users' ? 'bg-blue-600 text-white shadow-md' :
+                        :class="activeTab === 'users' ? 'bg-slate-900 text-white' :
                             'text-slate-600 hover:bg-slate-50'"
-                        class="flex-1 py-3 px-4 rounded-lg font-bold text-sm transition-all duration-200 relative flex items-center justify-center gap-2">
+                        class="flex-1 py-2 px-3 rounded-lg font-bold text-sm transition-all duration-200 relative flex items-center justify-center gap-2">
                         <span>🪪 توثيق الهويات</span>
                         @if ($pendingUsers->count() > 0)
                             <span
-                                class="bg-amber-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black animate-pulse">
+                                class="bg-amber-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
                                 {{ $pendingUsers->count() }}
                             </span>
                         @endif
@@ -248,10 +176,10 @@
                 <div x-show="activeTab === 'pending'" class="space-y-4 animate-fade-in">
                     @forelse($pendingTrips as $trip)
                         <div
-                            class="bg-white rounded-2xl p-6 border border-slate-100 hover:border-blue-100 hover:shadow-md transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                            class="bg-white rounded-xl p-4 border border-slate-200 hover:border-blue-100 transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                             <div class="flex items-start gap-4">
                                 <div
-                                    class="w-14 h-14 bg-gradient-to-br from-slate-50 to-slate-100 border border-slate-200/60 rounded-xl flex items-center justify-center text-2xl shadow-sm">
+                                    class="w-11 h-11 bg-gradient-to-br from-slate-50 to-slate-100 border border-slate-200/60 rounded-xl flex items-center justify-center text-2xl shadow-sm">
                                     {{ $trip->transport_type == 'flight' ? '✈️' : '🚍' }}
                                 </div>
                                 <div class="space-y-1">
@@ -260,7 +188,7 @@
                                             class="w-8 h-8 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center text-sm">
                                             🏢
                                         </span>
-                                        <h4 class="font-black text-slate-800 text-base">
+                                        <h4 class="font-black text-slate-800 text-sm">
                                             مالك الوكالة:
                                             <span
                                                 class="text-blue-600">{{ $trip->agency->name ?? 'وكالة غير معروفة' }}</span>
@@ -315,7 +243,7 @@
                         </div>
                     @empty
                         <div
-                            class="text-center py-16 bg-white rounded-2xl border border-slate-100 text-slate-400 font-bold text-sm shadow-sm">
+                            class="text-center py-10 bg-white rounded-2xl border border-slate-100 text-slate-400 font-bold text-sm shadow-sm">
                             <p class="text-3xl mb-2">🎉</p>
                             لا توجد أي رحلات معلقة بانتظار الاعتماد حالياً.
                         </div>
@@ -326,14 +254,14 @@
                 <div x-show="activeTab === 'agencies'" class="space-y-4 animate-fade-in" x-cloak>
                     @forelse($pendingAgencies as $agency)
                         <div
-                            class="bg-white rounded-2xl p-6 border border-slate-100 hover:border-indigo-100 hover:shadow-md transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                            class="bg-white rounded-xl p-4 border border-slate-200 hover:border-indigo-100 transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                             <div class="flex items-center gap-4">
                                 <div
-                                    class="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-2xl font-bold shadow-sm border border-indigo-100/60 shrink-0">
+                                    class="w-11 h-11 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-2xl font-bold shadow-sm border border-indigo-100/60 shrink-0">
                                     🏢
                                 </div>
                                 <div class="space-y-1">
-                                    <h4 class="font-black text-slate-800 text-base">{{ $agency->name }}</h4>
+                                    <h4 class="font-black text-slate-800 text-sm">{{ $agency->name }}</h4>
                                     @if (filled($agency->commercial_name))
                                         <p class="text-xs font-bold text-slate-600">{{ $agency->commercial_name }}</p>
                                     @endif
@@ -350,14 +278,14 @@
                             </div>
                             <div class="flex gap-2 w-full md:w-auto border-t md:border-t-0 pt-4 md:pt-0">
                                 <button type="button" @click="reviewAgency = {{ $agency->id }}"
-                                    class="text-center w-full md:w-auto px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-indigo-700 transition-all flex items-center justify-center gap-1">
+                                    class="text-center w-full md:w-auto px-6 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-blue-700 transition-all flex items-center justify-center gap-1">
                                     🔍 مراجعة البيانات والتوثيق
                                 </button>
                             </div>
                         </div>
                     @empty
                         <div
-                            class="text-center py-16 bg-white rounded-2xl border border-slate-100 text-slate-400 font-bold text-sm shadow-sm">
+                            class="text-center py-10 bg-white rounded-2xl border border-slate-100 text-slate-400 font-bold text-sm shadow-sm">
                             <p class="text-3xl mb-2">🤝</p>
                             لا توجد طلبات انضمام جديدة معلقة من وكالات السفر.
                         </div>
@@ -368,15 +296,15 @@
                 <div x-show="activeTab === 'users'" class="space-y-4 animate-fade-in" x-cloak>
                     @forelse($pendingUsers as $user)
                         <div
-                            class="bg-white rounded-2xl p-6 border border-slate-100 hover:border-amber-100 hover:shadow-md transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                            class="bg-white rounded-xl p-4 border border-slate-200 hover:border-amber-100 transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                             <div class="flex items-center gap-4">
                                 <div
-                                    class="w-14 h-14 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-2xl font-bold shadow-sm border border-amber-100/60 shrink-0">
+                                    class="w-11 h-11 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-2xl font-bold shadow-sm border border-amber-100/60 shrink-0">
                                     🪪
                                 </div>
                                 <div class="space-y-1">
                                     <div class="flex items-center gap-2 flex-wrap">
-                                        <h4 class="font-black text-slate-800 text-base">{{ $user->name }}</h4>
+                                        <h4 class="font-black text-slate-800 text-sm">{{ $user->name }}</h4>
                                         <span
                                             class="bg-amber-100 text-amber-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
                                             بانتظار الاعتماد
@@ -399,14 +327,14 @@
                             </div>
                             <div class="flex gap-2 w-full md:w-auto border-t md:border-t-0 pt-4 md:pt-0">
                                 <button type="button" @click="reviewUser = {{ $user->id }}"
-                                    class="text-center w-full md:w-auto px-6 py-2.5 bg-amber-500 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-amber-600 transition-all flex items-center justify-center gap-1">
+                                    class="text-center w-full md:w-auto px-6 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-blue-700 transition-all flex items-center justify-center gap-1">
                                     🔍 مراجعة البيانات والتوثيق
                                 </button>
                             </div>
                         </div>
                     @empty
                         <div
-                            class="text-center py-16 bg-white rounded-2xl border border-slate-100 text-slate-400 font-bold text-sm shadow-sm">
+                            class="text-center py-10 bg-white rounded-2xl border border-slate-100 text-slate-400 font-bold text-sm shadow-sm">
                             <p class="text-3xl mb-2">✨</p>
                             لا توجد أي طلبات معلقة لتوثيق هويات المستخدمين حالياً.
                         </div>
@@ -417,8 +345,60 @@
             {{-- الجزء الأيسر (4 أعمدة) --}}
             <div class="lg:col-span-4 space-y-6">
 
+                {{-- ===== التحكم بنظام النقاط ===== --}}
+                @if (Route::has('admin.loyalty.update'))
+                    @php
+                        $loyalty = \App\Models\LoyaltySetting::current();
+                        $openPoints = (int) \App\Models\Client\User::sum('loyalty_points');
+                    @endphp
+                    <form method="POST" action="{{ route('admin.loyalty.update') }}"
+                        x-data="{ on: @js((bool) $loyalty->enabled), rate: @js((float) $loyalty->sar_per_point), earn: @js((float) $loyalty->points_per_100) }"
+                        onsubmit="return confirm('حفظ إعدادات النقاط؟')"
+                        class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                        @csrf
+                        <input type="hidden" name="enabled" :value="on ? 1 : 0" value="{{ $loyalty->enabled ? 1 : 0 }}">
+
+                        <div class="flex items-center justify-between bg-slate-900 p-4 text-white">
+                            <div>
+                                <h3 class="text-sm font-black">نظام النقاط</h3>
+                                <p class="text-[11px] font-bold" :class="on ? 'text-emerald-400' : 'text-slate-400'"
+                                    x-text="on ? 'مفعّل' : 'متوقف'"></p>
+                            </div>
+                            <button type="button" role="switch" :aria-checked="on.toString()" aria-label="تفعيل نظام النقاط"
+                                @click="on = !on" dir="ltr" class="h-7 w-12 rounded-full p-1 transition"
+                                :class="on ? 'bg-emerald-500' : 'bg-slate-600'">
+                                <span class="block h-5 w-5 rounded-full bg-white transition" :class="on && 'translate-x-5'"></span>
+                            </button>
+                        </div>
+
+                        <div class="space-y-3 p-4">
+                            <label class="flex items-center justify-between gap-3 text-xs font-bold text-slate-600">نقاط لكل 100 ر.س
+                                <input type="number" name="points_per_100" min="0" step="0.01" required x-model.number="earn"
+                                    class="h-9 w-24 rounded-lg border border-slate-200 px-2 text-center">
+                            </label>
+                            <label class="flex items-center justify-between gap-3 text-xs font-bold text-slate-600">قيمة النقطة (ر.س)
+                                <input type="number" name="sar_per_point" min="0.01" step="0.01" required x-model.number="rate"
+                                    class="h-9 w-24 rounded-lg border border-slate-200 px-2 text-center">
+                            </label>
+                            <label class="flex items-center justify-between gap-3 text-xs font-bold text-slate-600">أقصى خصم من الحجز %
+                                <input type="number" name="max_redeem_percent" min="0" max="100" required
+                                    value="{{ $loyalty->max_redeem_percent }}"
+                                    class="h-9 w-24 rounded-lg border border-slate-200 px-2 text-center">
+                            </label>
+
+                            <p class="rounded-lg bg-slate-50 p-2 text-[11px] font-bold text-slate-600">
+                                حجز بـ1000 ر.س يكسب <span x-text="Math.floor(earn * 10)"></span> نقطة، قيمتها
+                                <span x-text="(Math.floor(earn * 10) * rate).toFixed(2)"></span> ر.س.
+                                <span class="mt-1 block">النقاط القائمة: {{ number_format($openPoints) }}، تساوي
+                                    <span x-text="({{ $openPoints }} * rate).toFixed(2)"></span> ر.س.</span>
+                            </p>
+                            <button type="submit" class="h-10 w-full rounded-lg bg-blue-600 text-xs font-bold text-white hover:bg-blue-700">حفظ الإعدادات</button>
+                        </div>
+                    </form>
+                @endif
+
                 <!-- 🔔 صندوق إشعارات النظام -->
-                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
                     <div class="p-5 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2">
                         <h3 class="text-base font-black text-slate-800 flex items-center gap-2">
                             <span>🔔</span> إشعارات النظام
@@ -500,73 +480,9 @@
                         @endforelse
                     </div>
                 </div>
-
-                <!-- كارت الحالة والنسب التشغيلية الفورية -->
-                <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
-                    <h3
-                        class="text-base font-black text-slate-800 mb-4 flex items-center gap-2 border-b border-slate-50 pb-3">
-                        <span class="text-blue-600">📊</span> التوازن التشغيلي للمنصة
-                    </h3>
-
-                    <div class="space-y-4">
-                        <!-- مؤشر الوكالات -->
-                        <div>
-                            <div class="flex justify-between items-center text-xs font-bold text-slate-600 mb-1.5">
-                                <span>الوكالات المعتمدة مقابل المعلقة</span>
-                                <span class="text-slate-400">{{ $activeAgenciesCount }} نشط / {{ $pendingAgenciesCount }}
-                                    معلق</span>
-                            </div>
-                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden flex">
-                                @php
-                                    $totalAgencies = $activeAgenciesCount + $pendingAgenciesCount ?: 1;
-                                    $activeAgencyPercent = ($activeAgenciesCount / $totalAgencies) * 100;
-                                @endphp
-                                <div class="bg-indigo-600 h-full" style="width: {{ $activeAgencyPercent }}%"></div>
-                            </div>
-                        </div>
-
-                        <!-- مؤشر الرحلات -->
-                        <div>
-                            <div class="flex justify-between items-center text-xs font-bold text-slate-600 mb-1.5">
-                                <span>الرحلات المنشورة مقابل المنتظرة</span>
-                                <span class="text-slate-400">{{ $activeTripsCount }} نشط / {{ $pendingTripsCount }}
-                                    معلق</span>
-                            </div>
-                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden flex">
-                                @php
-                                    $totalTrips = $activeTripsCount + $pendingTripsCount ?: 1;
-                                    $activeTripPercent = ($activeTripsCount / $totalTrips) * 100;
-                                @endphp
-                                <div class="bg-emerald-500 h-full" style="width: {{ $activeTripPercent }}%"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- مؤشرات سلامة البيانات -->
-                <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
-                    <h3
-                        class="text-xs font-black text-slate-400 uppercase mb-4 tracking-wider border-b border-slate-50 pb-2">
-                        ⏱️ مؤشرات سلامة البيانات</h3>
-                    <div class="space-y-4">
-                        <div class="flex gap-3 items-start">
-                            <div class="w-1.5 h-8 bg-blue-500 rounded-full mt-0.5"></div>
-                            <div>
-                                <p class="text-xs font-bold text-slate-700">مزامنة جداول المقاعد المتاحة والرحلات</p>
-                                <p class="text-[10px] text-slate-400 font-semibold mt-0.5">منذ ثوانٍ • نظام أوتوماتيكي</p>
-                            </div>
-                        </div>
-                        <div class="flex gap-3 items-start">
-                            <div class="w-1.5 h-8 bg-emerald-500 rounded-full mt-0.5"></div>
-                            <div>
-                                <p class="text-xs font-bold text-slate-700">تحديث مؤشر المتصلين الفوري من الجلسات</p>
-                                <p class="text-[10px] text-slate-400 font-semibold mt-0.5">تحديث مستمر</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
+
         {{-- ==================== نوافذ مراجعة الرحلات ==================== --}}
         @foreach ($pendingTrips as $trip)
             @php
