@@ -1226,44 +1226,59 @@ class ClientController extends Controller
             'id_image.image'    => 'الملف المرفوع يجب أن يكون صورة فقط.',
             'id_image.mimes'    => 'صيغ الصور المدعومة هي: jpeg, png, jpg.',
             'id_image.max'      => 'حجم الصورة كبير جداً، الحد الأقصى المسموح به هو 4 ميجابايت.',
+            'id_image.uploaded' => 'تعذر رفع صورة الهوية، جرّب صورة أصغر.',
         ]);
 
-        $user = Auth::user();
-
-        if ($request->hasFile('id_image')) {
-            if ($user->id_image) {
-                $this->deletePrivateFile($user->id_image);
-            }
-
-            // قرص خاص + اسم عشوائي: الصورة لا تُفتح إلا عبر راوت يتحقق من الصلاحية
-            $file = $request->file('id_image');
-            $path = $file->storeAs('ids', Str::uuid() . '.' . $file->extension(), 'local');
-
-            $user->update([
-                'id_image'    => $path,
-                'is_verified' => 3,
-            ]);
+        try {
+            $this->storeIdImage(Auth::user(), $request->file('id_image'));
+        } catch (\Throwable $e) {
+            Log::error('فشل حفظ صورة الهوية: ' . $e->getMessage());
+            $error = 'تعذر حفظ الصورة، يرجى المحاولة مرة أخرى.';
 
             if ($request->expectsJson() || $request->wantsJson()) {
-                return response()->json([
-                    'success'     => true,
-                    'message'     => 'تم رفع صورة الهوية بنجاح! جاري معالجة البيانات وتوثيق الحساب ⏳',
-                    'id_image'    => route('client.id_image'),
-                    'is_verified' => 3
-                ], 200, [], JSON_UNESCAPED_UNICODE);
+                return response()->json(['success' => false, 'message' => $error], 500, [], JSON_UNESCAPED_UNICODE);
             }
-
-            return redirect()->back()->with('success', 'تم رفع صورة الهوية بنجاح! جاري معالجة البيانات وتوثيق الحساب ⏳');
+            return redirect()->back()->withErrors(['id_image' => $error]);
         }
+
+        $message = 'تم رفع صورة الهوية بنجاح! جاري معالجة البيانات وتوثيق الحساب ⏳';
 
         if ($request->expectsJson() || $request->wantsJson()) {
             return response()->json([
-                'success' => false,
-                'message' => 'فشل في رفع الملف، يرجى المحاولة مرة أخرى.'
-            ], 400, [], JSON_UNESCAPED_UNICODE);
+                'success'     => true,
+                'message'     => $message,
+                'id_image'    => route('client.id_image'),
+                'is_verified' => 3,
+            ], 200, [], JSON_UNESCAPED_UNICODE);
         }
 
-        return redirect()->back()->with('error', 'فشل في رفع الملف، يرجى المحاولة مرة أخرى.');
+        return redirect()->back()->with('success', $message);
+    }
+
+    /**
+     * حفظ صورة الهوية للمستخدم (تُستخدم في register و uploadId).
+     */
+    private function storeIdImage(User $user, \Illuminate\Http\UploadedFile $file): string
+    {
+        $oldPath = $user->id_image;
+
+        // قرص خاص + اسم عشوائي
+        $path = $file->storeAs('ids', Str::uuid() . '.' . $file->extension(), 'local');
+
+        if (!$path) {
+            throw new \RuntimeException('تعذر كتابة الملف في storage/app/private/ids');
+        }
+
+        $user->update([
+            'id_image'    => $path,
+            'is_verified' => 3, // قيد المراجعة
+        ]);
+
+        if ($oldPath) {
+            $this->deletePrivateFile($oldPath);
+        }
+
+        return $path;
     }
 
     /** حذف ملف من القرص الخاص (يدعم المسارات القديمة التي كانت على public وتبدأ بـ storage/) */
@@ -3494,24 +3509,7 @@ class ClientController extends Controller
         return redirect()->route('client.index');
     }
 
-    /**
-     * حفظ صورة الهوية للمستخدم (تُستخدم في register، ويمكنك استخدامها داخل uploadId أيضاً).
-     */
-    private function storeIdImage(User $user, \Illuminate\Http\UploadedFile $file): string
-    {
-        if ($user->id_image) {
-            $this->deletePrivateFile($user->id_image);
-        }
 
-        $path = $file->storeAs('ids', Str::uuid() . '.' . $file->extension(), 'local');
-
-        $user->update([
-            'id_image'    => $path,
-            'is_verified' => 3, // قيد المراجعة
-        ]);
-
-        return $path;
-    }
 
     /** تحويل الأرقام العربية/الفارسية إلى لاتينية فقط (بدون حذف أي حرف آخر) */
     private function convertDigits($value): string
