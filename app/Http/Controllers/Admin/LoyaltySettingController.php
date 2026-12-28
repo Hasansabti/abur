@@ -8,10 +8,6 @@ use Illuminate\Http\Request;
 
 class LoyaltySettingController extends Controller
 {
-    public function edit()
-    {
-        return view('admin.users.loyalty', ['settings' => LoyaltySetting::current()]);
-    }
 
     public function update(Request $request)
     {

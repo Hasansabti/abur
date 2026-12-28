@@ -377,7 +377,7 @@
                             <div class="flex gap-2 w-full md:w-auto border-t md:border-t-0 pt-4 md:pt-0">
                                 <button type="button" @click="reviewAgency = {{ $agency->id }}"
                                     class="text-center w-full md:w-auto px-6 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-blue-700 transition-all flex items-center justify-center gap-1">
-                                    🔍 مراجعة البيانات والتوثيق
+                                     مراجعة  
                                 </button>
                             </div>
                         </div>
