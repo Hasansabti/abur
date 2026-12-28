@@ -348,7 +348,7 @@
                 {{-- ===== التحكم بنظام النقاط ===== --}}
                 @if (Route::has('admin.loyalty.update'))
                     @php
-                        $loyalty = \App\Models\LoyaltySetting::current();
+                        $loyalty = \App\Models\Client\Loyalty\LoyaltySetting::current();
                         $openPoints = (int) \App\Models\Client\User::sum('loyalty_points');
                     @endphp
                     <form method="POST" action="{{ route('admin.loyalty.update') }}"
