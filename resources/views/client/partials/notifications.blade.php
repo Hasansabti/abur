@@ -46,7 +46,18 @@
                                     $m = $a['method'] ?? 'get';
                                 @endphp
 
-                                @if ($m === 'post')
+                                @php
+                                    // أي زر يخص المرافقين يفتح نافذتهم مباشرة
+                                    $openCompanions = !in_array($m, ['post', 'upload'], true) && (
+                                        str_contains($a['label'] ?? '', 'مرافق') ||
+                                        str_contains(strtolower(($a['url'] ?? '') . ($a['click'] ?? '')), 'companion')
+                                    );
+                                @endphp
+
+                                @if ($openCompanions)
+                                    <button type="button" @click="showNotifications = false; showCompanions = true"
+                                        class="{{ $btn }}">{{ $ntClean($a['label']) }}</button>
+                                @elseif ($m === 'post')
                                     <form method="POST" action="{{ $a['url'] }}"
                                         @if (!empty($a['confirm'])) onsubmit="return confirm(@js($a['confirm']))" @endif>
                                         @csrf
