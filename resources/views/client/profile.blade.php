@@ -1,6 +1,10 @@
 @extends('layouts.client')
 
 @section('content')
+    <style>
+        html:not(.dark) body { background: linear-gradient(180deg, #dbeafe 0, #eff6ff 420px, #f8fafc 100%) fixed; }
+        #active-ticket > div:not(:first-child) { border-top: 4px solid #2563eb; }
+    </style>
     @php
         $iconPaths = [
             'bell' => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/>',
@@ -79,13 +83,14 @@
     }">
 
         {{-- 1. الهيدر وصندوق معلومات المستخدم الأساسية --}}
-        <div class="bg-white rounded-3xl mb-8 text-slate-900 relative z-30 shadow-sm border border-slate-200">
-            <div class="p-5 sm:p-8">
+        <div class="bg-white rounded-3xl mb-5 text-slate-900 relative z-30 shadow-lg shadow-blue-900/10 border border-blue-100">
+            <div class="h-28 rounded-t-3xl bg-gradient-to-l from-blue-700 via-blue-600 to-sky-400 px-6 pt-5 text-left text-white/90 text-sm font-black">عُبور | Abur</div>
+            <div class="px-5 pb-5 sm:px-8">
                 <div class="flex items-start gap-4">
                     <!-- الصورة الشخصية -->
-                    <div class="relative shrink-0">
+                    <div class="relative shrink-0 -mt-10">
                         <img src="{{ $user->avatar ? asset($user->avatar) : 'https://ui-avatars.com/api/?name=' . urlencode($user->name) . '&background=0369a1&color=fff' }}"
-                            class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-slate-200 object-cover" alt="Profile">
+                            class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-4 border-white bg-white shadow-lg object-cover" alt="Profile">
                         <span class="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white"></span>
                     </div>
 
@@ -146,7 +151,12 @@
                                     d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2">
                                 </path>
                             </svg>
-                            <span>{{ $user->national_id }}</span>
+                            <span x-data="{ show: false, copied: false, id: @js((string) $user->national_id) }" class="flex items-center gap-2">
+                                <span dir="ltr" x-text="show ? id : '••••••' + id.slice(-4)"></span>
+                                <button type="button" @click="show = !show" x-text="show ? 'إخفاء' : 'إظهار'" class="font-bold text-blue-600">إظهار</button>
+                                <button type="button" x-show="show" x-cloak @click="navigator.clipboard.writeText(id); copied = true; setTimeout(() => copied = false, 1500)"
+                                    x-text="copied ? 'تم النسخ' : 'نسخ'" class="font-bold text-blue-600"></button>
+                            </span>
                         </div>
                         <div class="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 h-9 min-w-0">
                             <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -162,7 +172,7 @@
             <!-- الإحصائيات -->
             <div class="grid grid-cols-2 divide-x divide-x-reverse divide-slate-100 border-t border-slate-100">
                 <div class="px-4 py-4 text-center">
-                    <p class="text-2xl font-black text-sky-700 leading-none">{{ $user->trips_count }}</p>
+                    <p class="text-3xl font-black text-blue-700 leading-none">{{ $user->trips_count }}</p>
                     <p class="text-[11px] text-slate-500 font-bold mt-2">إجمالي الرحلات</p>
                 </div>
                 @if (\App\Models\Client\Loyalty\LoyaltySetting::current()->enabled)
@@ -175,6 +185,49 @@
             </div>
         </div>
 
+        {{-- اكتمال الحساب والاختصارات --}}
+        @php
+            $steps = [
+                'صورة شخصية'   => (bool) $user->avatar,
+                'توثيق الهوية'  => (int) $user->is_verified === 1,
+                'توثيق المرافقين' => $unverifiedCount === 0,
+            ];
+            $percent = (int) round(count(array_filter($steps)) / count($steps) * 100);
+        @endphp
+        @if ($percent < 100)
+            <div class="mb-5 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm" x-data="{ w: 0 }" x-init="setTimeout(() => w = {{ $percent }}, 200)">
+                <div class="mb-2 flex justify-between text-xs font-black text-slate-700"><span>اكتمال حسابك</span><span class="text-blue-600">{{ $percent }}%</span></div>
+                <div class="h-2 overflow-hidden rounded-full bg-blue-50">
+                    <div class="h-full rounded-full bg-gradient-to-l from-blue-600 to-sky-400 transition-all duration-1000" :style="{ width: w + '%' }"></div>
+                </div>
+                <div class="mt-3 flex flex-wrap gap-2 text-[11px] font-bold">
+                    @foreach ($steps as $label => $done)
+                        <span class="rounded-full px-3 py-1 {{ $done ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">{{ $done ? '✓' : '○' }} {{ $label }}</span>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
+        <div class="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            @foreach ([
+                ['showCompanions', 'users', 'المرافقون', 'أضف ووثّق من يسافر معك', 'bg-violet-600', 'hover:border-violet-300'],
+                ['showPayments', 'wallet', 'المدفوعات', 'سجل عملياتك ومبالغك', 'bg-emerald-600', 'hover:border-emerald-300'],
+                ['showSettings', 'settings', 'إعدادات الحساب', 'عدّل بياناتك الشخصية', 'bg-amber-500', 'hover:border-amber-300'],
+            ] as [$flag, $ic, $title, $hint, $color, $border])
+                <button type="button" @click="{{ $flag }} = true"
+                    class="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-right shadow-sm transition hover:-translate-y-1 hover:shadow-lg active:scale-[0.98] {{ $border }}">
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white transition group-hover:rotate-6 {{ $color }}">{!! $icon($ic, 'w-6 h-6') !!}</span>
+                    <span class="flex-1">
+                        <span class="block text-sm font-black text-slate-900">{{ $title }}</span>
+                        <span class="block text-[11px] text-slate-500">{{ $hint }}</span>
+                    </span>
+                    @if ($flag === 'showCompanions' && $unverifiedCount > 0)
+                        <span class="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-black text-white">{{ $unverifiedCount }}</span>
+                    @endif
+                </button>
+            @endforeach
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
             {{-- المحتوى الرئيسي (التبويبات) --}}
@@ -183,7 +236,7 @@
                 {{-- أحدث تذكرة فعالة (ظاهرة دائماً في مكانها) --}}
                 <div id="active-ticket" class="animate-fade-in space-y-4">
                     <div class="flex justify-between items-center h-8">
-                        <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
+                        <h2 class="text-lg font-black text-blue-800 flex items-center gap-2">
                             <span>{!! $icon('ticket', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span> أحدث تذكرة فعالة
                         </h2>
                         @if ($latestBooking)
@@ -497,31 +550,6 @@
                     </div>
                 </div>
                 @endif
-
-                {{-- قائمة الحساب --}}
-                <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden divide-y divide-slate-100">
-                    <button type="button" @click="showCompanions = true"
-                        class="w-full h-14 px-4 flex items-center gap-3 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors">
-                        <span class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base shrink-0">{!! $icon('users', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
-                        <span class="flex-1 text-right">المرافقون المسجلون</span>
-                        @if ($unverifiedCount > 0)
-                            <span class="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center" title="مرافقون غير موثقين">{{ $unverifiedCount }}</span>
-                        @endif
-                        <span class="text-slate-300 text-lg">{!! $icon('chevron', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
-                    </button>
-                    <button type="button" @click="showPayments = true"
-                        class="w-full h-14 px-4 flex items-center gap-3 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors">
-                        <span class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base shrink-0">{!! $icon('wallet', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
-                        <span class="flex-1 text-right">سجل المدفوعات</span>
-                        <span class="text-slate-300 text-lg">{!! $icon('chevron', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
-                    </button>
-                    <button type="button" @click="showSettings = true"
-                        class="w-full h-14 px-4 flex items-center gap-3 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors">
-                        <span class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base shrink-0">{!! $icon('settings', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
-                        <span class="flex-1 text-right">إعدادات الحساب</span>
-                        <span class="text-slate-300 text-lg">{!! $icon('chevron', 'w-4 h-4 inline-block align-middle shrink-0') !!}</span>
-                    </button>
-                </div>
 
                 <button type="button" onclick="document.getElementById('user-logout-form').submit();"
                     class="w-full h-12 rounded-2xl bg-white border border-slate-200 text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors">
