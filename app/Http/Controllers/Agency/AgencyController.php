@@ -3010,6 +3010,17 @@ class AgencyController extends Controller
             'license_expiry_date' => 'required|date',
         ]);
 
+        $limits = app(\App\Services\SubscriptionService::class);
+        $error  = $limits->limitError(
+            \App\Models\Agency\Agency::findOrFail($agencyId),
+            'max_drivers',
+            Driver::where('agency_id', $agencyId)->count(),
+            'السائقين'
+        );
+        if ($error) {
+            return back()->withInput()->with('error', $error);
+        }
+
         $driver = Driver::create([
             'agency_id'           => $agencyId,
             'name'                => strip_tags($validated['name']),
@@ -3036,6 +3047,17 @@ class AgencyController extends Controller
             'vehicle_model' => 'required|string|max:255',
             'check_date'    => 'nullable|date',
         ]);
+
+        $limits = app(\App\Services\SubscriptionService::class);
+        $error  = $limits->limitError(
+            \App\Models\Agency\Agency::findOrFail($agencyId),
+            'max_vehicles',
+            Vehicle::where('agency_id', $agencyId)->count(),
+            'المركبات'
+        );
+        if ($error) {
+            return back()->withInput()->with('error', $error);
+        }
 
         $vehicle = Vehicle::create([
             'agency_id'     => $agencyId,
