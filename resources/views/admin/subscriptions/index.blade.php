@@ -206,6 +206,36 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
+                        @php
+                            // الصلاحيات المفتوحة تظهر أول الجدول، وتتأثر بالبحث وفلتر الباقة
+                            $term = trim((string) request('search'));
+                            $openedRows = ($status === 'all' && $subscriptions->onFirstPage())
+                                ? $agencies->whereNotNull('access_plan_id')
+                                    ->when($planId, fn($c) => $c->where('access_plan_id', (int) $planId))
+                                    ->filter(fn($x) => $term === '' || mb_stripos($x->name, $term) !== false)
+                                : collect();
+                        @endphp
+                        @foreach ($openedRows as $a)
+                            <tr class="bg-indigo-50/40">
+                                <td class="px-4 py-4 text-slate-400">—</td>
+                                <td class="px-4 py-4 font-bold text-slate-900 whitespace-nowrap">{{ $a->name }}</td>
+                                <td class="px-4 py-4 font-bold text-slate-800 whitespace-nowrap">{{ $plans->firstWhere('id', $a->access_plan_id)?->name ?? '—' }}</td>
+                                <td class="px-4 py-4 text-slate-400">بدون مبلغ</td>
+                                <td class="px-4 py-4 text-slate-500 whitespace-nowrap">حتى الإغلاق</td>
+                                <td class="px-4 py-4 whitespace-nowrap">
+                                    <span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-medium border bg-indigo-50 text-indigo-700 border-indigo-200">صلاحية مفتوحة</span>
+                                </td>
+                                <td class="px-4 py-4 text-center">
+                                    <form method="POST" action="{{ route('admin.subscriptions.access.close') }}"
+                                        onsubmit="return confirm('إغلاق صلاحية هذه الوكالة؟')">
+                                        @csrf
+                                        <input type="hidden" name="agency_id" value="{{ $a->id }}">
+                                        <button class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 border border-rose-200 hover:bg-rose-50">إغلاق</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+
                         @forelse ($subscriptions as $sub)
                             <tr class="hover:bg-slate-50/80 transition-colors">
                                 <td class="px-4 py-4 font-mono font-bold text-slate-800">#{{ $sub->id }}</td>
@@ -258,9 +288,11 @@
                                 </td>
                             </tr>
                         @empty
+                            @if ($openedRows->isEmpty())
                             <tr>
                                 <td colspan="7" class="px-6 py-12 text-center text-slate-400 text-xs">لا توجد اشتراكات مطابقة.</td>
                             </tr>
+                            @endif
                         @endforelse
                     </tbody>
                 </table>
@@ -460,12 +492,19 @@
                 <p class="text-xs text-slate-500">تاخذ الوكالة صلاحيات الباقة المختارة بدون سجل اشتراك ولا مبلغ، وتبقى إلى أن تغلقها.</p>
                 <div>
                     <label class="{{ $labelClass }}">الوكالة</label>
-                    <select name="agency_id" required class="{{ $inputClass }}">
-                        <option value="">اختر الوكالة...</option>
-                        @foreach ($agencies as $a)
-                            <option value="{{ $a->id }}">{{ $a->name }}</option>
-                        @endforeach
-                    </select>
+                    <div x-data="{ q: '' }">
+                        <input type="text" x-model="q" @keydown.enter.prevent placeholder="ابحث باسم الوكالة..."
+                            class="{{ $inputClass }}">
+                        <div class="mt-2 max-h-36 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                            @foreach ($agencies as $a)
+                                <label class="flex items-center gap-2 px-3 py-2 text-xs cursor-pointer hover:bg-slate-50"
+                                    x-show="@js(mb_strtolower($a->name)).includes(q.trim().toLowerCase())">
+                                    <input type="radio" name="agency_id" value="{{ $a->id }}" required>
+                                    <span>{{ $a->name }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
                 <div>
                     <label class="{{ $labelClass }}">الصلاحيات حسب باقة</label>
