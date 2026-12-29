@@ -96,7 +96,19 @@ class SubscriptionService
             ->where('ends_at', '>', now())
             ->pluck('agency_id');
 
-        Agency::whereIn('id', $agencyIds)->orWhere('access_plan_id', $plan->id)->get()->each(fn(Agency $a) => $this->applyPlanToAgency($a, $plan));
+        $query = Agency::whereIn('id', $agencyIds)->orWhere('access_plan_id', $plan->id);
+
+        // وكالات الباقة الافتراضية ما لها سجل اشتراك: أي وكالة بدون اشتراك ساري ولا فتح يدوي
+        if ($plan->is_default) {
+            $subscribedIds = AgencySubscription::where('status', 'active')
+                ->where('starts_at', '<=', now())
+                ->where('ends_at', '>', now())
+                ->pluck('agency_id');
+
+            $query->orWhere(fn ($q) => $q->whereNull('access_plan_id')->whereNotIn('id', $subscribedIds));
+        }
+
+        $query->get()->each(fn (Agency $a) => $this->applyPlanToAgency($a, $plan));
     }
 
     /** إنهاء الاشتراكات المنتهية وإرجاع الوكالة للباقة الافتراضية إذا ما بقي لها اشتراك ساري */
@@ -113,8 +125,12 @@ class SubscriptionService
                     $count++;
 
                     $agency = $sub->agency;
-                    if ($agency && $default && !$agency->currentSubscription()) {
-                        $this->applyPlanToAgency($agency, $default);
+                    if ($agency && !$agency->currentSubscription()) {
+                        // الباقة المفتوحة يدوياً لها الأولوية على الافتراضية
+                        $plan = $this->effectivePlan($agency) ?? $default;
+                        if ($plan) {
+                            $this->applyPlanToAgency($agency, $plan);
+                        }
                     }
                 }
             });
@@ -132,15 +148,18 @@ class SubscriptionService
 
     // ===================== الاستهلاك والحدود =====================
 
+    /** الرحلات القادمة المنشورة (بدون القوالب والباص الثاني) */
     private function activeTripsQuery(Agency $agency)
     {
         return Trip::where('agency_id', $agency->id)
             ->where('is_template', false)
+            ->where('is_overflow_standby', false)
             ->whereNull('parent_trip_id') // الباص الثاني ما ينحسب رحلة مستقلة
             ->whereNotIn('status', ['draft', 'cancelled', 'completed', 'تمت الرحلة', 'rejected'])
             ->where('departure_at', '>=', now());
     }
 
+    /** مواعيد السلسلة المجدولة الواحدة تنحسب رحلة وحدة */
     public function activeTripsCount(Agency $agency): int
     {
         return (int) $this->activeTripsQuery($agency)
@@ -175,11 +194,18 @@ class SubscriptionService
     }
 
     /** فحص نشر رحلة جديدة (مو مسودة) */
-    public function publishError(Agency $agency, bool $wantsOverflow = false, bool $countsAsNew = true): ?string
+    public function publishError(Agency $agency, bool $wantsOverflow = false, bool $countsAsNew = true, ?int $seriesId = null): ?string
     {
         $plan = $this->effectivePlan($agency);
         if (!$plan) {
             return null;
+        }
+
+        // موعد جديد لسلسلة محسوبة أصلاً ما يستهلك من الحد
+        if ($countsAsNew && $seriesId) {
+            $countsAsNew = !$this->activeTripsQuery($agency)
+                ->whereRaw('COALESCE(recurrence_parent_id, id) = ?', [$seriesId])
+                ->exists();
         }
 
         if ($countsAsNew) {

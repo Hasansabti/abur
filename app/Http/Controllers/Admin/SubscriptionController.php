@@ -52,11 +52,19 @@ class SubscriptionController extends Controller
                 ->sum('price_paid'),
         ];
 
-        $plans = SubscriptionPlan::withCount(['subscriptions as active_count' => function ($q) {
-            $q->where('status', 'active')->where('starts_at', '<=', now())->where('ends_at', '>', now());
-        }])->orderBy('sort_order')->orderBy('id')->get();
+        $plans = SubscriptionPlan::orderBy('sort_order')->orderBy('id')->get();
 
         $agencies = Agency::orderBy('name')->get(['id', 'name', 'access_plan_id']);
+
+        // عدد الوكالات لكل باقة: الفتح اليدوي، ثم الاشتراك الساري، ثم الافتراضية
+        $subscribed = (clone $current)->orderBy('id')->pluck('plan_id', 'agency_id');
+        $defaultId  = SubscriptionPlan::defaultPlan()?->id;
+
+        $counts = $agencies
+            ->map(fn($a) => $a->access_plan_id ?? $subscribed->get($a->id) ?? $defaultId)
+            ->countBy();
+
+        $plans->each(fn($p) => $p->active_count = $counts->get($p->id, 0));
 
         return view('admin.subscriptions.index', compact('subscriptions', 'stats', 'plans', 'agencies', 'status', 'planId'));
     }
