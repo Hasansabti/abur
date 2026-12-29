@@ -80,6 +80,15 @@ class AgencyEmployeeController extends Controller
         // إذا كان الدور مدير نظام (admin)، نجعل مصفوفة الصلاحيات فارغة أو كاملة لأنه يملك كل شيء ضمناً
         $permissions = $request->role === 'admin' ? [] : ($request->permissions ?? []);
 
+        $error = app(\App\Services\SubscriptionService::class)->limitError(
+            \App\Models\Agency\Agency::findOrFail($agencyId),
+            'max_employees',
+            AgencyEmployee::where('agency_id', $agencyId)->count(),
+            'الموظفين'
+        );
+        if ($error) {
+            return back()->withInput()->with('error', $error);
+        }
         $emp = AgencyEmployee::create([
             'agency_id'   => $agencyId,
             'name'        => $request->name,
@@ -253,8 +262,8 @@ class AgencyEmployeeController extends Controller
         $employee = AgencyEmployee::where('agency_id', $agencyId)->findOrFail($id);
 
         $name = $employee->name;
-$employee->delete();
-Audit::record('team', 'delete', "حذف الموظف ({$name}).", ['agency_id' => $agencyId]);
+        $employee->delete();
+        Audit::record('team', 'delete', "حذف الموظف ({$name}).", ['agency_id' => $agencyId]);
         $employee->delete();
 
         return redirect()->back()->with('success', 'تم حذف الموظف بنجاح.');
