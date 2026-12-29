@@ -38,6 +38,10 @@
                     class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-all shadow-sm">
                     🎁 تعيين باقة لوكالة
                 </button>
+                <button type="button" @click="accessModal = true"
+                    class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-all shadow-sm">
+                    فتح صلاحيات بدون اشتراك
+                </button>
                 <button type="button" @click="openPlan(null)"
                     class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all shadow-sm">
                     ➕ إضافة باقة
@@ -446,6 +450,44 @@
             </div>
         </div>
 
+        {{-- مودال فتح الصلاحيات بدون اشتراك --}}
+        <div x-show="accessModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" aria-modal="true">
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" @click="accessModal = false"></div>
+            <form method="POST" action="{{ route('admin.subscriptions.access.open') }}"
+                class="relative z-10 w-full max-w-md p-6 text-right bg-white shadow-xl rounded-2xl border border-slate-100 space-y-3">
+                @csrf
+                <h3 class="text-sm font-bold text-slate-800">فتح صلاحيات بدون اشتراك</h3>
+                <p class="text-xs text-slate-500">تاخذ الوكالة صلاحيات الباقة المختارة بدون سجل اشتراك ولا مبلغ، وتبقى إلى أن تغلقها.</p>
+                <div>
+                    <label class="{{ $labelClass }}">الوكالة</label>
+                    <select name="agency_id" required class="{{ $inputClass }}">
+                        <option value="">اختر الوكالة...</option>
+                        @foreach ($agencies as $a)
+                            <option value="{{ $a->id }}">{{ $a->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="{{ $labelClass }}">الصلاحيات حسب باقة</label>
+                    <select name="plan_id" class="{{ $inputClass }}">
+                        @foreach ($plans as $p)
+                            <option value="{{ $p->id }}">{{ $p->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <button type="submit" formaction="{{ route('admin.subscriptions.access.close') }}"
+                        class="text-xs font-semibold text-rose-600 hover:underline">إرجاعها للافتراضية</button>
+                    <div class="flex gap-2">
+                        <button type="button" @click="accessModal = false"
+                            class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-xs font-medium hover:bg-slate-50">إلغاء</button>
+                        <button type="submit"
+                            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold">فتح الصلاحيات</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
         {{-- مودال التمديد --}}
         <div x-show="extendId !== null" x-cloak class="fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
             <div class="flex items-center justify-center min-h-screen px-4">
@@ -479,6 +521,7 @@
                 plansList,
                 planModal: false,
                 assignModal: false,
+                accessModal: false,
                 extendId: null,
                 plan: {},
                 blank: {
