@@ -11,6 +11,7 @@ use App\Services\SubscriptionService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class SubscriptionController extends Controller
@@ -161,6 +162,47 @@ class SubscriptionController extends Controller
         }
 
         return back()->with('success', "تم تعيين باقة ({$plan->name}) للوكالة بنجاح.");
+    }
+
+    /** فتح صلاحيات باقة لوكالة بدون إنشاء اشتراك */
+    public function openAccess(Request $request)
+    {
+        $data = $request->validate([
+            'agency_id' => 'required|exists:agencies,id',
+            'plan_id'   => 'required|exists:subscription_plans,id',
+        ]);
+
+        $agency = Agency::findOrFail($data['agency_id']);
+        if ($agency->currentSubscription()) {
+            return back()->with('error', 'الوكالة عندها اشتراك نشط. ألغِه أولاً أو غيّر الباقة من "تعيين باقة".');
+        }
+
+        $plan = SubscriptionPlan::findOrFail($data['plan_id']);
+        $this->service->applyPlanToAgency($agency, $plan);
+        Log::info('فتح صلاحيات بدون اشتراك', ['agency' => $agency->id, 'plan' => $plan->id, 'by' => auth()->id()]);
+
+        return back()->with('success', "تم فتح صلاحيات ({$plan->name}) للوكالة ({$agency->name}) بدون اشتراك.");
+    }
+
+    /** إرجاع الوكالة لصلاحيات الباقة الافتراضية */
+    public function closeAccess(Request $request)
+    {
+        $data = $request->validate(['agency_id' => 'required|exists:agencies,id']);
+
+        $agency = Agency::findOrFail($data['agency_id']);
+        if ($agency->currentSubscription()) {
+            return back()->with('error', 'الوكالة عندها اشتراك نشط، وصلاحياتها تتبع اشتراكها.');
+        }
+
+        $default = SubscriptionPlan::defaultPlan();
+        if (!$default) {
+            return back()->with('error', 'ما فيه باقة افتراضية.');
+        }
+
+        $this->service->applyPlanToAgency($agency, $default);
+        Log::info('إغلاق صلاحيات مفتوحة', ['agency' => $agency->id, 'by' => auth()->id()]);
+
+        return back()->with('success', "رجعت ({$agency->name}) لصلاحيات الباقة الافتراضية.");
     }
 
     // ============ الباقات ============
