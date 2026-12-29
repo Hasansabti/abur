@@ -492,16 +492,18 @@
                 <p class="text-xs text-slate-500">تاخذ الوكالة صلاحيات الباقة المختارة بدون سجل اشتراك ولا مبلغ، وتبقى إلى أن تغلقها.</p>
                 <div>
                     <label class="{{ $labelClass }}">الوكالة</label>
-                    <div x-data="{ q: '' }">
-                        <input type="text" x-model="q" @keydown.enter.prevent placeholder="ابحث باسم الوكالة..."
+                    <div class="relative" x-data="{ q: '', id: '', show: false }" @click.outside="show = false">
+                        <input type="hidden" name="agency_id" :value="id">
+                        <input type="text" x-model="q" autocomplete="off" placeholder="ابحث باسم الوكالة..."
+                            @focus="show = true" @click="show = true" @input="show = true; id = ''"
+                            @keydown.enter.prevent @keydown.escape.stop="show = false"
                             class="{{ $inputClass }}">
-                        <div class="mt-2 max-h-36 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                        <div x-show="show" x-cloak
+                            class="absolute inset-x-0 z-20 mt-1 max-h-44 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100">
                             @foreach ($agencies as $a)
-                                <label class="flex items-center gap-2 px-3 py-2 text-xs cursor-pointer hover:bg-slate-50"
-                                    x-show="@js(mb_strtolower($a->name)).includes(q.trim().toLowerCase())">
-                                    <input type="radio" name="agency_id" value="{{ $a->id }}" required>
-                                    <span>{{ $a->name }}</span>
-                                </label>
+                                <button type="button" class="block w-full text-right px-3 py-2 text-xs hover:bg-slate-50"
+                                    x-show="@js(mb_strtolower($a->name)).includes(q.trim().toLowerCase())"
+                                    @click="id = '{{ $a->id }}'; q = @js($a->name); show = false">{{ $a->name }}</button>
                             @endforeach
                         </div>
                     </div>
