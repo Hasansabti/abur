@@ -27,11 +27,28 @@
         ])->keyBy('id');
 
         $daysLeft = $current?->daysLeft();
+
+        // أقرب باقة أغلى من الحالية (للإبراز)
+        $currentPrice = (float) ($plan->monthly_price ?? 0);
+        $nextPlanId = $plans->filter(fn($p) => !$p->is_default && $p->monthly_price > $currentPrice)
+            ->sortBy('monthly_price')->first()?->id;
+
+        // أعلى نسبة توفير في الدفع السنوي
+        $maxSaving = (int) $plans->where('monthly_price', '>', 0)
+            ->map(fn($p) => floor((1 - $service->priceFor($p, 'yearly') / ($p->monthly_price * 12)) * 100))
+            ->max();
+
+        $atLimit = collect($limits)->contains(
+            fn($l) => $plan?->{$l[1]} !== null && ($usage[$l[2]] ?? 0) >= $plan?->{$l[1]}
+        );
     @endphp
 
     <div class="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6" dir="rtl"
+        @keydown.escape.window="requestModal = false"
         x-data="{ requestModal: false, chosen: null, cycle: 'monthly', plansMap: @js($plansJson),
-            open(id) { this.chosen = this.plansMap[id]; this.cycle = 'monthly'; this.requestModal = true; },
+            currentPlanId: @js($current?->plan_id),
+            open(id) { this.chosen = this.plansMap[id]; this.requestModal = true; },
+            money(v) { return Number(v).toLocaleString('en-US'); },
             get price() { return this.chosen ? this.chosen[this.cycle] : 0; } }">
 
         <div>
@@ -80,6 +97,107 @@
                 </div>
             </div>
         @endif
+
+        {{-- الباقات المتاحة --}}
+        <section class="space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <h4 class="text-xl font-black text-slate-900">كبّر وكالتك بالباقة اللي تناسبك</h4>
+                    <p class="text-sm mt-1 {{ $atLimit ? 'text-rose-600 font-bold' : 'text-slate-500' }}">
+                        {{ $atLimit ? 'وصلت لأحد حدود باقتك. رقّها عشان تكمل الإضافة.' : 'قارن الحدود والعمولة، وغيّر باقتك وقت ما تحتاج.' }}
+                    </p>
+                </div>
+                <div class="inline-flex self-start sm:self-auto p-1 bg-slate-100 rounded-full text-xs font-bold">
+                    <button type="button" @click="cycle = 'monthly'" :aria-pressed="cycle === 'monthly'"
+                        class="px-4 py-2 rounded-full" :class="cycle === 'monthly' ? 'bg-white shadow text-slate-900' : 'text-slate-500'">شهري</button>
+                    <button type="button" @click="cycle = 'yearly'" :aria-pressed="cycle === 'yearly'"
+                        class="px-4 py-2 rounded-full" :class="cycle === 'yearly' ? 'bg-white shadow text-slate-900' : 'text-slate-500'">
+                        سنوي
+                        @if ($maxSaving > 0)
+                            <span class="text-emerald-600">وفّر حتى {{ $maxSaving }}%</span>
+                        @endif
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+                @foreach ($plans as $p)
+                    @php
+                        $isCurrent = $plan && $plan->id === $p->id;
+                        $isNext = $p->id === $nextPlanId;
+                        $paid = $p->monthly_price > 0 && !$p->is_default;
+                        $yearly = $service->priceFor($p, 'yearly');
+                        $saving = $p->monthly_price * 12 - $yearly;
+                        $commissionDrop = $plan ? $plan->commission_per_passenger - $p->commission_per_passenger : 0;
+                        $muted = $isNext ? 'text-slate-300' : 'text-slate-500';
+                        $features = [
+                            ['رحلات نشطة', $p->max_active_trips ?? 'غير محدود'],
+                            ['مركبات', $p->max_vehicles ?? 'غير محدود'],
+                            ['سائقون', $p->max_drivers ?? 'غير محدود'],
+                            ['موظفون', $p->max_employees ?? 'غير محدود'],
+                            ['رسائل واتساب شهرياً', number_format($p->whatsapp_monthly_limit)],
+                            ['الباص الثاني الاحتياطي', $p->allows_overflow_bus ? 'متاح' : 'غير متاح'],
+                        ];
+                    @endphp
+                    <div class="relative flex flex-col gap-4 rounded-3xl p-6 border
+                        {{ $isNext ? 'bg-slate-900 text-white border-slate-900 shadow-xl' : 'bg-white text-slate-900 border-slate-200' }}
+                        {{ $isCurrent ? 'ring-2 ring-indigo-500' : '' }}">
+                        <div class="flex items-center justify-between gap-2">
+                            <h5 class="text-lg font-black">{{ $p->name }}</h5>
+                            @if ($isCurrent)
+                                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700">باقتك الحالية</span>
+                            @elseif ($isNext)
+                                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-400 text-slate-900">خطوتك التالية</span>
+                            @endif
+                        </div>
+                        <p class="text-xs leading-relaxed {{ $muted }}">{{ $p->description }}</p>
+
+                        <div>
+                            @if ($p->monthly_price > 0)
+                                <span class="text-4xl font-black" x-text="money(plansMap[{{ $p->id }}][cycle])">{{ number_format($p->monthly_price) }}</span>
+                                <span class="text-xs {{ $muted }}" x-text="cycle === 'yearly' ? 'ر.س / سنة' : 'ر.س / شهر'">ر.س / شهر</span>
+                                @if ($saving > 0)
+                                    <p x-show="cycle === 'yearly'" x-cloak class="text-xs font-bold text-emerald-500 mt-1">توفّر {{ number_format($saving) }} ر.س عن الدفع الشهري</p>
+                                @endif
+                            @else
+                                <span class="text-4xl font-black">مجاناً</span>
+                            @endif
+                        </div>
+
+                        <div class="rounded-2xl p-3 {{ $isNext ? 'bg-white/10' : 'bg-slate-50' }}">
+                            <p class="text-sm font-bold">عمولة {{ number_format($p->commission_per_passenger, 2) }} ر.س لكل مسافر</p>
+                            @if ($commissionDrop > 0)
+                                <p class="text-xs font-bold text-emerald-500 mt-1">أقل من عمولتك الحالية بـ {{ number_format($commissionDrop, 2) }} ر.س</p>
+                            @endif
+                            @if ($p->min_booking_commission !== null || $p->max_booking_commission !== null)
+                                <p class="text-[11px] mt-1 {{ $muted }}">
+                                    @if ($p->min_booking_commission !== null) أدنى للحجز {{ number_format($p->min_booking_commission, 2) }} @endif
+                                    @if ($p->max_booking_commission !== null) أعلى للحجز {{ number_format($p->max_booking_commission, 2) }} @endif
+                                </p>
+                            @endif
+                        </div>
+
+                        <ul class="flex-1 text-xs divide-y {{ $isNext ? 'divide-white/10' : 'divide-slate-100' }}">
+                            @foreach ($features as [$label, $value])
+                                <li class="flex justify-between gap-3 py-2">
+                                    <span class="{{ $muted }}">{{ $label }}</span>
+                                    <strong>{{ $value }}</strong>
+                                </li>
+                            @endforeach
+                        </ul>
+
+                        @if ($paid)
+                            <button type="button" @click="open({{ $p->id }})"
+                                class="w-full py-3 rounded-2xl text-sm font-bold transition-colors focus:outline-none focus:ring-4 focus:ring-indigo-300
+                                    {{ $isNext ? 'bg-amber-400 hover:bg-amber-300 text-slate-900' : 'bg-indigo-600 hover:bg-indigo-700 text-white' }}">
+                                {{ $current && $current->plan_id === $p->id ? 'جدّد الاشتراك' : 'اشترك في ' . $p->name }}
+                            </button>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+            <p class="text-xs text-slate-500 text-center">الدفع بمدى أو فيزا أو ماستركارد عبر بوابة ميسر، ويتفعّل الاشتراك بعد نجاح الدفع.</p>
+        </section>
 
         {{-- الباقة الحالية + الاستهلاك --}}
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -133,55 +251,6 @@
                         </div>
                     @endforeach
                 </div>
-            </div>
-        </div>
-
-        {{-- الباقات المتاحة --}}
-        <div class="space-y-3">
-            <h4 class="font-bold text-slate-800 text-sm">الباقات المتاحة</h4>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                @foreach ($plans as $p)
-                    @php $isCurrent = $plan && $plan->id === $p->id; @endphp
-                    <div class="bg-white border rounded-2xl shadow-sm p-5 flex flex-col gap-3 {{ $isCurrent ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-slate-200' }}">
-                        <div class="flex items-center justify-between">
-                            <h5 class="font-black text-slate-900">{{ $p->name }}</h5>
-                            @if ($isCurrent)
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">باقتك الحالية</span>
-                            @endif
-                        </div>
-                        <p class="text-[11px] text-slate-400 -mt-1">{{ $p->description }}</p>
-
-                        <div class="flex items-baseline gap-2">
-                            <span class="text-3xl font-black text-slate-900 font-mono">{{ $p->monthly_price > 0 ? number_format($p->monthly_price, 0) : 'مجاناً' }}</span>
-                            @if ($p->monthly_price > 0)
-                                <span class="text-xs text-slate-400">ر.س / شهر</span>
-                            @endif
-                        </div>
-                        @if ($p->monthly_price > 0)
-                            <p class="text-[11px] text-slate-400 -mt-2">أو {{ number_format($service->priceFor($p, 'yearly'), 0) }} ر.س سنوياً</p>
-                        @endif
-
-                        <ul class="text-[11px] text-slate-600 space-y-1 border-t border-slate-100 pt-3 flex-1">
-                            <li>🧭 رحلات نشطة: <strong>{{ $p->max_active_trips ?? 'غير محدود' }}</strong></li>
-                            <li>🚌 مركبات: <strong>{{ $p->max_vehicles ?? 'غير محدود' }}</strong> • 🪪 سائقون: <strong>{{ $p->max_drivers ?? 'غير محدود' }}</strong></li>
-                            <li>👥 موظفون: <strong>{{ $p->max_employees ?? 'غير محدود' }}</strong></li>
-                            <li>💰 عمولة: <strong>{{ number_format($p->commission_per_passenger, 2) }}</strong> ر.س/مسافر
-                                @if ($p->min_booking_commission !== null) • أدنى {{ number_format($p->min_booking_commission, 2) }} @endif
-                                @if ($p->max_booking_commission !== null) • أعلى {{ number_format($p->max_booking_commission, 2) }} @endif
-                            </li>
-                            <li>💬 واتساب: <strong>{{ $p->whatsapp_monthly_limit }}</strong> رسالة/شهر</li>
-                            <li>🚌➕ الباص الثاني: <strong>{{ $p->allows_overflow_bus ? 'متاح' : 'غير متاح' }}</strong></li>
-                        </ul>
-
-                        @if ($p->monthly_price > 0)
-                            <button type="button" @click="open({{ $p->id }})"
-                                class="w-full py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed
-                                    {{ $isCurrent ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white' }}">
-                                {{ $isCurrent ? 'تجديد الاشتراك' : 'اشترك في هذه الباقة' }}
-                            </button>
-                        @endif
-                    </div>
-                @endforeach
             </div>
         </div>
 
@@ -245,22 +314,31 @@
                                 <label class="cursor-pointer">
                                     <input type="radio" name="billing_cycle" value="monthly" x-model="cycle" class="sr-only peer">
                                     <span class="block text-center p-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">
-                                        شهري<br><span class="font-mono" x-text="chosen ? chosen.monthly : ''"></span> ر.س
+                                        شهري<br><span class="font-mono" x-text="chosen ? money(chosen.monthly) : ''"></span> ر.س
                                     </span>
                                 </label>
                                 <label class="cursor-pointer">
                                     <input type="radio" name="billing_cycle" value="yearly" x-model="cycle" class="sr-only peer">
                                     <span class="block text-center p-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">
-                                        سنوي<br><span class="font-mono" x-text="chosen ? chosen.yearly : ''"></span> ر.س
+                                        سنوي<br><span class="font-mono" x-text="chosen ? money(chosen.yearly) : ''"></span> ر.س
                                     </span>
                                 </label>
                             </div>
 
                             <div class="p-3 bg-indigo-50/60 rounded-xl border border-indigo-100 text-xs text-indigo-900 space-y-1">
-                                <p class="font-bold">المبلغ المستحق: <span class="font-mono" x-text="price"></span> ر.س</p>
+                                <p class="font-bold">المبلغ المستحق: <span class="font-mono" x-text="money(price)"></span> ر.س</p>
                                 <p>💳 الدفع بالبطاقة (مدى / فيزا / ماستركارد) عبر بوابة ميسر الآمنة، ويتفعّل اشتراكك فور نجاح الدفع.</p>
                             </div>
                         </div>
+
+                        @if ($current)
+                            <p x-show="chosen && chosen.id !== currentPlanId" class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800">
+                                تنبيه: الباقة الجديدة تبدأ فوراً وتلغي باقتك الحالية، بدون استرجاع أو خصم للأيام المتبقية ({{ $daysLeft }} يوم).
+                            </p>
+                            <p x-show="chosen && chosen.id === currentPlanId" class="mb-4 text-xs text-slate-500">
+                                التجديد يبدأ بعد نهاية اشتراكك الحالي، فما تضيع أيامك المدفوعة.
+                            </p>
+                        @endif
 
                         <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                             <button type="button" @click="requestModal = false"
