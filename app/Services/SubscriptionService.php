@@ -96,7 +96,7 @@ class SubscriptionService
             ->where('ends_at', '>', now())
             ->pluck('agency_id');
 
-        Agency::whereIn('id', $agencyIds)->orWhere('access_plan_id', $plan->id)->get()->each(fn (Agency $a) => $this->applyPlanToAgency($a, $plan));
+        Agency::whereIn('id', $agencyIds)->orWhere('access_plan_id', $plan->id)->get()->each(fn(Agency $a) => $this->applyPlanToAgency($a, $plan));
     }
 
     /** إنهاء الاشتراكات المنتهية وإرجاع الوكالة للباقة الافتراضية إذا ما بقي لها اشتراك ساري */
@@ -132,13 +132,21 @@ class SubscriptionService
 
     // ===================== الاستهلاك والحدود =====================
 
-    public function activeTripsCount(Agency $agency): int
+    private function activeTripsQuery(Agency $agency)
     {
         return Trip::where('agency_id', $agency->id)
-            ->where('is_overflow_standby', false)
+            ->where('is_template', false)
+            ->whereNull('parent_trip_id') // الباص الثاني ما ينحسب رحلة مستقلة
             ->whereNotIn('status', ['draft', 'cancelled', 'completed', 'تمت الرحلة', 'rejected'])
-            ->where('departure_at', '>=', now())
-            ->count();
+            ->where('departure_at', '>=', now());
+    }
+
+    public function activeTripsCount(Agency $agency): int
+    {
+        return (int) $this->activeTripsQuery($agency)
+            ->toBase() // عدّ مباشر بدون تشغيل أحداث الموديل
+            ->selectRaw('COUNT(DISTINCT COALESCE(recurrence_parent_id, id)) AS c')
+            ->value('c');
     }
 
     public function usage(Agency $agency): array

@@ -15,8 +15,8 @@ class RecurringTripService
         if (!$tpl->is_template || !$tpl->recurrence_type || !$tpl->departure_at) {
             return 0;
         }
-        if ($tpl->status === 'rejected') {
-        return 0;
+        if (in_array($tpl->status, ['rejected', 'draft', 'cancelled'], true)) {
+            return 0;
         }
 
         $anchor = Carbon::parse($tpl->departure_at);
@@ -34,6 +34,11 @@ class RecurringTripService
                 ->where('departure_at', $dep)->exists();
             if ($exists) continue;
 
+            $limits = app(SubscriptionService::class);
+            $agency = \App\Models\Agency\Agency::find($tpl->agency_id);
+            if ($agency && $limits->limitError($agency, 'max_active_trips', $limits->activeTripsCount($agency), 'الرحلات النشطة')) {
+                break;
+            }
             $this->spawn($tpl, $dep, $anchor);
             $created++;
         }
@@ -43,50 +48,50 @@ class RecurringTripService
         return $created;
     }
     /** نافذة انشغال الرحلة: من الانطلاق إلى العودة، أو 12 ساعة للذهاب فقط */
-private function busyWindow(Carbon $dep, ?Carbon $return, ?int $days): array
-{
-    $end = $return
-        ?: ($days > 1 ? $dep->copy()->addDays($days - 1)->endOfDay() : $dep->copy()->addHours(12));
+    private function busyWindow(Carbon $dep, ?Carbon $return, ?int $days): array
+    {
+        $end = $return
+            ?: ($days > 1 ? $dep->copy()->addDays($days - 1)->endOfDay() : $dep->copy()->addHours(12));
 
-    return [$dep->copy(), $end];
-}
-
-/** هل المورد (سائق أو مركبة) مشغول برحلة ثانية تتقاطع مع هذه النافذة؟ */
-private function isBusy(string $column, $resourceId, Carbon $start, Carbon $end, int $agencyId, ?int $exceptTripId = null): bool
-{
-    if (!$resourceId) {
-        return false;
+        return [$dep->copy(), $end];
     }
 
-    return Trip::where('agency_id', $agencyId)
-        ->where($column, $resourceId)
-        ->when($exceptTripId, fn ($q) => $q->where('id', '!=', $exceptTripId))
-        ->where('is_template', false)
-        ->whereNotIn('status', ['cancelled', 'rejected', 'draft'])
-        ->where('departure_at', '<', $end)
-        ->whereRaw(
-            'COALESCE(return_at, DATE_ADD(departure_at, INTERVAL GREATEST(COALESCE(duration_days, 1) - 1, 0) DAY), DATE_ADD(departure_at, INTERVAL 12 HOUR)) > ?',
-            [$start]
-        )
-        ->exists();
-}
+    /** هل المورد (سائق أو مركبة) مشغول برحلة ثانية تتقاطع مع هذه النافذة؟ */
+    private function isBusy(string $column, $resourceId, Carbon $start, Carbon $end, int $agencyId, ?int $exceptTripId = null): bool
+    {
+        if (!$resourceId) {
+            return false;
+        }
 
-/**
- * هل السائق أو المركبة المعيّنان على هذه الرحلة مشغولان برحلة أخرى تتقاطع مع موعدها؟
- * يستثني الرحلة نفسها حتى لا تتعارض مع تعيينها الحالي.
- */
-public function conflictsWith(Trip $trip, string $column): bool
-{
-    if (!in_array($column, ['driver_id', 'driver2_id', 'driver_2_id', 'vehicle_id'], true)) {
-        throw new \InvalidArgumentException('عمود غير مدعوم لفحص التعارض.');
+        return Trip::where('agency_id', $agencyId)
+            ->where($column, $resourceId)
+            ->when($exceptTripId, fn($q) => $q->where('id', '!=', $exceptTripId))
+            ->where('is_template', false)
+            ->whereNotIn('status', ['cancelled', 'rejected', 'draft'])
+            ->where('departure_at', '<', $end)
+            ->whereRaw(
+                'COALESCE(return_at, DATE_ADD(departure_at, INTERVAL GREATEST(COALESCE(duration_days, 1) - 1, 0) DAY), DATE_ADD(departure_at, INTERVAL 12 HOUR)) > ?',
+                [$start]
+            )
+            ->exists();
     }
 
-    $dep = Carbon::parse($trip->departure_at);
-    $ret = $trip->return_at ? Carbon::parse($trip->return_at) : null;
-    [$start, $end] = $this->busyWindow($dep, $ret, (int) $trip->duration_days);
+    /**
+     * هل السائق أو المركبة المعيّنان على هذه الرحلة مشغولان برحلة أخرى تتقاطع مع موعدها؟
+     * يستثني الرحلة نفسها حتى لا تتعارض مع تعيينها الحالي.
+     */
+    public function conflictsWith(Trip $trip, string $column): bool
+    {
+        if (!in_array($column, ['driver_id', 'driver2_id', 'driver_2_id', 'vehicle_id'], true)) {
+            throw new \InvalidArgumentException('عمود غير مدعوم لفحص التعارض.');
+        }
 
-    return $this->isBusy($column, $trip->{$column}, $start, $end, (int) $trip->agency_id, $trip->id);
-}
+        $dep = Carbon::parse($trip->departure_at);
+        $ret = $trip->return_at ? Carbon::parse($trip->return_at) : null;
+        [$start, $end] = $this->busyWindow($dep, $ret, (int) $trip->duration_days);
+
+        return $this->isBusy($column, $trip->{$column}, $start, $end, (int) $trip->agency_id, $trip->id);
+    }
 
     private function dates(Trip $t, Carbon $anchor, Carbon $until): Generator
     {
@@ -151,19 +156,19 @@ public function conflictsWith(Trip $trip, string $column): bool
         $c->available_seats         = $tpl->total_seats;
         $c->title                   = $tpl->title;
         $return = $c->return_at ? Carbon::parse($c->return_at) : null;
-[$start, $end] = $this->busyWindow($dep, $return, (int) $tpl->duration_days);
+        [$start, $end] = $this->busyWindow($dep, $return, (int) $tpl->duration_days);
 
-$c->vehicle_id = $this->isBusy('vehicle_id', $tpl->vehicle_id, $start, $end, $tpl->agency_id)
-    ? null : $tpl->vehicle_id;
+        $c->vehicle_id = $this->isBusy('vehicle_id', $tpl->vehicle_id, $start, $end, $tpl->agency_id)
+            ? null : $tpl->vehicle_id;
 
-$c->driver_id = $this->isBusy('driver_id', $tpl->driver_id, $start, $end, $tpl->agency_id)
-    ? null : $tpl->driver_id;
+        $c->driver_id = $this->isBusy('driver_id', $tpl->driver_id, $start, $end, $tpl->agency_id)
+            ? null : $tpl->driver_id;
 
-// السائق الثاني: نفس الفحص
-if ($tpl->driver2_id) {
-    $c->driver2_id = $this->isBusy('driver2_id', $tpl->driver2_id, $start, $end, $tpl->agency_id)
-        ? null : $tpl->driver2_id;
-}
+        // السائق الثاني: نفس الفحص
+        if ($tpl->driver2_id) {
+            $c->driver2_id = $this->isBusy('driver2_id', $tpl->driver2_id, $start, $end, $tpl->agency_id)
+                ? null : $tpl->driver2_id;
+        }
 
         // نسخ مستقل للصور (نفس فكرة copyPublicFile)
         $c->cover_image = $this->copyFile($tpl->cover_image, 'trips_covers');

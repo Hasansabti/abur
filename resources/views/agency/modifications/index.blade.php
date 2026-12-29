@@ -9,6 +9,7 @@
         'payment_review'   => ['إيصال قيد المراجعة', 'bg-purple-100 text-purple-700'],
         'completed'        => ['مكتمل', 'bg-emerald-100 text-emerald-700'],
         'rejected'         => ['مرفوض', 'bg-red-100 text-red-700'],
+        'expired'          => ['انتهت مهلة العرض', 'bg-gray-100 text-gray-600'],
         'declined'         => ['ألغاه المسافر', 'bg-gray-100 text-gray-600'],
         'expired'          => ['منتهي', 'bg-gray-100 text-gray-600'],
     ];

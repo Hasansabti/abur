@@ -22,6 +22,7 @@ class BookingModificationRequest extends Model
     public const COMPLETED     = 'completed';
     public const REJECTED      = 'rejected';
     public const DECLINED      = 'declined';
+    public const EXPIRED       = 'expired';
 
     protected $fillable = [
         'booking_id',
