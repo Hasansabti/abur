@@ -64,6 +64,9 @@ class SubscriptionService
                 'processed_by' => $adminId,
             ]);
 
+            // صار عندها اشتراك فعلي، فينتهي الفتح اليدوي
+            $agency->forceFill(['access_plan_id' => null])->save();
+
             if ($starts->lte(now())) {
                 $this->applyPlanToAgency($agency, $plan);
             }
@@ -93,7 +96,7 @@ class SubscriptionService
             ->where('ends_at', '>', now())
             ->pluck('agency_id');
 
-        Agency::whereIn('id', $agencyIds)->each(fn (Agency $a) => $this->applyPlanToAgency($a, $plan));
+        Agency::whereIn('id', $agencyIds)->orWhere('access_plan_id', $plan->id)->get()->each(fn (Agency $a) => $this->applyPlanToAgency($a, $plan));
     }
 
     /** إنهاء الاشتراكات المنتهية وإرجاع الوكالة للباقة الافتراضية إذا ما بقي لها اشتراك ساري */
@@ -117,6 +120,14 @@ class SubscriptionService
             });
 
         return $count;
+    }
+
+    /** الباقة الفعلية: المفتوحة يدوياً أولاً، وإلا باقة الاشتراك */
+    public function effectivePlan(Agency $agency): ?SubscriptionPlan
+    {
+        $opened = $agency->access_plan_id ? SubscriptionPlan::find($agency->access_plan_id) : null;
+
+        return $opened ?? $agency->currentPlan();
     }
 
     // ===================== الاستهلاك والحدود =====================
@@ -143,7 +154,7 @@ class SubscriptionService
     /** رسالة خطأ إذا وصلت الوكالة للحد، وإلا null */
     public function limitError(Agency $agency, string $limitKey, int $current, string $label): ?string
     {
-        $plan = $agency->currentPlan();
+        $plan = $this->effectivePlan($agency);
         $max  = $plan?->{$limitKey};
 
         if ($max === null) {
@@ -158,7 +169,7 @@ class SubscriptionService
     /** فحص نشر رحلة جديدة (مو مسودة) */
     public function publishError(Agency $agency, bool $wantsOverflow = false, bool $countsAsNew = true): ?string
     {
-        $plan = $agency->currentPlan();
+        $plan = $this->effectivePlan($agency);
         if (!$plan) {
             return null;
         }

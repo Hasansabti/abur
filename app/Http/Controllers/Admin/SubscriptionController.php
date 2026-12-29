@@ -56,7 +56,7 @@ class SubscriptionController extends Controller
             $q->where('status', 'active')->where('starts_at', '<=', now())->where('ends_at', '>', now());
         }])->orderBy('sort_order')->orderBy('id')->get();
 
-        $agencies = Agency::orderBy('name')->get(['id', 'name']);
+        $agencies = Agency::orderBy('name')->get(['id', 'name', 'access_plan_id']);
 
         return view('admin.subscriptions.index', compact('subscriptions', 'stats', 'plans', 'agencies', 'status', 'planId'));
     }
@@ -178,6 +178,7 @@ class SubscriptionController extends Controller
         }
 
         $plan = SubscriptionPlan::findOrFail($data['plan_id']);
+        $agency->forceFill(['access_plan_id' => $plan->id])->save();
         $this->service->applyPlanToAgency($agency, $plan);
         Log::info('فتح صلاحيات بدون اشتراك', ['agency' => $agency->id, 'plan' => $plan->id, 'by' => auth()->id()]);
 
@@ -199,6 +200,7 @@ class SubscriptionController extends Controller
             return back()->with('error', 'ما فيه باقة افتراضية.');
         }
 
+        $agency->forceFill(['access_plan_id' => null])->save();
         $this->service->applyPlanToAgency($agency, $default);
         Log::info('إغلاق صلاحيات مفتوحة', ['agency' => $agency->id, 'by' => auth()->id()]);
 

@@ -475,6 +475,15 @@
                         @endforeach
                     </select>
                 </div>
+                @php $opened = $agencies->whereNotNull('access_plan_id'); @endphp
+                @if ($opened->isNotEmpty())
+                    <div class="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 max-h-32 overflow-y-auto">
+                        <span class="font-bold block mb-1">مفتوحة حالياً:</span>
+                        @foreach ($opened as $a)
+                            <div>{{ $a->name }} — {{ $plans->firstWhere('id', $a->access_plan_id)?->name }}</div>
+                        @endforeach
+                    </div>
+                @endif
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                     <button type="submit" formaction="{{ route('admin.subscriptions.access.close') }}"
                         class="text-xs font-semibold text-rose-600 hover:underline">إرجاعها للافتراضية</button>
