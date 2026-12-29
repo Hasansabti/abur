@@ -388,8 +388,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/admin/loyalty', [LoyaltySettingController::class, 'edit'])->name('loyalty.edit');
 Route::post('/admin/loyalty', [LoyaltySettingController::class, 'update'])->name('loyalty.update');
 
-Route::post('subscriptions/access/open', [SubscriptionController::class, 'openAccess'])->name('subscriptions.access.open');
-Route::post('subscriptions/access/close', [SubscriptionController::class, 'closeAccess'])->name('subscriptions.access.close');
+Route::post('subscriptions/access/open', [AdminSubscriptionController::class, 'openAccess'])->name('subscriptions.access.open');
+Route::post('subscriptions/access/close', [AdminSubscriptionController::class, 'closeAccess'])->name('subscriptions.access.close');
 
         // === مشتركة: المدير العام + الشريك + الدعم الفني ===
         Route::middleware('admin.role:super_admin,partner,support')->group(function () {
