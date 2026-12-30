@@ -994,7 +994,7 @@ class ClientController extends Controller
                 'body'  => 'بنبلغك فور توثيق حسابك.',
                 'at'    => $user->updated_at ?? now(),
             ]);
-        } elseif ($verified === 0) {
+        } elseif ($verified === 0 && \App\Models\Admin\PlatformSetting::requiresVerification()) {
             $add([
                 'key' => 'id_missing',
                 'level' => 'warning',
@@ -1648,6 +1648,11 @@ class ClientController extends Controller
     {
         if (!Auth::check()) {
             return $this->unauthorizedResponse($request);
+        }
+
+        // شرط توثيق الهوية (يتحكم فيه الادمن)
+        if (!\App\Models\Admin\PlatformSetting::canBook(Auth::user())) {
+            return $this->errorResponse($request, 'يجب توثيق حسابك قبل إتمام الحجز.', 403);
         }
 
         $this->normalizeRequestData($request);

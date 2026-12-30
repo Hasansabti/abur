@@ -97,7 +97,7 @@
         </template>
 
         {{-- شرط اذا كان المستخدم غير مسجل دخوله --}}
-        @if (Auth::check() && Auth::user()->is_verified !== 1)
+        @if (Auth::check() && !\App\Models\Admin\PlatformSetting::canBook(Auth::user()))
             <div
                 class="relative p-4 md:p-5 bg-amber-50 border-2 border-amber-400/60 rounded-2xl shadow-lg shadow-amber-500/10 my-4 transition-all">
                 <div class="flex items-start gap-4">
@@ -1801,7 +1801,7 @@
                 </div>
 
                 <!-- زر تأكيد الحجز -->
-                @if (Auth::check() && Auth::user()->is_verified === 1)
+                @if (Auth::check() && \App\Models\Admin\PlatformSetting::canBook(Auth::user()))
                     <button type="button" @click="proceed()"
                         :disabled="getPassengerUids().length === 0 || getUnassignedPassengers().length > 0 || getPassengersWithoutRoom().length > 0"
                         :class="(getPassengerUids().length === 0 || getUnassignedPassengers().length > 0 || getPassengersWithoutRoom().length > 0) ?

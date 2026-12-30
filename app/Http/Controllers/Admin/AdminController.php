@@ -660,6 +660,18 @@ public function rejectProfileUpdate(Request $request, $agencyId)
         return view('admin.users.pending', compact('users'));
     }
 
+    /** تفعيل / إيقاف شرط توثيق الهوية قبل الحجز */
+    public function updateBookingVerification(Request $request)
+    {
+        $data = $request->validate(['require_verification' => 'required|boolean']);
+
+        \App\Models\Admin\PlatformSetting::current()->update($data);
+
+        return redirect()->back()->with('success', $data['require_verification']
+            ? 'تم تفعيل شرط التوثيق: الحجز للموثقين فقط.'
+            : 'تم إيقاف شرط التوثيق: يمكن لغير الموثقين الحجز.');
+    }
+
     public function verifyUser($id)
     {
         $user = User::findOrFail($id);
