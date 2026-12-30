@@ -107,118 +107,117 @@
             <div class="flex items-center gap-3">
                 <span class="text-xs font-bold text-slate-500">{{ now()->format('Y-m-d') }}</span>
 
-                <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
-                    <button type="button" @click="open = !open" :aria-expanded="open.toString()" aria-label="إشعارات النظام"
+                <div class="relative" x-data="{ open: false }" @click.outside="open = false"
+                    @keydown.escape.window="open = false">
+                    <button type="button" @click="open = !open" :aria-expanded="open.toString()"
+                        aria-label="إشعارات النظام"
                         class="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0" />
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0" />
                         </svg>
                         @if ($actionCount + $warningCount > 0)
-                            <span class="absolute -right-1.5 -top-1.5 min-w-[1.25rem] rounded-full bg-rose-500 px-1 text-center text-[10px] font-black leading-5 text-white">{{ $actionCount + $warningCount }}</span>
+                            <span
+                                class="absolute -right-1.5 -top-1.5 min-w-[1.25rem] rounded-full bg-rose-500 px-1 text-center text-[10px] font-black leading-5 text-white">{{ $actionCount + $warningCount }}</span>
                         @endif
                     </button>
 
                     <div x-show="open" x-cloak x-transition.origin.top.left
                         class="fixed inset-x-3 top-24 z-40 overflow-hidden rounded-xl border border-slate-200 bg-white text-right shadow-2xl sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-2 sm:w-96">
-                    <div class="p-5 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2">
-                        <h3 class="text-base font-black text-slate-800 flex items-center gap-2">
-                            <span>🔔</span> إشعارات النظام
-                        </h3>
-                        @if ($actionCount > 0)
-                            <span class="text-[10px] font-black bg-amber-500 text-white px-2.5 py-1 rounded-full">
-                                {{ $actionCount }} تحتاج إجراء
-                            </span>
-                        @endif
-                    </div>
+                        <div class="p-5 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2">
+                            <h3 class="text-base font-black text-slate-800 flex items-center gap-2">
+                                <span>🔔</span> إشعارات النظام
+                            </h3>
+                            @if ($actionCount > 0)
+                                <span class="text-[10px] font-black bg-amber-500 text-white px-2.5 py-1 rounded-full">
+                                    {{ $actionCount }} تحتاج إجراء
+                                </span>
+                            @endif
+                        </div>
 
-                    <div class="flex flex-wrap gap-2 px-5 py-3 border-b border-slate-100 text-[11px] font-bold">
-                        <button type="button" @click="notifFilter = 'all'"
-                            :class="notifFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500'"
-                            class="px-3 py-1 rounded-full transition">
-                            الكل ({{ $systemNotifications->count() }})
-                        </button>
-                        <button type="button" @click="notifFilter = 'action'"
-                            :class="notifFilter === 'action' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500'"
-                            class="px-3 py-1 rounded-full transition">
-                            إجراءات ({{ $actionCount }})
-                        </button>
-                        <button type="button" @click="notifFilter = 'warning'"
-                            :class="notifFilter === 'warning' ? 'bg-red-500 text-white' : 'bg-slate-100 text-slate-500'"
-                            class="px-3 py-1 rounded-full transition">
-                            تنبيهات ({{ $warningCount }})
-                        </button>
-                    </div>
+                        <div class="flex flex-wrap gap-2 px-5 py-3 border-b border-slate-100 text-[11px] font-bold">
+                            <button type="button" @click="notifFilter = 'all'"
+                                :class="notifFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500'"
+                                class="px-3 py-1 rounded-full transition">
+                                الكل ({{ $systemNotifications->count() }})
+                            </button>
+                            <button type="button" @click="notifFilter = 'action'"
+                                :class="notifFilter === 'action' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500'"
+                                class="px-3 py-1 rounded-full transition">
+                                إجراءات ({{ $actionCount }})
+                            </button>
+                            <button type="button" @click="notifFilter = 'warning'"
+                                :class="notifFilter === 'warning' ? 'bg-red-500 text-white' : 'bg-slate-100 text-slate-500'"
+                                class="px-3 py-1 rounded-full transition">
+                                تنبيهات ({{ $warningCount }})
+                            </button>
+                        </div>
 
-                    <div class="max-h-[60vh] overflow-y-auto divide-y divide-slate-100">
-                        @forelse ($systemNotifications as $n)
-                            @php
-                                $style = $levelStyles[$n['level']] ?? $levelStyles['info'];
-                                $click = match ($n['kind'] ?? null) {
-                                    'agency' => "activeTab = 'agencies'; reviewAgency = {$n['ref']}",
-                                    'user' => "activeTab = 'users'; reviewUser = {$n['ref']}",
-                                    'trip' => "activeTab = 'pending'; reviewTrip = {$n['ref']}",
-                                    default => '',
-                                };
-                            @endphp
-                            <div x-show="!dismissed.includes('{{ $n['key'] }}') && (notifFilter === 'all' || notifFilter === '{{ $n['level'] }}')"
-                                class="flex gap-3 p-4 hover:bg-slate-50/70 transition-colors">
-                                <div class="w-1 rounded-full shrink-0 {{ $style['bar'] }}"></div>
-                                <div class="flex-1 min-w-0">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <p class="text-xs font-black text-slate-800">{{ $n['icon'] }}
-                                            {{ $n['title'] }}</p>
-                                        <span
-                                            class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 {{ $style['chip'] }}">{{ $style['label'] }}</span>
-                                    </div>
-                                    <p class="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
-                                        {{ $n['message'] }}</p>
-                                    <div class="flex items-center justify-between mt-2">
-                                        <span class="text-[10px] text-slate-400 font-semibold">
-                                            {{ $n['time'] ? $n['time']->diffForHumans() : 'الآن' }}
-                                        </span>
-                                        <div class="flex items-center gap-3">
-                                            @if ($click)
-                                                <button type="button" @click="{{ $click }}; open = false"
-                                                    class="text-[11px] font-bold text-blue-600 hover:text-blue-800">
-                                                    مراجعة ←
-                                                </button>
-                                            @endif
-                                            @if ($n['level'] !== 'action')
-                                                <button type="button" @click="dismissed.push('{{ $n['key'] }}')"
-                                                    class="text-[11px] font-bold text-slate-400 hover:text-slate-600">
-                                                    إخفاء
-                                                </button>
-                                            @endif
+                        <div class="max-h-[60vh] overflow-y-auto divide-y divide-slate-100">
+                            @forelse ($systemNotifications as $n)
+                                @php
+                                    $style = $levelStyles[$n['level']] ?? $levelStyles['info'];
+                                    $click = match ($n['kind'] ?? null) {
+                                        'agency' => "activeTab = 'agencies'; reviewAgency = {$n['ref']}",
+                                        'user' => "activeTab = 'users'; reviewUser = {$n['ref']}",
+                                        'trip' => "activeTab = 'pending'; reviewTrip = {$n['ref']}",
+                                        default => '',
+                                    };
+                                @endphp
+                                <div x-show="!dismissed.includes('{{ $n['key'] }}') && (notifFilter === 'all' || notifFilter === '{{ $n['level'] }}')"
+                                    class="flex gap-3 p-4 hover:bg-slate-50/70 transition-colors">
+                                    <div class="w-1 rounded-full shrink-0 {{ $style['bar'] }}"></div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <p class="text-xs font-black text-slate-800">{{ $n['icon'] }}
+                                                {{ $n['title'] }}</p>
+                                            <span
+                                                class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 {{ $style['chip'] }}">{{ $style['label'] }}</span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
+                                            {{ $n['message'] }}</p>
+                                        <div class="flex items-center justify-between mt-2">
+                                            <span class="text-[10px] text-slate-400 font-semibold">
+                                                {{ $n['time'] ? $n['time']->diffForHumans() : 'الآن' }}
+                                            </span>
+                                            <div class="flex items-center gap-3">
+                                                @if ($click)
+                                                    <button type="button" @click="{{ $click }}; open = false"
+                                                        class="text-[11px] font-bold text-blue-600 hover:text-blue-800">
+                                                        مراجعة ←
+                                                    </button>
+                                                @endif
+                                                @if ($n['level'] !== 'action')
+                                                    <button type="button" @click="dismissed.push('{{ $n['key'] }}')"
+                                                        class="text-[11px] font-bold text-slate-400 hover:text-slate-600">
+                                                        إخفاء
+                                                    </button>
+                                                @endif
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        @empty
-                            <div class="text-center py-12 text-slate-400 font-bold text-sm">
-                                <p class="text-3xl mb-2">🔕</p>
-                                لا توجد إشعارات جديدة حالياً.
-                            </div>
-                        @endforelse
+                            @empty
+                                <div class="text-center py-12 text-slate-400 font-bold text-sm">
+                                    <p class="text-3xl mb-2">🔕</p>
+                                    لا توجد إشعارات جديدة حالياً.
+                                </div>
+                            @endforelse
+                        </div>
                     </div>
-                </div>
                 </div>
             </div>
         </div>
 
         {{-- شريط المؤشرات: بطاقات الانتظار تفتح تبويبها --}}
-        <div class="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-3 xl:grid-cols-6">
-            @foreach ([
-                ['رحلات تنتظر', $pendingTripsCount, 'pending'],
-                ['وكالات تنتظر', $pendingAgenciesCount, 'agencies'],
-                ['هويات تنتظر', $pendingUsers->count(), 'users'],
-                ['وكالات معتمدة', $activeAgenciesCount, null],
-                ['رحلات نشطة', $activeTripsCount, null],
-                ['متصلون الآن', number_format($onlineUsersCount), null],
-            ] as [$label, $number, $tab])
+        <div
+            class="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-3 xl:grid-cols-6">
+            @foreach ([['رحلات تنتظر', $pendingTripsCount, 'pending'], ['وكالات تنتظر', $pendingAgenciesCount, 'agencies'], ['هويات تنتظر', $pendingUsers->count(), 'users'], ['وكالات معتمدة', $activeAgenciesCount, null], ['رحلات نشطة', $activeTripsCount, null], ['متصلون الآن', number_format($onlineUsersCount), null]] as [$label, $number, $tab])
                 <button type="button" @if ($tab) @click="activeTab = '{{ $tab }}'" @endif
                     class="bg-white p-4 text-right {{ $tab ? 'hover:bg-slate-50' : 'cursor-default' }}">
                     <span class="block text-[11px] font-bold text-slate-500">{{ $label }}</span>
-                    <span class="mt-1 block text-2xl font-black tabular-nums {{ $tab && $number > 0 ? 'text-amber-600' : 'text-slate-900' }}">{{ $number }}</span>
+                    <span
+                        class="mt-1 block text-2xl font-black tabular-nums {{ $tab && $number > 0 ? 'text-amber-600' : 'text-slate-900' }}">{{ $number }}</span>
                 </button>
             @endforeach
         </div>
@@ -237,8 +236,7 @@
                         class="flex-1 py-2 px-3 rounded-lg font-bold text-sm transition-all duration-200 relative flex items-center justify-center gap-2">
                         <span>🚌 رحلات معلقة</span>
                         @if ($pendingTripsCount > 0)
-                            <span
-                                class="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
+                            <span class="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
                                 {{ $pendingTripsCount }}
                             </span>
                         @endif
@@ -262,8 +260,7 @@
                         class="flex-1 py-2 px-3 rounded-lg font-bold text-sm transition-all duration-200 relative flex items-center justify-center gap-2">
                         <span>🪪 توثيق الهويات</span>
                         @if ($pendingUsers->count() > 0)
-                            <span
-                                class="bg-amber-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
+                            <span class="bg-amber-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
                                 {{ $pendingUsers->count() }}
                             </span>
                         @endif
@@ -377,7 +374,7 @@
                             <div class="flex gap-2 w-full md:w-auto border-t md:border-t-0 pt-4 md:pt-0">
                                 <button type="button" @click="reviewAgency = {{ $agency->id }}"
                                     class="text-center w-full md:w-auto px-6 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-blue-700 transition-all flex items-center justify-center gap-1">
-                                     مراجعة  
+                                    مراجعة
                                 </button>
                             </div>
                         </div>
@@ -443,18 +440,21 @@
             {{-- الجزء الأيسر (4 أعمدة) --}}
             <div class="lg:col-span-4 space-y-6">
 
+                {{-- ===== شرط توثيق الهوية ===== --}}
+                @include('admin.partials.booking-verification-toggle')
+
                 {{-- ===== التحكم بنظام النقاط ===== --}}
                 @if (Route::has('admin.loyalty.update'))
                     @php
                         $loyalty = \App\Models\Client\Loyalty\LoyaltySetting::current();
                         $openPoints = (int) \App\Models\Client\User::sum('loyalty_points');
                     @endphp
-                    <form method="POST" action="{{ route('admin.loyalty.update') }}"
-                        x-data="{ on: @js((bool) $loyalty->enabled), rate: @js((float) $loyalty->sar_per_point), earn: @js((float) $loyalty->points_per_100) }"
+                    <form method="POST" action="{{ route('admin.loyalty.update') }}" x-data="{ on: @js((bool) $loyalty->enabled), rate: @js((float) $loyalty->sar_per_point), earn: @js((float) $loyalty->points_per_100) }"
                         onsubmit="return confirm('حفظ إعدادات النقاط؟')"
                         class="overflow-hidden rounded-xl border border-slate-200 bg-white">
                         @csrf
-                        <input type="hidden" name="enabled" :value="on ? 1 : 0" value="{{ $loyalty->enabled ? 1 : 0 }}">
+                        <input type="hidden" name="enabled" :value="on ? 1 : 0"
+                            value="{{ $loyalty->enabled ? 1 : 0 }}">
 
                         <div class="flex items-center justify-between bg-slate-900 p-4 text-white">
                             <div>
@@ -462,23 +462,30 @@
                                 <p class="text-[11px] font-bold" :class="on ? 'text-emerald-400' : 'text-slate-400'"
                                     x-text="on ? 'مفعّل' : 'متوقف'"></p>
                             </div>
-                            <button type="button" role="switch" :aria-checked="on.toString()" aria-label="تفعيل نظام النقاط"
-                                @click="on = !on" dir="ltr" class="h-7 w-12 rounded-full p-1 transition"
+                            <button type="button" role="switch" :aria-checked="on.toString()"
+                                aria-label="تفعيل نظام النقاط" @click="on = !on" dir="ltr"
+                                class="h-7 w-12 rounded-full p-1 transition"
                                 :class="on ? 'bg-emerald-500' : 'bg-slate-600'">
-                                <span class="block h-5 w-5 rounded-full bg-white transition" :class="on && 'translate-x-5'"></span>
+                                <span class="block h-5 w-5 rounded-full bg-white transition"
+                                    :class="on && 'translate-x-5'"></span>
                             </button>
                         </div>
 
                         <div class="space-y-3 p-4">
-                            <label class="flex items-center justify-between gap-3 text-xs font-bold text-slate-600">نقاط لكل 100 ر.س
-                                <input type="number" name="points_per_100" min="0" step="0.01" required x-model.number="earn"
+                            <label class="flex items-center justify-between gap-3 text-xs font-bold text-slate-600">نقاط
+                                لكل 100 ر.س
+                                <input type="number" name="points_per_100" min="0" step="0.01" required
+                                    x-model.number="earn"
                                     class="h-9 w-24 rounded-lg border border-slate-200 px-2 text-center">
                             </label>
-                            <label class="flex items-center justify-between gap-3 text-xs font-bold text-slate-600">قيمة النقطة (ر.س)
-                                <input type="number" name="sar_per_point" min="0.01" step="0.01" required x-model.number="rate"
+                            <label class="flex items-center justify-between gap-3 text-xs font-bold text-slate-600">قيمة
+                                النقطة (ر.س)
+                                <input type="number" name="sar_per_point" min="0.01" step="0.01" required
+                                    x-model.number="rate"
                                     class="h-9 w-24 rounded-lg border border-slate-200 px-2 text-center">
                             </label>
-                            <label class="flex items-center justify-between gap-3 text-xs font-bold text-slate-600">أقصى خصم من الحجز %
+                            <label class="flex items-center justify-between gap-3 text-xs font-bold text-slate-600">أقصى
+                                خصم من الحجز %
                                 <input type="number" name="max_redeem_percent" min="0" max="100" required
                                     value="{{ $loyalty->max_redeem_percent }}"
                                     class="h-9 w-24 rounded-lg border border-slate-200 px-2 text-center">
@@ -490,7 +497,9 @@
                                 <span class="mt-1 block">النقاط القائمة: {{ number_format($openPoints) }}، تساوي
                                     <span x-text="({{ $openPoints }} * rate).toFixed(2)"></span> ر.س.</span>
                             </p>
-                            <button type="submit" class="h-10 w-full rounded-lg bg-blue-600 text-xs font-bold text-white hover:bg-blue-700">حفظ الإعدادات</button>
+                            <button type="submit"
+                                class="h-10 w-full rounded-lg bg-blue-600 text-xs font-bold text-white hover:bg-blue-700">حفظ
+                                الإعدادات</button>
                         </div>
                     </form>
                 @endif
