@@ -92,22 +92,27 @@
                 <rect x="168" y="36" width="14" height="10" rx="2" stroke-width="1.5" />
 
                 {{-- المقود --}}
-                <path d="M50 49 V62" stroke-width="3" />
-                <g transform="rotate(-8 50 71)">
-                    <ellipse cx="50" cy="71" rx="21" ry="15" class="bus-fill" stroke-width="3.5" />
-                    <ellipse cx="50" cy="71" rx="15" ry="10" stroke-width="1.2" />
-                    <path d="M30 73 L45 71 M70 73 L55 71 M50 76 V85" stroke-width="2.2" />
-                    <circle cx="50" cy="71" r="5" class="bus-fill" stroke-width="2" />
-                    <circle cx="50" cy="71" r="1.6" stroke-width="1.2" />
-                </g>
+                <path d="M46 49 L47 62 H53 L54 49" class="bus-fill" stroke-width="1.8" />
+                <path d="M47 55 H34 M53 55 H63" stroke-width="2.2" />
+                <circle cx="50" cy="70" r="20" class="bus-fill" stroke-width="4.5" />
+                <circle cx="50" cy="70" r="15.5" stroke-width="1.2" />
+                <path d="M35 66 Q42 66 44 68 V73 Q40 72 35 73 Z M65 66 Q58 66 56 68 V73 Q60 72 65 73 Z M46 76 H54 L53 85 H47 Z"
+                    class="bus-glass" stroke-width="1.4" />
+                <rect x="42" y="64" width="16" height="13" rx="6" class="bus-fill" stroke-width="2" />
+                <circle cx="50" cy="70.5" r="2.6" stroke-width="1.2" />
 
-                {{-- مقعد السائق --}}
-                <rect x="24" y="98" width="5" height="19" rx="2.5" stroke-width="1.5" />
-                <rect x="71" y="98" width="5" height="19" rx="2.5" stroke-width="1.5" />
-                <rect x="31" y="94" width="38" height="27" rx="9" class="bus-fill" stroke-width="2.2" />
-                <path d="M39 102 H61 M39 108 H61" stroke-width="1" />
-                <rect x="29" y="122" width="42" height="14" rx="6" class="bus-fill" stroke-width="2.2" />
-                <rect x="41" y="126" width="18" height="6" rx="3" stroke-width="1.5" />
+                {{-- مقعد السائق + مقعد الراكب بجانبه --}}
+                @foreach ([0, 84] as $dx)
+                    <g transform="translate({{ $dx }} 0)">
+                        <rect x="25" y="100" width="6" height="28" rx="3" class="bus-fill" stroke-width="1.6" />
+                        <rect x="69" y="100" width="6" height="28" rx="3" class="bus-fill" stroke-width="1.6" />
+                        <rect x="32" y="93" width="36" height="28" rx="9" class="bus-fill" stroke-width="2.2" />
+                        <path d="M40 96 V117 M60 96 V117" stroke-width="1" />
+                        <rect x="30" y="119" width="40" height="14" rx="6" class="bus-glass" stroke-width="2.2" />
+                        <path d="M38 122 V130 M62 122 V130" stroke-width="1" />
+                        <rect x="41" y="130" width="18" height="8" rx="4" class="bus-fill" stroke-width="1.8" />
+                    </g>
+                @endforeach
 
                 {{-- ناقل الحركة وفرامل اليد --}}
                 <rect x="79" y="78" width="10" height="38" rx="3" stroke-width="1.6" />
