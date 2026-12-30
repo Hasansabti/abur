@@ -2,6 +2,7 @@
 
 use App\Models\Client\User;
 use App\Models\Agency\Agency;
+use App\Models\Agency\AgencyEmployee;
 
 return [
 
