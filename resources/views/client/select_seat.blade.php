@@ -1336,7 +1336,7 @@
                                 {{-- ═════════ هيكل الحافلة (كومبوننت مشترك) ═════════ --}}
                                 @php $bookedSeatsMap = array_flip($booked_seats ?? []); @endphp
 
-                                <x-bus-frame :cols="$seatCols">
+                                <x-bus-frame :cols="$seatCols" :door-top="data_get($trip->seat_layout, 'door.top', 70)" :door-side="data_get($trip->seat_layout, 'door.side', 'right')">
                                     @foreach ($seatGrid as $row)
                                         @foreach ($row as $cell)
                                             @if ($cell !== null)

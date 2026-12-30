@@ -2272,8 +2272,8 @@
                                     </div>
                                 </div>
 
-                                <div class="w-full flex-1 overflow-y-auto pb-2 px-2" style="scrollbar-width: thin;">
-    <x-bus-frame :is-flight="$isFlight" :cols="$seatCols">
+                                <div class="w-full flex-1 overflow-y-auto pb-2 px-4" style="scrollbar-width: thin;">
+    <x-bus-frame :is-flight="$isFlight" :cols="$seatCols" :door-top="data_get($trip->seat_layout, 'door.top', 70)" :door-side="data_get($trip->seat_layout, 'door.side', 'right')">
         @foreach ($seatGrid as $row)
             @foreach ($row as $cell)
                 @if ($cell !== null)
