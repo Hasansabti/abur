@@ -647,6 +647,152 @@ class BookingController extends Controller
         }
     }
 
+    /* =========================================================
+       حذف جماعي لحجوزات رحلة محددة
+    ========================================================= */
+
+    /** حجز دفعه العميل بنفسه: ما ينحذف هنا، لازم يُلغى حتى يُسوّى المبلغ والعمولة */
+    private function isProtectedBooking(Booking $booking): bool
+    {
+        return !$booking->booked_by_agency
+            && in_array($booking->payment_status, ['paid', 'paidof', 'partial'], true);
+    }
+
+    /** بدون trip_id يرجع الرحلات، ومع trip_id يرجع حجوزات الرحلة */
+    public function bulkList(Request $request)
+    {
+        $agencyId = $this->getAgencyId();
+        abort_if(!$agencyId, 403);
+
+        $notCancelled = fn($q) => $q->whereNull('status')->orWhere('status', '!=', 'cancelled');
+
+        if (!$request->filled('trip_id')) {
+            $trips = Trip::where('agency_id', $agencyId)
+                ->whereIn('id', Booking::where($notCancelled)->select('trip_id'))
+                ->orderByDesc('departure_at')
+                ->get(['id', 'title', 'departure_at'])
+                ->map(fn($t) => [
+                    'id'    => $t->id,
+                    'label' => $t->title . ($t->departure_at ? ' - ' . Carbon::parse($t->departure_at)->format('Y-m-d') : '') . " (#{$t->id})",
+                ]);
+
+            return response()->json(['trips' => $trips]);
+        }
+
+        $trip = Trip::where('agency_id', $agencyId)->findOrFail($request->query('trip_id'));
+
+        $bookings = Booking::where('trip_id', $trip->id)
+            ->where($notCancelled)
+            ->withCount('bookingSeats')
+            ->orderBy('id')
+            ->get()
+            ->map(fn($b) => [
+                'id'        => $b->id,
+                'name'      => $b->customer_name,
+                'phone'     => $b->customer_phone,
+                'seats'     => $b->booking_seats_count,
+                'total'     => (float) $b->total_amount,
+                'paid'      => (float) $b->cash_paid,
+                'protected' => $this->isProtectedBooking($b),
+            ]);
+
+        return response()->json(['bookings' => $bookings]);
+    }
+
+    /** حذف مقاعد الحجوزات المحددة وتحويل الحجوزات إلى ملغية */
+    public function bulkDestroy(Request $request)
+    {
+        $agencyId = $this->getAgencyId();
+        abort_if(!$agencyId, 403, 'غير مصرح لك بتنفيذ هذه العملية.');
+
+        $data = $request->validate([
+            'trip_id'       => 'required|integer',
+            'booking_ids'   => 'required|array|min:1',
+            'booking_ids.*' => 'integer',
+        ]);
+
+        Trip::where('agency_id', $agencyId)->findOrFail($data['trip_id']);
+
+        try {
+            [$done, $skipped, $qrFiles] = DB::transaction(function () use ($data) {
+                $trip = Trip::lockForUpdate()->findOrFail($data['trip_id']);
+
+                $bookings = Booking::where('trip_id', $trip->id)
+                    ->whereIn('id', $data['booking_ids'])
+                    ->lockForUpdate()
+                    ->get()
+                    ->reject(fn($b) => $b->status === 'cancelled');
+
+                $roomOptions = $this->toArray($trip->room_options);
+                $done = 0;
+                $skipped = 0;
+                $qrFiles = [];
+
+                foreach ($bookings as $booking) {
+                    if ($this->isProtectedBooking($booking)) {
+                        $skipped++;
+                        continue;
+                    }
+
+                    // إرجاع الغرف المحجوزة إلى مخزون الرحلة
+                    foreach ($this->toArray($booking->room_quantities) as $type => $qty) {
+                        if (isset($roomOptions[$type]) && (int) $qty > 0) {
+                            $roomOptions[$type]['count'] = (int) ($roomOptions[$type]['count'] ?? 0) + (int) $qty;
+                        }
+                    }
+
+                    $seats = BookingSeat::where('booking_id', $booking->id)->get();
+                    $qrFiles = array_merge($qrFiles, $seats->pluck('qr_code_path')->filter()->all());
+
+                    // المقاعد الإضافية (التابعة) أولاً ثم الرئيسية
+                    BookingSeat::where('booking_id', $booking->id)->whereNotNull('parent_seat_id')->delete();
+                    BookingSeat::where('booking_id', $booking->id)->delete();
+
+                    $oldStatus = $booking->status;
+                    $booking->status = 'cancelled';
+                    $booking->room_quantities = null;
+                    $booking->room_count = 0;
+                    $booking->save();
+
+                    app(\App\Services\BookingChangeLogger::class)->log(
+                        $booking,
+                        'booking_cancelled',
+                        ['status' => $oldStatus],
+                        ['status' => 'cancelled'],
+                        ['force' => true, 'source' => 'agency']
+                    );
+
+                    Audit::record(
+                        'booking',
+                        'delete',
+                        "حذف جماعي: إلغاء الحجز #{$booking->id} وحذف {$seats->count()} مقعد من الرحلة ({$trip->title}).",
+                        ['trip_id' => $trip->id, 'booking_id' => $booking->id, 'seats' => -$seats->count()]
+                    );
+
+                    $done++;
+                }
+
+                $trip->room_options = $roomOptions;
+                $this->syncTripAvailableSeats($trip); // يحفظ الرحلة
+
+                return [$done, $skipped, $qrFiles];
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json(['success' => false, 'message' => 'تعذر حذف الحجوزات، لم يتم تغيير أي شيء.'], 500);
+        }
+
+        // حذف التذاكر بعد نجاح العملية فقط
+        Storage::disk('public')->delete($qrFiles);
+
+        $message = "تم حذف {$done} حجز.";
+        if ($skipped) {
+            $message .= " وتم تجاوز {$skipped} حجز مدفوع من العميل، استخدم «إلغاء الحجز» لها.";
+        }
+
+        return response()->json(['success' => true, 'message' => $message]);
+    }
+
     private function toArray($value): array
     {
         // يفك حتى القيم المرمّزة JSON مرتين

@@ -191,6 +191,9 @@ Route::prefix('agency')->name('agency.')->group(function () {
                 Route::put('/bookings/seat-update/{id}', [AgencyController::class, 'updateSeat'])->name('bookings.seat-update');
                 Route::post('/bookings/release-locked/{bookingId}', [AgencyController::class, 'releaseLockedBooking'])->name('bookings.release-locked');
 
+                Route::get('bookings-bulk', [BookingController::class, 'bulkList'])->name('bookings.bulk.list');
+Route::delete('bookings-bulk', [BookingController::class, 'bulkDestroy'])->name('bookings.bulk.destroy');
+
                 // الركاب والمراسلة والتتبع
                 Route::get('trips/{trip}/passengers', [AgencyController::class, 'passengers'])->name('trips.passengers');
                 Route::post('trips/send-message', [AgencyController::class, 'send'])->middleware('throttle:5,1')->name('trips.send_message');
