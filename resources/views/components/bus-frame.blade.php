@@ -55,6 +55,46 @@
     .bus-svg * {
         vector-effect: non-scaling-stroke;
     }
+    /* شكل أزرار المقاعد داخل الحافلة: ظهر دائري + مسند سفلي + مساند جانبية.
+       الألوان تورث من الزر نفسه، فتبقى ألوان الحالات (فاضي / محجوز / مختار) كما هي */
+    .bus-seats > button,
+    .bus-seats > div > button:only-child {
+        position: relative !important;
+        overflow: visible !important;
+        min-height: 3rem;
+        border-style: solid !important;
+        border-width: 2px !important;
+        border-radius: 14px 14px 6px 6px !important;
+    }
+
+    .bus-seats > button::after,
+    .bus-seats > div > button:only-child::after {
+        content: "";
+        position: absolute;
+        left: -1px;
+        right: -1px;
+        bottom: -9px;
+        height: 11px;
+        border: 2px solid;
+        border-color: inherit;
+        background-color: inherit;
+        border-radius: 4px 4px 10px 10px;
+        pointer-events: none;
+    }
+
+    .bus-seats > button::before,
+    .bus-seats > div > button:only-child::before {
+        content: "";
+        position: absolute;
+        left: -7px;
+        right: -7px;
+        top: 35%;
+        bottom: 2px;
+        border-left: 4px solid #94a3b8;
+        border-right: 4px solid #94a3b8;
+        border-radius: 5px;
+        pointer-events: none;
+    }
 </style>
 
 <div dir="ltr" class="bus-frame" style="position:relative; width:100%; max-width:{{ $maxW }}px; margin:0 auto;">
@@ -199,7 +239,7 @@
         @endunless
 
         {{-- شبكة المقاعد (نفس مقاسات صفحة إنشاء الرحلة: ارتفاع 3rem / فراغ 1rem × .5rem / padding 8%) --}}
-        <div
+        <div class="bus-seats"
             style="position:relative; z-index:10; display:grid; gap:1rem .5rem; padding:.75rem 8% 1.25rem; grid-auto-rows:minmax(3rem, auto); grid-template-columns:repeat({{ $cols }}, minmax(0, 1fr)); {{ !$isFlight && $driverRow ? 'margin-top:calc(-15.84% - 2.25rem);' : '' }}">
             {{ $slot }}
         </div>
