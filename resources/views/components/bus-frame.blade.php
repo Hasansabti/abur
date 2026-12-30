@@ -1,7 +1,15 @@
-\@props(['isFlight' => false, 'cols' => 5])
+@props([
+    'isFlight' => false,
+    'cols' => 5,
+    'editable' => false,   // true = المالك يقدر يسحب الباب
+    'doorTop' => 70,       // موضع الباب من أعلى الجسم (0 - 100)
+    'doorSide' => 'right', // right أو left
+])
 
 @php
     $cols = max((int) $cols, 1);
+    $doorTop = min(max((float) ($doorTop ?? 70), 0), 100);
+    $doorSide = $doorSide === 'left' ? 'left' : 'right';
     $maxW = max(260, $cols * 58 + 64);
     $svgBase = 'color:var(--bus-line);display:block;width:100%;height:auto;position:relative;z-index:10;overflow:visible;';
     $winBg = 'repeating-linear-gradient(to bottom, transparent 0, transparent 38px, var(--bus-line) 38px, var(--bus-line) 41px)';
@@ -13,6 +21,7 @@
         --bus-line: #334155;
         --bus-glass: #e0f2fe;
         --bus-flight-border: #e2e8f0;
+        --bus-door: #4f46e5;
     }
 
     .dark .bus-frame,
@@ -22,6 +31,12 @@
         --bus-glass: #1e293b;
         --bus-flight-border: #334155;
     }
+
+    .bus-door { position: absolute; z-index: 20; width: 40px; height: 8.5rem; color: var(--bus-door); pointer-events: none; }
+    .bus-door svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .bus-door.is-editable { pointer-events: auto; cursor: grab; touch-action: none; border-radius: 10px; outline: 2px dashed var(--bus-door); outline-offset: 3px; }
+    .bus-door.is-editable:active { cursor: grabbing; }
+    .bus-door.is-editable:focus-visible { outline-style: solid; }
 
     .bus-fill {
         fill: var(--bus-bg);
@@ -130,23 +145,51 @@
             <div style="position:absolute; top:0; bottom:0; z-index:0; pointer-events:none; right:0.9%; border-right:3px solid var(--bus-line);"></div>
             <div style="position:absolute; top:0; bottom:0; z-index:0; pointer-events:none; right:3.6%; border-right:2px solid var(--bus-line);"></div>
 
-            {{-- الباب الخلفي (باب مطوي بدرجات ودرابزين) --}}
-            <svg class="bus-svg" viewBox="0 0 44 120"
-                style="color:var(--bus-line); position:absolute; z-index:5; pointer-events:none; right:-14px; top:min(56%, calc(100% - 9rem)); height:8.5rem; width:auto; aspect-ratio:44/120; overflow:visible;"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                aria-hidden="true">
-                <g>
-                    <rect x="0" y="6" width="32" height="108" class="bus-fill bus-nostroke" />
-                    <path d="M14 6 H32 M14 114 H32" stroke-width="2.6" />
-                    <path d="M31 8 L43 19 M31 11.5 L40 20" stroke-width="2" />
-                    <path d="M31 112 L43 101 M31 108.5 L40 100" stroke-width="2" />
-                    <rect x="14" y="16" width="16" height="88" rx="4" stroke-width="1.6" />
-                    <path d="M20 18 V102 M25 18 V102" stroke-width="1.2" />
-                    <path d="M10 18 V102" stroke-width="1.5" />
-                    <circle cx="10" cy="15" r="2.6" class="bus-fill" stroke-width="1.5" />
-                    <circle cx="10" cy="105" r="2.6" class="bus-fill" stroke-width="1.5" />
-                </g>
-            </svg>
+            {{-- الباب الأوسط/الخلفي (قابل للتحريك) --}}
+            <div class="bus-door {{ $editable ? 'is-editable' : '' }}"
+                style="top:calc((100% - 8.5rem) * {{ $doorTop / 100 }}); {{ $doorSide }}:-16px; transform:scaleX({{ $doorSide === 'left' ? -1 : 1 }});"
+                @if ($editable)
+                    tabindex="0" role="button" aria-label="موضع الباب: اسحبه أو استخدم الأسهم"
+                    x-data="{
+                        top: @js($doorTop), side: @js($doorSide), dragging: false, grab: 0,
+                        clamp(v) { return Math.round(Math.min(100, Math.max(0, v))); },
+                        start(e) {
+                            this.dragging = true;
+                            this.grab = e.clientY - this.$el.getBoundingClientRect().top;
+                            this.$el.setPointerCapture(e.pointerId);
+                        },
+                        move(e) {
+                            if (!this.dragging) return;
+                            const body = this.$el.parentElement.getBoundingClientRect();
+                            const room = body.height - this.$el.offsetHeight;
+                            if (room > 0) this.top = this.clamp((e.clientY - body.top - this.grab) / room * 100);
+                            this.side = e.clientX < body.left + body.width / 2 ? 'left' : 'right';
+                        }
+                    }"
+                    :style="`top:calc((100% - 8.5rem) * ${top / 100}); ${side}:-16px; transform:scaleX(${side === 'left' ? -1 : 1});`"
+                    @pointerdown.prevent="start($event)" @pointermove="move($event)"
+                    @pointerup="dragging = false" @pointercancel="dragging = false"
+                    @keydown.up.prevent="top = clamp(top - 2)" @keydown.down.prevent="top = clamp(top + 2)"
+                    @keydown.left.prevent="side = 'left'" @keydown.right.prevent="side = 'right'"
+                @endif>
+                <svg viewBox="0 0 40 136" preserveAspectRatio="none" fill="none" stroke="currentColor"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    {{-- الفتحة --}}
+                    <rect x="6" y="3" width="26" height="130" rx="6" class="bus-fill" stroke-width="2.5" />
+                    {{-- درفتا الباب بزجاج --}}
+                    <rect x="11" y="9" width="16" height="57" rx="4" class="bus-glass" stroke-width="1.6" />
+                    <rect x="11" y="70" width="16" height="57" rx="4" class="bus-glass" stroke-width="1.6" />
+                    <path d="M15 17 L22 11 M15 78 L22 72" stroke-width="1.2" opacity=".6" />
+                    {{-- المقابض --}}
+                    <path d="M23 52 V62 M23 74 V84" stroke-width="2.5" />
+                    {{-- عتبة خارجية --}}
+                    <path d="M32 14 H37 V122 H32" stroke-width="2" />
+                </svg>
+                @if ($editable)
+                    <input type="hidden" name="door_top" value="{{ $doorTop }}" :value="top">
+                    <input type="hidden" name="door_side" value="{{ $doorSide }}" :value="side">
+                @endif
+            </div>
         @endunless
 
         {{-- شبكة المقاعد (نفس مقاسات صفحة إنشاء الرحلة: ارتفاع 3rem / فراغ 1rem × .5rem / padding 8%) --}}
