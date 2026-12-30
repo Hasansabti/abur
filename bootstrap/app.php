@@ -68,12 +68,14 @@ return Application::configure(basePath: dirname(__DIR__))
             return route('client.index');
         });
     })
-    ->withExceptions(function (Exceptions $exceptions) use ($loginUrlFor): void {
+        ->withExceptions(function (Exceptions $exceptions) use ($loginUrlFor): void {
 
         $exceptions->render(function (Throwable $e, Request $request) use ($loginUrlFor) {
 
             // نتأكد أن الخطأ يمتلك getStatusCode (أخطاء HTTP) حتى لا ينهار بخطأ 500
-            if (method_exists($e, 'getStatusCode') && $e->getStatusCode() === 419) {
+            $status = method_exists($e, 'getStatusCode') ? $e->getStatusCode() : null;
+
+            if ($status === 419) {
 
                 $targetRoute = $loginUrlFor($request);
 
@@ -85,6 +87,25 @@ return Application::configure(basePath: dirname(__DIR__))
                 // إرسال بيانات (POST...) وانتهت الجلسة فعلياً
                 return redirect()->to($targetRoute)
                     ->with('error', 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مرة أخرى.');
+            }
+
+            // موظف دخل على قسم ما له صلاحية فيه
+            if ($status === 403 && auth('employee')->check()) {
+
+                $message = $e->getMessage() ?: 'ما عندك صلاحية لهذا القسم. تواصل مع مدير الوكالة.';
+
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => $message], 403);
+                }
+
+                if (!$request->isMethod('GET')) {
+                    return back()->with('error', $message);
+                }
+
+                // لو لوحة التحكم نفسها ممنوعة، لا ندخل في حلقة تحويل
+                if (!$request->routeIs('agency.dashboard')) {
+                    return redirect()->route('agency.dashboard')->with('error', $message);
+                }
             }
 
             // باقي الأخطاء (مثل 401) يتعامل معها لارافيل حسب redirectGuestsTo
