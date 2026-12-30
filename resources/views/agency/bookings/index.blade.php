@@ -249,6 +249,7 @@
                 <span class="hidden lg:block w-px h-6 bg-slate-200 mx-1"></span>
                 <button type="button" @click="showTrackingModal = true" class="ab-btn">إرسال رابط الحافلة</button>
                 <button type="button" @click="showMessageModal = true" class="ab-btn">إرسال رسالة للعملاء</button>
+                @include('agency.bookings.partials.bulk-delete')
             </div>
         </div>
 
