@@ -3300,7 +3300,7 @@ class ClientController extends Controller
                 'regex:/^[12]\d{9}$/',
                 'unique:users,national_id',
                 function ($attribute, $value, $fail) {
-                    if (!app()->environment('local') && !$this->isValidSaudiId($value)) {
+                    if (!config('app.skip_id_check') && !app()->environment('local') && !$this->isValidSaudiId($value)) {
                         $fail('رقم الهوية / الإقامة غير صحيح، يرجى التأكد من الأرقام.');
                     }
                 },
