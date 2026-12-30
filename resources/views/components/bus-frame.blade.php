@@ -101,8 +101,8 @@
                 <rect x="42" y="64" width="16" height="13" rx="6" class="bus-fill" stroke-width="2" />
                 <circle cx="50" cy="70.5" r="2.6" stroke-width="1.2" />
 
-                {{-- مقعد السائق + مقعد الراكب بجانبه --}}
-                @foreach ([0, 84] as $dx)
+                {{-- مقعد السائق (يسار) + مقعد المرافق (ملاصق للطرف الأيمن) --}}
+                @foreach ([0, 131] as $dx)
                     <g transform="translate({{ $dx }} 0)">
                         <rect x="25" y="100" width="6" height="28" rx="3" class="bus-fill" stroke-width="1.6" />
                         <rect x="69" y="100" width="6" height="28" rx="3" class="bus-fill" stroke-width="1.6" />
@@ -122,16 +122,12 @@
                 {{-- حاجز قمرة السائق --}}
                 <path d="M9 142 H85 Q91 142 91 136 V80" stroke-width="1.8" />
 
-                {{-- الباب الأمامي (على الجانب الأيمن) --}}
-                <rect x="205" y="64" width="15.7" height="64" class="bus-fill bus-nostroke" />
-                <path d="M205 64 H220 M205 128 H220" stroke-width="2.6" />
-                <path d="M219 66 L234 77 M219 69.5 L231 78.5" stroke-width="2" />
-                <path d="M219 126 L234 115 M219 122.5 L231 113.5" stroke-width="2" />
-                <rect x="190" y="70" width="22" height="52" rx="4" stroke-width="1.6" />
-                <path d="M196 72 V120 M202 72 V120 M207 72 V120" stroke-width="1.2" />
-                <path d="M185 71 V121" stroke-width="1.5" />
-                <circle cx="185" cy="68" r="2.6" class="bus-fill" stroke-width="1.5" />
-                <circle cx="185" cy="124" r="2.6" class="bus-fill" stroke-width="1.5" />
+                {{-- الباب الأمامي (على الجانب الأيمن، أمام مقعد المرافق) --}}
+                <rect x="205" y="60" width="15.7" height="30" class="bus-fill bus-nostroke" />
+                <path d="M205 60 H220 M205 90 H220" stroke-width="2.6" />
+                <path d="M219 61 L232 70 M219 89 L232 80" stroke-width="2" />
+                <rect x="192" y="63" width="20" height="24" rx="3" stroke-width="1.6" />
+                <path d="M198 65 V85 M205 65 V85" stroke-width="1.2" />
             </g>
         </svg>
     @endunless
