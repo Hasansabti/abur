@@ -153,6 +153,12 @@
                     x-data="{
                         top: @js($doorTop), side: @js($doorSide), dragging: false, grab: 0,
                         clamp(v) { return Math.round(Math.min(100, Math.max(0, v))); },
+                        init() {
+                            // تغيير الحقول المخفية برمجياً ما يطلق حدث input، فنطلقه بأنفسنا
+                            const notify = () => this.$nextTick(() => this.$dispatch('input'));
+                            this.$watch('top', notify);
+                            this.$watch('side', notify);
+                        },
                         start(e) {
                             this.dragging = true;
                             this.grab = e.clientY - this.$el.getBoundingClientRect().top;
