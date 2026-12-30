@@ -758,7 +758,18 @@ class AgencyTripController extends Controller
             }
         }
 
-        return [['version' => 1, 'rows' => $clean, 'seat_count' => $count], null];
+        $layout = ['version' => 1, 'rows' => $clean, 'seat_count' => $count];
+
+        // مكان الباب الخلفي (اختياري)
+        $door = $decoded['door'] ?? null;
+        if (is_array($door) && is_numeric($door['top'] ?? null) && in_array($door['side'] ?? null, ['left', 'right'], true)) {
+            $layout['door'] = [
+                'top'  => (int) round(min(100, max(0, (float) $door['top']))),
+                'side' => $door['side'],
+            ];
+        }
+
+        return [$layout, null];
     }
 
     // ------------------------------------------------------------------
@@ -825,7 +836,8 @@ class AgencyTripController extends Controller
             $subError = app(\App\Services\SubscriptionService::class)->publishError(
                 Agency::findOrFail($trip->agency_id),
                 $data['overflow_enabled'] && !$trip->overflow_enabled,   // فقط لو يفعّله الحين
-                $trip->status === 'draft'                                // يُحسب كرحلة جديدة فقط لو كانت مسودة
+                $trip->status === 'draft',                               // يُحسب كرحلة جديدة فقط لو كانت مسودة
+                $trip->recurrence_parent_id ?? $trip->id                 // موعد من سلسلة محسوبة ما يستهلك من الحد
             );
 
             if ($subError) {
