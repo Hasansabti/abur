@@ -240,7 +240,7 @@
 
         {{-- شبكة المقاعد (نفس مقاسات صفحة إنشاء الرحلة: ارتفاع 3rem / فراغ 1rem × .5rem / padding 8%) --}}
         <div class="bus-seats"
-            style="position:relative; z-index:10; display:grid; gap:1rem .5rem; padding:.75rem 8% 1.25rem; grid-auto-rows:minmax(3rem, auto); grid-template-columns:repeat({{ $cols }}, minmax(0, 1fr)); {{ !$isFlight && $driverRow ? 'margin-top:calc(-15.84% - 2.25rem);' : '' }}">
+            style="position:relative; z-index:10; display:grid; gap:1rem .5rem; padding:.75rem 8% 1.25rem; grid-auto-rows:minmax(3rem, auto); grid-template-columns:repeat({{ $cols }}, minmax(0, 1fr)); {{ !$isFlight && $driverRow ? 'margin-top:calc(-15.84% - 1.25rem);' : '' }}">
             {{ $slot }}
         </div>
     </div>
