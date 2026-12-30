@@ -4,6 +4,7 @@
     'editable' => false,   // true = المالك يقدر يسحب الباب
     'doorTop' => 70,       // موضع الباب من أعلى الجسم (0 - 100)
     'doorSide' => 'right', // right أو left
+    'driverRow' => true,   // true = أول صف مقاعد يكون بمحاذاة السائق
 ])
 
 @php
@@ -101,9 +102,8 @@
                 <rect x="42" y="64" width="16" height="13" rx="6" class="bus-fill" stroke-width="2" />
                 <circle cx="50" cy="70.5" r="2.6" stroke-width="1.2" />
 
-                {{-- مقعد السائق (يسار) + مقعد المرافق (ملاصق للطرف الأيمن) --}}
-                @foreach ([0, 131] as $dx)
-                    <g transform="translate({{ $dx }} 0)">
+                {{-- مقعد السائق --}}
+                <g>
                         <rect x="25" y="100" width="6" height="28" rx="3" class="bus-fill" stroke-width="1.6" />
                         <rect x="69" y="100" width="6" height="28" rx="3" class="bus-fill" stroke-width="1.6" />
                         <rect x="32" y="93" width="36" height="28" rx="9" class="bus-fill" stroke-width="2.2" />
@@ -112,7 +112,6 @@
                         <path d="M38 122 V130 M62 122 V130" stroke-width="1" />
                         <rect x="41" y="130" width="18" height="8" rx="4" class="bus-fill" stroke-width="1.8" />
                     </g>
-                @endforeach
 
                 {{-- ناقل الحركة وفرامل اليد --}}
                 <rect x="79" y="78" width="10" height="38" rx="3" stroke-width="1.6" />
@@ -133,7 +132,7 @@
     @endunless
 
     {{-- الجسم --}}
-    <div style="position:relative; background:var(--bus-bg); {{ $isFlight ? 'border-radius:2rem; border:4px solid var(--bus-flight-border);' : '' }}">
+    <div style="display:flow-root; position:relative; background:var(--bus-bg); {{ $isFlight ? 'border-radius:2rem; border:4px solid var(--bus-flight-border);' : '' }}">
 
         @unless ($isFlight)
             {{-- النوافذ --}}
@@ -201,7 +200,7 @@
 
         {{-- شبكة المقاعد (نفس مقاسات صفحة إنشاء الرحلة: ارتفاع 3rem / فراغ 1rem × .5rem / padding 8%) --}}
         <div
-            style="position:relative; z-index:10; display:grid; gap:1rem .5rem; padding:.75rem 8% 1.25rem; grid-template-columns:repeat({{ $cols }}, minmax(0, 1fr));">
+            style="position:relative; z-index:10; display:grid; gap:1rem .5rem; padding:.75rem 8% 1.25rem; grid-auto-rows:minmax(3rem, auto); grid-template-columns:repeat({{ $cols }}, minmax(0, 1fr)); {{ !$isFlight && $driverRow ? 'margin-top:calc(-15.84% - 2.25rem);' : '' }}">
             {{ $slot }}
         </div>
     </div>
