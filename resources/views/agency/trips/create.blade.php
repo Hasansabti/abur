@@ -1441,7 +1441,7 @@
                     </h2>
 
                     {{-- الإرسال للسيرفر: فاضي = القالب الافتراضي --}}
-                    <input type="hidden" name="seat_layout" :value="customized ? json : ''">
+                    <input type="hidden" name="seat_layout" :value="(customized || door) ? json : ''">
                     @error('seat_layout')
                         <p class="field-error mb-4">{{ $message }}</p>
                     @enderror
@@ -1555,7 +1555,7 @@
                                     :class="transport === 'flight' ? 'rounded-[2rem] border-4 border-slate-200' : ''">
 
                                     {{-- عمود أرقام الصفوف + حذف الصف (خارج الباص على اليسار) --}}
-                                    <div class="absolute top-0 right-full pr-2 pt-3 flex flex-col gap-4">
+                                    <div class="absolute top-0 right-full pr-2 pt-3 flex flex-col gap-4" style="z-index:30">
                                         <template x-for="(row, r) in grid" :key="'g' + r">
                                             <div class="h-12 flex items-center gap-1">
                                                 <span class="w-5 text-[11px] font-bold text-slate-300 text-center"
@@ -1587,26 +1587,29 @@
                                             <div class="absolute inset-y-0 z-0 pointer-events-none"
                                                 style="right:3.6%; border-right:2px solid #334155;"></div>
 
-                                            {{-- الباب الخلفي --}}
-                                            <svg viewBox="0 0 80 64" class="bus-svg absolute z-[5] pointer-events-none"
-                                                style="right:-4%; top:60%; width:34%; overflow:visible" fill="none"
-                                                stroke="#334155" stroke-width="2" stroke-linecap="round"
-                                                stroke-linejoin="round" aria-hidden="true">
-                                                <g>
-                                                    <rect x="2" y="0" width="52" height="46" rx="4"
-                                                        fill="#fff" />
-                                                    <rect x="8" y="6" width="30" height="34" rx="3"
-                                                        stroke-width="1.5" />
-                                                    <path d="M42 8 V38" stroke-width="1.5" />
-                                                    <path d="M2 52 H54 M2 56 H54" stroke-width="2" />
-                                                    <circle cx="58" cy="50" r="2.5" stroke-width="1.5" />
-                                                    <path d="M60 51 L68 56 H74" stroke-width="2" />
-                                                    <g transform="rotate(-8 76 56)">
-                                                        <rect x="72" y="44" width="7" height="24" rx="2"
-                                                            fill="#fff" />
-                                                    </g>
-                                                </g>
-                                            </svg>
+                                            {{-- الباب الخلفي: يُسحب لأي مكان على الجانبين --}}
+                                            <div tabindex="0" role="button"
+                                                aria-label="موضع الباب: اسحبه أو استخدم الأسهم"
+                                                title="اسحب الباب لمكانه في باصك"
+                                                :style="`position:absolute; z-index:20; width:40px; height:8.5rem; cursor:grab; touch-action:none; border-radius:10px; outline:2px dashed #4f46e5; outline-offset:3px; top:calc((100% - 8.5rem) * ${doorPos.top / 100}); ${doorPos.side}:-16px; transform:scaleX(${doorPos.side === 'left' ? -1 : 1});`"
+                                                @pointerdown.prevent="doorStart($event)"
+                                                @pointermove="doorMove($event)"
+                                                @pointerup="doorEnd()" @pointercancel="doorEnd()"
+                                                @keydown.up.prevent="setDoor(doorPos.top - 2, doorPos.side)"
+                                                @keydown.down.prevent="setDoor(doorPos.top + 2, doorPos.side)"
+                                                @keydown.left.prevent="setDoor(doorPos.top, 'left')"
+                                                @keydown.right.prevent="setDoor(doorPos.top, 'right')">
+                                                <svg viewBox="0 0 40 136" preserveAspectRatio="none" fill="none"
+                                                    stroke="#4f46e5" stroke-linecap="round" stroke-linejoin="round"
+                                                    style="display:block; width:100%; height:100%; overflow:visible"
+                                                    aria-hidden="true">
+                                                    <rect x="6" y="3" width="26" height="130" rx="6" fill="#fff" stroke-width="2.5" />
+                                                    <rect x="11" y="9" width="16" height="57" rx="4" fill="#e0f2fe" stroke-width="1.6" />
+                                                    <rect x="11" y="70" width="16" height="57" rx="4" fill="#e0f2fe" stroke-width="1.6" />
+                                                    <path d="M23 52 V62 M23 74 V84" stroke-width="2.5" />
+                                                    <path d="M32 14 H37 V122 H32" stroke-width="2" />
+                                                </svg>
+                                            </div>
                                         </div>
                                     </template>
 
@@ -2546,6 +2549,33 @@
                     grid: [],
                     customized: false,
                     booked: (booked || []).map(String),
+                    door: saved?.door ?? null, // null = المكان الافتراضي
+                    dragging: false,
+                    grab: 0,
+
+                    get doorPos() {
+                        return this.door ?? { top: 70, side: 'right' };
+                    },
+                    setDoor(top, side) {
+                        this.door = { top: Math.round(Math.min(100, Math.max(0, top))), side };
+                        this.$dispatch('input');
+                    },
+                    doorStart(e) {
+                        this.dragging = true;
+                        this.grab = e.clientY - e.currentTarget.getBoundingClientRect().top;
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                    },
+                    doorMove(e) {
+                        if (!this.dragging) return;
+                        const el = e.currentTarget;
+                        const body = el.offsetParent.getBoundingClientRect();
+                        const room = body.height - el.offsetHeight;
+                        const top = room > 0 ? (e.clientY - body.top - this.grab) / room * 100 : this.doorPos.top;
+                        this.setDoor(top, e.clientX < body.left + body.width / 2 ? 'left' : 'right');
+                    },
+                    doorEnd() {
+                        this.dragging = false;
+                    },
 
                     init() {
                         if (saved?.rows?.length) {
@@ -2601,7 +2631,8 @@
                     get json() {
                         return JSON.stringify({
                             version: 1,
-                            rows: this.grid
+                            rows: this.grid,
+                            ...(this.door ? { door: this.door } : {})
                         });
                     },
 
@@ -2673,6 +2704,7 @@
                                 'فيه حجوزات على الرحلة. أرقام المقاعد بتبقى نفسها لكن أماكنها بتنعكس في الخريطة. تكمل؟'
                             )) return;
                         this.grid = this.grid.map(r => [...r].reverse());
+                        this.door = { top: this.doorPos.top, side: this.doorPos.side === 'left' ? 'right' : 'left' };
                         this.touch();
                     },
                     resetTemplate(ask = true) {
