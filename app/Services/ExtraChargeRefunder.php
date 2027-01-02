@@ -43,20 +43,16 @@ class ExtraChargeRefunder
             }
 
             try {
-                $res = Http::withBasicAuth(config('services.moyasar.secret_key'), '')
-                    ->timeout(20)
-                    ->post("https://api.moyasar.com/v1/payments/{$charge->moyasar_payment_id}/refund", [
-                        'amount' => (int) round($charge->amount * 100),
-                    ]);
+                $res = app(MoyasarGateway::class)->refund((string) $charge->moyasar_payment_id, (float) $charge->amount);
 
-                if ($res->successful()) {
+                if ($res['success']) {
                     $charge->update(['status' => 'refunded']);
                     $refunded += (float) $charge->amount;
                 } else {
-                    Log::error("Extra charge refund #{$charge->id}: " . $res->body());
+                    Log::error("Extra charge refund #{$charge->id}: " . ($res['message'] ?? ''));
                     $charge->update(['status' => 'refund_failed']);
                     $failed  = true;
-                    $notes[] = "تعذر استرداد ({$charge->amount}) ريال: " . ($res->json('message') ?? 'خطأ من ميسر');
+                    $notes[] = "تعذر استرداد ({$charge->amount}) ريال: " . ($res['message'] ?? 'خطأ من ميسر');
                 }
             } catch (\Throwable $e) {
                 Log::error("Extra charge refund exception #{$charge->id}: " . $e->getMessage());
@@ -92,7 +88,7 @@ class ExtraChargeRefunder
         }
 
         try {
-            Http::withBasicAuth(config('services.moyasar.secret_key'), '')
+            Http::withBasicAuth(app(MoyasarGateway::class)->secretKey(), '')
                 ->timeout(15)
                 ->put("https://api.moyasar.com/v1/invoices/{$invoiceId}/cancel");
         } catch (\Throwable $e) {

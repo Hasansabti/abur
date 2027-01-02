@@ -132,6 +132,28 @@ class RefundController extends Controller
                 return $this->success($dup, 'تم تسجيل هذه العملية مسبقاً.');
             }
 
+            // بطاقة مدفوعة عبر ميسر: الاسترداد يتم من ميسر قبل تسجيل السند المحلي.
+            if ($data['method'] === 'card' && !empty($booking->moyasar_payment_id)) {
+                $moyasarRefund = app(\App\Services\MoyasarGateway::class)
+                    ->refund((string) $booking->moyasar_payment_id, (float) $data['amount']);
+
+                if (!$moyasarRefund['success']) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'تعذر استرداد المبلغ من ميسر: ' . ($moyasarRefund['message'] ?? 'خطأ غير معروف'),
+                    ], 422);
+                }
+
+                if (empty($data['reference']) && !empty($moyasarRefund['data']['id'])) {
+                    $data['reference'] = (string) $moyasarRefund['data']['id'];
+                }
+            } elseif ($data['method'] === 'card' && $booking->payment_method === 'moyasar') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'لا يمكن استرداد بطاقة لهذا الحجز لأن رقم دفعة ميسر غير محفوظ.',
+                ], 422);
+            }
+
             $refund = DB::transaction(function () use ($booking, $data, $request, $agencyId) {
 
                 /** @var Booking $b */

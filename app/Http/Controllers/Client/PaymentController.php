@@ -16,11 +16,21 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use App\Services\MoyasarGateway;
+use App\Services\MoyasarPaymentConfirmer;
 
 class PaymentController extends Controller
 {
     public function showPaymentpage(Booking $booking)
     {
+        abort_unless((int) $booking->user_id === (int) auth()->id(), 403);
+
+        try {
+            app(MoyasarGateway::class)->assertReady();
+        } catch (\RuntimeException $e) {
+            return redirect()->route('client.profile')->with('error', $e->getMessage());
+        }
+
         if ($booking->payment_status === 'paid') {
             // ✅ الحجز مدفوع → نمسح المسودة المؤقتة
             return redirect()->route('client.profile')->with([
@@ -36,6 +46,10 @@ class PaymentController extends Controller
 
         $expiresAt = $booking->expires_at ?? $booking->created_at->copy()->addMinutes(15);
         $remainingSeconds = max(0, (int) now()->diffInSeconds($expiresAt, false));
+
+        if ($remainingSeconds <= 0) {
+            return redirect()->route('client.trips')->with('error', 'انتهت مهلة الدفع لهذا الحجز.');
+        }
 
         return view('client.payment.pay', ['pay' => [
             'kind'         => 'booking',
@@ -55,6 +69,12 @@ class PaymentController extends Controller
     public function extraChargePay(string $token)
     {
         $charge = BookingExtraCharge::with('booking.trip')->where('token', $token)->firstOrFail();
+
+        try {
+            app(MoyasarGateway::class)->assertReady();
+        } catch (\RuntimeException $e) {
+            return redirect()->route('client.index')->with('error', $e->getMessage());
+        }
 
         if ($charge->status === 'paid') {
             return redirect()->route('client.profile')->with('success', 'تم دفع هذا المبلغ الإضافي مسبقاً.');
@@ -114,68 +134,13 @@ class PaymentController extends Controller
                 ->with('error', 'تم إلغاء عملية الدفع قبل اكتمالها، يمكنك المحاولة مجدداً.');
         }
 
-        // نتحقق من ميسر مباشرة، ولا نثق بما يرجع في الرابط
-        $response = Http::withBasicAuth(config('services.moyasar.secret_key'), '')
-            ->timeout(15)
-            ->get("https://api.moyasar.com/v1/payments/{$paymentId}");
+        $result = app(MoyasarPaymentConfirmer::class)->confirmExtraCharge($charge, $paymentId);
 
-        if (!$response->successful()) {
-            Log::error('Moyasar payment fetch error: ' . $response->body());
-            return redirect()->route('client.extra_charge.pay', $token)
-                ->with('error', 'تعذر التحقق من الدفع الآن، حاول مرة أخرى.');
+        if ($result['ok']) {
+            return redirect()->route('client.profile')->with('success', $result['message']);
         }
 
-        $payment  = $response->json();
-        $expected = (int) round($charge->amount * 100);
-
-        if (($payment['status'] ?? '') !== 'paid') {
-            $msg = $payment['source']['message'] ?? 'لم تكتمل عملية الدفع.';
-            return redirect()->route('client.extra_charge.pay', $token)->with('error', "فشلت عملية الدفع: {$msg}");
-        }
-
-        $valid = (int) ($payment['amount'] ?? 0) >= $expected
-            && ($payment['currency'] ?? '') === 'SAR'
-            && (string) ($payment['metadata']['token'] ?? '') === $token;
-
-        if (!$valid) {
-            Log::warning("Extra charge payment mismatch #{$charge->id} / {$paymentId}");
-            return redirect()->route('client.extra_charge.pay', $token)
-                ->with('error', 'بيانات الدفعة لا تطابق هذا الطلب.');
-        }
-
-        DB::transaction(function () use ($charge, $paymentId) {
-            $locked = BookingExtraCharge::lockForUpdate()->find($charge->id);
-            if ($locked->status === 'paid') return;
-
-            $locked->update([
-                'status'             => 'paid',
-                'paid_at'            => now(),
-                'moyasar_payment_id' => $paymentId,
-            ]);
-
-            // نفس منطق الدالة القديمة بدون تغيير
-            AgencyTransaction::create([
-                'agency_id'   => $locked->agency_id,
-                'booking_id'  => $locked->booking_id,
-                'type'        => 'extra_charge',
-                'amount'      => $locked->amount,
-                'status'      => 'pending',
-                'description' => "دفعة إضافية للحجز #{$locked->booking_id}: {$locked->description}",
-            ]);
-
-            AuditLog::create([
-                'agency_id'      => $locked->agency_id,
-                'trip_id'        => $locked->booking->trip_id,
-                'action_type'    => 'increase',
-                'category'       => 'money',
-                'amount_changed' => $locked->amount,
-                'seats_changed'  => 0,
-                'description'    => "دفع المسافر مبلغاً إضافياً ({$locked->amount}) ر.س للحجز #{$locked->booking_id}: {$locked->description}",
-                'operator_name'  => 'النظام (دفع إلكتروني)',
-            ]);
-        });
-
-        return redirect()->route('client.profile')->with('success', 'تم دفع المبلغ الإضافي بنجاح ✅');
+        return redirect()->route('client.extra_charge.pay', $token)->with('error', $result['message']);
     }
 
     public function handleCallback(Request $request)
@@ -185,118 +150,51 @@ class PaymentController extends Controller
 
         //إذا ألغى المستخدم العملية أو أغلق نافذة البنك قبل الإكمال
         if (!$paymentId) {
-            return redirect()->route('client.payment.pay', $bookingId ?? $request->route('booking'))
-                ->with('error', 'تم إلغاء عملية الدفع قبل اكتمالها، يمكنك المحاولة مجدداً.');
+            return $this->afterPaymentRedirect($bookingId, 'تم إلغاء عملية الدفع قبل اكتمالها، يمكنك المحاولة مجدداً.', false);
         }
 
-        // 🟢 جلب الحجز مع الوكالة والرحلة والمقاعد للحصول على عدد المسافرين واحتساب العمولة
-        $booking = Booking::with(['bookingSeats', 'trip.agency', 'agency'])->find($bookingId);
+        $booking = Booking::find($bookingId);
 
         if (!$booking) {
             return redirect()->route('client.index')->with('error', 'لم يتم العثور على الحجز المطلوب.');
         }
 
-        // 🟢 حماية من المعالجة المكررة في حال تحديث الشاشة
-        if ($booking->payment_status === 'paid') {
-            // ✅ تم الدفع مسبقاً → نمسح المسودة المؤقتة
-            return redirect()->route('client.profile')->with([
-                'success' => 'تم تأكيد ومعالجة هذا الحجز مسبقاً.',
-                'clear_booking_draft' => true,
-            ]);
-        }
-
         try {
-            $secretKey = config('services.moyasar.secret_key');
-
-            // التحقق من وجود المفتاح الخاص بميسر
-            if (empty($secretKey)) {
-                Log::error("MOYASAR_SECRET_KEY مفقود في ملف config/services.php أو .env");
-                return redirect()->route('client.payment.pay', $booking->id)
-                    ->with('error', 'خطأ في إعدادات بوابة الدفع (Secret Key مفقود).');
-            }
-
-            // الاستعلام من API ميسر
-            $response = Http::withBasicAuth($secretKey, '')
-                ->get("https://api.moyasar.com/v1/payments/{$paymentId}");
-
-            if (!$response->successful()) {
-                $errBody = $response->json();
-                $msg = $errBody['message'] ?? 'فشل الاتصال بخادم ميسر';
-                Log::error("Moyasar API error response: " . $response->body());
-
-                return redirect()->route('client.payment.pay', $booking->id)
-                    ->with('error', "استجابة ميسر: {$msg}");
-            }
-
-            $paymentData = $response->json();
-            $status = $paymentData['status'] ?? 'unknown';
-
-            if ($status === 'paid' && (string) ($paymentData['metadata']['booking_id'] ?? '') !== (string) $booking->id) {
-                Log::warning("Payment {$paymentId} does not belong to booking #{$booking->id}");
-                return redirect()->route('client.payment.pay', $booking->id)
-                    ->with('error', 'هذه الدفعة لا تخص هذا الحجز.');
-            }
-
-            // 2. التحقق من حالة الدفع
-            if ($status === 'paid') {
-                $paidAmountHalala = (int) $paymentData['amount'];
-                $expectedAmountHalala = (int) round($booking->total_amount * 100);
-
-                // مطابقة المبلغ المدفوع بالمبلغ المطلوب
-                if ($paidAmountHalala >= $expectedAmountHalala) {
-
-                    DB::transaction(function () use ($booking, $paymentData, $paymentId) {
-
-                        $booking->update([
-                            'payment_status'     => 'paid',
-                            'status'             => 'approved',
-                            'payment_method'     => 'moyasar',
-                            'moyasar_payment_id' => $paymentId,
-                            'card_name'          => $paymentData['source']['company'] ?? 'Mada/Card',
-                        ]);
-
-                        // حساب العمولة + إنشاء حركة المحفظة (مكان واحد لكل المسارات)
-                        app(\App\Services\BookingSettlement::class)->settle($booking);
-
-                        $this->generateTicketsQrCodes($booking);
-                    });
-
-                    try {
-                        $booking->refresh()->load(['trip', 'bookingSeats']);
-                        if (!empty($booking->customer_email)) {
-                            Mail::to($booking->customer_email)->send(new BookingTicketMail($booking));
-                        }
-                    } catch (\Exception $mailEx) {
-                        Log::error('فشل إرسال إيميل تأكيد الدفع #' . $booking->id . ': ' . $mailEx->getMessage());
-                    }
-
-                    // ✅ نجاح الدفع → نمسح المسودة المؤقتة
-                    return redirect()->route('client.profile')->with([
-                        'success' => 'تم الدفع بنجاح وتأكيد حجزك رقم #BK-' . $booking->id,
-                        'clear_booking_draft' => true,
-                    ]);
-                } else {
-                    return redirect()->route('client.payment.pay', $booking->id)
-                        ->with('error', "المبلغ المدفوع ({$paidAmountHalala} هللة) لا يطابق قيمة الحجز المطلوبة ({$expectedAmountHalala} هللة).");
-                }
-            } else {
-                // ❌ حالة فشل من البنك (إظهار سبب الرفض المباشر من البنك)
-                $bankMessage = $paymentData['source']['message'] ?? 'تم رفض البطاقة من قبل البنك المصدِر.';
-
-                return redirect()->route('client.payment.pay', $booking->id)
-                    ->with('error', "فشلت عملية الدفع: {$bankMessage}");
-            }
-        } catch (\Exception $e) {
+            $result = app(MoyasarPaymentConfirmer::class)->confirmBooking($booking, $paymentId);
+        } catch (\Throwable $e) {
             Log::error('Exception in Moyasar Callback: ' . $e->getMessage());
 
-            return redirect()->route('client.payment.pay', $booking->id)
-                ->with('error', 'حدث خطأ أثناء التحقق: ' . $e->getMessage());
+            return $this->afterPaymentRedirect($booking->id, 'حدث خطأ أثناء التحقق من الدفع.', false);
         }
+
+        return $this->afterPaymentRedirect($booking->id, $result['message'], $result['ok']);
+    }
+
+    private function afterPaymentRedirect($bookingId, string $message, bool $ok)
+    {
+        if ($ok) {
+            if (auth()->check()) {
+                return redirect()->route('client.profile')->with([
+                    'success' => $message,
+                    'clear_booking_draft' => true,
+                ]);
+            }
+
+            return redirect()->route('client.auth.login')->with('success', $message);
+        }
+
+        if (auth()->check() && $bookingId) {
+            return redirect()->route('client.payment.pay', $bookingId)->with('error', $message);
+        }
+
+        return redirect()->route('client.auth.login')->with('error', $message);
     }
 
     // الإلغاء من صفحة الدفع: تراجع كامل بدون حفظ بيانات
     public function cancelPayment(Booking $booking)
     {
+        abort_unless((int) $booking->user_id === (int) auth()->id(), 403);
+
         // حجز مدفوع: لا يُلغى من هنا، لأن الإلغاء يشغّل استرداداً تلقائياً عبر ميسر
         if ($booking->payment_status === 'paid' || in_array($booking->status, ['paid', 'confirmed', 'approved'])) {
             return redirect()->route('client.profile')
@@ -518,26 +416,7 @@ class PaymentController extends Controller
     private function refundMoyasarPayment($paymentId, $amountInRiyal)
     {
         try {
-            // تحويل المبلغ إلى هللات (مثال: 100 ريال = 10000 هللة)
-            $amountInHalalas = (int) round($amountInRiyal * 100);
-
-            $response = Http::withBasicAuth(config('services.moyasar.secret_key'), '')
-                ->post("https://api.moyasar.com/v1/payments/{$paymentId}/refund", [
-                    'amount' => $amountInHalalas,
-                ]);
-
-            if ($response->successful()) {
-                return [
-                    'success' => true,
-                    'data'    => $response->json(),
-                ];
-            }
-
-            Log::error('Moyasar Refund Error: ' . $response->body());
-            return [
-                'success' => false,
-                'message' => $response->json('message') ?? 'فشلت عملية الاسترداد من ميسر',
-            ];
+            return app(MoyasarGateway::class)->refund((string) $paymentId, (float) $amountInRiyal);
         } catch (\Exception $e) {
             Log::error('Moyasar Exception: ' . $e->getMessage());
             return [

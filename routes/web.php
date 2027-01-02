@@ -306,6 +306,11 @@ Route::prefix('client')->name('client.')->group(function () {
     Route::get('/extra-charge/{token}/return', [PaymentController::class, 'extraChargeReturn'])
         ->middleware('throttle:20,1')
         ->name('extra_charge.return');
+    // عودة ميسر بعد دفع الحجز: خارج الجلسة حتى لا يضيع التأكيد إذا انتهت جلسة العميل أثناء الدفع.
+    // التأكيد يتم من ميسر مباشرة، ولا يعتمد على الرابط.
+    Route::get('/payment/callback', [PaymentController::class, 'handleCallback'])
+        ->middleware('throttle:30,1')
+        ->name('payment.callback');
     // تنبيه: هذا المسار بالـ id وليس التوكن، تأكد داخل الكونترولر من هوية صاحب الفاتورة
     Route::post('/extra-charges/{id}/reject', [PaymentController::class, 'rejectExtraCharge'])
         ->middleware('throttle:20,1')
@@ -355,7 +360,6 @@ Route::prefix('client')->name('client.')->group(function () {
 
         // الدفع
         Route::get('/payment/{booking}/pay', [PaymentController::class, 'showPaymentPage'])->name('payment.pay');
-        Route::get('/payment/callback', [PaymentController::class, 'handleCallback'])->name('payment.callback');
         Route::delete('/payment/{booking}/cancel', [PaymentController::class, 'cancelPayment'])->name('payment.cancel');
         Route::delete('/payment/{booking}/abort', [PaymentController::class, 'abortPayment'])->name('payment.abort');
 

@@ -1893,25 +1893,7 @@ class AgencyController extends Controller
     private function refundMoyasarPayment($paymentId, $amountInRiyal)
     {
         try {
-            $amountInHalalas = (int) round($amountInRiyal * 100);
-
-            $response = \Illuminate\Support\Facades\Http::withBasicAuth(config('services.moyasar.secret_key'), '')
-                ->post("https://api.moyasar.com/v1/payments/{$paymentId}/refund", [
-                    'amount' => $amountInHalalas,
-                ]);
-
-            if ($response->successful()) {
-                return [
-                    'success' => true,
-                    'data'    => $response->json(),
-                ];
-            }
-
-            \Illuminate\Support\Facades\Log::error('Moyasar Refund Error: ' . $response->body());
-            return [
-                'success' => false,
-                'message' => $response->json('message') ?? 'فشلت عملية الاسترداد من ميسر',
-            ];
+            return app(\App\Services\MoyasarGateway::class)->refund((string) $paymentId, (float) $amountInRiyal);
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\Log::error('Moyasar Exception: ' . $e->getMessage());
             return [

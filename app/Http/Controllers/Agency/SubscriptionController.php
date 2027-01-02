@@ -84,6 +84,12 @@ class SubscriptionController extends Controller
                 ->with('error', 'هذه العملية لم تعد بانتظار الدفع.');
         }
 
+        try {
+            app(\App\Services\MoyasarGateway::class)->assertReady();
+        } catch (\RuntimeException $e) {
+            return redirect()->route('agency.subscription.index')->with('error', $e->getMessage());
+        }
+
         $subscription->load('plan', 'agency');
 
         return view('agency.subscription.pay', compact('subscription'));

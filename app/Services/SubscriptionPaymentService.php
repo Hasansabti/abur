@@ -32,9 +32,10 @@ class SubscriptionPaymentService
             return ['ok' => false, 'message' => 'رقم الدفعة مستخدم في عملية أخرى.'];
         }
 
-        $secret = config('services.moyasar.secret_key');
-        if (empty($secret)) {
-            Log::error('MOYASAR_SECRET_KEY مفقود (اشتراكات).');
+        try {
+            $secret = app(MoyasarGateway::class)->secretKey();
+        } catch (\RuntimeException $e) {
+            Log::error('Moyasar keys not ready (subscriptions): ' . $e->getMessage());
             return ['ok' => false, 'message' => 'خطأ في إعدادات بوابة الدفع.'];
         }
 
