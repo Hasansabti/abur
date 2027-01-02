@@ -13,6 +13,7 @@ class AgencySubscription extends Model
     protected $fillable = [
         'agency_id', 'plan_id', 'status', 'billing_cycle', 'price_paid',
         'payment_method', 'payment_reference', 'payment_receipt',
+        'moyasar_payment_id', 'paid_at',
         'starts_at', 'ends_at', 'cancelled_at', 'admin_notes', 'processed_by',
     ];
 
@@ -23,6 +24,7 @@ class AgencySubscription extends Model
             'starts_at'    => 'datetime',
             'ends_at'      => 'datetime',
             'cancelled_at' => 'datetime',
+            'paid_at'      => 'datetime',
         ];
     }
 

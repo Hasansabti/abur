@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Agency\AgencySubscription;
 use App\Models\Booking\Booking;
 use App\Models\Booking\BookingExtraCharge;
 
@@ -30,7 +31,7 @@ class MoyasarReconciliationController extends Controller
         $meta = [];
 
         try {
-            $res = Http::withBasicAuth(config('services.moyasar.secret_key'), '')
+            $res = Http::withBasicAuth(app(\App\Services\MoyasarGateway::class)->secretKey(), '')
                 ->timeout(15)
                 ->get('https://api.moyasar.com/v1/payments', $query);
 
@@ -59,13 +60,22 @@ class MoyasarReconciliationController extends Controller
             ->get()
             ->keyBy('moyasar_payment_id');
 
-        $rows = collect($payments)->map(function ($p) use ($bookings, $charges) {
+        $subscriptions = AgencySubscription::with('agency:id,name')
+            ->whereIn('moyasar_payment_id', $ids)
+            ->get()
+            ->keyBy('moyasar_payment_id');
+
+        $rows = collect($payments)->map(function ($p) use ($bookings, $charges, $subscriptions) {
             $booking = $bookings->get($p['id']);
             $charge  = $charges->get($p['id']);
+            $subscription = $subscriptions->get($p['id']);
 
             // fallback: الربط عبر metadata إذا لم يُخزَّن الـ id بعد
-            if (!$booking && !$charge && !empty($p['metadata']['booking_id'])) {
+            if (!$booking && !$charge && !$subscription && !empty($p['metadata']['booking_id'])) {
                 $booking = Booking::with('trip:id,title')->find($p['metadata']['booking_id']);
+            }
+            if (!$booking && !$charge && !$subscription && !empty($p['metadata']['subscription_id'])) {
+                $subscription = AgencySubscription::with('agency:id,name')->find($p['metadata']['subscription_id']);
             }
 
             $paidAtMoyasar = ($p['status'] ?? '') === 'paid';
@@ -93,6 +103,21 @@ class MoyasarReconciliationController extends Controller
                     $match = 'matched'; $note = '';
                 }
                 $ref = ['type' => 'فاتورة إضافية', 'label' => 'حجز #BK-' . $charge->booking_id, 'sub' => $charge->description];
+            } elseif ($subscription) {
+                $expected  = (float) $subscription->price_paid;
+
+                if ($paidAtMoyasar && $subscription->status !== 'active') {
+                    $match = 'mismatch'; $note = 'اشتراك مدفوع في ميسر وغير مفعّل في الموقع';
+                } elseif ($paidAtMoyasar && $subscription->status === 'active' && empty($subscription->moyasar_payment_id)) {
+                    $match = 'mismatch'; $note = 'الاشتراك مفعّل ورقم الدفعة غير محفوظ';
+                } elseif ($paidAtMoyasar && abs($expected - $amount) > 0.01) {
+                    $match = 'amount'; $note = 'فرق في المبلغ (الاشتراك: ' . number_format($expected, 2) . ')';
+                } elseif (!$paidAtMoyasar && $subscription->status === 'active') {
+                    $match = 'mismatch'; $note = 'اشتراك مفعّل وغير مدفوع في ميسر';
+                } else {
+                    $match = 'matched'; $note = '';
+                }
+                $ref = ['type' => 'اشتراك', 'label' => '#' . $subscription->id, 'sub' => $subscription->agency->name ?? ''];
             } else {
                 $match = $paidAtMoyasar ? 'orphan' : 'other';
                 $note  = $paidAtMoyasar ? 'دفعة مدفوعة بدون حجز مرتبط' : '';

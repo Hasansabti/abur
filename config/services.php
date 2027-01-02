@@ -36,6 +36,8 @@ return [
     ],
 
     'moyasar' => [
+        // test أو live. المفاتيح نفسها تبقى في البيئة ولا تُكتب في الكود.
+        'mode' => env('MOYASAR_MODE', 'test'),
         'secret_key' => env('MOYASAR_API_KEY'),
         'publishable_key' => env('MOYASAR_PUBLISHABLE_KEY'),
         'webhook_secret'  => env('MOYASAR_WEBHOOK_SECRET'),

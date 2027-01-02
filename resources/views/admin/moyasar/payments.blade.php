@@ -17,7 +17,7 @@
 
     <div>
         <h1 class="text-3xl font-black text-gray-800 tracking-tighter">مدفوعات ميسر</h1>
-        <p class="text-gray-500 font-medium">مطابقة الدفعات مع الحجوزات والفواتير الإضافية.</p>
+        <p class="text-gray-500 font-medium">مطابقة الدفعات مع الحجوزات والفواتير الإضافية والاشتراكات.</p>
     </div>
 
     @if ($error)
